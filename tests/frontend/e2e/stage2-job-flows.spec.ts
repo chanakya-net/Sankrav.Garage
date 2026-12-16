@@ -144,7 +144,8 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await expectNoHorizontalOverflow(page);
     await page.getByTestId('open-job').click();
 
-    await expect(page).toHaveURL(/\/app\/jobs\/j1$/);
+    // The job opens on the intake photo prompts (stage 3).
+    await expect(page).toHaveURL(/\/app\/jobs\/j1\?photos=intake$/);
     await expect(page.getByTestId('job-number')).toContainText('1042');
     await expectNoHorizontalOverflow(page);
     expect(jobPosts).toHaveLength(1);
@@ -187,7 +188,7 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await expectNoHorizontalOverflow(page);
 
     await page.getByTestId('open-job').click();
-    await expect(page).toHaveURL(/\/app\/jobs\/j1$/);
+    await expect(page).toHaveURL(/\/app\/jobs\/j1\?photos=intake$/);
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(jobsByKey.size).toBe(1);

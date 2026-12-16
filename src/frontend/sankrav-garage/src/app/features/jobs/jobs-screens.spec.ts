@@ -24,6 +24,7 @@ import {
   setup,
   tick,
 } from './jobs.testing';
+import { OutboxService } from '../../core/outbox/outbox.service';
 
 describe('JobBookComponent', () => {
   it('shows status, delay reason next to it, ageing badge and workshop-zone time', async () => {
@@ -224,7 +225,7 @@ describe('JobIntakeComponent', () => {
     expect(replay.request.body.requestKey).toBe(key);
     replay.flush(job({ revision: 1 }), { status: 200, statusText: 'OK' });
     expect(loadIntakeDraft('u1', 'w1')).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/app/jobs', 'j1'], { replaceUrl: true });
+    expect(router.navigate).toHaveBeenCalledWith(['/app/jobs', 'j1'], { replaceUrl: true, queryParams: { photos: 'intake' } });
     http.verify();
   });
 });
@@ -378,9 +379,10 @@ describe('CustomerEditComponent', () => {
 });
 
 describe('JobNotesComponent', () => {
-  it('reuses the same note id when retrying after a lost reply', async () => {
+  it('keeps a note on the phone and resends it with the same id after a lost reply', async () => {
     const { http } = setup([JobDetailStore]);
     const store = TestBed.inject(JobDetailStore);
+    const outbox = TestBed.inject(OutboxService);
     patchState(unprotected(store), { job: job() });
     const fixture = TestBed.createComponent(JobNotesComponent);
     fixture.componentRef.setInput('timeZone', 'Asia/Kolkata');
@@ -390,20 +392,21 @@ describe('JobNotesComponent', () => {
       addNote: () => Promise<void>;
     };
     comp.body.setValue('Customer approved pads');
-    const first = comp.addNote();
-    const lost = http.expectOne('/api/jobs/j1/notes');
+    await comp.addNote();
+    expect(comp.body.value).toBe('');
+    const lost = await vi.waitFor(() => http.expectOne('/api/jobs/j1/notes'));
     const noteId = lost.request.body.noteId as string;
     lost.error(new ProgressEvent('error'));
-    await first;
-    expect(comp.body.value).toBe('Customer approved pads');
+    await vi.waitFor(() => expect(outbox.items()[0]?.attempts).toBe(1));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="note-waiting"]')).not.toBeNull();
 
-    const retry = comp.addNote();
-    const again = http.expectOne('/api/jobs/j1/notes');
+    outbox.kick(true);
+    const again = await vi.waitFor(() => http.expectOne('/api/jobs/j1/notes'));
     expect(again.request.body.noteId).toBe(noteId);
     again.flush({ id: noteId, body: 'Customer approved pads', memberId: 'm1', authorName: 'Asha', createdAt: '2026-12-16T10:00:00Z' });
-    await retry;
-    expect(comp.body.value).toBe('');
-    expect(store.job()?.notes.map((n) => n.id)).toEqual([noteId]);
+    await vi.waitFor(() => expect(store.job()?.notes.map((n) => n.id)).toEqual([noteId]));
+    await vi.waitFor(() => expect(outbox.items()).toEqual([]));
     http.verify();
   });
 });

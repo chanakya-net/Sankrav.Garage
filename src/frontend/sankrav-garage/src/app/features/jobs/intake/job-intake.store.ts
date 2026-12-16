@@ -120,7 +120,7 @@ export const JobIntakeStore = signalStore(
                     removeIntakeDraft(store._userId, store._workshopId);
                     patchState(store, { submitting: false });
                     store._toast.show('success', store._transloco.translate('intake.opened', { number: job.jobNumber }));
-                    void store._router.navigate(['/app/jobs', job.id], { replaceUrl: true });
+                    void store._router.navigate(['/app/jobs', job.id], { replaceUrl: true, queryParams: { photos: 'intake' } });
                   },
                   error: (err: unknown) => patchState(store, failureState(err, store._transloco)),
                 }),

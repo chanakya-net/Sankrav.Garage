@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideArrowLeft,
@@ -34,8 +34,10 @@ import { JobDetailStore } from './job-detail.store';
 import { JobHistoryComponent } from './job-history.component';
 import { JobIntakeSummaryComponent } from './job-intake-summary.component';
 import { JobNotesComponent } from './job-notes.component';
+import { JobPhotosComponent } from './job-photos.component';
+import { OutboxService } from '../../../core/outbox/outbox.service';
 
-type JobTab = 'intake' | 'notes' | 'history';
+type JobTab = 'intake' | 'photos' | 'notes' | 'history';
 
 @Component({
   selector: 'app-job-detail',
@@ -53,6 +55,7 @@ type JobTab = 'intake' | 'notes' | 'history';
     JobHistoryComponent,
     JobIntakeSummaryComponent,
     JobNotesComponent,
+    JobPhotosComponent,
     LucideArrowLeft,
     LucideCalendarClock,
     LucidePackage,
@@ -69,18 +72,34 @@ export class JobDetailComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly localization = inject(LocalizationService);
 
+  private readonly router = inject(Router);
+  private readonly outbox = inject(OutboxService);
+
   /** Bound from the `:id` route parameter. */
   readonly id = input.required<string>();
+  /** `?photos=intake` right after a job opens: start on the photo prompts. */
+  readonly photos = input<string | undefined>();
 
-  protected readonly tab = signal<JobTab>('intake');
+  protected readonly guidedPhotos = linkedSignal(() => this.photos() === 'intake');
+  /** Opens on Photos when the intake prompts start; dropping the query parameter afterwards keeps the tab. */
+  protected readonly tab = linkedSignal<string | undefined, JobTab>({
+    source: this.photos,
+    computation: (photos, previous) => (photos === 'intake' ? 'photos' : (previous?.value ?? 'intake')),
+  });
+  /** Photos and notes of this job still on the phone. */
+  protected readonly waitingHere = computed(() => this.outbox.forJob(this.id()).length);
   protected readonly editForm = createIntakeForm();
   protected readonly toneFor = statusTone;
   protected readonly hasDelay = hasDelay;
   protected readonly tabOptions = computed<readonly IbSegmentedOption<JobTab>[]>(() => {
     this.localization.currentLanguage();
-    return (['intake', 'notes', 'history'] as const).map((value) => ({
+    const waiting = this.waitingHere();
+    return (['intake', 'photos', 'notes', 'history'] as const).map((value) => ({
       value,
-      label: this.transloco.translate(`jobs.detail.tabs.${value}`),
+      label:
+        value === 'photos' && waiting > 0
+          ? this.transloco.translate('jobs.detail.tabs.photosWaiting', { count: waiting })
+          : this.transloco.translate(`jobs.detail.tabs.${value}`),
     }));
   });
 
@@ -111,6 +130,11 @@ export class JobDetailComponent {
       this.editForm.reset(formFromJob(job));
       this.store.startEditing();
     }
+  }
+
+  protected endPhotoGuide(): void {
+    this.guidedPhotos.set(false);
+    void this.router.navigate([], { queryParams: { photos: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   protected saveIntake(): void {
