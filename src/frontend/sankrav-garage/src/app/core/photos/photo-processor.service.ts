@@ -35,6 +35,8 @@ export class PhotoProcessor {
   private readonly fixWaiters = new Set<(fix: DeviceFix | null) => void>();
   /** The photo screen closed while photos were waiting for a fix: stop once they have it (or time out). */
   private stopWhenIdle = false;
+  /** Photos between the tap and their location decision; the watch is kept while any are in flight. */
+  private inFlight = 0;
   /** The geolocation the watch runs on, so a deferred stop clears the same watch. */
   private watchGeo: Geolocation | undefined;
 
@@ -74,8 +76,9 @@ export class PhotoProcessor {
     if (this.watchers > 0) {
       return;
     }
-    if (this.fixWaiters.size > 0) {
-      // Someone took a photo and left at once: keep looking until it has its fix, so it is not lost.
+    if (this.inFlight > 0) {
+      // Someone took a photo and left at once (even before it finished compressing): keep looking until
+      // it has its fix, so its location is not lost.
       this.stopWhenIdle = true;
       return;
     }
@@ -89,6 +92,7 @@ export class PhotoProcessor {
     const oneOff = this.watchId === null && !this.denied() ? currentFix(undefined, () => this.denied.set(true)) : null;
     const job = this.queue.then(() => this.compress(file));
     this.queue = job.catch(() => undefined);
+    this.inFlight++;
     return job.then(async (response) => {
       if (!response.ok) {
         throw new PhotoPipelineError(response.reason);
@@ -104,7 +108,16 @@ export class PhotoProcessor {
         sha256,
         evidence: buildEvidence(response.exif, capturedAt, fix, source),
       };
-    });
+    }).finally(() => this.settled());
+  }
+
+  /** A photo has its location decision; stop a watch the closed screen left running for it. */
+  private settled(): void {
+    this.inFlight--;
+    if (this.stopWhenIdle && this.inFlight === 0 && this.watchers === 0) {
+      this.stopWhenIdle = false;
+      this.stopWatch(this.watchGeo);
+    }
   }
 
   /** The watched fix if it is recent, else the next one, but never past the deadline. */
@@ -120,10 +133,6 @@ export class PhotoProcessor {
       const done = (fix: DeviceFix | null) => {
         clearTimeout(timer);
         this.fixWaiters.delete(done);
-        if (this.stopWhenIdle && this.fixWaiters.size === 0 && this.watchers === 0) {
-          this.stopWhenIdle = false;
-          this.stopWatch(this.watchGeo);
-        }
         resolve(fix);
       };
       const timer = setTimeout(() => done(null), wait);

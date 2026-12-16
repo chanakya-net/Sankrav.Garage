@@ -244,6 +244,23 @@ describe('Photo location while a photo waits', () => {
     p.stopLocation(g.geo);
   });
 
+  it('keeps looking when the screen closes while the first photo is still compressing', async () => {
+    const g = fakeGeo();
+    const p = TestBed.inject(PhotoProcessor);
+    let finish!: (value: unknown) => void;
+    const result = { photo: new Uint8Array([1]), preview: new Uint8Array([2]), width: 1, height: 1, sha256: 'x' };
+    vi.spyOn(p as unknown as { compress: () => Promise<unknown> }, 'compress').mockReturnValue(new Promise((r) => (finish = r)));
+    p.startLocation(g.geo);
+    const pending = p.capture(new Blob(['x']));
+    p.stopLocation(g.geo);
+    expect(g.cleared).toEqual([]);
+    finish({ ok: true, result, exif: NO_EXIF });
+    await new Promise((r) => setTimeout(r, 5));
+    g.fix();
+    expect((await pending).evidence.locationSource).toBe('Device');
+    expect(g.cleared).toEqual([7]);
+  });
+
   it('keeps looking after the screen closes until the waiting photo has its position', async () => {
     const g = fakeGeo();
     const p = processor();
