@@ -70,6 +70,30 @@ public sealed partial class AuthPersistence(
             return false;
         }
 
+        if (code.Purpose == VerificationPurpose.EmailVerification)
+        {
+            // Keep at most 1 prior live verification code alongside the newly issued one (2 live max)
+            // so triggering extra codes cannot multiply brute-force guess probability.
+            var olderIds = await dbContext.AuthVerificationCodes
+                .Where(c =>
+                    c.StaffUserId == user.Id
+                    && c.Purpose == VerificationPurpose.EmailVerification
+                    && c.ConsumedAt == null)
+                .OrderByDescending(c => c.CreatedAt)
+                .Skip(1)
+                .Select(c => c.Id)
+                .ToListAsync(cancellationToken);
+
+            if (olderIds.Count > 0)
+            {
+                await dbContext.AuthVerificationCodes
+                    .Where(c => olderIds.Contains(c.Id))
+                    .ExecuteUpdateAsync(
+                        setters => setters.SetProperty(c => c.ConsumedAt, now),
+                        cancellationToken);
+            }
+        }
+
         dbContext.AuthVerificationCodes.Add(code);
         await dbContext.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
@@ -213,7 +237,7 @@ public sealed partial class AuthPersistence(
                 && c.AttemptCount < AuthVerificationCode.MaxAttempts
                 && c.ExpiresAt > now)
             .OrderByDescending(c => c.CreatedAt)
-            .Take(10)
+            .Take(2)
             .ForUpdate()
             .ToListAsync(cancellationToken);
 

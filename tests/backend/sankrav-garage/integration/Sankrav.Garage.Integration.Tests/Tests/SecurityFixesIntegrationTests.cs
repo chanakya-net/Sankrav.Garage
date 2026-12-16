@@ -123,17 +123,17 @@ public sealed class SecurityFixesIntegrationTests(SharedPostgresFixture postgres
         var limited = await fourth.PostAsJsonAsync("/api/auth/password-reset", new EmailOnlyRequest("target@garage.in"));
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
 
-        // Sign-in: attacker rotating across subnets inside one IPv6 /48 hits the same bucket and is blocked at 9th try
+        // Sign-in: attacker rotating across /64 subnets inside one IPv6 /56 hits the same bucket and is blocked at 9th try
         for (var i = 1; i <= 8; i++)
         {
             using var attacker = factory.CreateClient();
-            attacker.DefaultRequestHeaders.Add("X-Test-Peer", $"2001:db8:cafe:{i:x4}::1");
+            attacker.DefaultRequestHeaders.Add("X-Test-Peer", $"2001:db8:cafe:01{i:x2}::1");
             var resp = await attacker.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("asha@rl.in", "WrongPass123!"));
             Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
         }
 
         using var attackerNinth = factory.CreateClient();
-        attackerNinth.DefaultRequestHeaders.Add("X-Test-Peer", "2001:db8:cafe:9999::1");
+        attackerNinth.DefaultRequestHeaders.Add("X-Test-Peer", "2001:db8:cafe:01ff::1");
         Assert.Equal(
             HttpStatusCode.TooManyRequests,
             (await attackerNinth.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("asha@rl.in", "WrongPass123!"))).StatusCode);

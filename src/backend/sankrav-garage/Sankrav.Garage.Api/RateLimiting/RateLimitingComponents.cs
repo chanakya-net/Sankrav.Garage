@@ -59,9 +59,10 @@ public sealed class RateLimitKeyHasher(IOptions<RateLimitOptions> options)
 
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
-            // Mask to /48 so rotating across subnets within a single IPv6 allocation shares one rate-limit bucket.
+            // Mask to /56 so rotating across /64 subnets within a customer allocation shares one bucket
+            // without lumping unrelated mobile-carrier subscribers inside a shared /48.
             var bytes = address.GetAddressBytes();
-            Array.Clear(bytes, 6, 10);
+            Array.Clear(bytes, 7, 9);
             return new IPAddress(bytes).ToString();
         }
 

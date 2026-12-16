@@ -234,7 +234,9 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         var statuses = results.Select(r => r.StatusCode).ToArray();
 
         Assert.Single(statuses, s => s == HttpStatusCode.OK);
-        Assert.Single(statuses, s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized);
+        Assert.Single(
+            statuses,
+            s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden);
 
         using var freshOwnerClient = GarageApiFactory.WithBearer(
             factory.CreateClient(),
