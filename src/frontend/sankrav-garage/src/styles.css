@@ -25,6 +25,18 @@
   overflow-wrap: anywhere;
 }
 
+/* Photo categories: labels stay whole ("Damage · 3"); the row scrolls sideways on a narrow phone. */
+.garage-scroll-segments .ib-segmented {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.garage-scroll-segments .ib-segmented__item {
+  flex: 1 0 auto;
+  white-space: nowrap;
+}
+
 :root[data-theme='dark'] .garage-symbol {
   filter: invert(1);
 }

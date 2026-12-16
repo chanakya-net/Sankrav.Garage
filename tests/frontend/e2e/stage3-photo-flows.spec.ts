@@ -200,6 +200,16 @@ test.describe('Stage 3 photos and the phone queue at 360x800', () => {
 
     await goOffline(context, page, true);
     await page.getByTestId('photo-gallery-input').setInputFiles([jpeg, { ...jpeg, name: 'IMG_0002.jpg' }]);
+    // Picked under All, so the phone asks what the photos show before saving them.
+    await page.getByTestId('photo-ask-kind').locator('[data-kind="Outside"]').click();
+    await expect(page.getByTestId('photo-tile-waiting')).toHaveCount(2);
+    const folders = page.getByTestId('photo-folders');
+    await expect(folders).toContainText('All · 2');
+    await expect(folders).toContainText('Outside · 2');
+    await folders.getByText('Damage', { exact: true }).click();
+    await expect(page.getByTestId('photo-tile-waiting')).toHaveCount(0);
+    await expect(page.getByTestId('photo-empty')).toContainText('No Damage photos yet.');
+    await folders.getByText('All · 2').click();
     await expect(page.getByTestId('photo-tile-waiting')).toHaveCount(2);
     await expect(page.getByTestId('outbox-waiting')).toContainText('2 waiting to upload');
     await expect(page.getByTestId('outbox-bar')).toContainText('No network');
@@ -224,6 +234,14 @@ test.describe('Stage 3 photos and the phone queue at 360x800', () => {
     expect(uploads).toHaveLength(2);
     expect(new Set(uploads.map((u) => u.id)).size).toBe(2);
     expect(uploads.every((u) => u.fields['kind'] === 'Outside')).toBe(true);
+
+    // A photo taken inside a category goes straight into it, without the question.
+    await page.getByRole('button', { name: 'Photos' }).click();
+    await page.getByTestId('photo-folders').getByText('Damage', { exact: true }).click();
+    await page.getByTestId('photo-camera-input').setInputFiles({ ...jpeg, name: 'IMG_0003.jpg' });
+    await expect.poll(() => uploads.length).toBe(3);
+    expect(uploads[2]?.fields['kind']).toBe('Damage');
+    await expect(page.getByTestId('photo-ask-kind')).toHaveCount(0);
   });
 
   test('flow 3: the photo prompts and the waiting bar fit a phone in Malayalam', async ({ page, context }) => {

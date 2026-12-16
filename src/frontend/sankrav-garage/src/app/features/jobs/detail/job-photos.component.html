@@ -32,11 +32,12 @@
   } @else {
     <section class="grid gap-3">
       <ib-segmented-control
-        class="garage-wrap-segments block min-w-0"
-        [options]="kindOptions()"
-        [value]="kind()"
+        class="garage-scroll-segments block min-w-0"
+        data-testid="photo-folders"
+        [options]="folderOptions()"
+        [value]="folder()"
         [ariaLabel]="'photos.kindLabel' | transloco"
-        (valueChange)="kind.set($event)" />
+        (valueChange)="folder.set($event)" />
       <div class="grid grid-cols-2 gap-2">
         <button ibButton variant="primary" size="lg" type="button" data-testid="photo-take" (click)="camera.click()">
           <svg lucideCamera [size]="18" aria-hidden="true"></svg>
@@ -74,11 +75,17 @@
     </p>
   }
 
-  @if (tiles().length === 0 && !store.loading() && !store.error()) {
-    <p class="text-sm text-[var(--ib-muted)]">{{ 'photos.empty' | transloco }}</p>
+  @if (shownTiles().length === 0 && !store.loading() && !store.error()) {
+    <p class="text-sm text-[var(--ib-muted)]" data-testid="photo-empty">
+      @if (folder() === 'All') {
+        {{ 'photos.empty' | transloco }}
+      } @else {
+        {{ 'photos.emptyKind' | transloco: { kind: ('photos.kind.' + folder()) | transloco } }}
+      }
+    </p>
   } @else {
     <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4" data-testid="photo-grid">
-      @for (tile of tiles(); track tileKey(tile)) {
+      @for (tile of shownTiles(); track tileKey(tile)) {
         <li class="grid min-w-0 gap-1">
           @switch (tile.type) {
             @case ('preparing') {
@@ -153,4 +160,21 @@
     (closed)="view(null)"
     (linkBroken)="store.linkBroken()"
     (removeRequested)="remove($event)" />
+
+  @if (untyped(); as pick) {
+    <ib-dialog
+      [open]="true"
+      [title]="'photos.askKindTitle' | transloco: { count: pick.files.length }"
+      [closeLabel]="'photos.askKindDiscard' | transloco"
+      [showFooter]="false"
+      (closed)="untyped.set(null)">
+      <div class="grid grid-cols-2 gap-2" data-testid="photo-ask-kind">
+        @for (k of kinds; track k) {
+          <button ibButton variant="secondary" size="lg" type="button" [attr.data-kind]="k" (click)="chooseKind(k)">
+            {{ ('photos.kind.' + k) | transloco }}
+          </button>
+        }
+      </div>
+    </ib-dialog>
+  }
 </div>

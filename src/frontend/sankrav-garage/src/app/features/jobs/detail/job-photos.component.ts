@@ -15,6 +15,7 @@ import {
 import {
   IbButtonDirective,
   IbConfirmService,
+  IbDialogComponent,
   IbErrorBannerComponent,
   IbSegmentedControlComponent,
   type IbSegmentedOption,
@@ -41,12 +42,22 @@ export const INTAKE_STEPS: readonly { readonly key: string; readonly kind: Photo
   { key: 'Damage', kind: 'Damage' },
 ];
 
-const KINDS: readonly PhotoKind[] = ['Outside', 'Damage', 'FuelGauge', 'Other'];
+export const KINDS: readonly PhotoKind[] = ['Outside', 'Damage', 'FuelGauge', 'Other'];
+
+/** The category row: All, or one kind. A kind filters the grid and is the kind new photos are saved as. */
+export type PhotoFolder = 'All' | PhotoKind;
 
 type Tile =
-  | { readonly type: 'preparing'; readonly id: string }
-  | { readonly type: 'local'; readonly item: PhotoOutboxItem; readonly uploading: boolean }
-  | { readonly type: 'saved'; readonly photo: JobPhotoDto };
+  | { readonly type: 'preparing'; readonly id: string; readonly kind: PhotoKind }
+  | { readonly type: 'local'; readonly item: PhotoOutboxItem; readonly uploading: boolean; readonly kind: PhotoKind }
+  | { readonly type: 'saved'; readonly photo: JobPhotoDto; readonly kind: PhotoKind };
+
+/** Photos picked under All, waiting for the person to say what they show. */
+interface UntypedPick {
+  readonly files: readonly File[];
+  readonly capturedAt: Date;
+  readonly source: PhotoSource;
+}
 
 /**
  * Photos of one job. Capture uses the phone's own camera app (input capture), and each photo starts its
@@ -58,6 +69,7 @@ type Tile =
   imports: [
     TranslocoPipe,
     IbButtonDirective,
+    IbDialogComponent,
     IbErrorBannerComponent,
     IbSegmentedControlComponent,
     LucideCamera,
@@ -92,7 +104,9 @@ export class JobPhotosComponent {
   readonly guided = input(false);
   readonly guidedDone = output<void>();
 
-  protected readonly kind = signal<PhotoKind>('Outside');
+  protected readonly folder = signal<PhotoFolder>('All');
+  protected readonly kinds = KINDS;
+  protected readonly untyped = signal<UntypedPick | null>(null);
   protected readonly step = signal(0);
   protected readonly steps = INTAKE_STEPS;
   /** Why the last photo could not be prepared, shown until the next one. */
@@ -116,9 +130,15 @@ export class JobPhotosComponent {
   private readonly viewingId = signal<string | null>(null);
   protected readonly viewing = computed(() => this.store.photos().find((p) => p.id === this.viewingId()) ?? null);
 
-  protected readonly kindOptions = computed<readonly IbSegmentedOption<PhotoKind>[]>(() => {
+  /** "Damage · 3": each category with how many photos it holds, on the phone or saved. */
+  protected readonly folderOptions = computed<readonly IbSegmentedOption<PhotoFolder>[]>(() => {
     this.localization.currentLanguage();
-    return KINDS.map((value) => ({ value, label: this.transloco.translate(`photos.kind.${value}`) }));
+    const tiles = this.tiles();
+    return (['All', ...KINDS] as const).map((value) => {
+      const count = value === 'All' ? tiles.length : tiles.filter((t) => t.kind === value).length;
+      const label = this.transloco.translate(`photos.kind.${value}`);
+      return { value, label: count > 0 ? `${label} · ${count}` : label };
+    });
   });
 
   protected readonly currentStep = computed(() => (this.guided() ? (this.steps[this.step()] ?? null) : null));
@@ -136,12 +156,18 @@ export class JobPhotosComponent {
     const sending = this.outbox.sending();
     const saved = new Set(this.store.photos().map((p) => p.id));
     return [
-      ...this.preparing().map((p): Tile => ({ type: 'preparing', id: p.id })),
+      ...this.preparing().map((p): Tile => ({ type: 'preparing', id: p.id, kind: p.photoKind })),
       ...this.localItems()
         .filter((item) => !saved.has(item.id))
-        .map((item): Tile => ({ type: 'local', item, uploading: sending.has(item.id) })),
-      ...[...this.store.photos()].reverse().map((photo): Tile => ({ type: 'saved', photo })),
+        .map((item): Tile => ({ type: 'local', item, uploading: sending.has(item.id), kind: item.photoKind })),
+      ...[...this.store.photos()].reverse().map((photo): Tile => ({ type: 'saved', photo, kind: photo.kind })),
     ];
+  });
+
+  /** The tiles of the chosen category. */
+  protected readonly shownTiles = computed(() => {
+    const folder = this.folder();
+    return folder === 'All' ? this.tiles() : this.tiles().filter((tile) => tile.kind === folder);
   });
 
   constructor() {
@@ -167,12 +193,31 @@ export class JobPhotosComponent {
     if (files.length === 0) {
       return;
     }
-    const kind = this.currentStep()?.kind ?? this.kind();
+    const capturedAt = new Date();
+    const folder = this.folder();
+    const kind = this.currentStep()?.kind ?? (folder === 'All' ? null : folder);
     if (this.currentStep()) {
       this.next();
     }
+    if (!kind) {
+      // Under All the photo has no category yet: ask, then save it in the one chosen.
+      this.untyped.set({ files, capturedAt, source });
+      return;
+    }
+    await this.save(files, kind, capturedAt, source);
+  }
+
+  /** The person chose what the photos picked under All show. */
+  protected async chooseKind(kind: PhotoKind): Promise<void> {
+    const pick = this.untyped();
+    this.untyped.set(null);
+    if (pick) {
+      await this.save(pick.files, kind, pick.capturedAt, pick.source);
+    }
+  }
+
+  private async save(files: readonly File[], kind: PhotoKind, capturedAt: Date, source: PhotoSource): Promise<void> {
     this.problem.set(null);
-    const capturedAt = new Date();
     const results = await Promise.all(
       files.map((file) => this.outbox.addPhoto(this.jobId(), kind, file, capturedAt, source)),
     );

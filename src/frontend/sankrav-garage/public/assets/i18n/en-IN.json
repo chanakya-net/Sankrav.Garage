@@ -335,7 +335,8 @@
       "FuelGauge": "Fuel gauge",
       "Outside": "Outside",
       "Damage": "Damage",
-      "Other": "Other"
+      "Other": "Other",
+      "All": "All"
     },
     "guide": {
       "step": "Step {{ step }} of {{ total }}",
@@ -389,7 +390,10 @@
     "keep": "Keep photo",
     "removed": "Photo removed.",
     "tooLarge": "This photo is too large even after shrinking it. Try another photo.",
-    "unsupported": "This browser cannot prepare photos here. Open the app over https or as the installed app."
+    "unsupported": "This browser cannot prepare photos here. Open the app over https or as the installed app.",
+    "emptyKind": "No {{ kind }} photos yet.",
+    "askKindTitle": "What does this photo show?",
+    "askKindDiscard": "Do not save"
   },
   "outbox": {
     "waiting": "{{ count }} waiting to upload",
