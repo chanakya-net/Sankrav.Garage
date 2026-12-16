@@ -145,7 +145,9 @@
       "tabs": {
         "intake": "ইনটেক",
         "notes": "নোট",
-        "history": "ইতিহাস"
+        "history": "ইতিহাস",
+        "photos": "ছবি",
+        "photosWaiting": "ছবি · {{ count }}"
       },
       "editIntake": "ইনটেক সম্পাদনা",
       "saveIntake": "ইনটেক সংরক্ষণ",
@@ -163,7 +165,9 @@
       "confirmCancelMessage": "জব {{ number }} বাতিল হিসেবে বন্ধ হবে।",
       "confirmCancel": "জব বাতিল করুন",
       "keepJob": "জব রাখুন",
-      "notRecordedList": "লেখা হয়নি: {{ fields }}"
+      "notRecordedList": "লেখা হয়নি: {{ fields }}",
+      "noteWaiting": "আপলোডের অপেক্ষায়",
+      "noteFailed": "সেভ হয়নি। আবার চেষ্টা করুন বা মুছে দিন।"
     },
     "conflict": {
       "title": "অন্য কেউ এই জব বদলেছেন",
@@ -249,7 +253,17 @@
       "Job_InvalidStatusFilter": "এই অবস্থা ফিল্টার সঠিক নয়।",
       "Job_InvalidAssignedFilter": "এই দায়িত্ব ফিল্টার সঠিক নয়।",
       "Vehicle_InvalidMakeModel": "কোম্পানি ও মডেল খুব লম্বা।",
-      "Workshop_InvalidJobAgeingDays": "পুরোনো জবের সতর্কতার দিন ১ থেকে ৩৬৫-এর মধ্যে হতে হবে।"
+      "Workshop_InvalidJobAgeingDays": "পুরোনো জবের সতর্কতার দিন ১ থেকে ৩৬৫-এর মধ্যে হতে হবে।",
+      "Photo_NotFound": "ছবি পাওয়া যায়নি।",
+      "Photo_InvalidFile": "এই ফাইলটি ব্যবহারযোগ্য ছবি নয়।",
+      "Photo_TooLarge": "এই ছবিটি খুব বড়।",
+      "Photo_BodyIncomplete": "ছবি পুরোপুরি পৌঁছায়নি। আবার পাঠানো হবে।",
+      "Photo_MetadataPresent": "এই ছবিতে ক্যামেরার ডেটা আছে, তাই বাতিল হয়েছে।",
+      "Photo_InvalidEvidence": "ছবির সময় বা লোকেশন সঠিক নয়।",
+      "Photo_IdTaken": "এই ID দিয়ে অন্য একটি ছবি আগেই সেভ হয়েছে।",
+      "Photo_LimitReached": "এই কাজে ইতিমধ্যে ৬০টি ছবি আছে।",
+      "Photo_StorageUnavailable": "ছবির স্টোরেজ এখন পাওয়া যাচ্ছে না। আবার পাঠানো হবে।",
+      "Photo_FileMissing": "ছবির ফাইল এই ফোনে নেই।"
     }
   },
   "theme": {
@@ -312,5 +326,78 @@
     "moveHere": "এখানে সরান",
     "vehicleMoved": "{{ registration }} এখন {{ name }}-এর",
     "customerSaved": "গ্রাহক সংরক্ষিত"
+  },
+  "photos": {
+    "take": "ছবি তুলুন",
+    "gallery": "গ্যালারি থেকে",
+    "kindLabel": "ছবিতে কী আছে",
+    "kind": {
+      "FuelGauge": "জ্বালানি গেজ",
+      "Outside": "বাইরের দিক",
+      "Damage": "ক্ষতি",
+      "Other": "অন্যান্য"
+    },
+    "guide": {
+      "step": "ধাপ {{ step }} / {{ total }}",
+      "FuelGauge": "জ্বালানি গেজের ছবি তুলুন",
+      "Front": "সামনের ছবি তুলুন",
+      "Right": "ডান দিকের ছবি তুলুন",
+      "Back": "পিছনের ছবি তুলুন",
+      "Left": "বাঁ দিকের ছবি তুলুন",
+      "Damage": "কোনো ক্ষতি থাকলে ছবি তুলুন",
+      "skip": "বাদ দিন",
+      "finished": "ইনটেক ছবি শেষ। যেকোনো সময় আরও যোগ করতে পারেন।",
+      "done": "হয়ে গেছে"
+    },
+    "locationWhy": "ছবি কোথায় তোলা হয়েছে তার প্রমাণ হিসেবে প্রতিটি ছবির সাথে লোকেশন সেভ হয়।",
+    "locationOffSession": "লোকেশন বন্ধ। ছবি লোকেশন ছাড়াই সেভ হবে।",
+    "locationOff": "লোকেশন রেকর্ড হয়নি",
+    "noLocationShort": "লোকেশন নেই",
+    "state": {
+      "Preparing": "তৈরি হচ্ছে",
+      "Waiting": "অপেক্ষায়",
+      "Uploading": "আপলোড হচ্ছে",
+      "Failed": "ব্যর্থ"
+    },
+    "retry": "আবার চেষ্টা",
+    "discard": "ফোন থেকে মুছুন",
+    "empty": "এখনও কোনো ছবি নেই।",
+    "unreadable": "একটি ছবি পড়া যায়নি। আবার তুলুন।",
+    "waitingOnJob": "{{ count }}টি আপলোডের অপেক্ষায়",
+    "failedOnJob": "{{ count }}টি আপলোড হয়নি",
+    "details": {
+      "taken": "তোলা হয়েছে",
+      "uploaded": "আপলোড হয়েছে",
+      "location": "লোকেশন",
+      "takenBy": "কে তুলেছেন",
+      "accuracy": "{{ meters }} মি. এর মধ্যে",
+      "openMap": "ম্যাপে খুলুন",
+      "timeSource": {
+        "File": "ক্যামেরার সময়",
+        "Device": "ফোনের ঘড়ি"
+      },
+      "locationSource": {
+        "File": "ছবি থেকে",
+        "Device": "ফোন থেকে"
+      },
+      "clockWrong": "ফোনের ঘড়ি ভুল মনে হচ্ছে: এই ছবির সময় আপলোডের পরের।",
+      "remove": "ছবি সরান"
+    },
+    "confirmRemoveTitle": "এই ছবি সরাবেন?",
+    "confirmRemoveMessage": "এটি আর এই কাজে দেখা যাবে না।",
+    "confirmRemove": "সরান",
+    "keep": "ছবি রাখুন",
+    "removed": "ছবি সরানো হয়েছে।"
+  },
+  "outbox": {
+    "waiting": "{{ count }}টি আপলোডের অপেক্ষায়",
+    "failed": "{{ count }}টি আপলোড হয়নি",
+    "offline": "নেটওয়ার্ক নেই। নেটওয়ার্ক এলে আপলোড হবে।",
+    "keepOpen": "শেষ না হওয়া পর্যন্ত অ্যাপ খোলা রাখুন।",
+    "storageRefused": "ফোনের স্টোরেজ ভর্তি। অ্যাপ বন্ধ হলে আপলোড না হওয়া আইটেম হারিয়ে যাবে।",
+    "signOutTitle": "এখনও আপলোড হয়নি",
+    "signOutMessage": "{{ count }}টি ছবি বা নোট এখনও এই ফোনে আছে। এই ফোনে আবার সাইন ইন করলে আপলোড হবে। তবুও সাইন আউট করবেন?",
+    "signOutConfirm": "সাইন আউট",
+    "stay": "সাইন ইন থাকুন"
   }
 }

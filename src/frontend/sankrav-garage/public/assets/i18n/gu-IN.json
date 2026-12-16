@@ -145,7 +145,9 @@
       "tabs": {
         "intake": "ઇનટેક",
         "notes": "નોંધો",
-        "history": "ઇતિહાસ"
+        "history": "ઇતિહાસ",
+        "photos": "ફોટા",
+        "photosWaiting": "ફોટા · {{ count }}"
       },
       "editIntake": "ઇનટેક બદલો",
       "saveIntake": "ઇનટેક સાચવો",
@@ -163,7 +165,9 @@
       "confirmCancelMessage": "જૉબ {{ number }} રદ તરીકે બંધ થશે.",
       "confirmCancel": "જૉબ રદ કરો",
       "keepJob": "જૉબ રાખો",
-      "notRecordedList": "નોંધ્યું નથી: {{ fields }}"
+      "notRecordedList": "નોંધ્યું નથી: {{ fields }}",
+      "noteWaiting": "અપલોડની રાહ જુએ છે",
+      "noteFailed": "સેવ ન થયું. ફરી પ્રયાસ કરો અથવા કાઢી નાખો."
     },
     "conflict": {
       "title": "બીજા કોઈએ આ જૉબ બદલ્યો છે",
@@ -249,7 +253,17 @@
       "Job_InvalidStatusFilter": "આ સ્થિતિ ફિલ્ટર માન્ય નથી.",
       "Job_InvalidAssignedFilter": "આ સોંપણી ફિલ્ટર માન્ય નથી.",
       "Vehicle_InvalidMakeModel": "કંપની અને મોડેલ ખૂબ લાંબું છે.",
-      "Workshop_InvalidJobAgeingDays": "જૂના જૉબની ચેતવણીના દિવસ 1 થી 365 વચ્ચે હોવા જોઈએ."
+      "Workshop_InvalidJobAgeingDays": "જૂના જૉબની ચેતવણીના દિવસ 1 થી 365 વચ્ચે હોવા જોઈએ.",
+      "Photo_NotFound": "ફોટો મળ્યો નથી.",
+      "Photo_InvalidFile": "આ ફાઇલ વાપરી શકાય એવો ફોટો નથી.",
+      "Photo_TooLarge": "આ ફોટો ખૂબ મોટો છે.",
+      "Photo_BodyIncomplete": "ફોટો પૂરો પહોંચ્યો નથી. તે ફરી મોકલાશે.",
+      "Photo_MetadataPresent": "આ ફોટામાં કૅમેરાનો ડેટા હોવાથી નકાર્યો.",
+      "Photo_InvalidEvidence": "ફોટાનો સમય અથવા લોકેશન યોગ્ય નથી.",
+      "Photo_IdTaken": "આ ID સાથે બીજો ફોટો પહેલેથી સેવ થયેલો છે.",
+      "Photo_LimitReached": "આ કામમાં પહેલેથી 60 ફોટા છે.",
+      "Photo_StorageUnavailable": "ફોટો સ્ટોરેજ અત્યારે ઉપલબ્ધ નથી. તે ફરી મોકલાશે.",
+      "Photo_FileMissing": "ફોટો ફાઇલ આ ફોનમાં નથી."
     }
   },
   "theme": {
@@ -312,5 +326,78 @@
     "moveHere": "અહીં ખસેડો",
     "vehicleMoved": "{{ registration }} હવે {{ name }}ની છે",
     "customerSaved": "ગ્રાહક સાચવ્યો"
+  },
+  "photos": {
+    "take": "ફોટો લો",
+    "gallery": "ગેલેરીમાંથી",
+    "kindLabel": "ફોટામાં શું છે",
+    "kind": {
+      "FuelGauge": "ઇંધણ ગેજ",
+      "Outside": "બહારનો ભાગ",
+      "Damage": "નુકસાન",
+      "Other": "અન્ય"
+    },
+    "guide": {
+      "step": "પગલું {{ step }} / {{ total }}",
+      "FuelGauge": "ઇંધણ ગેજનો ફોટો લો",
+      "Front": "આગળના ભાગનો ફોટો લો",
+      "Right": "જમણી બાજુનો ફોટો લો",
+      "Back": "પાછળના ભાગનો ફોટો લો",
+      "Left": "ડાબી બાજુનો ફોટો લો",
+      "Damage": "નુકસાન હોય તો તેનો ફોટો લો",
+      "skip": "છોડો",
+      "finished": "ઇનટેક ફોટા પૂરા થયા. ગમે ત્યારે વધુ ઉમેરી શકો છો.",
+      "done": "પૂર્ણ"
+    },
+    "locationWhy": "ફોટો ક્યાં લેવાયો તેના પુરાવા તરીકે દરેક ફોટા સાથે લોકેશન સેવ થાય છે.",
+    "locationOffSession": "લોકેશન બંધ છે. ફોટા લોકેશન વગર સેવ થશે.",
+    "locationOff": "લોકેશન નોંધાયું નથી",
+    "noLocationShort": "લોકેશન નથી",
+    "state": {
+      "Preparing": "તૈયાર થઈ રહ્યો છે",
+      "Waiting": "રાહ જુએ છે",
+      "Uploading": "અપલોડ થઈ રહ્યો છે",
+      "Failed": "નિષ્ફળ"
+    },
+    "retry": "ફરી પ્રયાસ કરો",
+    "discard": "ફોનમાંથી કાઢી નાખો",
+    "empty": "હજી કોઈ ફોટા નથી.",
+    "unreadable": "એક ફોટો વાંચી શકાયો નહીં. ફરી લો.",
+    "waitingOnJob": "{{ count }} અપલોડની રાહ જુએ છે",
+    "failedOnJob": "{{ count }} અપલોડ ન થયા",
+    "details": {
+      "taken": "લીધો",
+      "uploaded": "અપલોડ થયો",
+      "location": "લોકેશન",
+      "takenBy": "કોણે લીધો",
+      "accuracy": "{{ meters }} મી.ની અંદર",
+      "openMap": "નકશામાં ખોલો",
+      "timeSource": {
+        "File": "કૅમેરાનો સમય",
+        "Device": "ફોનની ઘડિયાળ"
+      },
+      "locationSource": {
+        "File": "ફોટામાંથી",
+        "Device": "ફોનમાંથી"
+      },
+      "clockWrong": "ફોનની ઘડિયાળ ખોટી લાગે છે: આ ફોટાનો સમય અપલોડ પછીનો છે.",
+      "remove": "ફોટો દૂર કરો"
+    },
+    "confirmRemoveTitle": "આ ફોટો દૂર કરવો છે?",
+    "confirmRemoveMessage": "તે હવે આ કામ પર દેખાશે નહીં.",
+    "confirmRemove": "દૂર કરો",
+    "keep": "ફોટો રાખો",
+    "removed": "ફોટો દૂર કર્યો."
+  },
+  "outbox": {
+    "waiting": "{{ count }} અપલોડની રાહ જુએ છે",
+    "failed": "{{ count }} અપલોડ ન થયા",
+    "offline": "નેટવર્ક નથી. નેટવર્ક આવે ત્યારે અપલોડ થશે.",
+    "keepOpen": "પૂરું થાય ત્યાં સુધી ઍપ ખુલ્લી રાખો.",
+    "storageRefused": "ફોનનું સ્ટોરેજ ભરાઈ ગયું છે. ઍપ બંધ થાય તો અપલોડ ન થયેલી વસ્તુઓ ખોવાઈ જશે.",
+    "signOutTitle": "હજી અપલોડ થયું નથી",
+    "signOutMessage": "{{ count }} ફોટા અથવા નોંધો હજી આ ફોનમાં છે. આ જ ફોન પર ફરી સાઇન ઇન કરશો ત્યારે અપલોડ થશે. છતાં સાઇન આઉટ કરવું છે?",
+    "signOutConfirm": "સાઇન આઉટ",
+    "stay": "સાઇન ઇન રહો"
   }
 }

@@ -145,7 +145,9 @@
       "tabs": {
         "intake": "Intake",
         "notes": "Notes",
-        "history": "History"
+        "history": "History",
+        "photos": "Photos",
+        "photosWaiting": "Photos · {{ count }}"
       },
       "editIntake": "Edit intake",
       "saveIntake": "Save intake",
@@ -163,7 +165,9 @@
       "confirmCancelMessage": "Job {{ number }} will be closed as cancelled.",
       "confirmCancel": "Cancel job",
       "keepJob": "Keep job",
-      "notRecordedList": "Not recorded: {{ fields }}"
+      "notRecordedList": "Not recorded: {{ fields }}",
+      "noteWaiting": "Waiting to upload",
+      "noteFailed": "Could not save. Retry or delete it."
     },
     "conflict": {
       "title": "Someone else changed this job",
@@ -249,7 +253,17 @@
       "Job_InvalidStatusFilter": "That status filter is not valid.",
       "Job_InvalidAssignedFilter": "That assignment filter is not valid.",
       "Vehicle_InvalidMakeModel": "Make and model is too long.",
-      "Workshop_InvalidJobAgeingDays": "Ageing alert days must be between 1 and 365."
+      "Workshop_InvalidJobAgeingDays": "Ageing alert days must be between 1 and 365.",
+      "Photo_NotFound": "Photo not found.",
+      "Photo_InvalidFile": "This file is not a usable photo.",
+      "Photo_TooLarge": "This photo is too large.",
+      "Photo_BodyIncomplete": "The photo did not arrive complete. It will be sent again.",
+      "Photo_MetadataPresent": "This photo still carries camera data and was refused.",
+      "Photo_InvalidEvidence": "The photo time or location is not valid.",
+      "Photo_IdTaken": "A different photo was already saved with this ID.",
+      "Photo_LimitReached": "This job already has 60 photos.",
+      "Photo_StorageUnavailable": "Photo storage is not available right now. It will be sent again.",
+      "Photo_FileMissing": "The photo file is missing from this phone."
     }
   },
   "theme": {
@@ -312,5 +326,78 @@
     "moveHere": "Move here",
     "vehicleMoved": "{{ registration }} now belongs to {{ name }}",
     "customerSaved": "Customer saved"
+  },
+  "photos": {
+    "take": "Take photo",
+    "gallery": "From gallery",
+    "kindLabel": "What the photo shows",
+    "kind": {
+      "FuelGauge": "Fuel gauge",
+      "Outside": "Outside",
+      "Damage": "Damage",
+      "Other": "Other"
+    },
+    "guide": {
+      "step": "Step {{ step }} of {{ total }}",
+      "FuelGauge": "Photograph the fuel gauge",
+      "Front": "Photograph the front",
+      "Right": "Photograph the right side",
+      "Back": "Photograph the back",
+      "Left": "Photograph the left side",
+      "Damage": "Photograph any damage",
+      "skip": "Skip",
+      "finished": "Intake photos done. You can add more any time.",
+      "done": "Done"
+    },
+    "locationWhy": "Location is saved with each photo as proof of where it was taken.",
+    "locationOffSession": "Location is off. Photos are saved without it.",
+    "locationOff": "Location not recorded",
+    "noLocationShort": "No location",
+    "state": {
+      "Preparing": "Preparing",
+      "Waiting": "Waiting",
+      "Uploading": "Uploading",
+      "Failed": "Failed"
+    },
+    "retry": "Retry",
+    "discard": "Delete from phone",
+    "empty": "No photos yet.",
+    "unreadable": "A photo could not be read. Take it again.",
+    "waitingOnJob": "{{ count }} waiting to upload",
+    "failedOnJob": "{{ count }} could not upload",
+    "details": {
+      "taken": "Taken",
+      "uploaded": "Uploaded",
+      "location": "Location",
+      "takenBy": "Taken by",
+      "accuracy": "within {{ meters }} m",
+      "openMap": "Open in map",
+      "timeSource": {
+        "File": "camera time",
+        "Device": "phone clock"
+      },
+      "locationSource": {
+        "File": "from the photo",
+        "Device": "from the phone"
+      },
+      "clockWrong": "The phone clock looks wrong: this photo is dated after it was uploaded.",
+      "remove": "Remove photo"
+    },
+    "confirmRemoveTitle": "Remove this photo?",
+    "confirmRemoveMessage": "It will no longer show on this job.",
+    "confirmRemove": "Remove",
+    "keep": "Keep photo",
+    "removed": "Photo removed."
+  },
+  "outbox": {
+    "waiting": "{{ count }} waiting to upload",
+    "failed": "{{ count }} could not upload",
+    "offline": "No network. They upload when it is back.",
+    "keepOpen": "Keep the app open until they finish.",
+    "storageRefused": "Phone storage is full. Items not yet uploaded are lost if the app closes.",
+    "signOutTitle": "Not uploaded yet",
+    "signOutMessage": "{{ count }} photos or notes are still on this phone. They upload when you sign in again on this phone. Sign out anyway?",
+    "signOutConfirm": "Sign out",
+    "stay": "Stay signed in"
   }
 }

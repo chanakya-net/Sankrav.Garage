@@ -17,6 +17,7 @@ const NO_CACHE_PATHS = new Set([
   '/ngsw.json',
   '/ngsw-worker.js',
   '/ngsw-angular-worker.js',
+  '/garage-background-sync.js',
   '/favicon.ico',
 ]);
 

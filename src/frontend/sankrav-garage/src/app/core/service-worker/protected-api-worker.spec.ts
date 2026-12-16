@@ -8,11 +8,11 @@ describe('protected-api-worker.js safety contract', () => {
     const source = fs.readFileSync(workerPath, 'utf8');
 
     const listeners: Record<string, ((event: unknown) => void)[]> = {};
-    let importedScript = '';
+    const importedScripts: string[] = [];
     const deletedCaches: string[] = [];
 
     const importScripts = (script: string) => {
-      importedScript = script;
+      importedScripts.push(script);
     };
     const sandbox = {
       self: {
@@ -33,7 +33,8 @@ describe('protected-api-worker.js safety contract', () => {
     };
 
     vm.runInNewContext(source, sandbox);
-    expect(importedScript).toBe('./ngsw-angular-worker.js');
+    // The background uploader loads first so its sync listener is registered before Angular's worker.
+    expect(importedScripts).toEqual(['./garage-background-sync.js', './ngsw-angular-worker.js']);
     expect(listeners['fetch']?.length).toBe(1);
     expect(listeners['activate']?.length).toBe(1);
 

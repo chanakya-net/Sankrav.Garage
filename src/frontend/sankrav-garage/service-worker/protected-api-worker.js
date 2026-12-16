@@ -19,4 +19,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/* Photo and note uploads after the app closes (Android Background Sync, "remember me" only).
+ * It sends with fetch and never touches a cache. */
+self.importScripts('./garage-background-sync.js');
 self.importScripts('./ngsw-angular-worker.js');

@@ -15,7 +15,36 @@
     </button>
   </form>
 
-  @if (sortedNotes().length === 0) {
+  @if (localNotes().length > 0) {
+    <ul class="grid min-w-0 gap-2" data-testid="note-outbox">
+      @for (note of localNotes(); track note.id) {
+        <li class="grid min-w-0 gap-1 rounded-[var(--ib-radius-md)] border border-dashed border-[var(--ib-border)] p-3">
+          <p class="whitespace-pre-line text-base [overflow-wrap:anywhere]">{{ note.body }}</p>
+          @if (note.state === 'failed') {
+            <div class="flex flex-wrap items-center gap-2 text-sm text-[var(--ib-danger-fg)]">
+              <svg lucideTriangleAlert [size]="14" aria-hidden="true"></svg>
+              <span>{{ 'jobs.detail.noteFailed' | transloco }}</span>
+              <button ibButton variant="secondary" size="sm" type="button" (click)="outbox.retry(note.id)">
+                <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+                <span>{{ 'photos.retry' | transloco }}</span>
+              </button>
+              <button ibButton variant="ghost" size="sm" type="button" (click)="outbox.discard(note.id)">
+                <svg lucideTrash2 [size]="14" aria-hidden="true"></svg>
+                <span>{{ 'photos.discard' | transloco }}</span>
+              </button>
+            </div>
+          } @else {
+            <p class="inline-flex items-center gap-1.5 text-sm text-[var(--ib-muted)]" data-testid="note-waiting">
+              <svg lucideClock [size]="14" aria-hidden="true"></svg>
+              <span>{{ 'jobs.detail.noteWaiting' | transloco }}</span>
+            </p>
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  @if (sortedNotes().length === 0 && localNotes().length === 0) {
     <p class="text-sm text-[var(--ib-muted)]">{{ 'jobs.detail.notesEmpty' | transloco }}</p>
   } @else {
     <ul class="grid min-w-0 divide-y divide-[var(--ib-border)] border-t border-[var(--ib-border)]" data-testid="note-list">

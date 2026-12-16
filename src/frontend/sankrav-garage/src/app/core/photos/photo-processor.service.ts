@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { buildEvidence, type DeviceFix, type PhotoEvidence } from './photo-evidence';
 import { PhotoPipelineError } from './photo-pipeline';
 import type { PhotoWorkerRequest, PhotoWorkerResponse } from './photo-worker-protocol';
@@ -27,10 +27,14 @@ export class PhotoProcessor {
   private nextId = 1;
   private readonly pending = new Map<number, (response: PhotoWorkerResponse) => void>();
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly denied = signal(false);
+
+  /** The person refused location this session: photos are kept without it and we do not ask again. */
+  readonly locationDenied = this.denied.asReadonly();
 
   /** Starts the location lookup at once and the compression as soon as the one before it ends. */
   capture(file: Blob, capturedAt = new Date()): Promise<ProcessedPhoto> {
-    const fix = currentFix();
+    const fix = this.denied() ? Promise.resolve(null) : currentFix(undefined, () => this.denied.set(true));
     const job = this.queue.then(() => this.compress(file));
     this.queue = job.catch(() => undefined);
     return job.then(async (response) => {
@@ -47,6 +51,16 @@ export class PhotoProcessor {
         evidence: buildEvidence(response.exif, capturedAt, await fix),
       };
     });
+  }
+
+  /**
+   * Loads the worker before the first photo. Without the service worker cache (first visit, development)
+   * a worker first started with no network cannot load its script, and the photo would be lost as unreadable.
+   */
+  warm(): void {
+    if (typeof Worker !== 'undefined') {
+      this.ensureWorker();
+    }
   }
 
   private compress(file: Blob): Promise<PhotoWorkerResponse> {
@@ -83,7 +97,10 @@ export class PhotoProcessor {
 }
 
 /** Never rejects: a refused permission, no GPS or a timeout all mean "no device location". */
-export function currentFix(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation): Promise<DeviceFix | null> {
+export function currentFix(
+  geolocation: Geolocation | undefined = globalThis.navigator?.geolocation,
+  onDenied?: () => void,
+): Promise<DeviceFix | null> {
   if (!geolocation) {
     return Promise.resolve(null);
   }
@@ -94,8 +111,11 @@ export function currentFix(geolocation: Geolocation | undefined = globalThis.nav
         clearTimeout(timer);
         resolve({ latitude: coords.latitude, longitude: coords.longitude, accuracyM: coords.accuracy });
       },
-      () => {
+      (error) => {
         clearTimeout(timer);
+        if (error?.code === 1) {
+          onDenied?.();
+        }
         resolve(null);
       },
       { enableHighAccuracy: true, timeout: LOCATION_TIMEOUT_MS, maximumAge: LOCATION_MAX_AGE_MS },

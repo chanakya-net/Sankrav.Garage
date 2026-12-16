@@ -1,3 +1,5 @@
+import { TestBed } from '@angular/core/testing';
+import { OutboxService } from '../../../core/outbox/outbox.service';
 import { openDetail, job } from '../jobs.testing';
 
 describe('JobDetailStore when the person moves on', () => {
@@ -19,8 +21,9 @@ describe('JobDetailStore when the person moves on', () => {
 
   it('does not put a note saved for one job onto the next job opened', async () => {
     const { http, store } = openDetail();
-    const saving = store.addNote('Pads fitted');
-    const note = http.expectOne('/api/jobs/j1/notes');
+    expect(await store.addNote('Pads fitted')).toBe(true);
+    expect(store.noteSaving()).toBe(false);
+    const note = await vi.waitFor(() => http.expectOne('/api/jobs/j1/notes'));
 
     store.load('j2');
     http.expectOne('/api/jobs/j2').flush(job({ id: 'j2', jobNumber: '1043' }));
@@ -28,10 +31,20 @@ describe('JobDetailStore when the person moves on', () => {
 
     const noteId = note.request.body.noteId as string;
     note.flush({ id: noteId, body: 'Pads fitted', memberId: 'm1', authorName: 'Asha', createdAt: '2026-12-16T10:00:00Z' });
-    expect(await saving).toBe(false);
+    const outbox = TestBed.inject(OutboxService);
+    await vi.waitFor(() => expect(outbox.items()).toEqual([]));
     expect(store.job()?.id).toBe('j2');
     expect(store.job()?.notes).toEqual([]);
-    expect(store.noteSaving()).toBe(false);
+    http.verify();
+  });
+
+  it('shows a note sent by the queue on the job that is open', async () => {
+    const { http, store } = openDetail();
+    await store.addNote('Pads fitted');
+    const note = await vi.waitFor(() => http.expectOne('/api/jobs/j1/notes'));
+    const noteId = note.request.body.noteId as string;
+    note.flush({ id: noteId, body: 'Pads fitted', memberId: 'm1', authorName: 'Asha', createdAt: '2026-12-16T10:00:00Z' });
+    await vi.waitFor(() => expect(store.job()?.notes.map((n) => n.id)).toEqual([noteId]));
     http.verify();
   });
 });

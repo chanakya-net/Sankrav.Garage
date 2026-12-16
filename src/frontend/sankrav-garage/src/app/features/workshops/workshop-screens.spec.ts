@@ -103,7 +103,7 @@ describe('WorkshopSetup, AppShell, JobBook, and LanguageSwitcher', () => {
     };
     setupComp.form.setValue({ name: 'Apex Motors', phone: '9999999999', address: 'Main Rd' });
     const pWs = setupComp.submit();
-    http.expectOne('/api/workshops').flush({ workshop: { id: 'w1' }, session: OWNER_SESSION });
+    (await vi.waitFor(() => http.expectOne('/api/workshops'))).flush({ workshop: { id: 'w1' }, session: OWNER_SESSION });
     await pWs;
 
     const shellFixture = TestBed.createComponent(AppShellComponent);
@@ -120,7 +120,7 @@ describe('WorkshopSetup, AppShell, JobBook, and LanguageSwitcher', () => {
     expect(shellComp.mobileMenuOpen()).toBe(true);
     const pSwitch = shellComp.onSelectWorkshop('w2');
     await new Promise((r) => setTimeout(r, 0));
-    http.expectOne('/api/auth/refresh').flush(OWNER_SESSION);
+    (await vi.waitFor(() => http.expectOne('/api/auth/refresh'))).flush(OWNER_SESSION);
     await pSwitch;
     expect(shellComp.mobileMenuOpen()).toBe(false);
 
@@ -142,7 +142,7 @@ describe('WorkshopSetup, AppShell, JobBook, and LanguageSwitcher', () => {
 
     const pOut = shellComp.signOut();
     await Promise.resolve();
-    http.expectOne('/api/auth/sign-out').flush(null);
+    (await vi.waitFor(() => http.expectOne('/api/auth/sign-out'))).flush(null);
     await pOut;
     http.verify();
   });
@@ -164,9 +164,9 @@ describe('AgeingSettingComponent', () => {
     const { http } = setup([StaffStore]);
     const fixture = TestBed.createComponent(AgeingSettingComponent);
     fixture.detectChanges();
-    http.expectOne('/api/workshops/w1/members').flush([SAMPLE_MEMBER]);
-    http.expectOne('/api/workshops/w1/invitations').flush([]);
-    http.expectOne('/api/workshops/w1').flush(SAMPLE_WORKSHOP);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([SAMPLE_MEMBER]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1'))).flush(SAMPLE_WORKSHOP);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
 
@@ -180,7 +180,7 @@ describe('AgeingSettingComponent', () => {
     comp.days.setValue(10);
     comp.days.markAsDirty();
     const saving = comp.save();
-    const req = http.expectOne('/api/workshops/w1');
+    const req = (await vi.waitFor(() => http.expectOne('/api/workshops/w1')));
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toMatchObject({ name: 'Sree Durga Motors', timeZone: 'Asia/Kolkata', jobAgeingDays: 10 });
     req.flush({ ...SAMPLE_WORKSHOP, jobAgeingDays: 10 });
@@ -203,8 +203,8 @@ describe('StaffListComponent', () => {
       status: 'Removed',
       removedAt: '2026-12-16T01:00:00Z',
     };
-    http.expectOne('/api/workshops/w1/members').flush([SAMPLE_MEMBER, removedMember]);
-    http.expectOne('/api/workshops/w1/invitations').flush([
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([SAMPLE_MEMBER, removedMember]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([
       {
         id: 'i1',
         workshopId: 'w1',
@@ -216,7 +216,7 @@ describe('StaffListComponent', () => {
         createdAt: '2026-12-16T00:00:00Z',
       },
     ]);
-    http.expectOne('/api/workshops/w1').flush(SAMPLE_WORKSHOP);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1'))).flush(SAMPLE_WORKSHOP);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ravi');
@@ -233,25 +233,25 @@ describe('StaffListComponent', () => {
     comp.onInviteRoleChange('Adviser');
     comp.inviteForm.setValue({ email: 'meera@g.in', role: 'Adviser' });
     const pInv = comp.sendInvite();
-    http.expectOne('/api/workshops/w1/invitations').flush({ id: 'i1', email: 'meera@g.in', role: 'Adviser' });
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush({ id: 'i1', email: 'meera@g.in', role: 'Adviser' });
     await new Promise((r) => setTimeout(r, 0));
-    http.expectOne('/api/workshops/w1/members').flush([SAMPLE_MEMBER]);
-    http.expectOne('/api/workshops/w1/invitations').flush([]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([SAMPLE_MEMBER]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([]);
     await pInv;
 
     const pRole = comp.changeRole('m2', 'Adviser');
-    http.expectOne('/api/workshops/w1/members/m2').flush({ ...SAMPLE_MEMBER, role: 'Adviser' });
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members/m2'))).flush({ ...SAMPLE_MEMBER, role: 'Adviser' });
     await new Promise((r) => setTimeout(r, 0));
-    http.expectOne('/api/workshops/w1/members').flush([{ ...SAMPLE_MEMBER, role: 'Adviser' }]);
-    http.expectOne('/api/workshops/w1/invitations').flush([]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([{ ...SAMPLE_MEMBER, role: 'Adviser' }]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([]);
     await pRole;
 
     const pDel = comp.confirmRemoveMember(SAMPLE_MEMBER);
     await new Promise((r) => setTimeout(r, 0));
-    http.expectOne('/api/workshops/w1/members/m2').flush(null);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members/m2'))).flush(null);
     await new Promise((r) => setTimeout(r, 0));
-    http.expectOne('/api/workshops/w1/members').flush([]);
-    http.expectOne('/api/workshops/w1/invitations').flush([]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([]);
+    (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([]);
     await pDel;
     expect(confirmSpy).toHaveBeenCalledOnce();
     http.verify();
