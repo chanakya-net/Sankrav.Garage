@@ -52,6 +52,7 @@ public sealed class PhotoUploadIntegrationTests(SharedPostgresFixture postgres, 
 
         var history = await GarageActors.ReadAsync<List<JobEventDto>>(await owner.Client.GetAsync($"/api/jobs/{job.Id}/history"));
         Assert.Single(history, e => e.Kind == JobEventKind.PhotoAdded);
+        AssertNoLinkWasLogged(factory, listed.ViewUrl);
         var detail = await GarageActors.ReadAsync<JobDetailDto>(await owner.Client.GetAsync($"/api/jobs/{job.Id}"));
         Assert.Equal(job.Revision, detail.Revision);
     }
@@ -204,6 +205,13 @@ public sealed class PhotoUploadIntegrationTests(SharedPostgresFixture postgres, 
         var loneJob = await GarageActors.OpenJobAsync(lone.Client, "Kiran", "MH 12 PH 0007");
         await AssertRefusedAsync(
             lone.Client, loneJob.Id, HttpStatusCode.ServiceUnavailable, "Photo.StorageUnavailable", PhotoUploads.Jpeg(64, 48, 1));
+    }
+
+    private static void AssertNoLinkWasLogged(GarageApiFactory factory, Uri link)
+    {
+        var signature = link.Query.Split('&').Single(p => p.StartsWith("sig=", StringComparison.Ordinal))[4..];
+        var logged = factory.LogSink.Events.Select(e => e.RenderMessage(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.DoesNotContain(logged, line => line.Contains(signature, StringComparison.Ordinal));
     }
 
     private static Task AssertRefusedAsync(

@@ -20,11 +20,15 @@ const NO_CACHE_PATHS = new Set([
   '/favicon.ico',
 ]);
 
+// Photos are read straight from private blob storage through short-lived links, so the storage origin
+// (Azure, or Azurite locally) must be allowed for images. blob: shows photos still waiting on the phone.
+const photoStorageOrigin = toOrigin(process.env['PHOTO_STORAGE_ORIGIN']);
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  ['img-src', "'self'", 'data:', 'blob:', photoStorageOrigin].filter(Boolean).join(' '),
   "font-src 'self'",
   "connect-src 'self'",
   "frame-ancestors 'none'",
@@ -41,7 +45,7 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   next();
 });
 
@@ -76,3 +80,17 @@ app.use((_req, res) => {
 });
 
 app.listen(port, bindHost);
+
+/** Only an http(s) origin is accepted; anything else is ignored so it cannot widen the policy. */
+function toOrigin(value: string | undefined): string | null {
+  if (!value?.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}

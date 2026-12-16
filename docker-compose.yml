@@ -205,6 +205,8 @@ services:
       NODE_ENV: production
       # Where the web server forwards /api and /health.
       API_ORIGIN: http://garage-api:8080
+      # Lets the browser load photo viewing links from local Azurite.
+      PHOTO_STORAGE_ORIGIN: http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}
     ports:
       - "127.0.0.1:${GARAGE_WEB_PORT:-4100}:4000"
     depends_on:
