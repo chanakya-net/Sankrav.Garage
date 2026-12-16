@@ -1,8 +1,10 @@
 /* Protected API isolation wrapper around Angular's generated service worker.
- * Guarantees /api requests never enter or read from any service-worker cache. */
+ * Guarantees /api requests never enter or read from any service-worker cache.
+ * Other origins (photo storage read links) are left to the browser as well: the worker's own fetch is
+ * bound by connect-src 'self' and would fail with 504, and signed links must never be cached. */
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.origin === self.location.origin && url.pathname.startsWith('/api/')) {
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
     event.stopImmediatePropagation();
   }
 });

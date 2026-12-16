@@ -75,6 +75,35 @@ describe('protected-api-worker.js safety contract', () => {
   });
 });
 
+describe('protected-api-worker.js and photo storage links', () => {
+  it('leaves other origins to the browser, so signed photo links are never cached or blocked by connect-src', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'service-worker/protected-api-worker.js'), 'utf8');
+    const fetchListeners: ((event: unknown) => void)[] = [];
+    const sandbox = {
+      self: {
+        location: { origin: 'https://garage.example' },
+        importScripts: () => undefined,
+        addEventListener: (type: string, fn: (event: unknown) => void) => {
+          if (type === 'fetch') {
+            fetchListeners.push(fn);
+          }
+        },
+      },
+      URL,
+    };
+    vm.runInNewContext(source, sandbox);
+
+    let stopped = false;
+    fetchListeners[0]?.({
+      request: { url: 'https://garagephotos.blob.core.windows.net/garage-photos/w/j/p.preview?sig=x' },
+      stopImmediatePropagation: () => {
+        stopped = true;
+      },
+    });
+    expect(stopped).toBe(true);
+  });
+});
+
 describe('production CSP stylesheet safety', () => {
   it('disables inlineCritical CSS optimization in angular.json so strict script-src CSP never blocks styles', () => {
     const angularJsonPath = path.resolve(process.cwd(), 'angular.json');

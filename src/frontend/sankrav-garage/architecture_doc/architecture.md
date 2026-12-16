@@ -26,6 +26,8 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 2. `scripts/finalize-service-worker.mjs` wraps Angular's generated worker with `service-worker/protected-api-worker.js`, which intercepts `/api/` fetch events with `event.stopImmediatePropagation()` before Angular's worker runs and deletes any `:data:` caches on activate.
 3. `authInterceptor` attaches `ngsw-bypass: true` to every `/api` request.
 
+`protected-api-worker.js` also steps aside for every other origin, such as photo storage read links. Angular's worker would otherwise fetch them itself under `connect-src 'self'`, which fails with `504`, and it must never cache a signed link. The browser then loads them under the page's `img-src`.
+
 ## Shared-Phone Session Safety
 
 - `AuthService` holds the session in a signal. `AuthStorage` keeps the "remember me" copy in IndexedDB (`sankrav-garage` database, `auth` store, key `remembered`) so the service worker can read it for Background Sync uploads (service workers cannot read Web Storage). Sessions without "remember me" stay in `sessionStorage`. A legacy `garage.auth.session.local` copy in `localStorage` is read once, moved to IndexedDB and deleted; if IndexedDB is unavailable the app falls back to `localStorage`.
