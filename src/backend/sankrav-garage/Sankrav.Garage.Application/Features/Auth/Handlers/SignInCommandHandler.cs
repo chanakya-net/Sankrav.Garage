@@ -42,7 +42,7 @@ public sealed class SignInCommandHandler(
             StaffUser.NormalizeEmail(command.Email),
             cancellationToken);
 
-        if (user is null)
+        if (user is null || string.Equals(user.PasswordHash, StaffUser.UnsetPasswordSentinel, StringComparison.Ordinal))
         {
             _ = passwordHashing.Verify(command.Password, DummyBcryptHash);
             return GarageErrors.Auth.InvalidCredentials;

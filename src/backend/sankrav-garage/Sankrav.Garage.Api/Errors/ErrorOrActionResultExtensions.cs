@@ -34,7 +34,7 @@ public static class ErrorOrActionResultExtensions
 
         var traceId = SafeTraceId.Resolve(controller.HttpContext);
         var primary = errors.Count > 0 ? errors[0] : Error.Unexpected();
-        var status = MapStatusCode(primary.Type);
+        var status = MapStatusCode(primary);
 
         IReadOnlyList<PublicFieldError>? fieldErrors = primary.Type == ErrorType.Validation
             ? errors.Select(e => new PublicFieldError(e.Code, e.Description)).ToArray()
@@ -48,14 +48,16 @@ public static class ErrorOrActionResultExtensions
         };
     }
 
-    private static int MapStatusCode(ErrorType errorType) =>
-        errorType switch
-        {
-            ErrorType.Validation => StatusCodes.Status400BadRequest,
-            ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
-            ErrorType.Forbidden => StatusCodes.Status403Forbidden,
-            ErrorType.NotFound => StatusCodes.Status404NotFound,
-            ErrorType.Conflict => StatusCodes.Status409Conflict,
-            _ => StatusCodes.Status500InternalServerError,
-        };
+    private static int MapStatusCode(Error error) =>
+        error.NumericType == StatusCodes.Status429TooManyRequests
+            ? StatusCodes.Status429TooManyRequests
+            : error.Type switch
+            {
+                ErrorType.Validation => StatusCodes.Status400BadRequest,
+                ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+                ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+                ErrorType.NotFound => StatusCodes.Status404NotFound,
+                ErrorType.Conflict => StatusCodes.Status409Conflict,
+                _ => StatusCodes.Status500InternalServerError,
+            };
 }

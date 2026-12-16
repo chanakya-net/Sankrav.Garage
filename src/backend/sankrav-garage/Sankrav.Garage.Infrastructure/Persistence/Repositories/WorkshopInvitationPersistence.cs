@@ -17,14 +17,16 @@ public sealed partial class WorkshopPersistence
     {
         ArgumentNullException.ThrowIfNull(input);
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Standard, cancellationToken);
         await dbContext.SetLocalConfigAsync(
             PostgresSessionSettings.WorkshopIdSetting,
             input.WorkshopId.ToString("D"),
             cancellationToken);
 
         var workshop = await dbContext.Workshops
-            .AsNoTracking()
-            .SingleOrDefaultAsync(w => w.Id == input.WorkshopId, cancellationToken);
+            .Where(w => w.Id == input.WorkshopId)
+            .ForUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
 
         if (workshop is null)
         {
@@ -34,7 +36,7 @@ public sealed partial class WorkshopPersistence
         var caller = await FindLiveOwnerAsync(input.WorkshopId, input.CallerStaffUserId, cancellationToken);
         if (caller is null)
         {
-            return GarageErrors.Auth.Forbidden;
+            return GarageErrors.Auth.Unauthorized;
         }
 
         if (await IsAlreadyActiveEmailMemberAsync(input.WorkshopId, input.TargetEmail, cancellationToken))

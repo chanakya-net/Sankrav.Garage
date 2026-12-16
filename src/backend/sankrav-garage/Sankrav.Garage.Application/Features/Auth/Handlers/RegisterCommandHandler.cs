@@ -1,19 +1,19 @@
 using ErrorOr;
 using FluentValidation;
-using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
+using Sankrav.Garage.Application.Features.Auth.Messages;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
+using Wolverine;
 
 namespace Sankrav.Garage.Application.Features.Auth.Handlers;
 
 public sealed record RegisterCommand(
     string DisplayName,
     string Email,
-    string Password,
     string? Phone = null)
 {
     public override string ToString() => nameof(RegisterCommand);
@@ -25,18 +25,15 @@ public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand
     {
         RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(160);
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
-        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
         RuleFor(x => x.Phone).MaximumLength(32).When(x => !string.IsNullOrWhiteSpace(x.Phone));
     }
 }
 
-public sealed partial class RegisterCommandHandler(
+public sealed class RegisterCommandHandler(
     IAuthPersistence authPersistence,
-    IPasswordHashing passwordHashing,
     IOpaqueTokenPrimitives tokens,
-    IAuthEmailSender emailSender,
-    TimeProvider timeProvider,
-    ILogger<RegisterCommandHandler> logger)
+    IMessageBus messageBus,
+    TimeProvider timeProvider)
 {
     public const string AcceptedMessage =
         "If the email address can be registered, a verification code has been sent.";
@@ -50,24 +47,23 @@ public sealed partial class RegisterCommandHandler(
         ArgumentNullException.ThrowIfNull(command);
         var now = timeProvider.GetUtcNow();
         var normalizedEmail = StaffUser.NormalizeEmail(command.Email);
-        // Hash unconditionally before checking account existence to avoid an email-enumeration timing oracle.
-        var passwordHash = passwordHashing.Hash(command.Password);
         var existing = await authPersistence.FindUserByEmailAsync(normalizedEmail, cancellationToken);
 
         if (existing is not null)
         {
-            if (!existing.EmailVerified && existing.IsActive)
+            if (!existing.EmailVerified && existing.IsActive && !existing.IsCodeCooldownActive(now))
             {
-                await RefreshUnverifiedRegistrationAsync(existing, command, passwordHash, now, cancellationToken);
+                await DispatchReRegistrationCodeAsync(existing, command, now, cancellationToken);
             }
 
             return new GenericAuthAcceptedResponse(AcceptedMessage);
         }
 
+        // Password is set only at email verification so neither first-mover nor last-mover can hijack an unverified email.
         var user = StaffUser.CreateWithEmail(
             command.DisplayName,
             command.Email,
-            passwordHash,
+            StaffUser.UnsetPasswordSentinel,
             emailVerified: false,
             now,
             command.Phone);
@@ -80,24 +76,31 @@ public sealed partial class RegisterCommandHandler(
             VerificationPurpose.EmailVerification,
             codeHash,
             expiresAt,
-            now);
+            now,
+            new PendingRegistrationProfile(command.DisplayName, command.Phone));
 
         var created = await authPersistence.RegisterUserWithCodeAsync(user, verification, cancellationToken);
-        if (created)
+        if (created && user.Email is not null)
         {
-            await TrySendVerificationEmailAsync(user.Email, user.DisplayName, code, expiresAt, cancellationToken);
+            await messageBus.PublishAsync(
+                new DispatchVerificationEmailMessage(
+                    new VerificationEmailMessage(user.Email, user.DisplayName, code, expiresAt)));
         }
 
         return new GenericAuthAcceptedResponse(AcceptedMessage);
     }
 
-    private async Task RefreshUnverifiedRegistrationAsync(
+    private async Task DispatchReRegistrationCodeAsync(
         StaffUser existing,
         RegisterCommand command,
-        string passwordHash,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
+        if (existing.Email is null)
+        {
+            return;
+        }
+
         var code = tokens.CreateNumericCode();
         var codeHash = tokens.HashVerificationCode(existing.Id, VerificationPurpose.EmailVerification, code);
         var expiresAt = now.Add(CodeLifetime);
@@ -106,55 +109,20 @@ public sealed partial class RegisterCommandHandler(
             VerificationPurpose.EmailVerification,
             codeHash,
             expiresAt,
-            now);
+            now,
+            new PendingRegistrationProfile(command.DisplayName, command.Phone));
 
-        var updated = await authPersistence.UpdateUnverifiedRegistrationWithCodeAsync(
-            new UpdateUnverifiedRegistrationInput(
-                existing.Id,
-                command.DisplayName,
-                passwordHash,
-                command.Phone,
-                verification,
-                now),
+        var saved = await authPersistence.SaveVerificationCodeIfAllowedAsync(
+            existing.Id,
+            verification,
+            now,
             cancellationToken);
 
-        if (updated)
+        if (saved)
         {
-            await TrySendVerificationEmailAsync(
-                existing.Email,
-                command.DisplayName.Trim(),
-                code,
-                expiresAt,
-                cancellationToken);
+            await messageBus.PublishAsync(
+                new DispatchVerificationEmailMessage(
+                    new VerificationEmailMessage(existing.Email, command.DisplayName.Trim(), code, expiresAt)));
         }
     }
-
-    private async Task TrySendVerificationEmailAsync(
-        string? email,
-        string displayName,
-        string code,
-        DateTimeOffset expiresAt,
-        CancellationToken cancellationToken)
-    {
-        if (email is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await emailSender.SendEmailVerificationAsync(
-                new VerificationEmailMessage(email, displayName, code, expiresAt),
-                cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogVerificationEmailFailed(logger, ex.GetType().Name);
-        }
-    }
-
-    [LoggerMessage(
-        Level = LogLevel.Warning,
-        Message = "Verification email delivery failed with {FailureType}; account retained for retry.")]
-    private static partial void LogVerificationEmailFailed(ILogger logger, string failureType);
 }

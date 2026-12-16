@@ -1,13 +1,14 @@
 using ErrorOr;
 using FluentValidation;
-using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
+using Sankrav.Garage.Application.Features.Auth.Messages;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
+using Wolverine;
 
 namespace Sankrav.Garage.Application.Features.Auth.Handlers;
 
@@ -107,18 +108,15 @@ public sealed class RequestPasswordResetCommandValidator : AbstractValidator<Req
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
 }
 
-public sealed partial class RequestPasswordResetCommandHandler(
+public sealed class RequestPasswordResetCommandHandler(
     IAuthPersistence authPersistence,
-    IPasswordHashing passwordHashing,
     IOpaqueTokenPrimitives tokens,
-    IAuthEmailSender emailSender,
-    TimeProvider timeProvider,
-    ILogger<RequestPasswordResetCommandHandler> logger)
+    IMessageBus messageBus,
+    TimeProvider timeProvider)
 {
     public const string AcceptedMessage =
         "If an account exists for that email address, a password reset code has been sent.";
 
-    private const string DummyBcryptHash = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
 
     public async Task<ErrorOr<GenericAuthAcceptedResponse>> Handle(
@@ -131,7 +129,7 @@ public sealed partial class RequestPasswordResetCommandHandler(
             StaffUser.NormalizeEmail(command.Email),
             cancellationToken);
 
-        if (user is { IsActive: true, Email: not null })
+        if (user is { IsActive: true, Email: not null } && !user.IsCodeCooldownActive(now))
         {
             var code = tokens.CreateNumericCode();
             var codeHash = tokens.HashVerificationCode(user.Id, VerificationPurpose.PasswordReset, code);
@@ -143,29 +141,22 @@ public sealed partial class RequestPasswordResetCommandHandler(
                 expiresAt,
                 now);
 
-            await authPersistence.SaveVerificationCodeAsync(verification, cancellationToken);
-            try
+            var saved = await authPersistence.SaveVerificationCodeIfAllowedAsync(
+                user.Id,
+                verification,
+                now,
+                cancellationToken);
+
+            if (saved)
             {
-                await emailSender.SendPasswordResetAsync(
-                    new PasswordResetEmailMessage(user.Email, user.DisplayName, code, expiresAt),
-                    cancellationToken);
+                await messageBus.PublishAsync(
+                    new DispatchPasswordResetEmailMessage(
+                        new PasswordResetEmailMessage(user.Email, user.DisplayName, code, expiresAt)));
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogPasswordResetEmailFailed(logger, ex.GetType().Name);
-            }
-        }
-        else
-        {
-            // Equalize CPU work on unknown accounts to reduce email-enumeration timing signals.
-            _ = passwordHashing.Verify(command.Email, DummyBcryptHash);
         }
 
         return new GenericAuthAcceptedResponse(AcceptedMessage);
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Password reset email delivery failed with {FailureType}.")]
-    private static partial void LogPasswordResetEmailFailed(ILogger logger, string failureType);
 }
 
 public sealed record ConfirmPasswordResetCommand(string Email, string Code, string NewPassword)

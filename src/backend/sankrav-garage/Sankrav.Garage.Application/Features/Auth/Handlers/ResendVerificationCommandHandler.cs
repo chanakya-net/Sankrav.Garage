@@ -1,12 +1,13 @@
 using ErrorOr;
 using FluentValidation;
-using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
+using Sankrav.Garage.Application.Features.Auth.Messages;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
+using Wolverine;
 
 namespace Sankrav.Garage.Application.Features.Auth.Handlers;
 
@@ -21,12 +22,11 @@ public sealed class ResendVerificationCommandValidator : AbstractValidator<Resen
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
 }
 
-public sealed partial class ResendVerificationCommandHandler(
+public sealed class ResendVerificationCommandHandler(
     IAuthPersistence authPersistence,
     IOpaqueTokenPrimitives tokens,
-    IAuthEmailSender emailSender,
-    TimeProvider timeProvider,
-    ILogger<ResendVerificationCommandHandler> logger)
+    IMessageBus messageBus,
+    TimeProvider timeProvider)
 {
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
 
@@ -40,7 +40,8 @@ public sealed partial class ResendVerificationCommandHandler(
             StaffUser.NormalizeEmail(command.Email),
             cancellationToken);
 
-        if (user is { EmailVerified: false, IsActive: true, Email: not null })
+        if (user is { EmailVerified: false, IsActive: true, Email: not null }
+            && !user.IsCodeCooldownActive(now))
         {
             var code = tokens.CreateNumericCode();
             var codeHash = tokens.HashVerificationCode(user.Id, VerificationPurpose.EmailVerification, code);
@@ -52,22 +53,20 @@ public sealed partial class ResendVerificationCommandHandler(
                 expiresAt,
                 now);
 
-            await authPersistence.SaveVerificationCodeAsync(verification, cancellationToken);
-            try
+            var saved = await authPersistence.SaveVerificationCodeIfAllowedAsync(
+                user.Id,
+                verification,
+                now,
+                cancellationToken);
+
+            if (saved)
             {
-                await emailSender.SendEmailVerificationAsync(
-                    new VerificationEmailMessage(user.Email, user.DisplayName, code, expiresAt),
-                    cancellationToken);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                LogResendEmailFailed(logger, ex.GetType().Name);
+                await messageBus.PublishAsync(
+                    new DispatchVerificationEmailMessage(
+                        new VerificationEmailMessage(user.Email, user.DisplayName, code, expiresAt)));
             }
         }
 
         return new GenericAuthAcceptedResponse(RegisterCommandHandler.AcceptedMessage);
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Verification code resend failed with {FailureType}.")]
-    private static partial void LogResendEmailFailed(ILogger logger, string failureType);
 }

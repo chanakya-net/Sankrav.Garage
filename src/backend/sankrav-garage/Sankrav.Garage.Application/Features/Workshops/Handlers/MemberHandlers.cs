@@ -1,8 +1,10 @@
 using ErrorOr;
 using FluentValidation;
+using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Contracts;
 using Sankrav.Garage.Domain.Enums;
+using Sankrav.Garage.Domain.Errors;
 
 namespace Sankrav.Garage.Application.Features.Workshops.Handlers;
 
@@ -34,6 +36,7 @@ public sealed class ChangeMemberRoleCommandValidator : AbstractValidator<ChangeM
 
 public sealed class ChangeMemberRoleCommandHandler(
     IWorkshopPersistence persistence,
+    ICurrentStaffContext currentStaff,
     TimeProvider timeProvider)
 {
     public Task<ErrorOr<WorkshopMemberDto>> Handle(
@@ -41,8 +44,14 @@ public sealed class ChangeMemberRoleCommandHandler(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (!currentStaff.IsAuthenticated)
+        {
+            return Task.FromResult<ErrorOr<WorkshopMemberDto>>(GarageErrors.Auth.Unauthorized);
+        }
+
         return persistence.ChangeMemberRoleAsync(
             command.WorkshopId,
+            currentStaff.StaffUserId,
             command.MemberId,
             command.Role,
             timeProvider.GetUtcNow(),
@@ -63,6 +72,7 @@ public sealed class RemoveMemberCommandValidator : AbstractValidator<RemoveMembe
 
 public sealed class RemoveMemberCommandHandler(
     IWorkshopPersistence persistence,
+    ICurrentStaffContext currentStaff,
     TimeProvider timeProvider)
 {
     public Task<ErrorOr<Success>> Handle(
@@ -70,8 +80,14 @@ public sealed class RemoveMemberCommandHandler(
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (!currentStaff.IsAuthenticated)
+        {
+            return Task.FromResult<ErrorOr<Success>>(GarageErrors.Auth.Unauthorized);
+        }
+
         return persistence.RemoveMemberAsync(
             command.WorkshopId,
+            currentStaff.StaffUserId,
             command.MemberId,
             timeProvider.GetUtcNow(),
             cancellationToken);

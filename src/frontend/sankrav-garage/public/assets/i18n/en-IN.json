@@ -14,7 +14,8 @@
   "nav": {
     "jobs": "Job book",
     "staff": "Staff",
-    "switchWorkshop": "Workshop"
+    "switchWorkshop": "Workshop",
+    "primary": "Primary navigation"
   },
   "roles": {
     "Owner": "Owner",
@@ -95,7 +96,7 @@
     "cancel": "Cancel",
     "emptyMembers": "No team members yet.",
     "confirmRemoveTitle": "Remove staff member?",
-    "confirmRemoveMessage": "They will be signed out of this workshop immediately. Their name stays on past work."
+    "confirmRemoveMessage": "{{ name }} will be signed out of this workshop immediately. Their name stays on past work."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -123,7 +124,8 @@
       "Invitation_InvalidOrExpired": "This invitation has expired or was already used.",
       "Invitation_EmailMismatch": "This invitation belongs to a different email address.",
       "Invitation_AccountRegistrationRequired": "Enter your full name and a password to create your account.",
-      "Invitation_SignInRequired": "An account already exists for this email. Sign in to accept this invitation."
+      "Invitation_SignInRequired": "An account already exists for this email. Sign in to accept this invitation.",
+      "Auth_CodeCooldownActive": "Too many incorrect codes. Wait before requesting or trying a new code."
     }
   },
   "theme": {

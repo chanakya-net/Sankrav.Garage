@@ -73,6 +73,12 @@ public static class WolverineHostExtensions
             opts.Tracking.RecordExceptionsOnSpans = false;
             opts.ApplicationAssembly = applicationAssembly;
 
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchVerificationEmailMessage>()
+                .ToLocalQueue("auth-emails");
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchPasswordResetEmailMessage>()
+                .ToLocalQueue("auth-emails");
+            opts.LocalQueue("auth-emails").MaximumParallelMessages(4);
+
             if (!environment.IsDevelopment() || useStaticInDevelopment)
             {
                 opts.CodeGeneration.TypeLoadMode = TypeLoadMode.Static;

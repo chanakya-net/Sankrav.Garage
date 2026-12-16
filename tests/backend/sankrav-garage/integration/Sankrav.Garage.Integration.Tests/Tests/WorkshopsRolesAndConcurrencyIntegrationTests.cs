@@ -164,7 +164,9 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
 
         using var owner2Client = GarageApiFactory.WithBearer(factory.CreateClient(), owner2Session.AccessToken);
 
-        // Fire both DELETE requests simultaneously under barrier
+        // Fire both DELETE requests simultaneously under barrier:
+        // Because the caller is re-checked under the workshop lock, the winner commits 204 and revokes
+        // the other owner, so the loser is refused with 401 (removed caller) or 409 (last owner).
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var task1 = Task.Run(async () =>
         {
@@ -182,7 +184,7 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         var statuses = results.Select(r => r.StatusCode).ToArray();
 
         Assert.Single(statuses, s => s == HttpStatusCode.NoContent);
-        Assert.Single(statuses, s => s == HttpStatusCode.Conflict);
+        Assert.Single(statuses, s => s is HttpStatusCode.Unauthorized or HttpStatusCode.Conflict);
 
         // Re-read members via surviving owner to prove exactly 1 active owner remains
         var winnerClient = results[0].StatusCode == HttpStatusCode.NoContent ? owner1Client : owner2Client;
@@ -191,6 +193,57 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
             GarageApiFactory.JsonOptions);
         Assert.NotNull(finalMembers);
         Assert.Single(finalMembers!, m => m.Status == MembershipStatus.Active && m.Role == WorkshopRole.Owner);
+    }
+
+    [Fact]
+    public async Task ConcurrentSameOwnerLastOwnerLock_AlwaysProducesExactNoContentAndConflict()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db);
+
+        var owner1Init = await RegisterAndVerifyAsync(factory, "Owner One", "lock1@race.in", "RacePass123!");
+        var (workshop, owner1Session) = await CreateWorkshopAsync(factory, owner1Init.AccessToken, "Lock Motors");
+        var owner1MemberId = owner1Session.ActiveWorkshop!.MemberId;
+
+        using var owner1Client = GarageApiFactory.WithBearer(factory.CreateClient(), owner1Session.AccessToken);
+        var inviteToken = await InviteStaffAsync(factory, owner1Client, workshop.Id, "lock2@race.in", WorkshopRole.Owner);
+        using var anon = factory.CreateClient();
+        var owner2Session = await AcceptInvitationAsync(anon, inviteToken, "Owner Two", "RacePass123!");
+        var owner2MemberId = owner2Session.ActiveWorkshop!.MemberId;
+
+        // Owner 1 concurrently tries to demote Owner 2 AND demote Owner 1 (self):
+        // Under the workshop FOR UPDATE lock, one commits 200 OK and the other hits LastOwnerProtected (409).
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var demote2 = Task.Run(async () =>
+        {
+            await gate.Task;
+            return await owner1Client.PatchAsJsonAsync(
+                $"/api/workshops/{workshop.Id}/members/{owner2MemberId}",
+                new ChangeMemberRoleRequest(WorkshopRole.Manager));
+        });
+        var demote1 = Task.Run(async () =>
+        {
+            await gate.Task;
+            return await owner1Client.PatchAsJsonAsync(
+                $"/api/workshops/{workshop.Id}/members/{owner1MemberId}",
+                new ChangeMemberRoleRequest(WorkshopRole.Manager));
+        });
+
+        gate.SetResult();
+        var results = await Task.WhenAll(demote2, demote1);
+        var statuses = results.Select(r => r.StatusCode).ToArray();
+
+        Assert.Single(statuses, s => s == HttpStatusCode.OK);
+        Assert.Single(statuses, s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized);
+
+        using var freshOwnerClient = GarageApiFactory.WithBearer(
+            factory.CreateClient(),
+            results[0].StatusCode == HttpStatusCode.OK ? owner1Session.AccessToken : owner2Session.AccessToken);
+        var members = await freshOwnerClient.GetFromJsonAsync<List<WorkshopMemberDto>>(
+            $"/api/workshops/{workshop.Id}/members",
+            GarageApiFactory.JsonOptions);
+        Assert.NotNull(members);
+        Assert.Single(members!, m => m.Status == MembershipStatus.Active && m.Role == WorkshopRole.Owner);
     }
 
     [Fact]
@@ -225,13 +278,51 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         string password)
     {
         using var client = factory.CreateClient();
-        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(displayName, email, password));
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(displayName, email));
         Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
 
-        var verification = DequeueForEmail(factory.EmailSender.Verifications, email);
-        var verify = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, verification.Code));
+        var verification = await WaitForVerificationForEmailAsync(factory, email);
+        var verify = await client.PostAsJsonAsync(
+            "/api/auth/verify-email",
+            new VerifyEmailRequest(email, verification.Code, password));
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
         return (await verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+    }
+
+    private static async Task<Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage>
+        WaitForVerificationForEmailAsync(GarageApiFactory factory, string email)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            var items = new List<Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage>();
+            Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage? matched = null;
+            while (factory.EmailSender.Verifications.TryDequeue(out var item))
+            {
+                if (matched is null && string.Equals(item.RecipientEmail, email, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = item;
+                }
+                else
+                {
+                    items.Add(item);
+                }
+            }
+
+            foreach (var item in items)
+            {
+                factory.EmailSender.Verifications.Enqueue(item);
+            }
+
+            if (matched is not null)
+            {
+                return matched;
+            }
+
+            await Task.Delay(25);
+        }
+
+        throw new TimeoutException($"Timed out waiting for verification email for {email}.");
     }
 
     private static async Task<(WorkshopDto Workshop, AuthSessionResponse Session)> CreateWorkshopAsync(

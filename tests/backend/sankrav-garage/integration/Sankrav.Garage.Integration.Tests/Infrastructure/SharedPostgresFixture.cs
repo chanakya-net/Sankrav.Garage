@@ -28,7 +28,7 @@ public sealed class SharedPostgresFixture : IAsyncLifetime
     private const string MigratorPassword = "garage_migrator_test_pw";
     private const string RuntimeUser = "garage_app";
     private const string RuntimePassword = "garage_app_test_pw";
-    private const string TemplateDb = "garage_template";
+    private const string TemplateDb = "sankrav_garage";
 
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17-alpine")
         .WithDatabase("postgres")
@@ -45,12 +45,16 @@ public sealed class SharedPostgresFixture : IAsyncLifetime
         await using (var admin = new NpgsqlConnection(_container.GetConnectionString()))
         {
             await admin.OpenAsync();
-            await ExecAsync(
-                admin,
-                $"CREATE ROLE {RuntimeUser} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS " +
-                $"NOREPLICATION NOINHERIT PASSWORD '{RuntimePassword}';");
             await ExecAsync(admin, $"CREATE DATABASE {TemplateDb} OWNER {MigratorUser};");
         }
+
+        // Execute the actual repository script scripts/db/local-garage-role.sql so RLS & DDL tests
+        // prove the shipped role script itself enforces restricted runtime privileges.
+        var roleScriptPath = FindRepoFile("scripts/db/local-garage-role.sql");
+        var roleScriptBytes = await File.ReadAllBytesAsync(roleScriptPath);
+        await _container.CopyAsync(roleScriptBytes, "/tmp/local-garage-role.sql");
+
+        await RunRoleScriptAsync("bootstrap", RuntimePassword);
 
         var templateMigratorConn = BuildConnectionString(TemplateDb, MigratorUser, MigratorPassword, pooling: false);
         var dbOptions = new DbContextOptionsBuilder<GarageDbContext>()
@@ -63,28 +67,57 @@ public sealed class SharedPostgresFixture : IAsyncLifetime
             await db.Database.MigrateAsync();
         }
 
-        await using (var tpl = new NpgsqlConnection(templateMigratorConn))
-        {
-            await tpl.OpenAsync();
-            await ExecAsync(
-                tpl,
-                $"""
-                REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-                REVOKE ALL ON DATABASE {TemplateDb} FROM PUBLIC;
-                GRANT CONNECT ON DATABASE {TemplateDb} TO {RuntimeUser};
-                GRANT USAGE ON SCHEMA public TO {RuntimeUser};
-                GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {RuntimeUser};
-                REVOKE INSERT, UPDATE, DELETE ON TABLE "__EFMigrationsHistory" FROM {RuntimeUser};
-                GRANT SELECT ON TABLE "__EFMigrationsHistory" TO {RuntimeUser};
-                GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {RuntimeUser};
-                """);
-        }
+        await RunRoleScriptAsync("grants");
 
         await using (var admin = new NpgsqlConnection(_container.GetConnectionString()))
         {
             await admin.OpenAsync();
             await ExecAsync(admin, $"ALTER DATABASE {TemplateDb} WITH ALLOW_CONNECTIONS false IS_TEMPLATE true;");
         }
+    }
+
+    private async Task RunRoleScriptAsync(string stage, string? runtimePassword = null)
+    {
+        var args = new List<string>
+        {
+            "psql",
+            "-v", "ON_ERROR_STOP=1",
+            "-U", MigratorUser,
+            "-d", TemplateDb,
+            "-v", $"stage={stage}",
+        };
+        if (runtimePassword is not null)
+        {
+            args.Add("-v");
+            args.Add($"runtime_password={runtimePassword}");
+        }
+
+        args.Add("-f");
+        args.Add("/tmp/local-garage-role.sql");
+
+        var result = await _container.ExecAsync(args);
+        if (result.ExitCode != 0)
+        {
+            throw new InvalidOperationException(
+                $"local-garage-role.sql ({stage}) failed (exit {result.ExitCode}): {result.Stderr}");
+        }
+    }
+
+    private static string FindRepoFile(string relativePath)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, relativePath);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new FileNotFoundException($"Could not locate repository file '{relativePath}'.");
     }
 
     public async ValueTask DisposeAsync() => await _container.DisposeAsync();
@@ -155,12 +188,45 @@ public sealed class ClonedGarageDatabase(
 [CollectionDefinition("Garage Integration")]
 public sealed class GarageIntegrationFixtureDefinition : ICollectionFixture<SharedPostgresFixture>;
 
-public sealed class RecordingAuthEmailSender : IAuthEmailSender
+public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
 {
+    private readonly SemaphoreSlim _verificationSignal = new(0);
+    private readonly SemaphoreSlim _resetSignal = new(0);
+
     public ConcurrentQueue<VerificationEmailMessage> Verifications { get; } = new();
     public ConcurrentQueue<PasswordResetEmailMessage> PasswordResets { get; } = new();
     public ConcurrentQueue<StaffInvitationEmailMessage> Invitations { get; } = new();
     public bool SimulateOutage { get; set; }
+
+    public async Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000)
+    {
+        if (Verifications.TryDequeue(out var immediate))
+        {
+            return immediate;
+        }
+
+        if (await _verificationSignal.WaitAsync(timeoutMs) && Verifications.TryDequeue(out var message))
+        {
+            return message;
+        }
+
+        throw new TimeoutException("Timed out waiting for async verification email delivery.");
+    }
+
+    public async Task<PasswordResetEmailMessage> WaitForPasswordResetAsync(int timeoutMs = 5000)
+    {
+        if (PasswordResets.TryDequeue(out var immediate))
+        {
+            return immediate;
+        }
+
+        if (await _resetSignal.WaitAsync(timeoutMs) && PasswordResets.TryDequeue(out var message))
+        {
+            return message;
+        }
+
+        throw new TimeoutException("Timed out waiting for async password-reset email delivery.");
+    }
 
     public Task SendEmailVerificationAsync(VerificationEmailMessage message, CancellationToken cancellationToken)
     {
@@ -170,6 +236,7 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender
         }
 
         Verifications.Enqueue(message);
+        _verificationSignal.Release();
         return Task.CompletedTask;
     }
 
@@ -181,6 +248,7 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender
         }
 
         PasswordResets.Enqueue(message);
+        _resetSignal.Release();
         return Task.CompletedTask;
     }
 
@@ -193,6 +261,11 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender
 
         Invitations.Enqueue(message);
         return Task.CompletedTask;
+    }
+    public void Dispose()
+    {
+        _verificationSignal.Dispose();
+        _resetSignal.Dispose();
     }
 }
 

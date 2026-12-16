@@ -2,6 +2,8 @@ namespace Sankrav.Garage.Domain.Entities;
 
 public sealed class StaffUser
 {
+    public const string UnsetPasswordSentinel = "!UNSET!";
+
     private StaffUser()
     {
     }
@@ -16,11 +18,16 @@ public sealed class StaffUser
     public string PasswordHash { get; private set; } = string.Empty;
     public long SecurityVersion { get; private set; }
     public bool IsActive { get; private set; }
+    public int FailedCodeAttempts { get; private set; }
+    public DateTimeOffset? CodeCooldownUntil { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public bool HasVerifiedContact =>
         (Email is not null && EmailVerified) || (Phone is not null && PhoneVerified);
+
+    public bool IsCodeCooldownActive(DateTimeOffset now) =>
+        CodeCooldownUntil is not null && CodeCooldownUntil > now;
 
     public static string NormalizeEmail(string email)
     {
@@ -55,39 +62,69 @@ public sealed class StaffUser
             PasswordHash = passwordHash,
             SecurityVersion = 1,
             IsActive = true,
+            FailedCodeAttempts = 0,
             CreatedAt = now,
             UpdatedAt = now,
         };
     }
 
-    public void MarkEmailVerified(DateTimeOffset now)
+    public void MarkEmailVerified(
+        DateTimeOffset now,
+        string? passwordHash = null,
+        string? displayName = null,
+        string? phone = null)
     {
         if (EmailVerified)
         {
             return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(passwordHash))
+        {
+            PasswordHash = passwordHash;
+        }
+
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            DisplayName = displayName.Trim();
+        }
+
+        if (phone is not null)
+        {
+            Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
         }
 
         EmailVerified = true;
+        FailedCodeAttempts = 0;
+        CodeCooldownUntil = null;
         UpdatedAt = now;
     }
 
-    public void UpdateUnverifiedRegistration(
-        string displayName,
-        string passwordHash,
-        string? phone,
-        DateTimeOffset now)
+    public bool RecordFailedCodeAttempt(DateTimeOffset now)
     {
-        if (EmailVerified)
+        FailedCodeAttempts++;
+        UpdatedAt = now;
+
+        if (FailedCodeAttempts < AuthVerificationCode.MaxAttempts
+            || FailedCodeAttempts % AuthVerificationCode.MaxAttempts != 0)
         {
-            return;
+            return false;
         }
 
-        ArgumentNullException.ThrowIfNull(displayName);
-        ArgumentNullException.ThrowIfNull(passwordHash);
+        var cooldown = FailedCodeAttempts switch
+        {
+            <= AuthVerificationCode.MaxAttempts => TimeSpan.FromHours(1),
+            <= AuthVerificationCode.MaxAttempts * 2 => TimeSpan.FromHours(6),
+            _ => TimeSpan.FromHours(24),
+        };
+        CodeCooldownUntil = now.Add(cooldown);
+        return true;
+    }
 
-        DisplayName = displayName.Trim();
-        PasswordHash = passwordHash;
-        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+    public void ResetCodeFailures(DateTimeOffset now)
+    {
+        FailedCodeAttempts = 0;
+        CodeCooldownUntil = null;
         UpdatedAt = now;
     }
 
@@ -95,6 +132,8 @@ public sealed class StaffUser
     {
         PasswordHash = newPasswordHash;
         SecurityVersion++;
+        FailedCodeAttempts = 0;
+        CodeCooldownUntil = null;
         UpdatedAt = now;
     }
 

@@ -68,40 +68,6 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
             <input id="signup-phone" class="ib-input" type="tel" autocomplete="tel" formControlName="phone" />
           </div>
 
-          <div class="ib-auth-field">
-            <label for="signup-password">{{ 'auth.password' | transloco }}</label>
-            <div class="ib-auth-password-wrap">
-              <input
-                id="signup-password"
-                class="ib-input"
-                [type]="showPassword() ? 'text' : 'password'"
-                autocomplete="new-password"
-                [attr.aria-invalid]="registerForm.controls.password.touched && registerForm.controls.password.invalid"
-                formControlName="password" />
-              <button
-                type="button"
-                class="ib-auth-password-toggle"
-                [attr.aria-label]="(showPassword() ? 'auth.hidePassword' : 'auth.showPassword') | transloco"
-                [attr.aria-pressed]="showPassword()"
-                (click)="togglePassword()">
-                @if (showPassword()) {
-                  <svg lucideEyeOff [size]="18" aria-hidden="true"></svg>
-                } @else {
-                  <svg lucideEye [size]="18" aria-hidden="true"></svg>
-                }
-              </button>
-            </div>
-            @if (registerForm.controls.password.touched && registerForm.controls.password.invalid) {
-              <p class="ib-auth-field-error" role="alert">
-                {{
-                  (registerForm.controls.password.hasError('minlength')
-                    ? 'errors.passwordMinLength'
-                    : 'errors.fieldRequired') | transloco
-                }}
-              </p>
-            }
-          </div>
-
           <button
             ibButton
             variant="primary"
@@ -138,6 +104,40 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
               autocomplete="one-time-code"
               maxlength="6"
               formControlName="code" />
+          </div>
+
+          <div class="ib-auth-field">
+            <label for="signup-password">{{ 'auth.password' | transloco }}</label>
+            <div class="ib-auth-password-wrap">
+              <input
+                id="signup-password"
+                class="ib-input"
+                [type]="showPassword() ? 'text' : 'password'"
+                autocomplete="new-password"
+                [attr.aria-invalid]="verifyForm.controls.password.touched && verifyForm.controls.password.invalid"
+                formControlName="password" />
+              <button
+                type="button"
+                class="ib-auth-password-toggle"
+                [attr.aria-label]="(showPassword() ? 'auth.hidePassword' : 'auth.showPassword') | transloco"
+                [attr.aria-pressed]="showPassword()"
+                (click)="togglePassword()">
+                @if (showPassword()) {
+                  <svg lucideEyeOff [size]="18" aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideEye [size]="18" aria-hidden="true"></svg>
+                }
+              </button>
+            </div>
+            @if (verifyForm.controls.password.touched && verifyForm.controls.password.invalid) {
+              <p class="ib-auth-field-error" role="alert">
+                {{
+                  (verifyForm.controls.password.hasError('minlength')
+                    ? 'errors.passwordMinLength'
+                    : 'errors.fieldRequired') | transloco
+                }}
+              </p>
+            }
           </div>
 
           <button
@@ -189,11 +189,11 @@ export class SignUpComponent {
     displayName: ['', [Validators.required, Validators.maxLength(160)]],
     email: ['', [Validators.required, Validators.email]],
     phone: [''],
-    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   protected readonly verifyForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+    password: ['', [Validators.required, Validators.minLength(8)]],
   });
 
   protected togglePassword(): void {
@@ -215,7 +215,6 @@ export class SignUpComponent {
       const response = await this.auth.register({
         displayName: raw.displayName.trim(),
         email: this.registeredEmail,
-        password: raw.password,
         phone: raw.phone.trim() || undefined,
       });
       this.infoMessage.set(response.message);
@@ -237,7 +236,8 @@ export class SignUpComponent {
     this.errorMessage.set(null);
 
     try {
-      const session = await this.auth.verifyEmail(this.registeredEmail, this.verifyForm.getRawValue().code.trim());
+      const raw = this.verifyForm.getRawValue();
+      const session = await this.auth.verifyEmail(this.registeredEmail, raw.code.trim(), raw.password);
       const target = session.activeWorkshop ? '/app/jobs' : '/workshop-setup';
       await this.router.navigateByUrl(target, { replaceUrl: true });
     } catch (err: unknown) {

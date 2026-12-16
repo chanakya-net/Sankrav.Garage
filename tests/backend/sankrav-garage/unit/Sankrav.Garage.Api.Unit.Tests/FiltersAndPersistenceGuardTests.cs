@@ -33,7 +33,7 @@ public sealed class FiltersAndPersistenceGuardTests
         var hasher = new RateLimitKeyHasher(Options.Create(new RateLimitOptions { BucketKey = key1, PreviousBucketKey = key2 }));
         Assert.Equal(2, hasher.HashKeys("ip:1.2.3.4").Count);
         Assert.Equal("10.0.0.1", RateLimitKeyHasher.NormalizeIp(IPAddress.Parse("::ffff:10.0.0.1")));
-        Assert.Equal("2001:db8:1:2::", RateLimitKeyHasher.NormalizeIp(IPAddress.Parse("2001:db8:1:2:abcd:ef01:2345:6789")));
+        Assert.Equal("2001:db8:1::", RateLimitKeyHasher.NormalizeIp(IPAddress.Parse("2001:db8:1:2:abcd:ef01:2345:6789")));
 
         var store = Substitute.For<IAtomicRateLimitStore>();
         var filter = new RateLimitActionFilter(

@@ -14,47 +14,60 @@ namespace Sankrav.Garage.Integration.Tests.Tests;
 public sealed class SecurityFixesIntegrationTests(SharedPostgresFixture postgres)
 {
     [Fact]
-    public async Task PreRegistrationTakeover_IsBlockedAndVictimPasswordWins()
+    public async Task RegistrationTakeover_BlockedInBothAttackerFirstAndVictimFirstOrders()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
         using var client = factory.CreateClient();
 
-        const string victimEmail = "victim@garage.in";
-        const string attackerPass = "AttackerPass123!";
-        const string victimPass = "VictimRealPass123!";
+        // Case 1: Attacker registers victim's email first, then victim registers and sets their own password at verify.
+        const string victim1 = "victim1@garage.in";
+        const string victim1Pass = "VictimRealPass123!";
 
-        // Attacker registers victim's email first
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
             "/api/auth/register",
-            new RegisterRequest("Attacker", victimEmail, attackerPass))).StatusCode);
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var attackerCode));
+            new RegisterRequest("Attacker", victim1))).StatusCode);
+        _ = await factory.EmailSender.WaitForVerificationAsync();
 
-        // Victim registers later with their own password
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
             "/api/auth/register",
-            new RegisterRequest("Victim", victimEmail, victimPass))).StatusCode);
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var victimCode));
+            new RegisterRequest("Victim One", victim1))).StatusCode);
+        var victim1Code = await factory.EmailSender.WaitForVerificationAsync();
 
-        // Attacker's old code was invalidated
-        var oldCodeResp = await client.PostAsJsonAsync(
+        var v1Verify = await client.PostAsJsonAsync(
             "/api/auth/verify-email",
-            new VerifyEmailRequest(victimEmail, attackerCode!.Code));
-        Assert.Equal(HttpStatusCode.BadRequest, oldCodeResp.StatusCode);
+            new VerifyEmailRequest(victim1, victim1Code.Code, victim1Pass));
+        Assert.Equal(HttpStatusCode.OK, v1Verify.StatusCode);
+        var v1Session = (await v1Verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        Assert.Equal("Victim One", v1Session.User.DisplayName);
 
-        // Victim verifies with their fresh code
-        var verifyResp = await client.PostAsJsonAsync(
+        // Case 2 (reverse order): Victim registers first, then attacker re-registers the same email.
+        // Even if the victim enters the attacker-triggered newest code, the password is supplied at verify-email
+        // so the victim ALWAYS controls the password; and the victim's original code also remains valid.
+        const string victim2 = "victim2@garage.in";
+        const string victim2Pass = "VictimSecondPass123!";
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest("Victim Two", victim2))).StatusCode);
+        var originalVictimCode = await factory.EmailSender.WaitForVerificationAsync();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
+            "/api/auth/register",
+            new RegisterRequest("Attacker Two", victim2))).StatusCode);
+        _ = await factory.EmailSender.WaitForVerificationAsync();
+
+        // Victim verifies using their original code (not cancelled by attacker) and sets their own password
+        var v2Verify = await client.PostAsJsonAsync(
             "/api/auth/verify-email",
-            new VerifyEmailRequest(victimEmail, victimCode!.Code));
-        Assert.Equal(HttpStatusCode.OK, verifyResp.StatusCode);
+            new VerifyEmailRequest(victim2, originalVictimCode.Code, victim2Pass));
+        Assert.Equal(HttpStatusCode.OK, v2Verify.StatusCode);
+        var v2Session = (await v2Verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        Assert.Equal("Victim Two", v2Session.User.DisplayName);
 
-        // Attacker's password fails; victim's password succeeds
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(
-            "/api/auth/sign-in",
-            new SignInRequest(victimEmail, attackerPass))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
             "/api/auth/sign-in",
-            new SignInRequest(victimEmail, victimPass))).StatusCode);
+            new SignInRequest(victim2, victim2Pass))).StatusCode);
     }
 
     [Fact]
@@ -88,12 +101,15 @@ public sealed class SecurityFixesIntegrationTests(SharedPostgresFixture postgres
     }
 
     [Fact]
-    public async Task PerAccountRateLimit_BlocksRotatingIpv6Addresses()
+    public async Task PerAccountRateLimit_BlocksRotatingIpv6_AndSignInCannotLockOutAnotherNetwork()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db, enableRateLimiting: true);
 
-        // Password-reset account limit is 3 per 15m regardless of rotating IPv6 /48 prefixes
+        var legit = await RegisterAndVerifyAsync(factory, "Asha", "asha@rl.in", "RealPass123!");
+        Assert.NotNull(legit);
+
+        // Password-reset account limit is 3 per hour regardless of rotating IPv6 prefixes
         for (var i = 1; i <= 3; i++)
         {
             using var client = factory.CreateClient();
@@ -106,6 +122,79 @@ public sealed class SecurityFixesIntegrationTests(SharedPostgresFixture postgres
         fourth.DefaultRequestHeaders.Add("X-Test-Peer", "2001:db8:99::1");
         var limited = await fourth.PostAsJsonAsync("/api/auth/password-reset", new EmailOnlyRequest("target@garage.in"));
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+
+        // Sign-in: attacker rotating across subnets inside one IPv6 /48 hits the same bucket and is blocked at 9th try
+        for (var i = 1; i <= 8; i++)
+        {
+            using var attacker = factory.CreateClient();
+            attacker.DefaultRequestHeaders.Add("X-Test-Peer", $"2001:db8:cafe:{i:x4}::1");
+            var resp = await attacker.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("asha@rl.in", "WrongPass123!"));
+            Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
+        }
+
+        using var attackerNinth = factory.CreateClient();
+        attackerNinth.DefaultRequestHeaders.Add("X-Test-Peer", "2001:db8:cafe:9999::1");
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            (await attackerNinth.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("asha@rl.in", "WrongPass123!"))).StatusCode);
+
+        // Legitimate user on a different network is NOT locked out by the attacker's failed attempts
+        using var garagePhone = factory.CreateClient();
+        garagePhone.DefaultRequestHeaders.Add("X-Test-Peer", "198.51.100.20");
+        Assert.Equal(
+            HttpStatusCode.OK,
+            (await garagePhone.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("asha@rl.in", "RealPass123!"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task CumulativeResetCodeFailures_InvalidateCodesAndEnforceCooldown()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, enableRateLimiting: false);
+        using var client = factory.CreateClient();
+
+        const string email = "cooldown@garage.in";
+        _ = await RegisterAndVerifyAsync(factory, "Owner", email, "InitPass123!");
+
+        // Request reset code #1 and make 3 wrong guesses
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset", new EmailOnlyRequest(email))).StatusCode);
+        var code1 = await factory.EmailSender.WaitForPasswordResetAsync();
+        for (var i = 0; i < 3; i++)
+        {
+            var wrong = await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new ConfirmPasswordResetRequest(email, "000000", "NewPass123!"));
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        // Request reset code #2 and make 2 more wrong guesses -> cumulative 5 triggers cooldown & invalidates active codes
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset", new EmailOnlyRequest(email))).StatusCode);
+        var code2 = await factory.EmailSender.WaitForPasswordResetAsync();
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            (await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new ConfirmPasswordResetRequest(email, "000000", "NewPass123!"))).StatusCode);
+
+        var fifth = await client.PostAsJsonAsync(
+            "/api/auth/password-reset/confirm",
+            new ConfirmPasswordResetRequest(email, "000000", "NewPass123!"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, fifth.StatusCode);
+        using (var doc = JsonDocument.Parse(await fifth.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("Auth.CodeCooldownActive", doc.RootElement.GetProperty("code").GetString());
+        }
+
+        // Even the real code2 is now refused during cooldown, and requesting another reset emits no new email
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            (await client.PostAsJsonAsync(
+                "/api/auth/password-reset/confirm",
+                new ConfirmPasswordResetRequest(email, code2.Code, "NewPass123!"))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/password-reset", new EmailOnlyRequest(email))).StatusCode);
+        await Task.Delay(100);
+        Assert.Empty(factory.EmailSender.PasswordResets);
+        Assert.NotEqual("000000", code1.Code);
     }
 
     [Fact]
@@ -175,9 +264,9 @@ public sealed class SecurityFixesIntegrationTests(SharedPostgresFixture postgres
         using var client = factory.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(
             "/api/auth/register",
-            new RegisterRequest(name, email, password))).StatusCode);
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var msg));
-        var verify = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, msg!.Code));
+            new RegisterRequest(name, email))).StatusCode);
+        var msg = await factory.EmailSender.WaitForVerificationAsync();
+        var verify = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, msg.Code, password));
         Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
         return (await verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
     }

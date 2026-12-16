@@ -118,15 +118,19 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
         await using var factory = new GarageApiFactory(db);
 
         using var anon = factory.CreateClient();
-        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", "edge@garage.in", "EdgePass123!"));
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var ver));
+        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", "edge@garage.in"));
+        var ver = await factory.EmailSender.WaitForVerificationAsync();
 
         // Wrong verification code increments attempts and returns 400
-        var badVerify = await anon.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest("edge@garage.in", "000000"));
+        var badVerify = await anon.PostAsJsonAsync(
+            "/api/auth/verify-email",
+            new VerifyEmailRequest("edge@garage.in", "000000", "EdgePass123!"));
         Assert.Equal(HttpStatusCode.BadRequest, badVerify.StatusCode);
 
         // Correct verification succeeds
-        var okVerify = await anon.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest("edge@garage.in", ver!.Code));
+        var okVerify = await anon.PostAsJsonAsync(
+            "/api/auth/verify-email",
+            new VerifyEmailRequest("edge@garage.in", ver.Code, "EdgePass123!"));
         var session = (await okVerify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
 
         using var ownerClient = GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken);
@@ -157,11 +161,11 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
         Assert.Single(listInv!);
 
         // Existing registered user accepts invitation while signed in (and mismatched user gets 403)
-        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Mgr", "existing@garage.in", "MgrPass123!"));
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var mgrVer));
+        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Mgr", "existing@garage.in"));
+        var mgrVer = await factory.EmailSender.WaitForVerificationAsync();
         var mgrSession = (await (await anon.PostAsJsonAsync(
             "/api/auth/verify-email",
-            new VerifyEmailRequest("existing@garage.in", mgrVer!.Code)))
+            new VerifyEmailRequest("existing@garage.in", mgrVer.Code, "MgrPass123!")))
             .Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
 
         Assert.True(factory.EmailSender.Invitations.TryDequeue(out var invMail));

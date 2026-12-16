@@ -42,6 +42,8 @@ public partial class _20261216162124_Baseline : Migration
                 password_hash = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                 security_version = table.Column<long>(type: "bigint", nullable: false),
                 is_active = table.Column<bool>(type: "boolean", nullable: false),
+                failed_code_attempts = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                code_cooldown_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
@@ -79,6 +81,8 @@ public partial class _20261216162124_Baseline : Migration
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 consumed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 attempt_count = table.Column<int>(type: "integer", nullable: false),
+                pending_display_name = table.Column<string>(type: "character varying(160)", maxLength: 160, nullable: true),
+                pending_phone = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
             },
             constraints: table =>

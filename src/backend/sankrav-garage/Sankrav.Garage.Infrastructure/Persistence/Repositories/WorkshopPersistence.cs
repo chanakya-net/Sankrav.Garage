@@ -145,6 +145,7 @@ public sealed partial class WorkshopPersistence(
 
     public async Task<ErrorOr<WorkshopMemberDto>> ChangeMemberRoleAsync(
         Guid workshopId,
+        Guid callerStaffUserId,
         Guid memberId,
         WorkshopRole newRole,
         DateTimeOffset now,
@@ -157,7 +158,7 @@ public sealed partial class WorkshopPersistence(
             workshopId.ToString("D"),
             cancellationToken);
 
-        var locked = await LockWorkshopAndMemberAsync(workshopId, memberId, cancellationToken);
+        var locked = await LockWorkshopAndMemberAsync(workshopId, callerStaffUserId, memberId, cancellationToken);
         if (locked.IsError)
         {
             return locked.Errors;
@@ -202,6 +203,7 @@ public sealed partial class WorkshopPersistence(
 
     public async Task<ErrorOr<Success>> RemoveMemberAsync(
         Guid workshopId,
+        Guid callerStaffUserId,
         Guid memberId,
         DateTimeOffset now,
         CancellationToken cancellationToken)
@@ -213,7 +215,7 @@ public sealed partial class WorkshopPersistence(
             workshopId.ToString("D"),
             cancellationToken);
 
-        var locked = await LockWorkshopAndMemberAsync(workshopId, memberId, cancellationToken);
+        var locked = await LockWorkshopAndMemberAsync(workshopId, callerStaffUserId, memberId, cancellationToken);
         if (locked.IsError)
         {
             return locked.Errors;
@@ -240,6 +242,7 @@ public sealed partial class WorkshopPersistence(
 
     private async Task<ErrorOr<WorkshopMember>> LockWorkshopAndMemberAsync(
         Guid workshopId,
+        Guid callerStaffUserId,
         Guid memberId,
         CancellationToken cancellationToken)
     {
@@ -251,6 +254,24 @@ public sealed partial class WorkshopPersistence(
         if (workshop is null)
         {
             return GarageErrors.Workshop.NotFound;
+        }
+
+        // Re-verify the acting caller under the workshop lock so an in-flight request from a
+        // concurrently removed or demoted owner cannot mutate membership after losing access.
+        var caller = await dbContext.WorkshopMembers
+            .AsNoTracking()
+            .Where(m => m.WorkshopId == workshopId && m.StaffUserId == callerStaffUserId)
+            .OrderByDescending(m => m.UpdatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (caller is null || !caller.IsActive)
+        {
+            return GarageErrors.Auth.Unauthorized;
+        }
+
+        if (caller.Role != WorkshopRole.Owner)
+        {
+            return GarageErrors.Auth.Forbidden;
         }
 
         var member = await dbContext.WorkshopMembers

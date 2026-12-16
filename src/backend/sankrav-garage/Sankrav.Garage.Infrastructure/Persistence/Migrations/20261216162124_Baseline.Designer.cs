@@ -53,6 +53,16 @@ partial class _20261216162124_Baseline
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<string>("PendingDisplayName")
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("pending_display_name");
+
+                b.Property<string>("PendingPhone")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("pending_phone");
+
                 b.Property<string>("Purpose")
                     .IsRequired()
                     .HasMaxLength(32)
@@ -225,6 +235,10 @@ partial class _20261216162124_Baseline
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<DateTimeOffset?>("CodeCooldownUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_cooldown_until");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
@@ -248,6 +262,10 @@ partial class _20261216162124_Baseline
                 b.Property<bool>("EmailVerified")
                     .HasColumnType("boolean")
                     .HasColumnName("email_verified");
+
+                b.Property<int>("FailedCodeAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_code_attempts");
 
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")

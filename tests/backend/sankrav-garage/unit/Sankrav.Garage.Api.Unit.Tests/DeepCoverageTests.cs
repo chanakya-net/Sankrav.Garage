@@ -103,7 +103,7 @@ public sealed class DeepCoverageTests
     {
         var now = DateTimeOffset.UtcNow;
         Assert.DoesNotContain("SEC", new RegisterRequest("A", "a@b.in", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new VerifyEmailRequest("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SEC", new VerifyEmailRequest("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new EmailOnlyRequest("SEC@b.in").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new SignInRequest("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new RefreshRequest("SEC").ToString(), StringComparison.Ordinal);
@@ -112,7 +112,7 @@ public sealed class DeepCoverageTests
         Assert.DoesNotContain("SEC", new AcceptInvitationRequest("SEC", "A", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new RegisterCommand("A", "a@b.in", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new ResendVerificationCommand("SEC@b.in").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new VerifyEmailCommand("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SEC", new VerifyEmailCommand("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new SignInCommand("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new RefreshSessionCommand("SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new SignOutCommand("SEC").ToString(), StringComparison.Ordinal);

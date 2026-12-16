@@ -73,3 +73,25 @@ describe('protected-api-worker.js safety contract', () => {
     expect(deletedCaches).toEqual(['ngsw:1:data:dynamic:api']);
   });
 });
+
+describe('production CSP stylesheet safety', () => {
+  it('disables inlineCritical CSS optimization in angular.json so strict script-src CSP never blocks styles', () => {
+    const angularJsonPath = path.resolve(process.cwd(), 'angular.json');
+    const config = JSON.parse(fs.readFileSync(angularJsonPath, 'utf8')) as {
+      projects: {
+        'sankrav-garage': {
+          architect: {
+            build: {
+              configurations: {
+                production: { optimization?: { styles?: { inlineCritical?: boolean } } };
+              };
+            };
+          };
+        };
+      };
+    };
+    const inlineCritical =
+      config.projects['sankrav-garage'].architect.build.configurations.production.optimization?.styles?.inlineCritical;
+    expect(inlineCritical).toBe(false);
+  });
+});

@@ -2,6 +2,8 @@ using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Domain.Entities;
 
+public sealed record PendingRegistrationProfile(string? DisplayName, string? Phone = null);
+
 public sealed class AuthVerificationCode
 {
     public const int MaxAttempts = 5;
@@ -17,6 +19,8 @@ public sealed class AuthVerificationCode
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? ConsumedAt { get; private set; }
     public int AttemptCount { get; private set; }
+    public string? PendingDisplayName { get; private set; }
+    public string? PendingPhone { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static AuthVerificationCode Create(
@@ -24,7 +28,8 @@ public sealed class AuthVerificationCode
         VerificationPurpose purpose,
         string codeHash,
         DateTimeOffset expiresAt,
-        DateTimeOffset now) =>
+        DateTimeOffset now,
+        PendingRegistrationProfile? pendingProfile = null) =>
         new()
         {
             Id = Guid.NewGuid(),
@@ -33,6 +38,12 @@ public sealed class AuthVerificationCode
             CodeHash = codeHash,
             ExpiresAt = expiresAt,
             AttemptCount = 0,
+            PendingDisplayName = string.IsNullOrWhiteSpace(pendingProfile?.DisplayName)
+                ? null
+                : pendingProfile.DisplayName.Trim(),
+            PendingPhone = string.IsNullOrWhiteSpace(pendingProfile?.Phone)
+                ? null
+                : pendingProfile.Phone.Trim(),
             CreatedAt = now,
         };
 

@@ -18,6 +18,11 @@ public static class GarageErrors
             "Auth.InvalidVerificationCode",
             "The verification code is invalid or has expired.");
 
+        public static Error CodeCooldownActive => Error.Custom(
+            429,
+            "Auth.CodeCooldownActive",
+            "Too many incorrect codes. Wait before requesting or trying a new code.");
+
         public static Error InvalidRefreshToken => Error.Unauthorized(
             "Auth.InvalidRefreshToken",
             "The session has expired or is no longer valid. Sign in again.");

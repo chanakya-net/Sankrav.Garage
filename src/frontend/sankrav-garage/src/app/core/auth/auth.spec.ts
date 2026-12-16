@@ -105,13 +105,13 @@ describe('AuthService lifecycle & persistence', () => {
   it('handles temporary sessionStorage mode, register, verify, password reset, and accept invitation', async () => {
     const { auth, storage, http } = setupAuthTesting(false);
     const sample = makeSession();
-    const regP = auth.register({ displayName: 'Asha', email: 'asha@garage.in', password: 'Password123!' });
+    const regP = auth.register({ displayName: 'Asha', email: 'asha@garage.in' });
     http.expectOne('/api/auth/register').flush({ message: 'sent' });
     expect((await regP).message).toBe('sent');
     const resendP = auth.resendVerification('asha@garage.in');
     http.expectOne('/api/auth/resend-verification').flush({ message: 'resent' });
     expect((await resendP).message).toBe('resent');
-    const verifyP = auth.verifyEmail('asha@garage.in', '123456');
+    const verifyP = auth.verifyEmail('asha@garage.in', '123456', 'Password123!');
     http.expectOne('/api/auth/verify-email').flush(sample);
     await verifyP;
     const signInTemp = auth.signIn('asha@garage.in', 'Password123!', undefined, false);
@@ -149,6 +149,14 @@ describe('authInterceptor and route guards', () => {
     retryReq.flush({ ok: true });
     expect((await okPromise).ok).toBe(true);
 
+    // Signed-in user calling /api/invitations/accept with expired token refreshes and retries
+    const invP = firstValueFrom(httpClient.post<{ ok: boolean }>('/api/invitations/accept', { token: 't1' }));
+    http.expectOne('/api/invitations/accept').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await new Promise((r) => setTimeout(r, 0));
+    http.expectOne('/api/auth/refresh').flush(makeSession({ accessToken: 'jwt-inv-fresh', refreshToken: 'refresh-3' }));
+    await new Promise((r) => setTimeout(r, 0));
+    http.expectOne('/api/invitations/accept').flush({ ok: true });
+    expect((await invP).ok).toBe(true);
     // Transient network error (status 0) during 401 refresh preserves session
     const blipP = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
     http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
@@ -234,6 +242,30 @@ describe('AuthStorage & successor adoption', () => {
     const errP = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
     http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
     await errP;
+    expect(navSpy).toHaveBeenCalledWith('/sign-in', { replaceUrl: true });
+    http.verify();
+  });
+
+  it('signs out when a refreshed retry still returns 401 and keeps unauthenticated invitation accept on page', async () => {
+    const { auth, http, httpClient, router } = setupAuthTesting(false);
+    const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    // Unauthenticated /api/invitations/accept 401 does NOT force redirect away from accept page
+    const unauthInv = firstValueFrom(httpClient.post('/api/invitations/accept', { token: 't1' })).catch((e: unknown) => e);
+    http.expectOne('/api/invitations/accept').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await unauthInv;
+    expect(navSpy).not.toHaveBeenCalled();
+
+    // Retry returning 401 after refresh signs out and redirects to /sign-in
+    auth.applySession(makeSession());
+    const failRetry = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
+    http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await new Promise((r) => setTimeout(r, 0));
+    http.expectOne('/api/auth/refresh').flush(makeSession({ accessToken: 'jwt-2', refreshToken: 'ref-2' }));
+    await new Promise((r) => setTimeout(r, 0));
+    http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await failRetry;
+    expect(auth.session()).toBeNull();
     expect(navSpy).toHaveBeenCalledWith('/sign-in', { replaceUrl: true });
     http.verify();
   });

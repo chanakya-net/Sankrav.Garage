@@ -59,8 +59,9 @@ public sealed class RateLimitKeyHasher(IOptions<RateLimitOptions> options)
 
         if (address.AddressFamily == AddressFamily.InterNetworkV6)
         {
+            // Mask to /48 so rotating across subnets within a single IPv6 allocation shares one rate-limit bucket.
             var bytes = address.GetAddressBytes();
-            Array.Clear(bytes, 8, 8);
+            Array.Clear(bytes, 6, 10);
             return new IPAddress(bytes).ToString();
         }
 
@@ -99,7 +100,8 @@ public sealed class GarageRateLimitAttribute(
     int backoffSeconds = 0,
     int accountLimit = 0,
     int accountWindowSeconds = 0,
-    int accountBackoffSeconds = 0) : Attribute
+    int accountBackoffSeconds = 0,
+    bool accountPerNetwork = false) : Attribute
 {
     public string PolicyId { get; } = policyId;
     public int Limit { get; } = limit;
@@ -108,6 +110,7 @@ public sealed class GarageRateLimitAttribute(
     public int AccountLimit { get; } = accountLimit;
     public int AccountWindowSeconds { get; } = accountWindowSeconds > 0 ? accountWindowSeconds : windowSeconds;
     public int AccountBackoffSeconds { get; } = accountBackoffSeconds > 0 ? accountBackoffSeconds : backoffSeconds;
+    public bool AccountPerNetwork { get; } = accountPerNetwork;
 }
 
 public sealed class RateLimitActionFilter(
@@ -203,7 +206,10 @@ public sealed class RateLimitActionFilter(
             var accountKey = ResolveAccountKey(context);
             if (!string.IsNullOrWhiteSpace(accountKey))
             {
-                var acctKeys = keyHasher.HashKeys($"acct:{policy.PolicyId}:{accountKey}");
+                var rawAccountIdentifier = policy.AccountPerNetwork
+                    ? $"acct-net:{policy.PolicyId}:{accountKey}:{ip}"
+                    : $"acct:{policy.PolicyId}:{accountKey}";
+                var acctKeys = keyHasher.HashKeys(rawAccountIdentifier);
                 foreach (var key in acctKeys)
                 {
                     budgets.Add(new RateBudget(

@@ -48,10 +48,10 @@ test.describe('Stage 1 phone-width (360x800) flows', () => {
     await page.goto('/sign-up');
     await page.locator('input[formcontrolname="displayName"]').fill('Asha');
     await page.locator('input[formcontrolname="email"]').fill('asha@garage.in');
-    await page.locator('input[formcontrolname="password"]').fill('StrongPass123!');
     await page.getByRole('button', { name: 'Create account' }).click();
 
     await page.locator('input[formcontrolname="code"]').fill('123456');
+    await page.locator('input[formcontrolname="password"]').fill('StrongPass123!');
     await page.getByRole('button', { name: 'Verify and continue' }).click();
 
     await expect(page).toHaveURL(/\/workshop-setup$/);

@@ -7,8 +7,22 @@ import { AuthService } from './auth.service';
 
 const REFRESH_ATTEMPTED = new HttpContextToken<boolean>(() => false);
 
+const PUBLIC_AUTH_PATHS = [
+  '/api/auth/register',
+  '/api/auth/verify-email',
+  '/api/auth/resend-verification',
+  '/api/auth/sign-in',
+  '/api/auth/refresh',
+  '/api/auth/sign-out',
+  '/api/auth/password-reset',
+];
+
 function isRefreshExcluded(url: string): boolean {
-  return url.includes('/api/auth/') || url.includes('/api/invitations/');
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+}
+
+function isInvitationAccept(url: string): boolean {
+  return url.includes('/api/invitations/accept');
 }
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
@@ -33,6 +47,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => err);
       }
 
+      if (isInvitationAccept(req.url) && !auth.hasRefreshToken()) {
+        return throwError(() => err);
+      }
+
       if (req.context.get(REFRESH_ATTEMPTED) || !auth.hasRefreshToken()) {
         auth.clearLocalState();
         void router.navigateByUrl('/sign-in', { replaceUrl: true });
@@ -43,7 +61,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         switchMap((refreshed) => {
           if (!refreshed) {
             // Preserve the session on transient network blips (AuthService keeps sessionSignal non-null).
-            if (auth.session() === null) {
+            if (auth.session() === null && !isInvitationAccept(req.url)) {
               void router.navigateByUrl('/sign-in', { replaceUrl: true });
             }
             return throwError(() => err);
@@ -63,7 +81,15 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
             },
             context: req.context.set(REFRESH_ATTEMPTED, true),
           });
-          return next(retried);
+          return next(retried).pipe(
+            catchError((retryErr: unknown) => {
+              if (retryErr instanceof HttpErrorResponse && retryErr.status === 401 && !isInvitationAccept(req.url)) {
+                auth.clearLocalState();
+                void router.navigateByUrl('/sign-in', { replaceUrl: true });
+              }
+              return throwError(() => retryErr);
+            }),
+          );
         }),
       );
     }),

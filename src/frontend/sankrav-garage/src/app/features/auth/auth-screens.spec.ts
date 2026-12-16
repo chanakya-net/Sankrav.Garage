@@ -99,7 +99,7 @@ describe('SignInComponent & SignUpComponent', () => {
     fixture.detectChanges();
     const comp = fixture.componentInstance as unknown as {
       registerForm: { setValue: (v: Record<string, string>) => void };
-      verifyForm: { setValue: (v: { code: string }) => void };
+      verifyForm: { setValue: (v: { code: string; password: string }) => void };
       togglePassword: () => void;
       submitRegistration: () => Promise<void>;
       resendCode: () => Promise<void>;
@@ -108,7 +108,7 @@ describe('SignInComponent & SignUpComponent', () => {
     };
     comp.togglePassword();
 
-    comp.registerForm.setValue({ displayName: 'Asha', email: 'asha@g.in', phone: '', password: 'Password123!' });
+    comp.registerForm.setValue({ displayName: 'Asha', email: 'asha@g.in', phone: '' });
     const p1 = comp.submitRegistration();
     http.expectOne('/api/auth/register').flush({ message: 'Code sent' });
     await p1;
@@ -118,14 +118,14 @@ describe('SignInComponent & SignUpComponent', () => {
     http.expectOne('/api/auth/resend-verification').flush({ message: 'Resent' });
     await pResend;
 
-    comp.verifyForm.setValue({ code: '000000' });
+    comp.verifyForm.setValue({ code: '000000', password: 'Password123!' });
     const pBad = comp.submitCode();
     http.expectOne('/api/auth/verify-email').flush({ title: 'Bad code' }, { status: 400, statusText: 'Bad Request' });
     await pBad;
     fixture.detectChanges();
     expect(comp.errorMessage()).toBe('Bad code');
 
-    comp.verifyForm.setValue({ code: '123456' });
+    comp.verifyForm.setValue({ code: '123456', password: 'Password123!' });
     const pOk = comp.submitCode();
     http.expectOne('/api/auth/verify-email').flush({ ...OWNER_SESSION, activeWorkshop: null, workshops: [] });
     await pOk;

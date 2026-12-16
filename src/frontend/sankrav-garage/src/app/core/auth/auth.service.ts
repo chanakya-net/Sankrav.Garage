@@ -14,7 +14,6 @@ import { RefreshCoordinator } from './refresh-coordinator.service';
 export interface RegisterPayload {
   readonly displayName: string;
   readonly email: string;
-  readonly password: string;
   readonly phone?: string;
 }
 
@@ -141,11 +140,11 @@ export class AuthService {
     return firstValueFrom(this.http.post<GenericAuthAcceptedResponse>('/api/auth/resend-verification', { email }));
   }
 
-  async verifyEmail(email: string, code: string): Promise<AuthSessionResponse> {
+  async verifyEmail(email: string, code: string, password: string): Promise<AuthSessionResponse> {
     const response = await firstValueFrom(
-      this.http.post<AuthSessionResponse>('/api/auth/verify-email', { email, code }),
+      this.http.post<AuthSessionResponse>('/api/auth/verify-email', { email, code, password }),
     );
-    this.applySession(response, true);
+    this.applySession(response, false);
     return response;
   }
 
@@ -205,7 +204,7 @@ export class AuthService {
     const response = await firstValueFrom(
       this.http.post<AuthSessionResponse>('/api/invitations/accept', payload),
     );
-    this.applySession(response, true);
+    this.applySession(response, false);
     return response;
   }
 
@@ -236,21 +235,20 @@ export class AuthService {
       return current;
     }
 
-    if (!workshopId) {
-      const successor = findSuccessor(presented, [current, this.storage.loadSession()]);
-      if (successor) {
-        if (successor !== current) {
-          this.installSession(successor, false);
-        }
-        return successor;
+    const successor = findSuccessor(presented, [current, this.storage.loadSession()]);
+    if (!workshopId && successor) {
+      if (successor !== current) {
+        this.installSession(successor, false);
       }
+      return successor;
     }
 
+    const tokenSource = successor ?? current;
     try {
       const response = await firstValueFrom(
         this.http
           .post<AuthSessionResponse>('/api/auth/refresh', {
-            refreshToken: presented.refreshToken,
+            refreshToken: tokenSource.refreshToken,
             workshopId,
           })
           .pipe(timeout({ first: REFRESH_TIMEOUT_MS })),

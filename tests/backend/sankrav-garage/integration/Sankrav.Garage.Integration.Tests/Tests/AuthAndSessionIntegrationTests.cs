@@ -21,21 +21,21 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         const string email = "asha.owner@garage.in";
 
         // Register returns uniform reply for new and existing accounts
-        var reg1 = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", email, password));
+        var reg1 = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", email));
         Assert.Equal(HttpStatusCode.OK, reg1.StatusCode);
         var body1 = await reg1.Content.ReadAsStringAsync();
 
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var verification));
-        var code = verification!.Code;
+        var verification = await factory.EmailSender.WaitForVerificationAsync();
+        var code = verification.Code;
 
-        // Verify email -> receives access + refresh token
-        var verifyResp = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, code));
+        // Verify email and set password -> receives access + refresh token
+        var verifyResp = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, code, password));
         Assert.Equal(HttpStatusCode.OK, verifyResp.StatusCode);
         var session1 = await verifyResp.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions);
         Assert.NotNull(session1);
 
         // Register again for already-verified email returns identical body (anti-enumeration)
-        var reg2 = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", email, password));
+        var reg2 = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", email));
         Assert.Equal(HttpStatusCode.OK, reg2.StatusCode);
         var body2 = await reg2.Content.ReadAsStringAsync();
         Assert.Equal(body1, body2);
@@ -96,17 +96,19 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         const string email = "outage.owner@garage.in";
         factory.EmailSender.SimulateOutage = true;
 
-        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Owner", email, "OldPassword123!"));
+        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Owner", email));
         Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
         Assert.Empty(factory.EmailSender.Verifications);
 
-        // Mail recovers; resend sends code and user can verify
+        // Mail recovers; resend sends code and user can verify and set password
         factory.EmailSender.SimulateOutage = false;
         var resend = await client.PostAsJsonAsync("/api/auth/resend-verification", new EmailOnlyRequest(email));
         Assert.Equal(HttpStatusCode.OK, resend.StatusCode);
-        Assert.True(factory.EmailSender.Verifications.TryDequeue(out var verification));
+        var verification = await factory.EmailSender.WaitForVerificationAsync();
 
-        var verified = await client.PostAsJsonAsync("/api/auth/verify-email", new VerifyEmailRequest(email, verification!.Code));
+        var verified = await client.PostAsJsonAsync(
+            "/api/auth/verify-email",
+            new VerifyEmailRequest(email, verification.Code, "OldPassword123!"));
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
         var session = await verified.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions);
 
@@ -117,10 +119,10 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         Assert.Equal(HttpStatusCode.OK, resetUnknown.StatusCode);
         Assert.Equal(await resetKnown.Content.ReadAsStringAsync(), await resetUnknown.Content.ReadAsStringAsync());
 
-        Assert.True(factory.EmailSender.PasswordResets.TryDequeue(out var resetMsg));
+        var resetMsg = await factory.EmailSender.WaitForPasswordResetAsync();
         var confirm = await client.PostAsJsonAsync(
             "/api/auth/password-reset/confirm",
-            new ConfirmPasswordResetRequest(email, resetMsg!.Code, "BrandNewPass123!"));
+            new ConfirmPasswordResetRequest(email, resetMsg.Code, "BrandNewPass123!"));
         Assert.Equal(HttpStatusCode.NoContent, confirm.StatusCode);
 
         // Prior session is immediately invalidated

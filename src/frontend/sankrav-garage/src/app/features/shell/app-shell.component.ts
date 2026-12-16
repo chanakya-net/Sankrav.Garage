@@ -54,7 +54,7 @@ import { LanguageSwitcherComponent } from '../../shared/language-switcher.compon
           </div>
         }
 
-        <nav aria-label="Primary" class="flex-1 space-y-1 p-3">
+        <nav [attr.aria-label]="'nav.primary' | transloco" class="flex-1 space-y-1 p-3">
           <a
             routerLink="/app/jobs"
             routerLinkActive="bg-[var(--ib-primary-soft)] text-[var(--ib-primary-ink)]"
@@ -179,7 +179,7 @@ import { LanguageSwitcherComponent } from '../../shared/language-switcher.compon
         </main>
 
         <nav
-          aria-label="Primary"
+          [attr.aria-label]="'nav.primary' | transloco"
           class="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--ib-border)] bg-[var(--ib-surface)] md:hidden"
           style="padding-bottom: env(safe-area-inset-bottom, 0px)">
           <div class="mx-auto flex max-w-5xl items-stretch">

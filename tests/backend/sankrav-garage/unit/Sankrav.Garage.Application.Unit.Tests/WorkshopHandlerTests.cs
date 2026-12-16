@@ -128,14 +128,21 @@ public sealed class WorkshopHandlerTests
         var members = await new ListMembersQueryHandler(_persistence).Handle(new ListMembersQuery(wsId), CancellationToken.None);
         Assert.Single(members.Value);
 
-        _persistence.ChangeMemberRoleAsync(wsId, summary.MemberId, WorkshopRole.Adviser, Now, Arg.Any<CancellationToken>())
+        _persistence.ChangeMemberRoleAsync(
+                wsId,
+                _currentStaff.StaffUserId,
+                summary.MemberId,
+                WorkshopRole.Adviser,
+                Now,
+                Arg.Any<CancellationToken>())
             .Returns(memberDto);
-        var changed = await new ChangeMemberRoleCommandHandler(_persistence, _time)
+        var changed = await new ChangeMemberRoleCommandHandler(_persistence, _currentStaff, _time)
             .Handle(new ChangeMemberRoleCommand(wsId, summary.MemberId, WorkshopRole.Adviser), CancellationToken.None);
         Assert.Equal(WorkshopRole.Adviser, changed.Value.Role);
 
-        _persistence.RemoveMemberAsync(wsId, summary.MemberId, Now, Arg.Any<CancellationToken>()).Returns(Result.Success);
-        var removed = await new RemoveMemberCommandHandler(_persistence, _time)
+        _persistence.RemoveMemberAsync(wsId, _currentStaff.StaffUserId, summary.MemberId, Now, Arg.Any<CancellationToken>())
+            .Returns(Result.Success);
+        var removed = await new RemoveMemberCommandHandler(_persistence, _currentStaff, _time)
             .Handle(new RemoveMemberCommand(wsId, summary.MemberId), CancellationToken.None);
         Assert.False(removed.IsError);
     }

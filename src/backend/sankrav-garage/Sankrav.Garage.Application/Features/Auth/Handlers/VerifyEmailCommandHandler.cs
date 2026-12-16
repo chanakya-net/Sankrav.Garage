@@ -7,7 +7,7 @@ using Sankrav.Garage.Domain.Entities;
 
 namespace Sankrav.Garage.Application.Features.Auth.Handlers;
 
-public sealed record VerifyEmailCommand(string Email, string Code)
+public sealed record VerifyEmailCommand(string Email, string Code, string Password)
 {
     public override string ToString() => nameof(VerifyEmailCommand);
 }
@@ -18,11 +18,13 @@ public sealed class VerifyEmailCommandValidator : AbstractValidator<VerifyEmailC
     {
         RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
         RuleFor(x => x.Code).NotEmpty().Length(6).Matches("^[0-9]{6}$");
+        RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
     }
 }
 
 public sealed class VerifyEmailCommandHandler(
     IAuthPersistence authPersistence,
+    IPasswordHashing passwordHashing,
     IOpaqueTokenPrimitives tokens,
     IAccessTokenIssuer tokenIssuer,
     TimeProvider timeProvider)
@@ -35,11 +37,13 @@ public sealed class VerifyEmailCommandHandler(
     {
         ArgumentNullException.ThrowIfNull(command);
         var now = timeProvider.GetUtcNow();
+        var passwordHash = passwordHashing.Hash(command.Password);
         var refreshToken = tokens.CreateToken();
         var result = await authPersistence.VerifyEmailAndCreateSessionAsync(
             new VerifyEmailPersistenceInput(
                 StaffUser.NormalizeEmail(command.Email),
                 command.Code.Trim(),
+                passwordHash,
                 refreshToken.Hash,
                 now.Add(RefreshLifetime),
                 now),

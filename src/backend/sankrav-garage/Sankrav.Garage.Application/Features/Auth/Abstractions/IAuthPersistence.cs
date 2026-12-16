@@ -13,6 +13,7 @@ public sealed record SessionIssueResult(
 public sealed record VerifyEmailPersistenceInput(
     string EmailNormalized,
     string Code,
+    string PasswordHash,
     string RefreshTokenHash,
     DateTimeOffset RefreshExpiresAt,
     DateTimeOffset Now);
@@ -37,23 +38,16 @@ public sealed record ConfirmPasswordResetPersistenceInput(
     string NewPasswordHash,
     DateTimeOffset Now);
 
-public sealed record UpdateUnverifiedRegistrationInput(
-    Guid StaffUserId,
-    string DisplayName,
-    string PasswordHash,
-    string? Phone,
-    AuthVerificationCode VerificationCode,
-    DateTimeOffset Now);
-
 public interface IAuthPersistence
 {
     Task<StaffUser?> FindUserByEmailAsync(string emailNormalized, CancellationToken cancellationToken);
     Task<StaffUser?> FindUserByIdAsync(Guid staffUserId, CancellationToken cancellationToken);
     Task<bool> RegisterUserWithCodeAsync(StaffUser user, AuthVerificationCode code, CancellationToken cancellationToken);
-    Task<bool> UpdateUnverifiedRegistrationWithCodeAsync(
-        UpdateUnverifiedRegistrationInput input,
+    Task<bool> SaveVerificationCodeIfAllowedAsync(
+        Guid staffUserId,
+        AuthVerificationCode code,
+        DateTimeOffset now,
         CancellationToken cancellationToken);
-    Task SaveVerificationCodeAsync(AuthVerificationCode code, CancellationToken cancellationToken);
     Task<ErrorOr<SessionIssueResult>> VerifyEmailAndCreateSessionAsync(
         VerifyEmailPersistenceInput input,
         CancellationToken cancellationToken);

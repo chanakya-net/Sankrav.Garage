@@ -13,8 +13,9 @@ Scope: `src/backend/sankrav-garage/`. Commands and local setup: [README](README.
 1. `ExceptionHandlingMiddleware` + `SafeErrorFactory` + `SafeDiagnosticWriter` convert all failures to `application/problem+json` without leaking exception text or stack traces (`499` on caller disconnect; aborts if response started).
 2. `WriteToRedactedSinks` wraps every Serilog sink (host and DI `ILogEventSink`) behind `LogEventRedactor`.
 3. `SafeSpanProcessor` strips SQL text, query parameters, and exception messages/stack traces from OpenTelemetry spans before export.
-4. `DatabaseLockTimeouts`, `BcryptPasswordHashing`, and `OpaqueTokenPrimitives` are registered as singletons; `Proxy:ForwardLimit` defaults to `2`.
+4. `DatabaseLockTimeouts`, `BcryptPasswordHashing`, and `OpaqueTokenPrimitives` are registered as singletons. `Proxy:ForwardLimit` defaults to `1` (loopback only) for local/single-proxy runs; in Container Apps Dev/Prod deployments behind ingress + Node proxy (two hops), configure `Proxy__ForwardLimit=2` alongside `Proxy__KnownNetworks` or `Proxy__TrustPrivateNetworks=true` so real client IPs reach rate limiting.
 5. `JwtBearerEvents.OnTokenValidated` verifies every authenticated request live against PostgreSQL (`LiveSessionAuthority`) in a single query.
+6. Verification and password-reset emails are dispatched asynchronously on Wolverine's local `auth-emails` queue so public auth endpoints never wait on SMTP and cannot leak account existence via mail-server latency.
 
 ## Persistence, RLS, and Lock Ordering
 

@@ -36,6 +36,8 @@ internal sealed class StaffUserConfiguration : IEntityTypeConfiguration<StaffUse
         builder.Property(u => u.PasswordHash).HasMaxLength(200).IsRequired();
         builder.Property(u => u.SecurityVersion).IsRequired();
         builder.Property(u => u.IsActive).IsRequired();
+        builder.Property(u => u.FailedCodeAttempts).IsRequired();
+        builder.Property(u => u.CodeCooldownUntil);
         builder.Property(u => u.CreatedAt).IsRequired();
         builder.Property(u => u.UpdatedAt).IsRequired();
 
@@ -60,6 +62,8 @@ internal sealed class AuthVerificationCodeConfiguration : IEntityTypeConfigurati
             .IsRequired();
         builder.Property(c => c.ExpiresAt).IsRequired();
         builder.Property(c => c.AttemptCount).IsRequired();
+        builder.Property(c => c.PendingDisplayName).HasMaxLength(160);
+        builder.Property(c => c.PendingPhone).HasMaxLength(32);
         builder.Property(c => c.CreatedAt).IsRequired();
 
         builder.HasOne<StaffUser>()

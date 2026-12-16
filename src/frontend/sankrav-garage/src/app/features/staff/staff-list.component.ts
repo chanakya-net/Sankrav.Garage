@@ -266,7 +266,7 @@ export class StaffListComponent {
   protected async confirmRemoveMember(member: WorkshopMemberDto): Promise<void> {
     const confirmed = await this.confirm.confirm({
       title: this.transloco.translate('staff.confirmRemoveTitle'),
-      message: `${member.displayName}: ${this.transloco.translate('staff.confirmRemoveMessage')}`,
+      message: this.transloco.translate('staff.confirmRemoveMessage', { name: member.displayName }),
       confirmLabel: this.transloco.translate('staff.confirmRemove'),
       cancelLabel: this.transloco.translate('staff.cancel'),
       tone: 'danger',

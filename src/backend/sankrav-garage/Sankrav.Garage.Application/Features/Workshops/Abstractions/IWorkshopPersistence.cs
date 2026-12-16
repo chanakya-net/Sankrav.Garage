@@ -60,6 +60,7 @@ public interface IWorkshopPersistence
 
     Task<ErrorOr<WorkshopMemberDto>> ChangeMemberRoleAsync(
         Guid workshopId,
+        Guid callerStaffUserId,
         Guid memberId,
         WorkshopRole newRole,
         DateTimeOffset now,
@@ -67,6 +68,7 @@ public interface IWorkshopPersistence
 
     Task<ErrorOr<Success>> RemoveMemberAsync(
         Guid workshopId,
+        Guid callerStaffUserId,
         Guid memberId,
         DateTimeOffset now,
         CancellationToken cancellationToken);

@@ -7,9 +7,11 @@ using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
 using Sankrav.Garage.Application.Features.Auth.Handlers;
+using Sankrav.Garage.Application.Features.Auth.Messages;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
+using Wolverine;
 
 namespace Sankrav.Garage.Application.Unit.Tests;
 
@@ -21,6 +23,7 @@ public sealed class AuthHandlerTests
     private readonly IOpaqueTokenPrimitives _tokens = Substitute.For<IOpaqueTokenPrimitives>();
     private readonly IAccessTokenIssuer _issuer = Substitute.For<IAccessTokenIssuer>();
     private readonly IAuthEmailSender _emailSender = Substitute.For<IAuthEmailSender>();
+    private readonly IMessageBus _messageBus = Substitute.For<IMessageBus>();
     private readonly ICurrentStaffContext _currentStaff = Substitute.For<ICurrentStaffContext>();
     private readonly TimeProvider _time = CreateFixedTime(Now);
 
@@ -37,106 +40,115 @@ public sealed class AuthHandlerTests
     }
 
     [Fact]
-    public async Task Register_NewUser_SavesAndSendsCodeWithGenericReply()
+    public async Task Register_NewUser_SavesAndPublishesVerificationEmailWithGenericReply()
     {
         _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns((StaffUser?)null);
         _persistence.RegisterUserWithCodeAsync(Arg.Any<StaffUser>(), Arg.Any<AuthVerificationCode>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var handler = new RegisterCommandHandler(
-            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RegisterCommandHandler>.Instance);
+        var handler = new RegisterCommandHandler(_persistence, _tokens, _messageBus, _time);
 
-        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in", "StrongPass123!"), CancellationToken.None);
+        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in"), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(RegisterCommandHandler.AcceptedMessage, result.Value.Message);
-        await _emailSender.Received(1).SendEmailVerificationAsync(
-            Arg.Is<VerificationEmailMessage>(m => m.RecipientEmail == "owner@garage.in" && m.Code == "123456"),
-            Arg.Any<CancellationToken>());
+        await _messageBus.Received(1).PublishAsync(
+            Arg.Is<DispatchVerificationEmailMessage>(m =>
+                m.Message.RecipientEmail == "owner@garage.in" && m.Message.Code == "123456"),
+            Arg.Any<DeliveryOptions?>());
     }
 
     [Fact]
-    public async Task Register_EmailOutage_StillReturnsGenericReplyAndKeepsAccount()
+    public async Task AuthEmailDispatchHandlers_SwallowOutagesWithoutThrowing()
     {
-        _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns((StaffUser?)null);
-        _persistence.RegisterUserWithCodeAsync(Arg.Any<StaffUser>(), Arg.Any<AuthVerificationCode>(), Arg.Any<CancellationToken>())
-            .Returns(true);
         _emailSender.SendEmailVerificationAsync(Arg.Any<VerificationEmailMessage>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new InvalidOperationException("SMTP down"));
+        _emailSender.SendPasswordResetAsync(Arg.Any<PasswordResetEmailMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new TimeoutException("SMTP timeout"));
 
-        var handler = new RegisterCommandHandler(
-            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RegisterCommandHandler>.Instance);
-
-        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in", "StrongPass123!"), CancellationToken.None);
-
-        Assert.False(result.IsError);
-        Assert.Equal(RegisterCommandHandler.AcceptedMessage, result.Value.Message);
+        var dispatcher = new AuthEmailDispatchHandler(_emailSender, NullLogger<AuthEmailDispatchHandler>.Instance);
+        await dispatcher.Handle(
+            new DispatchVerificationEmailMessage(new VerificationEmailMessage("a@g.in", "Asha", "123456", Now.AddMinutes(15))),
+            CancellationToken.None);
+        await dispatcher.Handle(
+            new DispatchPasswordResetEmailMessage(new PasswordResetEmailMessage("a@g.in", "Asha", "654321", Now.AddMinutes(15))),
+            CancellationToken.None);
     }
 
     [Fact]
-    public async Task Register_ExistingVerifiedUser_DoesNotSendEmailAndReturnsSameReply()
+    public async Task Register_ExistingVerifiedUser_DoesNotPublishEmailAndReturnsSameReply()
     {
         var verified = StaffUser.CreateWithEmail("Asha", "owner@garage.in", "h", true, Now);
         _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns(verified);
 
-        var handler = new RegisterCommandHandler(
-            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RegisterCommandHandler>.Instance);
+        var handler = new RegisterCommandHandler(_persistence, _tokens, _messageBus, _time);
 
-        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in", "StrongPass123!"), CancellationToken.None);
+        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in"), CancellationToken.None);
 
         Assert.False(result.IsError);
         Assert.Equal(RegisterCommandHandler.AcceptedMessage, result.Value.Message);
-        await _emailSender.DidNotReceiveWithAnyArgs().SendEmailVerificationAsync(default!, default);
+        await _messageBus.DidNotReceiveWithAnyArgs().PublishAsync(default(DispatchVerificationEmailMessage)!, default);
     }
 
     [Fact]
-    public async Task Register_ExistingUnverifiedUser_ResendsFreshCode()
+    public async Task Register_ExistingUnverifiedUser_IssuesAdditionalCodeWithPendingDisplayName()
     {
-        var unverified = StaffUser.CreateWithEmail("Attacker", "owner@garage.in", "attacker_hash", false, Now);
+        var unverified = StaffUser.CreateWithEmail("First", "owner@garage.in", StaffUser.UnsetPasswordSentinel, false, Now);
         _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns(unverified);
-        _persistence.UpdateUnverifiedRegistrationWithCodeAsync(
-                Arg.Any<UpdateUnverifiedRegistrationInput>(),
+        _persistence.SaveVerificationCodeIfAllowedAsync(
+                unverified.Id,
+                Arg.Any<AuthVerificationCode>(),
+                Now,
                 Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var handler = new RegisterCommandHandler(
-            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RegisterCommandHandler>.Instance);
+        var handler = new RegisterCommandHandler(_persistence, _tokens, _messageBus, _time);
 
-        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in", "StrongPass123!"), CancellationToken.None);
+        var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in"), CancellationToken.None);
 
         Assert.False(result.IsError);
-        await _persistence.Received(1).UpdateUnverifiedRegistrationWithCodeAsync(
-            Arg.Is<UpdateUnverifiedRegistrationInput>(i => i.DisplayName == "Asha" && i.PasswordHash == "bcrypt-hash"),
+        await _persistence.Received(1).SaveVerificationCodeIfAllowedAsync(
+            unverified.Id,
+            Arg.Is<AuthVerificationCode>(c => c.PendingDisplayName == "Asha"),
+            Now,
             Arg.Any<CancellationToken>());
-        await _emailSender.Received(1).SendEmailVerificationAsync(Arg.Any<VerificationEmailMessage>(), Arg.Any<CancellationToken>());
+        await _messageBus.Received(1).PublishAsync(
+            Arg.Any<DispatchVerificationEmailMessage>(),
+            Arg.Any<DeliveryOptions?>());
     }
 
     [Fact]
-    public async Task ResendVerification_HandlesUnverifiedAndOutageUniformly()
+    public async Task ResendVerification_PublishesAsyncEmailWhenAllowed()
     {
-        var unverified = StaffUser.CreateWithEmail("Asha", "owner@garage.in", "h", false, Now);
+        var unverified = StaffUser.CreateWithEmail("Asha", "owner@garage.in", StaffUser.UnsetPasswordSentinel, false, Now);
         _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns(unverified);
-        _emailSender.SendEmailVerificationAsync(Arg.Any<VerificationEmailMessage>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new TimeoutException("SMTP timeout"));
+        _persistence.SaveVerificationCodeIfAllowedAsync(
+                unverified.Id,
+                Arg.Any<AuthVerificationCode>(),
+                Now,
+                Arg.Any<CancellationToken>())
+            .Returns(true);
 
-        var handler = new ResendVerificationCommandHandler(
-            _persistence, _tokens, _emailSender, _time, NullLogger<ResendVerificationCommandHandler>.Instance);
+        var handler = new ResendVerificationCommandHandler(_persistence, _tokens, _messageBus, _time);
 
         var result = await handler.Handle(new ResendVerificationCommand("owner@garage.in"), CancellationToken.None);
         Assert.False(result.IsError);
         Assert.Equal(RegisterCommandHandler.AcceptedMessage, result.Value.Message);
+        await _messageBus.Received(1).PublishAsync(
+            Arg.Any<DispatchVerificationEmailMessage>(),
+            Arg.Any<DeliveryOptions?>());
     }
 
     [Fact]
     public async Task VerifyEmail_SuccessAndFailurePaths()
     {
-        var user = StaffUser.CreateWithEmail("Asha", "owner@garage.in", "h", true, Now);
+        var user = StaffUser.CreateWithEmail("Asha", "owner@garage.in", "bcrypt-hash", true, Now);
         var session = StaffSession.Create(new SessionCreateInput(user.Id, null, 1, "REFRESH_HASH", Now.AddDays(14)), Now);
         _persistence.VerifyEmailAndCreateSessionAsync(Arg.Any<VerifyEmailPersistenceInput>(), Arg.Any<CancellationToken>())
             .Returns(new SessionIssueResult(user, session, null, []));
 
-        var handler = new VerifyEmailCommandHandler(_persistence, _tokens, _issuer, _time);
-        var ok = await handler.Handle(new VerifyEmailCommand("owner@garage.in", "123456"), CancellationToken.None);
+        var handler = new VerifyEmailCommandHandler(_persistence, _hashing, _tokens, _issuer, _time);
+        var ok = await handler.Handle(new VerifyEmailCommand("owner@garage.in", "123456", "StrongPass123!"), CancellationToken.None);
 
         Assert.False(ok.IsError);
         Assert.Equal("jwt-access", ok.Value.AccessToken);
@@ -144,7 +156,7 @@ public sealed class AuthHandlerTests
 
         _persistence.VerifyEmailAndCreateSessionAsync(Arg.Any<VerifyEmailPersistenceInput>(), Arg.Any<CancellationToken>())
             .Returns(GarageErrors.Auth.InvalidVerificationCode);
-        var err = await handler.Handle(new VerifyEmailCommand("owner@garage.in", "000000"), CancellationToken.None);
+        var err = await handler.Handle(new VerifyEmailCommand("owner@garage.in", "000000", "StrongPass123!"), CancellationToken.None);
         Assert.True(err.IsError);
     }
 
@@ -214,8 +226,9 @@ public sealed class AuthHandlerTests
         var summary = new WorkshopSummaryDto(wsId, "Apex", WorkshopRole.Owner, Guid.NewGuid());
 
         _persistence.FindUserByEmailAsync("ok@g.in", Arg.Any<CancellationToken>()).Returns(user);
-        var resetReqHandler = new RequestPasswordResetCommandHandler(
-            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RequestPasswordResetCommandHandler>.Instance);
+        _persistence.SaveVerificationCodeIfAllowedAsync(user.Id, Arg.Any<AuthVerificationCode>(), Now, Arg.Any<CancellationToken>())
+            .Returns(true);
+        var resetReqHandler = new RequestPasswordResetCommandHandler(_persistence, _tokens, _messageBus, _time);
         var resetReq = await resetReqHandler.Handle(new RequestPasswordResetCommand("ok@g.in"), CancellationToken.None);
         Assert.Equal(RequestPasswordResetCommandHandler.AcceptedMessage, resetReq.Value.Message);
 
@@ -242,9 +255,9 @@ public sealed class AuthHandlerTests
     [Fact]
     public void AuthValidators_RejectInvalidPayloads()
     {
-        Assert.False(new RegisterCommandValidator().Validate(new RegisterCommand("", "bad", "short")).IsValid);
+        Assert.False(new RegisterCommandValidator().Validate(new RegisterCommand("", "bad")).IsValid);
         Assert.False(new ResendVerificationCommandValidator().Validate(new ResendVerificationCommand("bad")).IsValid);
-        Assert.False(new VerifyEmailCommandValidator().Validate(new VerifyEmailCommand("a@b.com", "abc")).IsValid);
+        Assert.False(new VerifyEmailCommandValidator().Validate(new VerifyEmailCommand("a@b.com", "abc", "short")).IsValid);
         Assert.False(new SignInCommandValidator().Validate(new SignInCommand("bad", "")).IsValid);
         Assert.False(new RefreshSessionCommandValidator().Validate(new RefreshSessionCommand("")).IsValid);
         Assert.False(new RequestPasswordResetCommandValidator().Validate(new RequestPasswordResetCommand("")).IsValid);
