@@ -1,0 +1,71 @@
+<brn-dialog
+  [state]="registry.paletteOpen() ? 'open' : 'closed'"
+  [aria-label]="ariaLabel()"
+  [aria-labelledby]="null"
+  [positionStrategy]="positionStrategy"
+  [restoreFocus]="true"
+  autoFocus="input[brnCommandInput]"
+  (closed)="onDialogClosed()"
+>
+  <brn-dialog-overlay class="ib-modal-backdrop" />
+  <ng-template brnDialogContent class="ib-modal-pane ib-cmdk-pane">
+    <div brnCommand [(search)]="search" class="ib-modal ib-cmdk">
+      <div class="ib-cmdk__search">
+        <svg lucideSearch [size]="18" class="shrink-0" style="color: var(--ib-muted)" />
+        <input
+          brnCommandInput
+          class="ib-cmdk__input"
+          [placeholder]="placeholder()"
+          [attr.aria-label]="placeholder()"
+        />
+        <button
+          brnDialogClose
+          type="button"
+          class="ib-btn ib-btn--ghost ib-btn--icon"
+          [attr.aria-label]="closeLabel()"
+          (keydown.enter)="$event.stopPropagation()"
+        >
+          <svg lucideX [size]="18" />
+        </button>
+      </div>
+
+      <div brnCommandList class="ib-cmdk__list" [aria-label]="ariaLabel()">
+        <div *brnCommandEmpty class="ib-empty">
+          <p class="ib-empty__desc">{{ emptyLabel() }}</p>
+        </div>
+
+        @for (section of groupedCommands(); track section.group) {
+          <div brnCommandGroup>
+            <div class="ib-cmdk__group">{{ section.group }}</div>
+            @for (item of section.items; track item.id) {
+              <button
+                brnCommandItem
+                class="ib-cmdk__item"
+                [value]="searchValue(item)"
+                (selected)="execute(item)"
+              >
+                <span class="ib-cmdk__item-main">
+                  @if (item.icon) {
+                    <svg [lucideIcon]="item.icon" [size]="16" />
+                  }
+                  <span>{{ item.label }}</span>
+                  @if (item.badge) {
+                    <span class="ib-tag">{{ item.badge }}</span>
+                  }
+                </span>
+                @if (item.shortcut?.length) {
+                  <ib-kbd [keys]="item.shortcut" />
+                }
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="ib-cmdk__footer">
+        <span>{{ hintSelect() }}</span>
+        <span>{{ hintClose() }}</span>
+      </div>
+    </div>
+  </ng-template>
+</brn-dialog>

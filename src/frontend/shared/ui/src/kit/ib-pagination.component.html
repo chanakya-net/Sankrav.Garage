@@ -1,0 +1,43 @@
+<div class="ib-pagination" [class.ib-pagination--sized]="pageSizeLabel()">
+  <span class="ib-pagination__summary ib-num" [attr.role]="pageSizeLabel() ? 'status' : null">
+    {{ summaryText() }}
+  </span>
+  @if (pageSizeLabel(); as label) {
+    <label class="ib-pagination__size">
+      <span>{{ label }}</span>
+      <select
+        class="ib-select"
+        #sizeSelect
+        [disabled]="loading()"
+        (change)="changePageSize(sizeSelect.value)"
+      >
+        @for (size of pageSizeOptions(); track size) {
+          <option [value]="size" [selected]="size === pageSize()">{{ size }}</option>
+        }
+      </select>
+    </label>
+  }
+  <div class="ib-pagination__controls">
+    <button
+      type="button"
+      class="ib-btn ib-btn--secondary ib-btn--sm"
+      [disabled]="page() <= 1 || loading()"
+      [attr.aria-label]="prevLabel()"
+      (click)="goTo(page() - 1)"
+    >
+      <svg lucideChevronLeft [size]="15" aria-hidden="true" />
+      <span>{{ prevLabel() }}</span>
+    </button>
+    <span class="ib-num px-2 font-medium">{{ page() }} / {{ totalPages() }}</span>
+    <button
+      type="button"
+      class="ib-btn ib-btn--secondary ib-btn--sm"
+      [disabled]="page() >= totalPages() || loading()"
+      [attr.aria-label]="nextLabel()"
+      (click)="goTo(page() + 1)"
+    >
+      <span>{{ nextLabel() }}</span>
+      <svg lucideChevronRight [size]="15" aria-hidden="true" />
+    </button>
+  </div>
+</div>

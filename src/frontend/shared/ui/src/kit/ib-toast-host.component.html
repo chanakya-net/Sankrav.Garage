@@ -1,0 +1,45 @@
+<div class="ib-toast-stack" aria-live="polite" aria-atomic="false">
+  @for (toast of toasts.messages(); track toast.id) {
+    <div
+      class="ib-toast"
+      [class.ib-toast--success]="toast.tone === 'success'"
+      [class.ib-toast--warn]="toast.tone === 'warn'"
+      [class.ib-toast--danger]="toast.tone === 'danger'"
+      [class.ib-toast--info]="toast.tone === 'info'"
+      [attr.role]="toast.tone === 'danger' ? 'alert' : 'status'"
+    >
+      @if (toast.tone === 'success') {
+        <svg lucideCheckCircle2 [size]="18" class="shrink-0 mt-0.5" />
+      } @else if (toast.tone === 'warn') {
+        <svg lucideAlertTriangle [size]="18" class="shrink-0 mt-0.5" />
+      } @else if (toast.tone === 'danger') {
+        <svg lucideAlertCircle [size]="18" class="shrink-0 mt-0.5" />
+      } @else {
+        <svg lucideInfo [size]="18" class="shrink-0 mt-0.5" />
+      }
+      <div class="min-w-0 flex-1">
+        <strong class="block text-sm font-semibold">{{ toast.title }}</strong>
+        @if (toast.detail) {
+          <p class="mt-0.5 text-xs opacity-90">{{ toast.detail }}</p>
+        }
+        @if (toast.action; as action) {
+          <button
+            type="button"
+            class="ib-toast__action"
+            (click)="triggerAction(toast)"
+          >
+            {{ action.label }}
+          </button>
+        }
+      </div>
+      <button
+        type="button"
+        class="ib-btn ib-btn--ghost ib-btn--icon"
+        [attr.aria-label]="closeLabel()"
+        (click)="toasts.dismiss(toast.id)"
+      >
+        <svg lucideX [size]="16" />
+      </button>
+    </div>
+  }
+</div>

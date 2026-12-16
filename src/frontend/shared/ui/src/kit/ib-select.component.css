@@ -1,0 +1,51 @@
+.ib-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  min-width: 4.5rem;
+  min-height: var(--ib-touch-min);
+  padding: 0 0.65rem;
+  border: 1px solid var(--ib-border-strong);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-family: var(--ib-font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.ib-select-trigger--sm {
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border-radius: var(--ib-radius-sm);
+  font-size: 0.825rem;
+}
+
+.ib-select-trigger:hover:not(:disabled) {
+  background: var(--ib-surface-2);
+}
+
+.ib-select-trigger:focus-visible {
+  outline: none;
+  border-color: var(--ib-primary);
+  box-shadow: 0 0 0 3px var(--ib-ring);
+}
+
+.ib-select-trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.ib-select-trigger__chevron {
+  color: var(--ib-muted);
+  flex-shrink: 0;
+  transition: transform 140ms ease;
+}
+
+.ib-select-trigger[aria-expanded='true'] .ib-select-trigger__chevron {
+  transform: rotate(180deg);
+}

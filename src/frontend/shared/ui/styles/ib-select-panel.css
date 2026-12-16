@@ -1,0 +1,79 @@
+/* Shared popover pane and select/autocomplete panel styles (@layer ib-kit). */
+@layer ib-kit {
+  .cdk-overlay-container {
+    z-index: 90;
+  }
+
+  .cdk-overlay-pane.ib-popover-pane {
+    outline: none;
+  }
+
+  .ib-autocomplete__panel {
+    min-width: 12rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.3rem;
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
+    box-shadow: var(--ib-shadow-overlay);
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .ib-autocomplete__item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2.25rem;
+    padding: 0.4rem 0.65rem;
+    border: 0;
+    border-radius: var(--ib-radius-sm);
+    background: transparent;
+    color: var(--ib-ink);
+    font-family: var(--ib-font-body);
+    font-size: 0.885rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ib-autocomplete__item--mono {
+    font-family: var(--ib-font-mono);
+    font-size: 0.85rem;
+  }
+
+  .ib-autocomplete__item:hover,
+  .ib-autocomplete__item[data-highlighted] {
+    background: var(--ib-primary-soft);
+    color: var(--ib-primary-ink);
+  }
+
+  .ib-autocomplete__item[aria-selected='true']:not([data-highlighted]) {
+    background: var(--ib-surface-2);
+    color: var(--ib-ink);
+    font-weight: 600;
+  }
+
+  .ib-select-panel {
+    min-width: max(5.5rem, var(--brn-select-trigger-width, 0px));
+  }
+
+  .ib-select-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .ib-select-item {
+    justify-content: space-between;
+    gap: 0.5rem;
+    user-select: none;
+  }
+
+  .ib-select-item__check {
+    color: var(--ib-primary-ink);
+    flex-shrink: 0;
+  }
+}

@@ -1,0 +1,78 @@
+export type WorkshopRole = 'Owner' | 'Manager' | 'Adviser' | 'Mechanic';
+
+export type MembershipStatus = 'Active' | 'Removed';
+
+export interface StaffUserDto {
+  readonly id: string;
+  readonly displayName: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly emailVerified: boolean;
+}
+
+export interface WorkshopSummaryDto {
+  readonly workshopId: string;
+  readonly name: string;
+  readonly role: WorkshopRole;
+  readonly memberId: string;
+}
+
+export interface AuthSessionResponse {
+  readonly accessToken: string;
+  readonly refreshToken: string;
+  readonly expiresAt: string;
+  readonly refreshTokenExpiresAt?: string;
+  readonly sessionId?: string | null;
+  readonly user: StaffUserDto;
+  readonly activeWorkshop: WorkshopSummaryDto | null;
+  readonly workshops: readonly WorkshopSummaryDto[];
+}
+
+export interface GenericAuthAcceptedResponse {
+  readonly message: string;
+}
+
+export interface WorkshopDto {
+  readonly id: string;
+  readonly name: string;
+  readonly phone: string;
+  readonly address: string;
+  readonly timeZone: string;
+  readonly documentLanguage: string;
+  readonly createdAt: string;
+}
+
+export interface CreateWorkshopResponse {
+  readonly workshop: WorkshopDto;
+  readonly session: AuthSessionResponse;
+}
+
+export interface WorkshopMemberDto {
+  readonly memberId: string;
+  readonly staffUserId: string;
+  readonly displayName: string;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly role: WorkshopRole;
+  readonly status: MembershipStatus;
+  readonly createdAt: string;
+  readonly removedAt: string | null;
+}
+
+export interface StaffInvitationDto {
+  readonly id: string;
+  readonly workshopId: string;
+  readonly email: string;
+  readonly role: WorkshopRole;
+  readonly expiresAt: string;
+  readonly acceptedAt: string | null;
+  readonly revokedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface ProblemErrorResponse {
+  readonly status?: number;
+  readonly code?: string;
+  readonly title?: string;
+  readonly traceId?: string;
+}

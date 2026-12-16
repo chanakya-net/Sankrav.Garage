@@ -1,0 +1,17 @@
+<section class="ib-kpi-grid" [attr.aria-label]="ariaLabel() || null">
+  @for (item of items(); track item.id) {
+    <article
+      class="ib-kpi"
+      [class.ib-kpi--primary]="item.tone === 'primary'"
+      [class.ib-kpi--success]="item.tone === 'success'"
+      [class.ib-kpi--warn]="item.tone === 'warn'"
+      [class.ib-kpi--danger]="item.tone === 'danger'"
+    >
+      <span class="ib-kpi__label">{{ item.label }}</span>
+      <strong class="ib-kpi__value">{{ item.value }}</strong>
+      @if (item.meta) {
+        <span class="ib-kpi__meta">{{ item.meta }}</span>
+      }
+    </article>
+  }
+</section>

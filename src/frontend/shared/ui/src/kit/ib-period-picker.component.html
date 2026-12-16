@@ -1,0 +1,46 @@
+<div class="ib-period-picker" role="group" [attr.aria-label]="resolvedAriaLabel()">
+  <div class="ib-period-picker__header">
+    <button
+      type="button"
+      ibButton
+      variant="ghost"
+      size="icon"
+      [disabled]="previousYearDisabled()"
+      [attr.aria-label]="resolvedPreviousYearLabel()"
+      (click)="goToPreviousYear()"
+    >
+      <svg lucideChevronLeft [size]="16" aria-hidden="true" />
+    </button>
+    <span class="ib-period-picker__year" aria-live="polite">{{ displayYearLabel() }}</span>
+    <button
+      type="button"
+      ibButton
+      variant="ghost"
+      size="icon"
+      [disabled]="nextYearDisabled()"
+      [attr.aria-label]="resolvedNextYearLabel()"
+      (click)="goToNextYear()"
+    >
+      <svg lucideChevronRight [size]="16" aria-hidden="true" />
+    </button>
+  </div>
+
+  <div [class]="gridClass()">
+    @for (cell of cells(); track cell.value) {
+      <button
+        #periodCell
+        type="button"
+        class="ib-period-picker__cell"
+        [attr.data-period]="cell.value"
+        [attr.aria-pressed]="cell.selected"
+        [disabled]="cell.disabled"
+        [attr.tabindex]="cell.tabIndex"
+        (click)="selectCell(cell)"
+        (focus)="onCellFocus(cell.index)"
+        (keydown)="onCellKeydown($event, cell.index)"
+      >
+        {{ cell.label }}
+      </button>
+    }
+  </div>
+</div>

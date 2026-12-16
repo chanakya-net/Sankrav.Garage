@@ -1,0 +1,72 @@
+namespace Sankrav.Garage.Infrastructure.Persistence;
+
+public enum TableTenantCategory
+{
+    WorkshopData = 1,
+    GlobalIdentityData = 2,
+    GlobalInfrastructureData = 3,
+}
+
+public sealed record TenantPolicyManifestEntry(
+    string TableName,
+    TableTenantCategory Category,
+    IReadOnlyList<string>? PolicyNames = null,
+    string? PredicateColumn = null,
+    string? RequiredIndexColumn = null,
+    string? ExemptionReason = null)
+{
+    public bool RequiresRls => Category == TableTenantCategory.WorkshopData;
+}
+
+public static class TenantPolicyManifest
+{
+    public static readonly IReadOnlyList<TenantPolicyManifestEntry> Entries =
+    [
+        new(
+            "workshops",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["workshops_workshop_isolation"],
+            PredicateColumn: "id",
+            RequiredIndexColumn: "id"),
+        new(
+            "workshop_members",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["workshop_members_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "staff_invitations",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["staff_invitations_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "staff_sessions",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "staff_sessions_select",
+                "staff_sessions_insert",
+                "staff_sessions_update",
+                "staff_sessions_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "staff_users",
+            TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "A staff user can belong to zero, one, or multiple workshops and signs in before workshop scoping."),
+        new(
+            "auth_verification_codes",
+            TableTenantCategory.GlobalIdentityData,
+            ExemptionReason:
+                "Email verification and password reset codes belong to global staff identities before workshop context."),
+        new(
+            "rate_limit_buckets",
+            TableTenantCategory.GlobalInfrastructureData,
+            ExemptionReason: "Shared cross-replica rate-limiting buckets protect unauthenticated and authenticated endpoints globally."),
+    ];
+
+    public static readonly IReadOnlySet<string> UnmappedInfrastructureTables =
+        new HashSet<string>(StringComparer.Ordinal) { "__EFMigrationsHistory" };
+}

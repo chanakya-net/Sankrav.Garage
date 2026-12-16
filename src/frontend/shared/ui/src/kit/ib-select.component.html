@@ -1,0 +1,41 @@
+<brn-popover
+  brnSelect
+  [role]="null"
+  [value]="value()"
+  [disabled]="disabled()"
+  [itemToString]="resolveLabel"
+  [align]="align()"
+  [sideOffset]="4"
+  (valueChange)="onSelected($event)"
+>
+  <button
+    brnSelectTrigger
+    class="ib-select-trigger"
+    [class.ib-select-trigger--sm]="size() === 'sm'"
+    [id]="triggerId() || 'ib-select-trigger'"
+    [attr.aria-label]="ariaLabel() || null"
+  >
+    <span brnSelectValue class="ib-select-trigger__value ib-num"></span>
+    <svg lucideChevronDown [size]="14" class="ib-select-trigger__chevron" aria-hidden="true" />
+  </button>
+
+  <ng-template brnPopoverContent class="ib-popover-pane">
+    <div brnSelectContent class="ib-autocomplete__panel ib-select-panel">
+      <div
+        brnSelectList
+        class="ib-select-list"
+        [attr.aria-label]="ariaLabel() || null"
+        [attr.aria-labelledby]="ariaLabel() ? null : (triggerId() || 'ib-select-trigger')"
+      >
+        @for (option of options(); track option.value) {
+          <div brnSelectItem [value]="option.value" class="ib-autocomplete__item ib-select-item ib-num">
+            <span>{{ option.label }}</span>
+            @if (value() === option.value) {
+              <svg lucideCheck [size]="14" class="ib-select-item__check" aria-hidden="true" />
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </ng-template>
+</brn-popover>

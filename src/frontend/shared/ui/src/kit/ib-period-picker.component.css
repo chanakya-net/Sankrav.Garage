@@ -1,0 +1,117 @@
+:host {
+  display: block;
+}
+
+.ib-period-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  box-shadow: var(--ib-shadow-xs);
+}
+
+.ib-period-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ib-period-picker__year {
+  flex: 1;
+  text-align: center;
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.ib-period-picker__grid {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.ib-period-picker__grid--month {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.ib-period-picker__grid--quarter {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ib-period-picker__cell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--ib-touch-min);
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-family: var(--ib-font-display);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.ib-period-picker__cell:hover:not(:disabled) {
+  background: var(--ib-surface-2);
+  border-color: var(--ib-border-strong);
+}
+
+.ib-period-picker__cell:focus-visible {
+  outline: none;
+  border-color: var(--ib-primary);
+  box-shadow: 0 0 0 3px var(--ib-ring);
+}
+
+.ib-period-picker__cell[aria-pressed='true'] {
+  background: var(--ib-primary);
+  border-color: var(--ib-primary);
+  color: var(--ib-primary-fg);
+  box-shadow: var(--ib-shadow-xs);
+}
+
+.ib-period-picker__cell[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--ib-primary-hover);
+  border-color: var(--ib-primary-hover);
+}
+
+.ib-period-picker__cell:disabled {
+  opacity: 0.45;
+  background: var(--ib-surface-2);
+  border-color: var(--ib-border);
+  color: var(--ib-muted);
+  cursor: not-allowed;
+}
+
+@media (forced-colors: active) {
+  .ib-period-picker__cell[aria-pressed='true'] {
+    background: Highlight;
+    border-color: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+
+  .ib-period-picker__cell:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}

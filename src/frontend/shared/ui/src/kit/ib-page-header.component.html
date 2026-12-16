@@ -1,0 +1,15 @@
+<header class="ib-page-header">
+  <div class="ib-page-header__copy">
+    @if (eyebrow()) {
+      <p class="ib-eyebrow">{{ eyebrow() }}</p>
+    }
+    <h1 class="ib-page-title">{{ title() }}</h1>
+    @if (subtitle()) {
+      <p class="ib-subtitle ib-subtitle--measure">{{ subtitle() }}</p>
+    }
+    <ng-content select="[ibHeaderMeta]" />
+  </div>
+  <div class="ib-page-header__actions">
+    <ng-content select="[ibHeaderActions]" />
+  </div>
+</header>

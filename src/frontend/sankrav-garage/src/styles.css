@@ -1,0 +1,25 @@
+@import '@sankrav.garage/ui/styles/fonts.css';
+@import '@angular/cdk/overlay-prebuilt.css';
+@import 'tailwindcss';
+@import '@sankrav.garage/ui/styles/tokens.css';
+@import '@sankrav.garage/ui/styles/base.css';
+@import '@sankrav.garage/ui/styles/ui-kit-layer-order.css';
+@import '@sankrav.garage/ui/styles/ib-controls.css';
+@import '@sankrav.garage/ui/styles/ib-form-section.css';
+@import '@sankrav.garage/ui/styles/ib-overlays.css';
+@import '@sankrav.garage/ui/styles/ib-page-heading.css';
+@import '@sankrav.garage/ui/styles/ib-panel.css';
+@import '@sankrav.garage/ui/styles/ib-segmented.css';
+@import '@sankrav.garage/ui/styles/ib-select-panel.css';
+@import '@sankrav.garage/ui/styles/ib-table.css';
+@import '@sankrav.garage/ui/styles/ib-auth.scss';
+
+/* The default authentication panel stays dark even when the form uses light mode. */
+:root[data-theme='dark'] .garage-wordmark,
+:root[data-palette='ib-default'] .ib-auth-visual .garage-wordmark {
+  content: url('/brand/logo-on-dark.svg');
+}
+
+:root[data-theme='dark'] .garage-symbol {
+  filter: invert(1);
+}

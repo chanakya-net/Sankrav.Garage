@@ -1,0 +1,59 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Sankrav.Garage.Infrastructure.Persistence;
+
+public static class PostgresSessionSettings
+{
+    public const string WorkshopIdSetting = "app.workshop_id";
+    public const string StaffUserIdSetting = "app.staff_user_id";
+    public const string InvitationTokenHashSetting = "app.invitation_token_hash";
+    public const string SessionRefreshHashSetting = "app.session_refresh_hash";
+    public const string SessionFamilyIdSetting = "app.session_family_id";
+
+    public static async Task SetLocalConfigAsync(
+        this DbContext dbContext,
+        string settingName,
+        string value,
+        CancellationToken cancellationToken)
+    {
+        EnsureOpenTransaction(dbContext);
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT set_config({settingName}, {value}, true)",
+            cancellationToken);
+    }
+
+    public static async Task SetLocalConfigsAsync(
+        this DbContext dbContext,
+        IReadOnlyList<(string Name, string Value)> settings,
+        CancellationToken cancellationToken)
+    {
+        EnsureOpenTransaction(dbContext);
+        ArgumentNullException.ThrowIfNull(settings);
+        if (settings.Count == 0)
+        {
+            return;
+        }
+
+        var names = new string[settings.Count];
+        var values = new string[settings.Count];
+        for (var i = 0; i < settings.Count; i++)
+        {
+            names[i] = settings[i].Name;
+            values[i] = settings[i].Value;
+        }
+
+        await dbContext.Database.ExecuteSqlAsync(
+            $"SELECT set_config(s.name, s.value, true) FROM unnest({names}, {values}) AS s(name, value)",
+            cancellationToken);
+    }
+
+    public static void EnsureOpenTransaction(DbContext dbContext)
+    {
+        ArgumentNullException.ThrowIfNull(dbContext);
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Transaction-local PostgreSQL session settings require an active explicit transaction.");
+        }
+    }
+}
