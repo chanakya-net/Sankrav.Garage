@@ -31,6 +31,7 @@ import { PhotoProcessor } from '../../../core/photos/photo-processor.service';
 import { JobPhotosStore } from './job-photos.store';
 import { OutboxThumbComponent } from './outbox-thumb.component';
 import { PhotoViewerComponent } from './photo-viewer.component';
+import { ScrollHintComponent } from './scroll-hint.component';
 
 /** The intake prompts (plan 3.6): fuel gauge first, then the four sides, then any damage. All skippable. */
 export const INTAKE_STEPS: readonly { readonly key: string; readonly kind: PhotoKind }[] = [
@@ -72,6 +73,7 @@ interface UntypedPick {
     IbDialogComponent,
     IbErrorBannerComponent,
     IbSegmentedControlComponent,
+    ScrollHintComponent,
     LucideCamera,
     LucideCheck,
     LucideClock,

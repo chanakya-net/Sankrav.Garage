@@ -209,6 +209,11 @@ test.describe('Stage 3 photos and the phone queue at 360x800', () => {
     await folders.getByText('Damage', { exact: true }).click();
     await expect(page.getByTestId('photo-tile-waiting')).toHaveCount(0);
     await expect(page.getByTestId('photo-empty')).toContainText('No Damage photos yet.');
+    // At 360 px not every category fits: an arrow shows there is more, and tapping it scrolls there.
+    await expect(page.getByTestId('scroll-hint-left')).toHaveCount(0);
+    await page.getByTestId('scroll-hint-right').click();
+    await expect(page.getByTestId('scroll-hint-left')).toBeVisible();
+    await expect(folders.getByText('Other', { exact: true })).toBeInViewport();
     await folders.getByText('All · 2').click();
     await expect(page.getByTestId('photo-tile-waiting')).toHaveCount(2);
     await expect(page.getByTestId('outbox-waiting')).toContainText('2 waiting to upload');

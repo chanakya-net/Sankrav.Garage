@@ -37,6 +37,33 @@
   white-space: nowrap;
 }
 
+/* The "more this way" arrow over the edge of a sideways-scrolling row; see ScrollHintComponent. */
+.garage-scroll-hint {
+  position: absolute;
+  inset-block: 1px;
+  display: flex;
+  align-items: center;
+  width: 2.5rem;
+  color: var(--ib-fg, currentcolor);
+  cursor: pointer;
+}
+
+.garage-scroll-hint--left {
+  left: 1px;
+  justify-content: flex-start;
+  padding-left: 0.25rem;
+  border-radius: var(--ib-radius-md) 0 0 var(--ib-radius-md);
+  background: linear-gradient(to right, var(--ib-surface-2) 45%, transparent);
+}
+
+.garage-scroll-hint--right {
+  right: 1px;
+  justify-content: flex-end;
+  padding-right: 0.25rem;
+  border-radius: 0 var(--ib-radius-md) var(--ib-radius-md) 0;
+  background: linear-gradient(to left, var(--ib-surface-2) 45%, transparent);
+}
+
 :root[data-theme='dark'] .garage-symbol {
   filter: invert(1);
 }

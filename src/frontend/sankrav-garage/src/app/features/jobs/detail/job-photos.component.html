@@ -31,13 +31,15 @@
     </section>
   } @else {
     <section class="grid gap-3">
-      <ib-segmented-control
-        class="garage-scroll-segments block min-w-0"
-        data-testid="photo-folders"
-        [options]="folderOptions()"
-        [value]="folder()"
-        [ariaLabel]="'photos.kindLabel' | transloco"
-        (valueChange)="folder.set($event)" />
+      <garage-scroll-hint>
+        <ib-segmented-control
+          class="garage-scroll-segments block min-w-0"
+          data-testid="photo-folders"
+          [options]="folderOptions()"
+          [value]="folder()"
+          [ariaLabel]="'photos.kindLabel' | transloco"
+          (valueChange)="folder.set($event)" />
+      </garage-scroll-hint>
       <div class="grid grid-cols-2 gap-2">
         <button ibButton variant="primary" size="lg" type="button" data-testid="photo-take" (click)="camera.click()">
           <svg lucideCamera [size]="18" aria-hidden="true"></svg>
