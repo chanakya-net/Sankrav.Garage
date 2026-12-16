@@ -39,6 +39,8 @@ export interface WorkshopDto {
   readonly address: string;
   readonly timeZone: string;
   readonly documentLanguage: string;
+  /** Days a job may stay open before managers see the ageing alert (default 7). */
+  readonly jobAgeingDays: number;
   readonly createdAt: string;
 }
 
@@ -75,4 +77,6 @@ export interface ProblemErrorResponse {
   readonly code?: string;
   readonly title?: string;
   readonly traceId?: string;
+  /** Field errors as the API sends them (PublicFieldError). */
+  readonly errors?: readonly { readonly code: string; readonly description: string }[];
 }

@@ -8,12 +8,19 @@ public sealed record WorkshopProfileInput(
     string Phone,
     string Address,
     string? TimeZone = null,
-    string? DocumentLanguage = null);
+    string? DocumentLanguage = null,
+    int? JobAgeingDays = null);
 
 public sealed class Workshop
 {
     public const string DefaultTimeZone = "Asia/Kolkata";
     public const string DefaultDocumentLanguage = "en-IN";
+
+    /// <summary>
+    /// Proposed default for the manager ageing alert until it is agreed with the pilot garage.
+    /// </summary>
+    public const int DefaultJobAgeingDays = 7;
+    public const int MaxJobAgeingDays = 365;
 
     private Workshop()
     {
@@ -25,6 +32,7 @@ public sealed class Workshop
     public string Address { get; private set; } = string.Empty;
     public string TimeZone { get; private set; } = DefaultTimeZone;
     public string DocumentLanguage { get; private set; } = DefaultDocumentLanguage;
+    public int JobAgeingDays { get; private set; } = DefaultJobAgeingDays;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -45,6 +53,7 @@ public sealed class Workshop
             Address = input.Address.Trim(),
             TimeZone = NormalizeOrDefault(input.TimeZone, DefaultTimeZone),
             DocumentLanguage = NormalizeOrDefault(input.DocumentLanguage, DefaultDocumentLanguage),
+            JobAgeingDays = input.JobAgeingDays ?? DefaultJobAgeingDays,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -64,6 +73,7 @@ public sealed class Workshop
         Address = input.Address.Trim();
         TimeZone = NormalizeOrDefault(input.TimeZone, TimeZone);
         DocumentLanguage = NormalizeOrDefault(input.DocumentLanguage, DocumentLanguage);
+        JobAgeingDays = input.JobAgeingDays ?? JobAgeingDays;
         UpdatedAt = now;
         return Result.Success;
     }
@@ -83,6 +93,11 @@ public sealed class Workshop
         if (string.IsNullOrWhiteSpace(input.Address))
         {
             return GarageErrors.Workshop.InvalidAddress;
+        }
+
+        if (input.JobAgeingDays is < 1 or > MaxJobAgeingDays)
+        {
+            return GarageErrors.Workshop.InvalidJobAgeingDays;
         }
 
         return Result.Success;

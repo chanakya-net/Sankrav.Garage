@@ -1,0 +1,85 @@
+using ErrorOr;
+using Microsoft.AspNetCore.Mvc;
+using Sankrav.Garage.Api.Errors;
+using Sankrav.Garage.Api.Security;
+using Sankrav.Garage.Application.Authorization;
+using Sankrav.Garage.Application.Features.Customers.Contracts;
+using Sankrav.Garage.Application.Features.Customers.Handlers;
+using Wolverine;
+
+namespace Sankrav.Garage.Api.Controllers;
+
+[ApiController]
+[Route("api/customers")]
+public sealed class CustomersController(IMessageBus bus) : ControllerBase
+{
+    [HttpGet]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> SearchCustomers([FromQuery] string? search, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<ErrorOr<IReadOnlyList<CustomerDto>>>(
+            new SearchCustomersQuery(search),
+            cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status200OK);
+    }
+
+    [HttpPost]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> CreateCustomer([FromBody] CustomerRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
+            new CreateCustomerCommand(request.Name, request.Phone),
+            cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status201Created);
+    }
+
+    [HttpPatch("{customerId:guid}")]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> UpdateCustomer(
+        Guid customerId,
+        [FromBody] CustomerRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
+            new UpdateCustomerCommand(customerId, request.Name, request.Phone),
+            cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status200OK);
+    }
+}
+
+[ApiController]
+[Route("api/vehicles")]
+public sealed class VehiclesController(IMessageBus bus) : ControllerBase
+{
+    [HttpPost]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> CreateVehicle([FromBody] VehicleRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await bus.InvokeAsync<ErrorOr<VehicleDto>>(
+            new CreateVehicleCommand(request.CustomerId, request.RegistrationNumber, request.MakeModel),
+            cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status201Created);
+    }
+
+    /// <summary>Edits a vehicle. A new customerId moves the vehicle to its new owner; old jobs keep the old customer.</summary>
+    [HttpPatch("{vehicleId:guid}")]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> UpdateVehicle(
+        Guid vehicleId,
+        [FromBody] VehicleRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await bus.InvokeAsync<ErrorOr<VehicleDto>>(
+            new UpdateVehicleCommand(vehicleId, request.CustomerId, request.RegistrationNumber, request.MakeModel),
+            cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status200OK);
+    }
+}
+
+public sealed record CustomerRequest(string Name, string Phone);
+
+public sealed record VehicleRequest(Guid CustomerId, string RegistrationNumber, string? MakeModel = null);

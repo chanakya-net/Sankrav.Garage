@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 import { LucideLogOut } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
 import { extractProblemMessage } from '../../core/api/problem-error';
@@ -14,58 +15,7 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
   selector: 'app-workshop-setup',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, LucideLogOut, AuthLayoutComponent],
-  template: `
-    <app-auth-layout [loading]="submitting()">
-      <button
-        auth-header-extra
-        ibButton
-        variant="secondary"
-        size="sm"
-        type="button"
-        [attr.aria-label]="'app.signOut' | transloco"
-        (click)="signOut()">
-        <svg lucideLogOut [size]="15" aria-hidden="true"></svg>
-        <span>{{ 'app.signOut' | transloco }}</span>
-      </button>
-
-      <header class="ib-auth-header">
-        <h1>{{ 'workshop.setupTitle' | transloco }}</h1>
-        <p>{{ 'workshop.setupSubtitle' | transloco }}</p>
-      </header>
-
-      <form class="ib-auth-body" [formGroup]="form" (ngSubmit)="submit()">
-        @if (errorMessage()) {
-          <p role="alert" class="ib-auth-alert ib-auth-alert--danger">{{ errorMessage() }}</p>
-        }
-
-        <div class="ib-auth-field">
-          <label for="workshop-name">{{ 'workshop.name' | transloco }}</label>
-          <input id="workshop-name" class="ib-input" type="text" formControlName="name" />
-        </div>
-
-        <div class="ib-auth-field">
-          <label for="workshop-phone">{{ 'workshop.phone' | transloco }}</label>
-          <input id="workshop-phone" class="ib-input" type="tel" autocomplete="tel" formControlName="phone" />
-        </div>
-
-        <div class="ib-auth-field">
-          <label for="workshop-address">{{ 'workshop.address' | transloco }}</label>
-          <textarea id="workshop-address" class="ib-textarea" formControlName="address"></textarea>
-        </div>
-
-        <button
-          ibButton
-          variant="primary"
-          size="lg"
-          type="submit"
-          class="w-full"
-          [disabled]="submitting()"
-          [loading]="submitting()">
-          {{ (submitting() ? 'app.loading' : 'workshop.createButton') | transloco }}
-        </button>
-      </form>
-    </app-auth-layout>
-  `,
+  templateUrl: './workshop-setup.component.html',
 })
 export class WorkshopSetupComponent {
   private readonly fb = inject(FormBuilder);
@@ -95,12 +45,14 @@ export class WorkshopSetupComponent {
     const { name, phone, address } = this.form.getRawValue();
 
     try {
-      await this.workshops.createWorkshop({
-        name: name.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        documentLanguage: this.localization.currentLanguage(),
-      });
+      await firstValueFrom(
+        this.workshops.createWorkshop({
+          name: name.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          documentLanguage: this.localization.currentLanguage(),
+        }),
+      );
       await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
     } catch (err: unknown) {
       this.errorMessage.set(extractProblemMessage(err, this.transloco));

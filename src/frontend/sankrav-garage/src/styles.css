@@ -20,6 +20,179 @@
   content: url('/brand/logo-on-dark.svg');
 }
 
+/* Long words in Indian languages wrap inside segmented tabs instead of widening the phone screen. */
+.garage-wrap-segments .ib-segmented__item {
+  overflow-wrap: anywhere;
+}
+
 :root[data-theme='dark'] .garage-symbol {
   filter: invert(1);
+}
+
+/*
+ * Job book signature: the car's number plate. Staff read the plate off the car, so it is shown the way it
+ * looks on the car: capitals, heavy figures, an ink border with an inner rule, and a white plate in both
+ * themes. Unlayered so it wins over the kit layer.
+ */
+.garage-plate {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.0625rem 0.5rem;
+  border: 2px solid #18181b;
+  border-radius: 0.3125rem;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #ffffff, inset 0 0 0 2px rgba(24, 24, 27, 0.22);
+  color: #18181b;
+  font-family: var(--ib-font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.garage-plate--lg {
+  padding: 0.125rem 0.75rem;
+  border-width: 3px;
+  border-radius: 0.4375rem;
+  font-size: 1.5rem;
+  letter-spacing: 0.05em;
+}
+
+/* The kit sets input padding inside its layer, which beats Tailwind's ps-*; leave room for the search icon. */
+.garage-search {
+  padding-inline-start: 2.375rem;
+}
+
+/* One surface, rows divided by hairlines: the job book is a list, not a stack of cards. */
+.garage-list {
+  overflow: hidden;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.garage-list > li + li {
+  border-top: 1px solid var(--ib-border);
+}
+
+.garage-row {
+  display: grid;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.875rem 1rem;
+  color: var(--ib-ink);
+  text-decoration: none;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+a.garage-row:hover {
+  background: var(--ib-surface-2);
+}
+
+a.garage-row:focus-visible {
+  outline: 2px solid var(--ib-primary);
+  outline-offset: -2px;
+}
+
+/* A car that is held up (waiting for parts or approval, overdue, ageing) gets a rail on the leading edge. */
+.garage-row--held {
+  box-shadow: inset 4px 0 0 var(--ib-warn);
+}
+
+.garage-row--late {
+  box-shadow: inset 4px 0 0 var(--ib-danger);
+}
+
+.garage-status {
+  font-weight: 700;
+}
+
+.garage-status--neutral {
+  color: var(--ib-ink-2);
+}
+
+.garage-status--info {
+  color: var(--ib-info-fg);
+}
+
+.garage-status--primary {
+  color: var(--ib-primary-ink);
+}
+
+.garage-status--success {
+  color: var(--ib-success-fg);
+}
+
+.garage-status--warn {
+  color: var(--ib-warn-fg);
+}
+
+.garage-status--danger {
+  color: var(--ib-danger-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garage-row {
+    transition: none;
+  }
+}
+
+/* The kit's buttons centre their content; a vehicle choice reads as a left-aligned row instead. */
+.garage-pick {
+  justify-content: flex-start;
+  height: auto;
+  padding-block: 0.5rem;
+  text-align: start;
+}
+
+/* Selects that fill their grid cell, so a pair of them uses the full row on a phone. */
+.garage-fill ib-select,
+.garage-fill brn-popover {
+  display: block;
+  min-width: 0;
+}
+
+.garage-fill .ib-select-trigger.ib-select-trigger {
+  width: 100%;
+}
+
+/* On a touch screen every dropdown choice is a full finger-sized row. */
+@media (pointer: coarse) {
+  .ib-autocomplete__item.ib-select-item.ib-select-item {
+    min-height: 2.75rem;
+    padding-block: 0.625rem;
+    font-size: 1rem;
+  }
+}
+
+/*
+ * On a phone the New job button floats above the bottom tabs, where the thumb already is.
+ * From md up the tabs give way to the side rail and the button sits in the page header.
+ */
+@media (width < 48rem) {
+  .garage-fab {
+    position: fixed;
+    inset-inline-end: 1rem;
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+    z-index: 21;
+    min-height: 3.5rem;
+    padding-inline: 1.25rem;
+    border-radius: 999px;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
+    font-size: 1rem;
+  }
+}
+
+/* A destructive action that is clearly a button but quieter than the main move. */
+.garage-danger-outline.garage-danger-outline {
+  border-color: var(--ib-danger-border);
+  color: var(--ib-danger-fg);
+}
+
+.garage-danger-outline.garage-danger-outline:hover:not(:disabled) {
+  background: var(--ib-danger-bg);
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Sankrav.Garage.Api.Observability;
 using Sankrav.Garage.Api.Startup;
+using JasperFx;
 using Sankrav.Garage.Infrastructure.Observability;
 using Serilog;
 
@@ -26,4 +27,12 @@ builder.Services.AddGarageApiHost(builder.Configuration, builder.Environment);
 var app = builder.Build();
 app.UseGarageApiPipeline();
 
+// A JasperFx command such as `codegen write` (used by the Docker build) runs instead of the app.
+// Option-style arguments (--environment=..., as passed by hosts and WebApplicationFactory) just run the app.
+if (args.Length > 0 && !args[0].StartsWith('-'))
+{
+    return await app.RunJasperFxCommands(args);
+}
+
 await app.RunAsync();
+return 0;

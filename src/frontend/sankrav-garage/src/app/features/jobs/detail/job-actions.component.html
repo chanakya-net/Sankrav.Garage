@@ -1,0 +1,60 @@
+<div class="grid min-w-0 gap-2.5">
+  @if (forwardMoves().length > 0) {
+    <div class="grid gap-2" [class.grid-cols-2]="forwardMoves().length > 1" data-testid="status-moves">
+      @for (status of forwardMoves(); track status; let first = $first) {
+        <button
+          ibButton
+          type="button"
+          size="lg"
+          [variant]="first ? 'primary' : 'secondary'"
+          [attr.data-testid]="'move-' + status"
+          [disabled]="busy()"
+          (click)="move(status)">
+          {{ 'jobs.detail.moveTo' | transloco: { status: ('jobs.status.' + status | transloco) } }}
+        </button>
+      }
+    </div>
+  }
+
+  <div class="garage-fill grid min-w-0 gap-2" [class.grid-cols-2]="canAssign()">
+    <div class="grid min-w-0 gap-1">
+      <span class="truncate text-[0.8125rem] font-semibold text-[var(--ib-ink-2)]" id="job-delay-label">
+        {{ 'jobs.detail.delayReason' | transloco }}
+      </span>
+      <ib-select
+        triggerId="job-delay"
+        [options]="delayOptions()"
+        [value]="job().delayReason"
+        [disabled]="busy()"
+        [ariaLabel]="'jobs.detail.delayReason' | transloco"
+        (valueChange)="changeDelay($event)" />
+    </div>
+
+    @if (canAssign()) {
+      <div class="grid min-w-0 gap-1">
+        <span class="truncate text-[0.8125rem] font-semibold text-[var(--ib-ink-2)]">{{ 'jobs.detail.assign' | transloco }}</span>
+        <ib-select
+          triggerId="job-assignee"
+          [options]="assigneeOptions()"
+          [value]="job().assignee?.memberId ?? unassigned"
+          [disabled]="busy()"
+          [ariaLabel]="'jobs.detail.assign' | transloco"
+          (valueChange)="changeAssignee($event)" />
+      </div>
+    }
+  </div>
+
+  @if (canCancel()) {
+    <button
+      ibButton
+      type="button"
+      variant="outline"
+      class="garage-danger-outline justify-self-start"
+      data-testid="move-Cancelled"
+      [disabled]="busy()"
+      (click)="move('Cancelled')">
+      <svg lucideBan [size]="15" aria-hidden="true"></svg>
+      <span>{{ 'jobs.detail.confirmCancel' | transloco }}</span>
+    </button>
+  }
+</div>

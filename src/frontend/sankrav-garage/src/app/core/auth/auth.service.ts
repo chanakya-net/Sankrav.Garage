@@ -8,6 +8,7 @@ import type {
   StaffUserDto,
   WorkshopSummaryDto,
 } from '../api/garage.contracts';
+import { clearAllIntakeDrafts } from '../jobs/intake-draft.storage';
 import { AuthStorage, type StoredAuthSession } from './auth.storage';
 import { RefreshCoordinator } from './refresh-coordinator.service';
 
@@ -49,6 +50,8 @@ export class AuthService {
   readonly session = this.sessionSignal.asReadonly();
   readonly user = computed<StaffUserDto | null>(() => this.sessionSignal()?.user ?? null);
   readonly activeWorkshop = computed<WorkshopSummaryDto | null>(() => this.sessionSignal()?.activeWorkshop ?? null);
+  /** Changes only when the person moves to another workshop, not when tokens refresh. */
+  readonly activeWorkshopId = computed<string | null>(() => this.sessionSignal()?.activeWorkshop?.workshopId ?? null);
   readonly workshops = computed<readonly WorkshopSummaryDto[]>(() => this.sessionSignal()?.workshops ?? []);
   readonly isAuthenticated = computed<boolean>(() => {
     const current = this.sessionSignal();
@@ -93,6 +96,7 @@ export class AuthService {
     this.sessionSignal.set(null);
     this.storage.clearSession();
     this.storage.clearLastEmail();
+    clearAllIntakeDrafts();
     try {
       globalThis.sessionStorage?.clear();
     } catch {

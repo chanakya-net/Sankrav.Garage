@@ -1,0 +1,84 @@
+<app-auth-layout [loading]="submitting()">
+  <header class="ib-auth-header">
+    <h1>{{ 'auth.signInTitle' | transloco }}</h1>
+    <p>{{ 'auth.signInSubtitle' | transloco }}</p>
+  </header>
+
+  <form class="ib-auth-body" [formGroup]="form" (ngSubmit)="submit()">
+    @if (errorMessage()) {
+      <p role="alert" class="ib-auth-alert ib-auth-alert--danger">{{ errorMessage() }}</p>
+    }
+
+    <div class="ib-auth-field">
+      <label for="signin-email">{{ 'auth.email' | transloco }}</label>
+      <input
+        id="signin-email"
+        class="ib-input"
+        type="email"
+        autocomplete="email"
+        [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+        formControlName="email" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="ib-auth-field-error" role="alert">
+          {{ (form.controls.email.hasError('email') ? 'errors.invalidEmail' : 'errors.fieldRequired') | transloco }}
+        </p>
+      }
+    </div>
+
+    <div class="ib-auth-field">
+      <label for="signin-password">{{ 'auth.password' | transloco }}</label>
+      <div class="ib-auth-password-wrap">
+        <input
+          id="signin-password"
+          class="ib-input"
+          [type]="showPassword() ? 'text' : 'password'"
+          autocomplete="current-password"
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          formControlName="password" />
+        <button
+          type="button"
+          class="ib-auth-password-toggle"
+          [attr.aria-label]="(showPassword() ? 'auth.hidePassword' : 'auth.showPassword') | transloco"
+          [attr.aria-pressed]="showPassword()"
+          (click)="togglePassword()">
+          @if (showPassword()) {
+            <svg lucideEyeOff [size]="18" aria-hidden="true"></svg>
+          } @else {
+            <svg lucideEye [size]="18" aria-hidden="true"></svg>
+          }
+        </button>
+      </div>
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <p class="ib-auth-field-error" role="alert">{{ 'errors.fieldRequired' | transloco }}</p>
+      }
+    </div>
+
+    <div class="ib-auth-row">
+      <label class="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-medium text-[var(--ib-ink-2)]">
+        <input type="checkbox" class="h-4 w-4 accent-[var(--ib-primary)]" formControlName="rememberMe" />
+        <span>{{ 'auth.rememberMe' | transloco }}</span>
+      </label>
+      <a routerLink="/password-reset" class="ib-auth-link">
+        {{ 'auth.forgotPassword' | transloco }}
+      </a>
+    </div>
+
+    <button
+      ibButton
+      variant="primary"
+      size="lg"
+      type="submit"
+      class="w-full"
+      [disabled]="submitting()"
+      [loading]="submitting()">
+      {{ (submitting() ? 'app.loading' : 'auth.signInButton') | transloco }}
+    </button>
+  </form>
+
+  <footer class="ib-auth-footer">
+    <span>{{ 'auth.noAccount' | transloco }}</span>
+    <a routerLink="/sign-up" class="ib-auth-link">
+      {{ 'auth.createAccountLink' | transloco }}
+    </a>
+  </footer>
+</app-auth-layout>

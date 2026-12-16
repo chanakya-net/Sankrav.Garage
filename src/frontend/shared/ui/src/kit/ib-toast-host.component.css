@@ -13,7 +13,7 @@
 .ib-toast {
   pointer-events: auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.65rem;
   padding: 0.7rem 0.85rem;
   border-radius: var(--ib-radius-lg);
@@ -25,25 +25,29 @@
 
 .ib-toast--success {
   border-color: var(--ib-success-border);
-  background: var(--ib-success-bg);
+  /* The tint is translucent in dark mode; lay it over the solid surface so the page never shows through. */
+  background: linear-gradient(var(--ib-success-bg), var(--ib-success-bg)), var(--ib-surface);
   color: var(--ib-success-fg);
 }
 
 .ib-toast--warn {
   border-color: var(--ib-warn-border);
-  background: var(--ib-warn-bg);
+  /* The tint is translucent in dark mode; lay it over the solid surface so the page never shows through. */
+  background: linear-gradient(var(--ib-warn-bg), var(--ib-warn-bg)), var(--ib-surface);
   color: var(--ib-warn-fg);
 }
 
 .ib-toast--danger {
   border-color: var(--ib-danger-border);
-  background: var(--ib-danger-bg);
+  /* The tint is translucent in dark mode; lay it over the solid surface so the page never shows through. */
+  background: linear-gradient(var(--ib-danger-bg), var(--ib-danger-bg)), var(--ib-surface);
   color: var(--ib-danger-fg);
 }
 
 .ib-toast--info {
   border-color: var(--ib-info-border);
-  background: var(--ib-info-bg);
+  /* The tint is translucent in dark mode; lay it over the solid surface so the page never shows through. */
+  background: linear-gradient(var(--ib-info-bg), var(--ib-info-bg)), var(--ib-surface);
   color: var(--ib-info-fg);
 }
 

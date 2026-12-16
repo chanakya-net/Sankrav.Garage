@@ -279,7 +279,8 @@ public sealed class GarageApiFactory(
     ClonedGarageDatabase database,
     bool enableRateLimiting = false,
     bool useMigratorRole = false,
-    bool requireRestrictedRuntimeRole = true) : WebApplicationFactory<Program>
+    bool requireRestrictedRuntimeRole = true,
+    TimeProvider? timeProvider = null) : WebApplicationFactory<Program>
 {
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -314,6 +315,11 @@ public sealed class GarageApiFactory(
             services.AddSingleton<IPasswordHashing>(_ => new BcryptPasswordHashing(workFactor: 4));
             services.AddSingleton<ILogEventSink>(LogSink);
             services.AddTransient<IStartupFilter, TestPeerStartupFilter>();
+            if (timeProvider is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(timeProvider);
+            }
         });
     }
 

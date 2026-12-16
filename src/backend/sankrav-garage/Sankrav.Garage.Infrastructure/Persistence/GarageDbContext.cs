@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Sankrav.Garage.Domain.Entities;
+using Sankrav.Garage.Infrastructure.Persistence.JobBook;
 using Sankrav.Garage.Infrastructure.RateLimiting;
 
 namespace Sankrav.Garage.Infrastructure.Persistence;
@@ -14,6 +15,14 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
     public DbSet<StaffSession> StaffSessions => Set<StaffSession>();
     public DbSet<RateLimitBucketRecord> RateLimitBuckets => Set<RateLimitBucketRecord>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<JobIntake> JobIntakes => Set<JobIntake>();
+    public DbSet<JobNote> JobNotes => Set<JobNote>();
+    public DbSet<JobEvent> JobEvents => Set<JobEvent>();
+    public DbSet<JobNumberCounterRecord> JobNumberCounters => Set<JobNumberCounterRecord>();
+    public DbSet<RequestKeyRecord> RequestKeys => Set<RequestKeyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,0 +1,73 @@
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, untracked } from '@angular/core';
+import {
+  type AbstractControl,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  type ValidationErrors,
+  Validators,
+} from '@angular/forms';
+import { TranslocoPipe } from '@jsverse/transloco';
+import { LucideSearch } from '@lucide/angular';
+import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.garage/ui';
+import type { CustomerDto } from '../../../core/api/jobs.contracts';
+import { PlateComponent } from '../../../shared/plate.component';
+import { CustomerEditStore } from './customer-edit.store';
+
+/** Matches Customer.NameMaxLength on the server. */
+const NAME_MAX_LENGTH = 160;
+
+function notBlank(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? null : { required: true };
+}
+
+/** Edit screen for one customer; the work and its state live in {@link CustomerEditStore}. */
+@Component({
+  selector: 'app-customer-edit',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbErrorBannerComponent, LucideSearch, PlateComponent],
+  templateUrl: './customer-edit.component.html',
+  providers: [CustomerEditStore],
+})
+export class CustomerEditComponent {
+  protected readonly store = inject(CustomerEditStore);
+
+  readonly customer = input.required<CustomerDto>();
+  readonly saved = output<CustomerDto>();
+  readonly moved = output<void>();
+  readonly closed = output<void>();
+
+  protected readonly form = new FormGroup({
+    name: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(NAME_MAX_LENGTH)] }),
+    phone: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(32)] }),
+  });
+
+  constructor() {
+    effect(() => {
+      const customer = this.customer();
+      untracked(() => this.form.reset({ name: customer.name, phone: customer.phone }));
+    });
+  }
+
+  protected async save(): Promise<void> {
+    if (this.form.invalid || this.store.busy()) {
+      this.form.markAllAsTouched();
+      return;
+    }
+    const { name, phone } = this.form.getRawValue();
+    const updated = await this.store.save(this.customer(), { name: name.trim(), phone: phone.trim() });
+    if (updated) {
+      this.saved.emit(updated);
+    }
+  }
+
+  protected onQuery(event: Event): void {
+    this.store.findOwners({ term: (event.target as HTMLInputElement).value, currentOwnerId: this.customer().id });
+  }
+
+  protected async moveTo(owner: CustomerDto): Promise<void> {
+    if (await this.store.moveTo(owner)) {
+      this.moved.emit();
+    }
+  }
+}

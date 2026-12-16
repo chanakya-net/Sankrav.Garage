@@ -35,7 +35,7 @@ export default defineConfig(
   },
   {
     files: ['src/frontend/sankrav-garage/src/**/*.ts'],
-    ignores: ['**/*.spec.ts'],
+    ignores: ['**/*.spec.ts', '**/*.testing.ts'],
     languageOptions: {
       parserOptions: {
         project: ['./src/frontend/sankrav-garage/tsconfig.app.json'],

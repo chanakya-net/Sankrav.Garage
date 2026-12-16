@@ -10,7 +10,9 @@ public sealed record PublicError(
     string Title,
     string TraceId,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<PublicFieldError>? Errors = null)
+    IReadOnlyList<PublicFieldError>? Errors = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    object? Current = null)
 {
     public string Type => $"https://httpstatuses.com/{Status}";
 }

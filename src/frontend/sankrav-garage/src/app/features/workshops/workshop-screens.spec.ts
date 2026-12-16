@@ -4,13 +4,15 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslocoTestingModule } from '@jsverse/transloco';
 import { IB_THEME_APP_ID, IbConfirmService } from '@sankrav.garage/ui';
-import type { AuthSessionResponse, WorkshopMemberDto } from '../../core/api/garage.contracts';
+import type { AuthSessionResponse, WorkshopDto, WorkshopMemberDto } from '../../core/api/garage.contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { LocalizationService } from '../../core/i18n/localization.service';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher.component';
+import { AgeingSettingComponent } from '../staff/ageing-setting.component';
 import { JobBookComponent } from '../jobs/job-book.component';
 import { AppShellComponent } from '../shell/app-shell.component';
 import { StaffListComponent } from '../staff/staff-list.component';
+import { StaffStore } from '../staff/staff.store';
 import { WorkshopSetupComponent } from './workshop-setup.component';
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -65,7 +67,7 @@ const SAMPLE_MEMBER: WorkshopMemberDto = {
   removedAt: null,
 };
 
-function setup(): { http: HttpTestingController; auth: AuthService; router: Router } {
+function setup(extraProviders: unknown[] = []): { http: HttpTestingController; auth: AuthService; router: Router } {
   localStorage.clear();
   sessionStorage.clear();
   TestBed.configureTestingModule({
@@ -80,6 +82,7 @@ function setup(): { http: HttpTestingController; auth: AuthService; router: Rout
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      ...(extraProviders as never[]),
     ],
   });
   const auth = TestBed.inject(AuthService);
@@ -123,19 +126,66 @@ describe('WorkshopSetup, AppShell, JobBook, and LanguageSwitcher', () => {
 
     const jobFixture = TestBed.createComponent(JobBookComponent);
     jobFixture.detectChanges();
+    const bookReq = http.expectOne((req) => req.url === '/api/jobs');
+    expect(bookReq.request.params.get('status')).toBe('Open,InProgress,WorkComplete');
+    bookReq.flush({ timeZone: 'Asia/Kolkata', ageingAfterDays: 7, jobs: [] });
+    await new Promise((r) => setTimeout(r, 0));
+    jobFixture.detectChanges();
     expect(jobFixture.nativeElement.textContent).toContain('No open jobs yet');
 
     const langSpy = vi.spyOn(TestBed.inject(LocalizationService), 'setLanguage').mockResolvedValue();
     const langFixture = TestBed.createComponent(LanguageSwitcherComponent);
     langFixture.detectChanges();
-    const langComp = langFixture.componentInstance as unknown as { onChange: (e: Event) => void };
-    langComp.onChange({ target: { value: 'hi-IN' } } as unknown as Event);
+    const langComp = langFixture.componentInstance as unknown as { onSelect: (value: string) => void };
+    langComp.onSelect('hi-IN');
     expect(langSpy).toHaveBeenCalledWith('hi-IN');
 
     const pOut = shellComp.signOut();
     await Promise.resolve();
     http.expectOne('/api/auth/sign-out').flush(null);
     await pOut;
+    http.verify();
+  });
+});
+
+const SAMPLE_WORKSHOP: WorkshopDto = {
+  id: 'w1',
+  name: 'Sree Durga Motors',
+  phone: '+91 98470 00000',
+  address: 'Kochi',
+  timeZone: 'Asia/Kolkata',
+  documentLanguage: 'en-IN',
+  jobAgeingDays: 7,
+  createdAt: '2026-12-16T00:00:00Z',
+};
+
+describe('AgeingSettingComponent', () => {
+  it('sends the whole profile with the new number of days', async () => {
+    const { http } = setup([StaffStore]);
+    const fixture = TestBed.createComponent(AgeingSettingComponent);
+    fixture.detectChanges();
+    http.expectOne('/api/workshops/w1/members').flush([SAMPLE_MEMBER]);
+    http.expectOne('/api/workshops/w1/invitations').flush([]);
+    http.expectOne('/api/workshops/w1').flush(SAMPLE_WORKSHOP);
+    await new Promise((r) => setTimeout(r, 0));
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance as unknown as {
+      days: { setValue: (v: number) => void; markAsDirty: () => void };
+      save: () => void;
+    };
+    const control = comp.days as unknown as { setValue: (v: number) => void; valid: boolean };
+    control.setValue(3.5);
+    expect(control.valid).toBe(false);
+    comp.days.setValue(10);
+    comp.days.markAsDirty();
+    const saving = comp.save();
+    const req = http.expectOne('/api/workshops/w1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toMatchObject({ name: 'Sree Durga Motors', timeZone: 'Asia/Kolkata', jobAgeingDays: 10 });
+    req.flush({ ...SAMPLE_WORKSHOP, jobAgeingDays: 10 });
+    expect(TestBed.inject(StaffStore).workshop()?.jobAgeingDays).toBe(10);
+    void saving;
     http.verify();
   });
 });
@@ -166,6 +216,7 @@ describe('StaffListComponent', () => {
         createdAt: '2026-12-16T00:00:00Z',
       },
     ]);
+    http.expectOne('/api/workshops/w1').flush(SAMPLE_WORKSHOP);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ravi');

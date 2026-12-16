@@ -1,0 +1,110 @@
+<div class="grid min-w-0 gap-3" data-testid="customer-edit">
+  <ib-error-banner [message]="store.errorMessage()" />
+  @if (store.moving(); as vehicle) {
+    <section class="grid min-w-0 gap-3" data-testid="move-vehicle">
+      <h2 class="flex flex-wrap items-center gap-2 text-base font-bold">
+        {{ 'intake.moveVehicleTitle' | transloco: { registration: vehicle.registrationNumber } }}
+      </h2>
+      <p class="text-sm text-[var(--ib-muted)]">{{ 'intake.moveVehicleHint' | transloco: { name: customer().name } }}</p>
+      <div class="relative">
+        <svg
+          lucideSearch
+          [size]="16"
+          aria-hidden="true"
+          class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--ib-muted)]"></svg>
+        <input
+          class="ib-input garage-search text-base"
+          type="search"
+          autocomplete="off"
+          data-testid="new-owner-search"
+          [attr.aria-label]="'intake.searchLabel' | transloco"
+          [placeholder]="'intake.searchPlaceholder' | transloco"
+          [value]="store.query()"
+          (input)="onQuery($event)" />
+      </div>
+      @if (store.owners().length > 0) {
+        <ul class="garage-list">
+          @for (owner of store.owners(); track owner.id) {
+            <li class="flex min-w-0 items-center justify-between gap-3 p-3">
+              <div class="min-w-0">
+                <p class="break-words font-semibold">{{ owner.name }}</p>
+                <p class="break-words text-sm text-[var(--ib-muted)]">{{ owner.phone }}</p>
+              </div>
+              <button
+                ibButton
+                variant="primary"
+                size="sm"
+                type="button"
+                data-testid="move-here"
+                [disabled]="store.busy()"
+                (click)="moveTo(owner)">
+                {{ 'intake.moveHere' | transloco }}
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <button ibButton variant="ghost" type="button" (click)="store.stopMove()">{{ 'intake.cancel' | transloco }}</button>
+    </section>
+  } @else {
+    <form class="grid gap-3" [formGroup]="form" (ngSubmit)="save()">
+      <h2 class="text-base font-bold">{{ 'intake.editCustomer' | transloco }}</h2>
+      <div class="grid gap-1.5">
+        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="edit-customer-name">
+          {{ 'intake.customerName' | transloco }}
+        </label>
+        <input
+          id="edit-customer-name"
+          class="ib-input text-base"
+          autocomplete="off"
+          data-testid="edit-customer-name"
+          formControlName="name"
+          [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid" />
+      </div>
+      <div class="grid gap-1.5">
+        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="edit-customer-phone">
+          {{ 'intake.customerPhone' | transloco }}
+        </label>
+        <input
+          id="edit-customer-phone"
+          class="ib-input text-base"
+          type="tel"
+          inputmode="tel"
+          autocomplete="off"
+          data-testid="edit-customer-phone"
+          formControlName="phone"
+          [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer-edit" [disabled]="store.busy()" [loading]="store.busy()">
+          {{ 'intake.saveChanges' | transloco }}
+        </button>
+        <button ibButton variant="secondary" size="lg" type="button" (click)="closed.emit()">{{ 'intake.cancel' | transloco }}</button>
+      </div>
+    </form>
+
+    @if (customer().vehicles.length > 0) {
+      <ul class="garage-list">
+        @for (vehicle of customer().vehicles; track vehicle.id) {
+          <li class="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">
+            <span class="flex min-w-0 items-center gap-2">
+              <app-plate [value]="vehicle.registrationNumber" />
+              @if (vehicle.makeModel) {
+                <span class="break-words text-sm text-[var(--ib-ink-2)]">{{ vehicle.makeModel }}</span>
+              }
+            </span>
+            <button
+              ibButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              data-testid="start-move-vehicle"
+              (click)="store.startMove(vehicle)">
+              {{ 'intake.moveVehicle' | transloco }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

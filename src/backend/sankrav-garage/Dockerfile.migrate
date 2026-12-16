@@ -1,30 +1,46 @@
 # syntax=docker/dockerfile:1.7
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
-ARG TARGETARCH
+# EF design-time code runs on the native build host; the bundle is published for the
+# requested architecture.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 
-RUN dotnet tool install --global dotnet-ef --version 11.0.0
-ENV PATH="$PATH:/root/.dotnet/tools"
-
-COPY global.json Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY scripts/quality/SourceSizeAnalyzer.cs scripts/quality/SourceSizeAnalyzer.cs
 COPY src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj src/backend/sankrav-garage/Sankrav.Garage.Domain/
 COPY src/backend/sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj src/backend/sankrav-garage/Sankrav.Garage.Application/
 COPY src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/
+RUN dotnet restore src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj
 
 COPY src/backend/sankrav-garage/ src/backend/sankrav-garage/
 
-RUN RID="linux-${TARGETARCH:-x64}" && [ "${TARGETARCH}" = "amd64" ] && RID="linux-x64" || true \
-    && dotnet ef migrations bundle \
-      --project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \
-      --startup-project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \
-      --target-runtime "$RID" \
-      --output /out/efbundle
+ENV RunAnalyzers=false
 
-FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
+ARG TARGETARCH
+RUN dotnet tool install --tool-path /tools dotnet-ef --version 11.0.0 \
+    && case "${TARGETARCH}" in \
+       amd64) runtime_id="linux-x64" ;; \
+       arm64) runtime_id="linux-arm64" ;; \
+       *) printf 'Unsupported target architecture: %s\n' "${TARGETARCH}" >&2; exit 1 ;; \
+       esac \
+    && /tools/dotnet-ef migrations bundle \
+         --project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \
+         --startup-project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \
+         --configuration Release \
+         --target-runtime "${runtime_id}" \
+         --output /out/efbundle
+
+FROM mcr.microsoft.com/dotnet/aspnet:11.0@sha256:ec42ae2b180bd5ac1bb71d9aa746edacde13428a75ebc4d859917742a63edc30 AS runtime
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 postgresql-client \
+
+RUN rm -f /usr/bin/pebble \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin libc-gconv-modules-extra libc6 \
     && rm -rf /var/lib/apt/lists/*
-COPY --from=build /out/efbundle /app/efbundle
+
+COPY --from=build --chown=$APP_UID:$APP_UID /out/efbundle /app/efbundle
+
 USER $APP_UID
+
 ENTRYPOINT ["/app/efbundle"]
