@@ -281,4 +281,18 @@ describe('Phone queue: review fixes', () => {
     expect(await pending).toBeNull();
     expect((await readRememberedSession())?.refreshToken).toBe('ravi-refresh');
   });
+
+  it('reports a sign-out seen during the last upload as a stop, so the background run is not retried', async () => {
+    await seed(1);
+    let signedOut = false;
+    const failsAfterSignOut: OutboxTransport = {
+      send: async () => {
+        signedOut = true;
+        return { status: 503, body: null };
+      },
+    };
+    const result = await drainOutbox(OWNER, { store: indexedDbOutbox, transport: failsAfterSignOut, shouldStop: () => signedOut });
+    expect(result.waiting).toBe(1);
+    expect(result.stoppedBy).toBe('signed-out');
+  });
 });

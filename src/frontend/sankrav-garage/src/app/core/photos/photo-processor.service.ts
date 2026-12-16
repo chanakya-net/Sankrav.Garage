@@ -32,7 +32,11 @@ export class PhotoProcessor {
   private watchId: number | null = null;
   private watchers = 0;
   private latest: { fix: DeviceFix; at: number } | null = null;
-  private readonly fixWaiters = new Set<(fix: DeviceFix) => void>();
+  private readonly fixWaiters = new Set<(fix: DeviceFix | null) => void>();
+  /** The photo screen closed while photos were waiting for a fix: stop once they have it (or time out). */
+  private stopWhenIdle = false;
+  /** The geolocation the watch runs on, so a deferred stop clears the same watch. */
+  private watchGeo: Geolocation | undefined;
 
   /** The person refused location this session: photos are kept without it and we do not ask again. */
   readonly locationDenied = this.denied.asReadonly();
@@ -40,9 +44,11 @@ export class PhotoProcessor {
   /** The photo screen opened: keep a recent position ready. Paired with `stopLocation`. */
   startLocation(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation): void {
     this.watchers++;
+    this.stopWhenIdle = false;
     if (this.watchId !== null || !geolocation || this.denied()) {
       return;
     }
+    this.watchGeo = geolocation;
     this.watchId = geolocation.watchPosition(
       ({ coords }) => {
         const fix = { latitude: coords.latitude, longitude: coords.longitude, accuracyM: coords.accuracy };
@@ -54,6 +60,9 @@ export class PhotoProcessor {
         if (error?.code === 1) {
           this.denied.set(true);
           this.stopWatch(geolocation);
+          // Refused: photos waiting for a fix are saved at once without a position.
+          this.fixWaiters.forEach((resolve) => resolve(null));
+          this.fixWaiters.clear();
         }
       },
       { enableHighAccuracy: true, maximumAge: LOCATION_MAX_AGE_MS },
@@ -62,9 +71,15 @@ export class PhotoProcessor {
 
   stopLocation(geolocation: Geolocation | undefined = globalThis.navigator?.geolocation): void {
     this.watchers = Math.max(0, this.watchers - 1);
-    if (this.watchers === 0) {
-      this.stopWatch(geolocation);
+    if (this.watchers > 0) {
+      return;
     }
+    if (this.fixWaiters.size > 0) {
+      // Someone took a photo and left at once: keep looking until it has its fix, so it is not lost.
+      this.stopWhenIdle = true;
+      return;
+    }
+    this.stopWatch(geolocation);
   }
 
   /** Compression starts as soon as the one before it ends; the position is looked up only if needed. */
@@ -105,6 +120,10 @@ export class PhotoProcessor {
       const done = (fix: DeviceFix | null) => {
         clearTimeout(timer);
         this.fixWaiters.delete(done);
+        if (this.stopWhenIdle && this.fixWaiters.size === 0 && this.watchers === 0) {
+          this.stopWhenIdle = false;
+          this.stopWatch(this.watchGeo);
+        }
         resolve(fix);
       };
       const timer = setTimeout(() => done(null), wait);

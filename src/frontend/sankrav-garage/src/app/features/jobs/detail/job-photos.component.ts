@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideCamera,
@@ -55,6 +55,7 @@ type Tile =
 
 /** Photos picked under All, waiting for the person to say what they show. */
 interface UntypedPick {
+  readonly jobId: string;
   readonly files: readonly File[];
   readonly capturedAt: Date;
   readonly source: PhotoSource;
@@ -176,7 +177,17 @@ export class JobPhotosComponent {
     this.processor.warm();
     this.processor.startLocation();
     inject(DestroyRef).onDestroy(() => this.processor.stopLocation());
-    effect(() => this.store.load(this.jobId()));
+    effect(() => {
+      const jobId = this.jobId();
+      // A route from one job to another reuses this component: nothing picked for the last job carries over.
+      untracked(() => {
+        this.untyped.set(null);
+        this.problem.set(null);
+        this.step.set(0);
+        this.folder.set('All');
+        this.store.load(jobId);
+      });
+    });
   }
 
   protected tileKey(tile: Tile): string {
@@ -203,10 +214,10 @@ export class JobPhotosComponent {
     }
     if (!kind) {
       // Under All the photo has no category yet: ask, then save it in the one chosen.
-      this.untyped.set({ files, capturedAt, source });
+      this.untyped.set({ jobId: this.jobId(), files, capturedAt, source });
       return;
     }
-    await this.save(files, kind, capturedAt, source);
+    await this.save(this.jobId(), files, kind, capturedAt, source);
   }
 
   /** The person chose what the photos picked under All show. */
@@ -214,14 +225,14 @@ export class JobPhotosComponent {
     const pick = this.untyped();
     this.untyped.set(null);
     if (pick) {
-      await this.save(pick.files, kind, pick.capturedAt, pick.source);
+      await this.save(pick.jobId, pick.files, kind, pick.capturedAt, pick.source);
     }
   }
 
-  private async save(files: readonly File[], kind: PhotoKind, capturedAt: Date, source: PhotoSource): Promise<void> {
+  private async save(jobId: string, files: readonly File[], kind: PhotoKind, capturedAt: Date, source: PhotoSource): Promise<void> {
     this.problem.set(null);
     const results = await Promise.all(
-      files.map((file) => this.outbox.addPhoto(this.jobId(), kind, file, capturedAt, source)),
+      files.map((file) => this.outbox.addPhoto(jobId, kind, file, capturedAt, source)),
     );
     const failed = results.find(
       (r): r is Exclude<AddPhotoOutcome, 'saved' | 'signed-out'> => r !== 'saved' && r !== 'signed-out',

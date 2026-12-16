@@ -43,26 +43,29 @@ export class ScrollHintComponent {
       }
       this.row = row;
       const update = () => this.update();
-      const sizes = new ResizeObserver(update);
+      const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
       const watchChildren = () => {
-        sizes.disconnect();
-        sizes.observe(row);
-        Array.from(row.children).forEach((child) => sizes.observe(child));
+        sizes?.disconnect();
+        sizes?.observe(row);
+        Array.from(row.children).forEach((child) => sizes?.observe(child));
       };
       // Counts change the labels' width, and a label change can add or remove an item.
       const children = new MutationObserver(() => {
         watchChildren();
         update();
       });
-      const choose = (event: Event) =>
-        (event.target as Element).closest('.ib-segmented__item')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      const choose = (event: Event) => {
+        if (event.target instanceof Element) {
+          event.target.closest('.ib-segmented__item')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+        }
+      };
       row.addEventListener('scroll', update, { passive: true });
       row.addEventListener('click', choose);
       children.observe(row, { childList: true, subtree: true, characterData: true });
       watchChildren();
       update();
       destroyRef.onDestroy(() => {
-        sizes.disconnect();
+        sizes?.disconnect();
         children.disconnect();
         row.removeEventListener('scroll', update);
         row.removeEventListener('click', choose);

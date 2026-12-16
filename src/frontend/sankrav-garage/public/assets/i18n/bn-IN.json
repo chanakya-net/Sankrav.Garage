@@ -393,6 +393,7 @@
     "unsupported": "এই ব্রাউজার এখানে ছবি তৈরি করতে পারে না। অ্যাপটি https-এ বা ইনস্টল করা অ্যাপ হিসেবে খুলুন।",
     "emptyKind": "এখনও কোনো {{ kind }} ছবি নেই।",
     "askKindTitle": "এই ছবিতে কী আছে?",
+    "askKindTitleMany": "এই {{ count }}টি ছবিতে কী আছে?",
     "askKindDiscard": "সেভ করবেন না"
   },
   "outbox": {

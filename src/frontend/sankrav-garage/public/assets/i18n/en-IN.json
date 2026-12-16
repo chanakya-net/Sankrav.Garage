@@ -393,6 +393,7 @@
     "unsupported": "This browser cannot prepare photos here. Open the app over https or as the installed app.",
     "emptyKind": "No {{ kind }} photos yet.",
     "askKindTitle": "What does this photo show?",
+    "askKindTitleMany": "What do these {{ count }} photos show?",
     "askKindDiscard": "Do not save"
   },
   "outbox": {

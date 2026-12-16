@@ -1,8 +1,9 @@
+import { TestBed } from '@angular/core/testing';
 import { NO_EXIF, parseExifTime, readExifEvidence } from './exif';
 import { SAME_CAPTURE_WINDOW_MS, buildEvidence, wantsDeviceFix } from './photo-evidence';
 import { PHOTO_LIMITS } from './photo-limits';
 import { type DecodedImage, PhotoPipelineError, compressPhoto, fitWithin, sha256Hex, stripJpegMetadata } from './photo-pipeline';
-import { currentFix } from './photo-processor.service';
+import { PhotoProcessor, currentFix } from './photo-processor.service';
 import { jpegWithExif } from './photos.testing';
 
 const buffer = (bytes: Uint8Array) => bytes.slice().buffer;
@@ -202,5 +203,57 @@ describe('Photo evidence and compression edge cases', () => {
     expect(Array.from(stripJpegMetadata(filled))).toEqual([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
     const broken = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0xff, 0xe1, 0x00, 0x02, 0xff, 0xd9]);
     expect(stripJpegMetadata(broken)).toBe(broken);
+  });
+});
+
+describe('Photo location while a photo waits', () => {
+  function fakeGeo() {
+    let success: PositionCallback = () => undefined;
+    let failure: PositionErrorCallback = () => undefined;
+    const cleared: number[] = [];
+    const geo = {
+      watchPosition: (ok: PositionCallback, fail: PositionErrorCallback) => {
+        success = ok;
+        failure = fail;
+        return 7;
+      },
+      clearWatch: (id: number) => cleared.push(id),
+    } as unknown as Geolocation;
+    const fix = () => success({ coords: { latitude: 18.5, longitude: 73.8, accuracy: 9 } } as GeolocationPosition);
+    const refuse = () => failure({ code: 1 } as GeolocationPositionError);
+    return { geo, cleared, fix, refuse };
+  }
+
+  function processor(): PhotoProcessor {
+    const p = TestBed.inject(PhotoProcessor);
+    const result = { photo: new Uint8Array([1]), preview: new Uint8Array([2]), width: 1, height: 1, sha256: 'x' };
+    vi.spyOn(p as unknown as { compress: () => Promise<unknown> }, 'compress').mockResolvedValue({ ok: true, result, exif: NO_EXIF });
+    return p;
+  }
+
+  it('saves at once without a position when location is refused while a photo waits', async () => {
+    const g = fakeGeo();
+    const p = processor();
+    p.startLocation(g.geo);
+    const pending = p.capture(new Blob(['x']));
+    await new Promise((r) => setTimeout(r, 5));
+    g.refuse();
+    const started = Date.now();
+    expect((await pending).evidence.locationSource).toBe('None');
+    expect(Date.now() - started).toBeLessThan(1000);
+    p.stopLocation(g.geo);
+  });
+
+  it('keeps looking after the screen closes until the waiting photo has its position', async () => {
+    const g = fakeGeo();
+    const p = processor();
+    p.startLocation(g.geo);
+    const pending = p.capture(new Blob(['x']));
+    await new Promise((r) => setTimeout(r, 5));
+    p.stopLocation(g.geo);
+    expect(g.cleared).toEqual([]);
+    g.fix();
+    expect((await pending).evidence.locationSource).toBe('Device');
+    expect(g.cleared).toEqual([7]);
   });
 });

@@ -166,7 +166,7 @@
   @if (untyped(); as pick) {
     <ib-dialog
       [open]="true"
-      [title]="'photos.askKindTitle' | transloco: { count: pick.files.length }"
+      [title]="(pick.files.length === 1 ? 'photos.askKindTitle' : 'photos.askKindTitleMany') | transloco: { count: pick.files.length }"
       [closeLabel]="'photos.askKindDiscard' | transloco"
       [showFooter]="false"
       (closed)="untyped.set(null)">

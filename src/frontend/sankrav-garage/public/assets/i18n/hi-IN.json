@@ -393,6 +393,7 @@
     "unsupported": "यह ब्राउज़र यहाँ फ़ोटो तैयार नहीं कर सकता। ऐप को https पर या इंस्टॉल किए गए ऐप के रूप में खोलें।",
     "emptyKind": "अभी कोई {{ kind }} फ़ोटो नहीं।",
     "askKindTitle": "इस फ़ोटो में क्या है?",
+    "askKindTitleMany": "इन {{ count }} फ़ोटो में क्या है?",
     "askKindDiscard": "सेव न करें"
   },
   "outbox": {

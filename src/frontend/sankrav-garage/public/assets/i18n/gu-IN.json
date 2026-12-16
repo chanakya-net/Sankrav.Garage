@@ -393,6 +393,7 @@
     "unsupported": "આ બ્રાઉઝર અહીં ફોટા તૈયાર કરી શકતું નથી. ઍપ https પર અથવા ઇન્સ્ટોલ કરેલી ઍપ તરીકે ખોલો.",
     "emptyKind": "હજી કોઈ {{ kind }} ફોટા નથી.",
     "askKindTitle": "આ ફોટામાં શું છે?",
+    "askKindTitleMany": "આ {{ count }} ફોટામાં શું છે?",
     "askKindDiscard": "સેવ ન કરો"
   },
   "outbox": {

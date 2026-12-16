@@ -202,7 +202,7 @@ async function fillSlots(
 ): Promise<void> {
   const running = new Set<Promise<void>>();
   for (;;) {
-    while (!run.stoppedBy && queue.length > 0 && running.size < run.limit.current) {
+    while (!isStopped(run) && queue.length > 0 && running.size < run.limit.current) {
       const item = queue.shift() as OutboxItem;
       started.add(item.id);
       const send: Promise<void> = sendOne(item).finally(() => running.delete(send));
@@ -220,8 +220,12 @@ async function fillSlots(
   }
 }
 
+/** A sign-out seen at any point is recorded, so the caller knows the run stopped and does not retry it. */
 function isStopped(run: DrainRun): boolean {
-  return run.stoppedBy !== null || run.deps.shouldStop?.() === true;
+  if (run.deps.shouldStop?.() === true) {
+    run.stoppedBy ??= 'signed-out';
+  }
+  return run.stoppedBy !== null;
 }
 
 async function settle(run: DrainRun, item: OutboxItem, verdict: Verdict): Promise<void> {
