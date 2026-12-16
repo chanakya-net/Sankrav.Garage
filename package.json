@@ -1,0 +1,24 @@
+{
+  "name": "sankrav.garage.web",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "src/frontend/shared/ui",
+    "src/frontend/sankrav-garage"
+  ],
+  "scripts": {
+    "lint:frontend": "bun x eslint src/frontend && bun x stylelint \"src/frontend/**/*.{css,scss}\"",
+    "build:frontend": "bun run --cwd src/frontend/sankrav-garage build",
+    "test:frontend": "bun run --cwd src/frontend/sankrav-garage test --watch=false"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.62.0",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
+    "postcss-scss": "^4.0.9",
+    "stylelint": "^18.2.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0"
+  }
+}

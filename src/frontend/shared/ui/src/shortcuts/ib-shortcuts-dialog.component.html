@@ -1,0 +1,30 @@
+<ib-dialog
+  [open]="registry.cheatsheetOpen()"
+  [title]="title()"
+  [subtitle]="subtitle()"
+  size="lg"
+  [closeLabel]="closeLabel()"
+  [showFooter]="false"
+  panelClass="ib-shortcuts-dialog"
+  (closed)="registry.closeCheatsheet()"
+>
+  @if (registry.groupedShortcuts().length === 0) {
+    <div class="ib-empty">
+      <p class="ib-empty__desc">{{ emptyLabel() }}</p>
+    </div>
+  } @else {
+    <div class="ib-shortcuts-grid">
+      @for (section of registry.groupedShortcuts(); track section.group) {
+        <section class="ib-shortcuts-section">
+          <h3 class="ib-section-label">{{ section.group }}</h3>
+          @for (item of section.items; track item.id) {
+            <div class="ib-shortcuts-row">
+              <span>{{ item.label }}</span>
+              <ib-kbd [keys]="item.displayKeys" />
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+</ib-dialog>

@@ -1,0 +1,254 @@
+@import './ib-select-panel.css';
+
+/*
+ * Modal dialogs, command palette, shortcuts cheatsheet, and popovers.
+ */
+@layer ib-kit {
+  .cdk-overlay-backdrop.ib-modal-backdrop {
+    background: var(--ib-backdrop);
+    backdrop-filter: blur(2px);
+  }
+
+  .cdk-overlay-backdrop.ib-modal-backdrop--locked {
+    pointer-events: none;
+  }
+
+  .cdk-overlay-pane.ib-modal-pane {
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .cdk-overlay-pane.ib-modal-pane--full {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .cdk-overlay-pane.ib-modal-pane cdk-dialog-container {
+    display: flex;
+    width: 100%;
+    max-height: inherit;
+    outline: none;
+  }
+
+  .cdk-overlay-pane.ib-sheet-pane {
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .cdk-overlay-pane.ib-sheet-pane cdk-dialog-container {
+    display: flex;
+    height: 100%;
+    outline: none;
+  }
+
+  /* Spartan-backed Bazaar Ledger autocomplete dropdown */
+  .ib-autocomplete {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .ib-autocomplete--with-toggle > .ib-input {
+    padding-inline-end: 2.35rem;
+  }
+
+  .ib-autocomplete__toggle {
+    position: absolute;
+    right: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: var(--ib-radius-sm);
+    background: transparent;
+    color: var(--ib-muted);
+    cursor: pointer;
+  }
+
+  .ib-autocomplete__toggle:hover:not(:disabled) {
+    color: var(--ib-ink);
+  }
+
+  .ib-autocomplete__toggle:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .cdk-overlay-pane[data-state='closed'] *,
+  .cdk-overlay-backdrop[data-state='closed'] {
+    /* stylelint-disable-next-line declaration-no-important -- Closed overlay descendants must not animate during dismissal. */
+    animation: none !important;
+  }
+
+  brn-dialog-overlay,
+  brn-alert-dialog-overlay,
+  brn-sheet-overlay {
+    display: none;
+  }
+
+  .ib-modal {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: min(36rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-xl);
+    background: var(--ib-surface);
+    color: var(--ib-ink);
+    box-shadow: var(--ib-shadow-overlay);
+    overflow: hidden;
+  }
+
+  .ib-modal--sm {
+    width: min(28rem, calc(100vw - 2rem));
+  }
+
+  .ib-modal--lg {
+    width: min(52rem, calc(100vw - 2rem));
+  }
+
+  .ib-modal--xl {
+    width: min(62rem, calc(100vw - 2rem));
+  }
+
+  .ib-modal--wide {
+    width: min(76rem, calc(100vw - 2rem));
+  }
+
+  .ib-modal--full {
+    width: min(1480px, calc(100vw - 1rem));
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .ib-modal--flush .ib-modal__body {
+    padding: 0;
+  }
+
+  .ib-modal__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 1.25rem;
+    background: linear-gradient(120deg, var(--ib-primary) 0%, var(--ib-primary-active) 100%);
+    color: var(--ib-primary-fg);
+    flex-shrink: 0;
+  }
+
+  .ib-modal__heading {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .ib-modal__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.6rem;
+    min-width: 0;
+  }
+
+  .ib-modal__title {
+    margin: 0;
+    font-family: var(--ib-font-display);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--ib-primary-fg);
+  }
+
+  .ib-modal__eyebrow-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.55rem;
+    border-radius: var(--ib-radius-pill);
+    border: 1px solid color-mix(in srgb, var(--ib-primary-fg) 38%, transparent);
+    background: color-mix(in srgb, var(--ib-primary-fg) 16%, transparent);
+    color: var(--ib-primary-fg);
+    font-size: 0.68rem;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+
+  .ib-modal__subtitle {
+    margin: 0;
+    color: color-mix(in srgb, var(--ib-primary-fg) 84%, var(--ib-primary));
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .ib-modal__close {
+    flex-shrink: 0;
+  }
+
+  .ib-modal__close.ib-btn--ghost {
+    color: var(--ib-primary-fg);
+  }
+
+  .ib-modal__close.ib-btn--ghost:hover {
+    background: color-mix(in srgb, var(--ib-primary-fg) 16%, transparent);
+    color: var(--ib-primary-fg);
+  }
+
+  /* The global focus ring uses --ib-primary, which vanishes on the accent header. */
+  .ib-modal__close:focus-visible {
+    outline-color: var(--ib-primary-fg);
+  }
+
+  .ib-modal__body {
+    padding: 1rem 1.25rem;
+    overflow-y: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .ib-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.7rem 1.25rem;
+    border-top: 1px solid var(--ib-border);
+    background: var(--ib-surface);
+    flex-shrink: 0;
+  }
+
+  .ib-modal__footer-start,
+  .ib-modal__footer-end {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .ib-modal__footer-start {
+    min-width: 0;
+    color: var(--ib-muted);
+    font-size: 0.8rem;
+  }
+
+  .ib-modal__footer-start:empty {
+    display: none;
+  }
+
+  .ib-modal__footer-end {
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  .ib-modal__busy {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    background: var(--ib-backdrop);
+  }
+}

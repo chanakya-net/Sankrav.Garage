@@ -1,0 +1,40 @@
+<brn-alert-dialog
+  [state]="confirmService.active() ? 'open' : 'closed'"
+  [restoreFocus]="true"
+  (closed)="onAlertClosed()"
+>
+  <brn-alert-dialog-overlay class="ib-modal-backdrop" />
+  <ng-template brnAlertDialogContent class="ib-modal-pane">
+    @if (confirmService.active(); as req) {
+      <div class="ib-modal ib-modal--sm">
+        <header class="ib-modal__header">
+          <div>
+            <h2 brnAlertDialogTitle class="ib-modal__title">{{ req.title }}</h2>
+          </div>
+        </header>
+
+        <div class="ib-modal__body">
+          <p brnAlertDialogDescription style="color: var(--ib-ink-2); font-size: 0.92rem; line-height: 1.55">
+            {{ req.message }}
+          </p>
+        </div>
+
+        <footer class="ib-modal__footer">
+          <div class="ib-modal__footer-end">
+            <button type="button" ibButton variant="secondary" (click)="confirmService.respond(false)">
+              {{ req.cancelLabel }}
+            </button>
+            <button
+              type="button"
+              ibButton
+              [variant]="req.tone === 'danger' ? 'danger' : 'primary'"
+              (click)="confirmService.respond(true)"
+            >
+              {{ req.confirmLabel }}
+            </button>
+          </div>
+        </footer>
+      </div>
+    }
+  </ng-template>
+</brn-alert-dialog>

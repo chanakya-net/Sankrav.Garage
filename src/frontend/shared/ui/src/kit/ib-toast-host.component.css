@@ -1,0 +1,67 @@
+.ib-toast-stack {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.ib-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--ib-radius-lg);
+  border: 1px solid var(--ib-border-strong);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  box-shadow: var(--ib-shadow-md);
+}
+
+.ib-toast--success {
+  border-color: var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
+}
+
+.ib-toast--warn {
+  border-color: var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+}
+
+.ib-toast--danger {
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
+}
+
+.ib-toast--info {
+  border-color: var(--ib-info-border);
+  background: var(--ib-info-bg);
+  color: var(--ib-info-fg);
+}
+
+.ib-toast__action {
+  margin-top: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0 0.65rem;
+  border-radius: var(--ib-radius-sm);
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ib-toast__action:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}

@@ -1,0 +1,13 @@
+@if (message()) {
+  <div class="ib-error-banner" role="alert">
+    <span class="flex items-start gap-2">
+      <svg lucideAlertCircle [size]="18" class="shrink-0 mt-0.5" />
+      <span>{{ message() }}</span>
+    </span>
+    @if (retryLabel()) {
+      <button type="button" class="ib-btn ib-btn--sm ib-btn--danger-soft" (click)="retry.emit()">
+        {{ retryLabel() }}
+      </button>
+    }
+  </div>
+}

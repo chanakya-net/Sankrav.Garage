@@ -1,0 +1,14 @@
+<div class="ib-empty">
+  @if (icon(); as currentIcon) {
+    <span class="ib-empty__icon" aria-hidden="true">
+      <svg [lucideIcon]="currentIcon" [size]="22" />
+    </span>
+  }
+  @if (title()) {
+    <h3 class="ib-empty__title">{{ title() }}</h3>
+  }
+  @if (description()) {
+    <p class="ib-empty__desc">{{ description() }}</p>
+  }
+  <ng-content />
+</div>

@@ -1,0 +1,315 @@
+/*
+ * Form section, field stack, validation hints, checkboxes and error banners.
+ */
+@layer ib-kit {
+  .ib-form-section {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-lg);
+    background: var(--ib-surface);
+  }
+
+  /* Inside dialogs, drop outer card borders so modals stay flat and avoid double-boxing */
+  .ib-modal .ib-form-section {
+    gap: 0.7rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .ib-modal .ib-form-section + .ib-form-section {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--ib-border);
+  }
+
+  .ib-section-label {
+    margin: 0;
+    color: var(--ib-primary-ink);
+    font-family: var(--ib-font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .ib-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+  }
+
+  .ib-form-grid .ib-form-grid__wide {
+    grid-column: 1 / -1;
+  }
+
+  .ib-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+
+  .ib-field > label,
+  .ib-label {
+    color: var(--ib-ink-2);
+    font-size: 0.825rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .ib-required {
+    color: var(--ib-danger-fg);
+    font-weight: 700;
+  }
+
+  .ib-required::after {
+    content: '*';
+  }
+
+  .ib-field__hint {
+    color: var(--ib-muted);
+    font-size: 0.78rem;
+    line-height: 1.4;
+  }
+
+  .ib-field__error {
+    color: var(--ib-danger-fg);
+    font-size: 0.78rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .ib-checkbox-field {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.65rem;
+    min-height: var(--ib-touch-min);
+    padding-top: 0.25rem;
+  }
+
+  .ib-checkbox-field label {
+    margin: 0;
+    color: var(--ib-ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .ib-checkbox {
+    width: 1.1rem;
+    height: 1.1rem;
+    flex-shrink: 0;
+    accent-color: var(--ib-primary);
+    cursor: pointer;
+  }
+
+  .ib-switch-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: var(--ib-touch-min);
+    cursor: pointer;
+  }
+
+  .ib-switch-field label,
+  .ib-switch-field > span {
+    margin: 0;
+    color: var(--ib-ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.4;
+    cursor: pointer;
+  }
+
+  .ib-switch {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+    width: 2.25rem;
+    height: 1.25rem;
+    margin: 0;
+    flex-shrink: 0;
+    border-radius: var(--ib-radius-pill);
+    border: 1px solid var(--ib-border-strong);
+    background: var(--ib-border-strong);
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease;
+  }
+
+  .ib-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.25rem - 6px);
+    height: calc(1.25rem - 6px);
+    border-radius: 50%;
+    background: var(--ib-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    transition: transform 140ms ease;
+  }
+
+  .ib-switch:checked {
+    background: var(--ib-primary);
+    border-color: var(--ib-primary);
+  }
+
+  .ib-switch:checked::after {
+    background: var(--ib-primary-fg);
+    transform: translateX(1rem);
+  }
+
+  .ib-switch:focus-visible {
+    outline: 2px solid var(--ib-primary);
+    outline-offset: 2px;
+  }
+
+  .ib-switch:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .ib-currency-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .ib-currency-prefix {
+    position: absolute;
+    left: 0.75rem;
+    color: var(--ib-muted);
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .ib-currency-field > .ib-input {
+    padding-left: 1.85rem;
+  }
+
+  .ib-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .ib-error-banner {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0.75rem 0.95rem;
+    border: 1px solid var(--ib-danger-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-danger-bg);
+    color: var(--ib-danger-fg);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  /* Variant A: Asymmetric 2-Column Split + Soft Tinted Rail */
+  .ib-dialog-split {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    min-height: 100%;
+  }
+
+  .ib-dialog-split--even {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ib-dialog-split--rail-left {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+
+  .ib-dialog-split__banner {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1.25rem 0;
+  }
+
+  .ib-dialog-split__banner:empty,
+  .ib-dialog-split__banner:not(:has(> :not(:empty))) {
+    display: none;
+  }
+
+  .ib-dialog-split__main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1rem 1.25rem;
+    min-width: 0;
+  }
+
+  .ib-dialog-split__rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    padding: 1rem 1.25rem;
+    background: var(--ib-surface-2);
+    border-inline-start: 1px solid var(--ib-border);
+    min-width: 0;
+  }
+
+  .ib-dialog-split__rail .ib-field__hint {
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+  }
+
+  .ib-dialog-split--rail-left > .ib-dialog-split__rail {
+    border-inline-start: 0;
+    border-inline-end: 1px solid var(--ib-border);
+  }
+
+  .ib-dialog-split__rail-footer {
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--ib-border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .ib-dialog-split__note {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
+  }
+
+  .ib-dialog-split__divider {
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--ib-border);
+  }
+
+  @media (max-width: 768px) {
+    .ib-dialog-split,
+    .ib-dialog-split--even,
+    .ib-dialog-split--rail-left {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ib-dialog-split__rail,
+    .ib-dialog-split--rail-left > .ib-dialog-split__rail {
+      border-inline: 0;
+      border-top: 1px solid var(--ib-border);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ib-form-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

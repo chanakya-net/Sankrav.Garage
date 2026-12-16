@@ -1,0 +1,21 @@
+<section class="ib-panel" [class.ib-panel--compact]="compact()">
+  @if (title() || subtitle()) {
+    <header class="ib-panel__header">
+      <div>
+        @if (eyebrow()) {
+          <p class="ib-eyebrow">{{ eyebrow() }}</p>
+        }
+        @if (title()) {
+          <h2 class="ib-panel__title">{{ title() }}</h2>
+        }
+        @if (subtitle()) {
+          <p class="ib-panel__subtitle">{{ subtitle() }}</p>
+        }
+      </div>
+      <div class="ib-panel__metrics">
+        <ng-content select="[ibCardActions]" />
+      </div>
+    </header>
+  }
+  <ng-content />
+</section>

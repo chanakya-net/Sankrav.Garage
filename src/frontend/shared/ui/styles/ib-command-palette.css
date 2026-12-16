@@ -1,0 +1,131 @@
+@layer ib-kit {
+  /* Command Palette */
+  .cdk-overlay-pane.ib-cmdk-pane {
+    width: min(38rem, calc(100vw - 2rem));
+    margin-top: min(10vh, 5rem);
+  }
+
+  .ib-cmdk {
+    width: min(38rem, calc(100vw - 2rem));
+    max-height: min(34rem, calc(100dvh - 6rem));
+  }
+
+  .ib-cmdk [data-hidden='true'] {
+    /* stylelint-disable-next-line declaration-no-important -- Hide filtered commands even when a component sets its own display mode. */
+    display: none !important;
+  }
+
+  .ib-cmdk__search {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--ib-border);
+  }
+
+  .ib-cmdk__input {
+    flex: 1 1 auto;
+    min-height: 2.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--ib-ink);
+    font-family: var(--ib-font-body);
+    font-size: 0.95rem;
+  }
+
+  .ib-cmdk__input:focus {
+    outline: none;
+  }
+
+  .ib-cmdk__list {
+    overflow-y: auto;
+    padding: 0.5rem;
+    scroll-padding-block: 0.5rem;
+    flex: 1 1 auto;
+  }
+
+  .ib-cmdk__group {
+    padding: 0.45rem 0.6rem 0.25rem;
+    color: var(--ib-muted);
+    font-family: var(--ib-font-display);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .ib-cmdk__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: var(--ib-touch-min);
+    padding: 0.45rem 0.7rem;
+    border: 0;
+    border-radius: var(--ib-radius-md);
+    background: transparent;
+    color: var(--ib-ink);
+    font-family: var(--ib-font-body);
+    font-size: 0.885rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ib-cmdk__item--active,
+  .ib-cmdk__item[data-selected='true'],
+  .ib-cmdk__item[aria-selected='true'] {
+    background: var(--ib-primary-soft);
+    color: var(--ib-primary-ink);
+  }
+
+  .ib-cmdk__item-main {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .ib-cmdk__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--ib-border);
+    background: var(--ib-surface-2);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+    font-size: 0.75rem;
+  }
+
+  /* Shortcuts cheatsheet */
+  .ib-shortcuts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+
+  .ib-shortcuts-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .ib-shortcuts-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-sm);
+    background: var(--ib-surface-2);
+    font-size: 0.84rem;
+  }
+
+  @media (max-width: 640px) {
+    .ib-shortcuts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+}

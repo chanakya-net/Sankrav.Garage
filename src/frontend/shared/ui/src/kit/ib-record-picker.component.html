@@ -1,0 +1,141 @@
+<div #anchor class="ib-record-picker" [class.ib-record-picker--clearable]="showClearTrigger()">
+  <button
+    #trigger
+    type="button"
+    role="combobox"
+    aria-haspopup="listbox"
+    class="ib-record-picker__trigger"
+    [class.ib-record-picker__trigger--placeholder]="!hasSelection()"
+    [class.ib-record-picker__trigger--open]="open()"
+    [attr.id]="controlId()"
+    [attr.data-testid]="controlId()"
+    [value]="value() ?? ''"
+    [disabled]="disabled()"
+    [attr.aria-expanded]="open()"
+    [attr.aria-controls]="open() ? panelId : null"
+    (pointerdown)="$event.stopPropagation()"
+    (click)="toggle()"
+    (keydown)="onTriggerKeydown($event)"
+  >
+    <span class="ib-record-picker__value">{{ displayLabel() }}</span>
+    <svg
+      lucideChevronDown
+      [size]="16"
+      class="ib-record-picker__chevron"
+      [class.ib-record-picker__chevron--open]="open()"
+      aria-hidden="true"
+    />
+  </button>
+
+  @if (showClearTrigger()) {
+    <button
+      type="button"
+      class="ib-record-picker__clear"
+      [attr.aria-label]="labels().clear"
+      [attr.title]="labels().clear"
+      (pointerdown)="$event.stopPropagation()"
+      (click)="clearInline($event)"
+    >
+      <svg lucideX [size]="14" aria-hidden="true" />
+    </button>
+  }
+
+  <brn-popover
+    align="start"
+    [sideOffset]="4"
+    [role]="null"
+    [attachTo]="anchor"
+    [state]="open() ? 'open' : 'closed'"
+    [restoreFocus]="false"
+    [autoFocus]="false"
+    (closed)="onPopoverClosed()"
+  >
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- This container handles bubbled key events while focus stays on its controls. -->
+      <div
+        #panel
+        class="ib-record-picker__panel"
+        [id]="panelId"
+        [style.min-width.px]="panelWidth()"
+        [attr.aria-busy]="pending()"
+        (keydown)="onPanelKeydown($event)"
+      >
+        <div class="ib-record-picker__search">
+          <svg lucideSearch [size]="15" class="ib-record-picker__search-icon" aria-hidden="true" />
+          <input
+            #filterBox
+            type="search"
+            class="ib-record-picker__search-input"
+            [attr.aria-label]="labels().filter"
+            [placeholder]="labels().filter"
+            maxlength="100"
+            autocomplete="off"
+            [value]="query()"
+            (input)="filter(filterBox.value)"
+          />
+        </div>
+
+        <div
+          class="ib-record-picker__list"
+          role="listbox"
+          [id]="listboxId"
+          [attr.aria-label]="labels().choose"
+        >
+          @for (item of rows(); track item.id; let idx = $index) {
+            <button
+              type="button"
+              role="option"
+              class="ib-record-picker__option"
+              [attr.data-record-id]="item.id"
+              [attr.data-option-index]="idx"
+              [attr.aria-selected]="value() === item.id"
+              [attr.data-highlighted]="idx === activeIndex() ? '' : null"
+              [attr.aria-disabled]="pending() ? 'true' : null"
+              (mouseenter)="activeIndex.set(idx)"
+              (click)="select(item)"
+            >
+              <span class="ib-record-picker__option-label">{{ item.label }}</span>
+              @if (value() === item.id) {
+                <svg lucideCheck [size]="15" class="ib-record-picker__check" aria-hidden="true" />
+              }
+            </button>
+          } @empty {
+            @if (!pending() && !failed()) {
+              <p class="ib-record-picker__empty" role="status">{{ labels().empty }}</p>
+            }
+          }
+
+          @if (pending()) {
+            <div class="ib-record-picker__status">
+              <span role="status" class="ib-spinner" [attr.aria-label]="labels().filter"></span>
+            </div>
+          }
+        </div>
+
+        @if (failed() || after() || (clearable() && value())) {
+          <div class="ib-record-picker__footer">
+            @if (failed()) {
+              <button type="button" class="ib-btn ib-btn--secondary ib-btn--sm" (click)="fetch()">
+                {{ labels().retry }}
+              </button>
+            } @else if (after()) {
+              <button
+                type="button"
+                class="ib-btn ib-btn--secondary ib-btn--sm"
+                [disabled]="pending()"
+                (click)="fetch()"
+              >
+                {{ labels().more }}
+              </button>
+            }
+            @if (clearable() && value()) {
+              <button type="button" class="ib-btn ib-btn--ghost ib-btn--sm" (click)="select(null)">
+                {{ labels().clear }}
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </ng-template>
+  </brn-popover>
+</div>

@@ -1,0 +1,366 @@
+/*
+ * Responsive Bazaar Ledger data table and pagination bar.
+ */
+@layer ib-kit {
+  .ib-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-lg);
+    background: var(--ib-surface);
+  }
+
+  @media screen {
+    .ib-table-wrap--contained {
+      overflow: clip;
+    }
+
+    .ib-table-viewport {
+      min-inline-size: 0;
+      max-block-size: var(--ib-table-max-block-size, min(28rem, 55dvh));
+      overflow: auto;
+    }
+
+    .ib-table-viewport:focus-visible {
+      outline: 2px solid var(--ib-primary);
+      outline-offset: -2px;
+    }
+
+    .ib-table-viewport-header {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 1;
+    }
+
+    .ib-table-page,
+    .ib-table-fill {
+      display: flex;
+      flex-direction: column;
+      min-block-size: 0;
+      min-inline-size: 0;
+    }
+
+    .ib-table-page {
+      block-size: 100%;
+      gap: 0.45rem;
+    }
+
+    .ib-table-page .ib-table thead th {
+      padding: 0.45rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .ib-table-page .ib-table tbody td {
+      padding: 0.55rem 0.7rem;
+    }
+
+    .ib-table-page .ib-pagination {
+      padding: 0.45rem 0.75rem;
+    }
+
+    .ib-table-fill,
+    .ib-table-viewport--fill {
+      flex: 1 1 auto;
+    }
+
+    .ib-table-fill > .ib-panel {
+      min-block-size: 0;
+    }
+
+    .ib-table-viewport--fill {
+      min-block-size: var(--ib-table-min-block-size, min(6rem, 35dvh));
+      max-block-size: none;
+      overscroll-behavior-block: contain;
+    }
+
+    @media (min-height: 42rem) {
+      /* Long toolbars still need room to show the rows and pager. */
+      .ib-table-fill,
+      .ib-table-fill > .ib-panel {
+        min-block-size: min-content;
+      }
+
+      .ib-table-viewport--fill {
+        contain: size;
+      }
+    }
+
+    @media (min-width: 1024px) and (min-height: 42rem) {
+      .ib-table-viewport--fill {
+        min-block-size: var(--ib-table-min-block-size, min(12rem, 35dvh));
+      }
+    }
+
+    @media (max-height: 42rem) {
+      .ib-table-page {
+        block-size: auto;
+      }
+
+      .ib-table-viewport--fill {
+        max-block-size: var(--ib-table-max-block-size, min(22rem, 48dvh));
+        overscroll-behavior-block: auto;
+      }
+    }
+
+    :is(.ib-table-page, .ib-table-fill, .ib-table-fill > .ib-panel)
+      > :where(:not(.ib-table-fill, .ib-table-viewport--fill, .ib-panel)) {
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 520px) {
+      .ib-table-page .ib-page-header {
+        gap: 0.65rem;
+      }
+
+      .ib-table-page .ib-page-header__actions ib-kbd {
+        display: none;
+      }
+
+      .ib-table-page ib-card.ib-table-fill > .ib-panel {
+        gap: 0.55rem;
+        padding: 0.65rem;
+      }
+
+      .ib-table-page .ib-kpi-grid,
+      .ib-table-page .ib-summary-grid,
+      .ib-kpi-ticker {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0;
+      }
+
+      .ib-table-page .ib-kpi,
+      .ib-table-page .ib-summary-card,
+      .ib-kpi-ticker > .ib-kpi {
+        padding: 0.4rem 0.6rem;
+      }
+
+      .ib-table-page .ib-kpi__value,
+      .ib-table-page .ib-summary-card__value,
+      .ib-kpi-ticker .ib-kpi__value {
+        font-size: 0.98rem;
+        overflow-wrap: anywhere;
+      }
+    }
+  }
+
+  .ib-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    color: var(--ib-ink);
+  }
+
+  .ib-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-surface-2);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+    font-family: var(--ib-font-display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    text-align: left;
+    vertical-align: bottom;
+    white-space: normal;
+  }
+
+  .ib-table tbody td {
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--ib-border);
+    vertical-align: middle;
+    line-height: 1.4;
+  }
+
+  .ib-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .ib-table tbody tr:hover td {
+    background: var(--ib-surface-2);
+  }
+
+  .ib-table__row--clickable {
+    cursor: pointer;
+  }
+
+  .ib-table__num,
+  .ib-table thead th.ib-table__num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ib-table td.ib-table__num {
+    white-space: nowrap;
+  }
+
+  .ib-table__sort-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+
+  .ib-table__sort-btn:hover {
+    color: var(--ib-ink);
+  }
+
+  .ib-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.65rem 0.85rem;
+    border-top: 1px solid var(--ib-border);
+    background: var(--ib-surface);
+    font-size: 0.825rem;
+    color: var(--ib-muted);
+  }
+
+  .ib-pagination-container {
+    display: block;
+    container: ib-pagination / inline-size;
+  }
+
+  .ib-pagination--sized {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .ib-pagination--sized .ib-pagination__summary:empty {
+    display: none;
+  }
+
+  .ib-pagination__size {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .ib-pagination__size .ib-select {
+    inline-size: 5.25rem;
+    flex: none;
+    font-weight: 400;
+  }
+
+  @container ib-pagination (min-width: 44rem) {
+    .ib-pagination--sized {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    }
+
+    .ib-pagination--sized .ib-pagination__summary {
+      grid-column: 1;
+      justify-self: start;
+    }
+
+    .ib-pagination__size {
+      grid-column: 2;
+    }
+
+    .ib-pagination--sized .ib-pagination__controls {
+      grid-column: 3;
+      justify-self: end;
+    }
+
+    .ib-pagination--sized > * {
+      grid-row: 1;
+    }
+  }
+
+  .ib-pagination__controls {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .ib-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 0.55rem;
+    padding: 2.5rem 1.25rem;
+    color: var(--ib-muted);
+  }
+
+  .ib-empty__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--ib-radius-lg);
+    background: var(--ib-surface-2);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+  }
+
+  .ib-empty__title {
+    color: var(--ib-ink);
+    font-family: var(--ib-font-display);
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .ib-empty__desc {
+    max-width: 28rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  .ib-spinner {
+    display: inline-block;
+    width: 1.125rem;
+    height: 1.125rem;
+    border: 2px solid var(--ib-border-strong);
+    border-top-color: var(--ib-primary);
+    border-radius: 50%;
+    animation: ib-spin 0.7s linear infinite;
+  }
+
+  .ib-skeleton {
+    display: block;
+    border-radius: var(--ib-radius-sm);
+    background: linear-gradient(90deg, var(--ib-surface-2) 25%, var(--ib-surface-3) 50%, var(--ib-surface-2) 75%);
+    background-size: 200% 100%;
+    animation: ib-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes ib-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ib-shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+}

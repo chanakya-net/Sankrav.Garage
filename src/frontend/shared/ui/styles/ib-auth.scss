@@ -1,0 +1,289 @@
+@use './ib-select-panel.css';
+
+/* Auth pages: Bazaar Ledger A5 split layout inside @layer ib-kit. Keep .ib-auth-card max-width 26rem (416px). */
+@layer ib-kit {
+  .ib-auth-shell {
+    min-height: 100dvh;
+    background: var(--ib-bg);
+    color: var(--ib-ink);
+  }
+
+  .ib-auth-stage {
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: minmax(22rem, 44%) minmax(0, 1fr);
+  }
+
+  .ib-auth-visual {
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(2rem, 4vw, 3.25rem);
+    background:
+      radial-gradient(circle at 90% 90%, rgba(194, 65, 12, 0.34), transparent 55%),
+      #14171d;
+    color: #f3f4f6;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .ib-auth-topbar__controls {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .ib-auth-brand {
+    width: min(16rem, 100%);
+    height: auto;
+  }
+
+  .ib-auth-visual__copy {
+    max-width: 25rem;
+    display: grid;
+    gap: 0.6rem;
+  }
+
+  .ib-auth-visual__eyebrow {
+    color: #f4a282;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .ib-auth-visual__title {
+    font-family: var(--ib-font-display);
+    font-size: clamp(1.6rem, 2.4vw, 2.1rem);
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fff;
+  }
+
+  .ib-auth-visual__meta {
+    color: #9ca3af;
+    font-size: 0.82rem;
+  }
+
+  :root[data-palette]:not([data-palette='ib-default']) {
+    .ib-auth-visual {
+      background:
+        radial-gradient(
+          circle at 90% 90%,
+          color-mix(in srgb, var(--ib-primary) 24%, transparent),
+          transparent 55%
+        ),
+        var(--ib-rail);
+      color: var(--ib-ink);
+      border-right: 1px solid var(--ib-border);
+    }
+
+    .ib-auth-visual__title {
+      color: var(--ib-ink);
+    }
+
+    .ib-auth-visual__eyebrow {
+      color: var(--ib-primary-ink);
+    }
+
+    .ib-auth-visual__meta {
+      color: var(--ib-ink-2);
+    }
+  }
+
+  .ib-auth-main {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+  }
+
+  .ib-auth-card {
+    position: relative;
+    width: 100%;
+    max-width: 26rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--ib-border);
+    border-radius: var(--ib-radius-xl);
+    background: var(--ib-surface);
+    box-shadow: var(--ib-shadow-md);
+  }
+
+  .ib-auth-topbar,
+  .ib-auth-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+
+  .ib-auth-topbar {
+    padding: 0.55rem 1.05rem;
+    border-bottom: 1px solid var(--ib-border);
+    background: var(--ib-surface-2);
+  }
+
+  .ib-auth-topbar__brand {
+    width: min(8.5rem, 44%);
+    height: auto;
+  }
+
+  .ib-lang-pick {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: var(--ib-touch-min);
+    padding: 0 0.5rem;
+    border: 1px solid var(--ib-border-strong);
+    border-radius: var(--ib-radius-md);
+    background: var(--ib-surface);
+    color: var(--ib-ink-2);
+
+    &:focus-within {
+      border-color: var(--ib-primary);
+      box-shadow: 0 0 0 3px var(--ib-ring);
+    }
+
+    select {
+      min-height: 2.25rem;
+      max-width: 7.5rem;
+      border: 0;
+      background: transparent;
+      color: var(--ib-ink);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+      outline: none;
+
+      option {
+        background: var(--ib-surface);
+        color: var(--ib-ink);
+      }
+    }
+  }
+
+  .ib-auth-header {
+    padding: 1.3rem 1.45rem 0.45rem;
+
+    h1,
+    h2 {
+      margin-top: 0.2rem;
+      font-family: var(--ib-font-display);
+      font-size: 1.45rem;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    p {
+      margin-top: 0.35rem;
+      color: var(--ib-muted);
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    .ib-auth-kicker {
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ib-primary-ink);
+    }
+  }
+
+  .ib-auth-body,
+  .ib-auth-field {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ib-auth-body {
+    gap: 1rem;
+    padding: 0.75rem 1.45rem 1.45rem;
+  }
+
+  .ib-auth-field {
+    gap: 0.35rem;
+
+    label {
+      font-size: 0.825rem;
+      font-weight: 600;
+      color: var(--ib-ink-2);
+    }
+  }
+
+  .ib-auth-password-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    input {
+      padding-right: 3rem;
+    }
+  }
+
+  .ib-auth-password-toggle {
+    position: absolute;
+    right: 0.125rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--ib-touch-min);
+    height: var(--ib-touch-min);
+    border: 0;
+    border-radius: var(--ib-radius-md);
+    background: transparent;
+    color: var(--ib-muted);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--ib-ink);
+    }
+  }
+
+  .ib-auth-field-error { color: var(--ib-danger-fg); font-size: 0.8rem; font-weight: 500; }
+  .ib-auth-hint { color: var(--ib-muted); font-size: 0.8125rem; line-height: 1.45; }
+  .ib-auth-alert { padding: 0.7rem 0.85rem; border-radius: var(--ib-radius-md); font-size: 0.85rem; line-height: 1.45; }
+  .ib-auth-alert--success { border: 1px solid var(--ib-success-border); background: var(--ib-success-bg); color: var(--ib-success-fg); }
+  .ib-auth-alert--danger { border: 1px solid var(--ib-danger-border); background: var(--ib-danger-bg); color: var(--ib-danger-fg); }
+
+  .ib-auth-link {
+    color: var(--ib-primary-ink);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      color: var(--ib-primary-hover);
+      text-decoration: underline;
+    }
+  }
+
+  .ib-auth-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    padding: 0.8rem 1.45rem;
+    border-top: 1px solid var(--ib-border);
+    background: var(--ib-surface-2);
+    color: var(--ib-muted-on-surface-2, var(--ib-muted));
+    font-size: 0.85rem;
+  }
+
+  .ib-form-busy { opacity: 0.6; pointer-events: none; }
+  .ib-auth-form-overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: var(--ib-backdrop); }
+  .ib-auth-spinner { width: 1.5rem; height: 1.5rem; border: 2.5px solid var(--ib-border-strong); border-top-color: var(--ib-primary); border-radius: 50%; animation: ib-auth-spin 0.7s linear infinite; }
+  @keyframes ib-auth-spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 1023px) {
+    .ib-auth-stage { grid-template-columns: 1fr; }
+    .ib-auth-visual { display: none; }
+    .ib-auth-main { min-height: 100dvh; padding: 1.25rem 0.9rem; }
+  }
+}

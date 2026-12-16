@@ -1,0 +1,375 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom, timeout } from 'rxjs';
+import type {
+  AuthSessionResponse,
+  GenericAuthAcceptedResponse,
+  StaffUserDto,
+  WorkshopSummaryDto,
+} from '../api/garage.contracts';
+import { AuthStorage, type StoredAuthSession } from './auth.storage';
+import { RefreshCoordinator } from './refresh-coordinator.service';
+
+export interface RegisterPayload {
+  readonly displayName: string;
+  readonly email: string;
+  readonly password: string;
+  readonly phone?: string;
+}
+
+export interface AcceptInvitationPayload {
+  readonly token: string;
+  readonly displayName?: string;
+  readonly password?: string;
+}
+
+type SessionBroadcastMessage =
+  | { readonly type: 'SESSION_UPDATED'; readonly session: StoredAuthSession }
+  | { readonly type: 'SESSION_CLEARED' };
+
+const CLOCK_SKEW_BUFFER_MS = 30_000;
+const PROACTIVE_REFRESH_LEAD_MS = 60_000;
+const REFRESH_TIMEOUT_MS = 12_000;
+const BROADCAST_CHANNEL_NAME = 'sankrav-garage.auth.session';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly storage = inject(AuthStorage);
+  private readonly coordinator = inject(RefreshCoordinator);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly sessionSignal = signal<StoredAuthSession | null>(this.storage.loadSession());
+  private readonly channel = createBroadcastChannel();
+  private refreshInFlight: Promise<StoredAuthSession | null> | null = null;
+  private bootstrapInFlight: Promise<boolean> | null = null;
+  private proactiveTimerId: ReturnType<typeof setTimeout> | null = null;
+
+  readonly session = this.sessionSignal.asReadonly();
+  readonly user = computed<StaffUserDto | null>(() => this.sessionSignal()?.user ?? null);
+  readonly activeWorkshop = computed<WorkshopSummaryDto | null>(() => this.sessionSignal()?.activeWorkshop ?? null);
+  readonly workshops = computed<readonly WorkshopSummaryDto[]>(() => this.sessionSignal()?.workshops ?? []);
+  readonly isAuthenticated = computed<boolean>(() => {
+    const current = this.sessionSignal();
+    return current !== null && !isExpired(current.expiresAt, CLOCK_SKEW_BUFFER_MS);
+  });
+  readonly isOwner = computed<boolean>(() => this.sessionSignal()?.activeWorkshop?.role === 'Owner');
+
+  constructor() {
+    this.scheduleProactiveRefresh(this.sessionSignal());
+    if (this.channel) {
+      const listener = (event: MessageEvent<SessionBroadcastMessage>) => this.handleBroadcast(event.data);
+      this.channel.addEventListener('message', listener);
+      this.destroyRef.onDestroy(() => {
+        this.channel?.removeEventListener('message', listener);
+        this.channel?.close();
+      });
+    }
+    this.destroyRef.onDestroy(() => this.cancelProactiveRefresh());
+  }
+
+  getAccessToken(): string | null {
+    return this.sessionSignal()?.accessToken ?? null;
+  }
+
+  hasRefreshToken(): boolean {
+    const current = this.sessionSignal();
+    return !!current?.refreshToken && !isExpired(current.refreshTokenExpiresAt);
+  }
+
+  getLastRememberedEmail(): string {
+    return this.storage.getLastEmail();
+  }
+
+  applySession(session: AuthSessionResponse, rememberMe?: boolean): void {
+    const keep = rememberMe ?? this.sessionSignal()?.rememberMe ?? true;
+    const stored = this.storage.toStoredSession(session, keep);
+    this.installSession(stored, true);
+  }
+
+  clearLocalState(broadcast = true): void {
+    this.cancelProactiveRefresh();
+    this.sessionSignal.set(null);
+    this.storage.clearSession();
+    try {
+      globalThis.sessionStorage?.clear();
+    } catch {
+      // Ignore storage access errors in restricted browsers.
+    }
+    if (broadcast) {
+      this.postBroadcast({ type: 'SESSION_CLEARED' });
+    }
+  }
+
+  async bootstrapSession(): Promise<boolean> {
+    if (this.bootstrapInFlight) {
+      return this.bootstrapInFlight;
+    }
+
+    const current = this.sessionSignal();
+    if (!current) {
+      return false;
+    }
+
+    if (!isExpired(current.expiresAt, CLOCK_SKEW_BUFFER_MS)) {
+      this.scheduleProactiveRefresh(current);
+      return true;
+    }
+
+    if (isExpired(current.refreshTokenExpiresAt)) {
+      this.clearLocalState();
+      return false;
+    }
+
+    const run = this.refresh()
+      .then((refreshed) => refreshed !== null)
+      .finally(() => {
+        this.bootstrapInFlight = null;
+      });
+    this.bootstrapInFlight = run;
+    return run;
+  }
+
+  async register(payload: RegisterPayload): Promise<GenericAuthAcceptedResponse> {
+    return firstValueFrom(this.http.post<GenericAuthAcceptedResponse>('/api/auth/register', payload));
+  }
+
+  async resendVerification(email: string): Promise<GenericAuthAcceptedResponse> {
+    return firstValueFrom(this.http.post<GenericAuthAcceptedResponse>('/api/auth/resend-verification', { email }));
+  }
+
+  async verifyEmail(email: string, code: string): Promise<AuthSessionResponse> {
+    const response = await firstValueFrom(
+      this.http.post<AuthSessionResponse>('/api/auth/verify-email', { email, code }),
+    );
+    this.applySession(response, true);
+    return response;
+  }
+
+  async signIn(
+    email: string,
+    password: string,
+    workshopId?: string,
+    rememberMe = true,
+  ): Promise<AuthSessionResponse> {
+    const trimmed = email.trim();
+    const response = await firstValueFrom(
+      this.http.post<AuthSessionResponse>('/api/auth/sign-in', { email: trimmed, password, workshopId }),
+    );
+    this.applySession(response, rememberMe);
+    if (rememberMe) {
+      this.storage.saveLastEmail(trimmed);
+    } else {
+      this.storage.clearLastEmail();
+    }
+    return response;
+  }
+
+  async refresh(workshopId?: string): Promise<StoredAuthSession | null> {
+    if (!workshopId && this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    const presented = this.sessionSignal();
+    if (!presented?.refreshToken || isExpired(presented.refreshTokenExpiresAt)) {
+      this.clearLocalState();
+      return null;
+    }
+
+    const work = this.coordinator
+      .runExclusive(presented.user.id, () => this.rotateSession(presented, workshopId))
+      .finally(() => {
+        if (!workshopId) {
+          this.refreshInFlight = null;
+        }
+      });
+
+    if (!workshopId) {
+      this.refreshInFlight = work;
+    }
+    return work;
+  }
+
+  async requestPasswordReset(email: string): Promise<GenericAuthAcceptedResponse> {
+    return firstValueFrom(this.http.post<GenericAuthAcceptedResponse>('/api/auth/password-reset', { email }));
+  }
+
+  async confirmPasswordReset(email: string, code: string, newPassword: string): Promise<void> {
+    await firstValueFrom(this.http.post('/api/auth/password-reset/confirm', { email, code, newPassword }));
+  }
+
+  async acceptInvitation(payload: AcceptInvitationPayload): Promise<AuthSessionResponse> {
+    const response = await firstValueFrom(
+      this.http.post<AuthSessionResponse>('/api/invitations/accept', payload),
+    );
+    this.applySession(response, true);
+    return response;
+  }
+
+  async signOut(): Promise<void> {
+    const refreshToken = this.sessionSignal()?.refreshToken;
+    // Shared-phone rule: clear screen, storage, and open tabs immediately before network call.
+    this.clearLocalState(true);
+    await this.router.navigateByUrl('/sign-in', { replaceUrl: true });
+
+    if (refreshToken) {
+      try {
+        await firstValueFrom(this.http.post('/api/auth/sign-out', { refreshToken }));
+      } catch {
+        // Session already cleared locally; server token will expire or fail live check.
+      }
+    }
+  }
+
+  private async rotateSession(
+    presented: StoredAuthSession,
+    workshopId?: string,
+  ): Promise<StoredAuthSession | null> {
+    const current = this.sessionSignal();
+    if (!current) {
+      return null;
+    }
+    if (!isSameDevice(current, presented)) {
+      return current;
+    }
+
+    if (!workshopId) {
+      const successor = findSuccessor(presented, [current, this.storage.loadSession()]);
+      if (successor) {
+        if (successor !== current) {
+          this.installSession(successor, false);
+        }
+        return successor;
+      }
+    }
+
+    try {
+      const response = await firstValueFrom(
+        this.http
+          .post<AuthSessionResponse>('/api/auth/refresh', {
+            refreshToken: presented.refreshToken,
+            workshopId,
+          })
+          .pipe(timeout({ first: REFRESH_TIMEOUT_MS })),
+      );
+      const now = this.sessionSignal();
+      if (!now) {
+        return null;
+      }
+      if (!isSameDevice(now, presented)) {
+        return now;
+      }
+      const next = this.storage.toStoredSession(response, presented.rememberMe);
+      this.installSession(next, true);
+      return next;
+    } catch (error: unknown) {
+      const now = this.sessionSignal();
+      if (now && !isSameDevice(now, presented)) {
+        return now;
+      }
+      if (!isTransientNetworkError(error)) {
+        this.clearLocalState(true);
+      }
+      return null;
+    }
+  }
+
+  private installSession(session: StoredAuthSession, broadcast: boolean): void {
+    this.sessionSignal.set(session);
+    this.storage.saveSession(session);
+    this.scheduleProactiveRefresh(session);
+    if (broadcast) {
+      this.postBroadcast({ type: 'SESSION_UPDATED', session });
+    }
+  }
+
+  private scheduleProactiveRefresh(session: StoredAuthSession | null): void {
+    this.cancelProactiveRefresh();
+    if (!session) {
+      return;
+    }
+    const expiresAt = Date.parse(session.expiresAt);
+    if (Number.isNaN(expiresAt)) {
+      return;
+    }
+    const delay = expiresAt - PROACTIVE_REFRESH_LEAD_MS - Date.now();
+    if (delay <= 0) {
+      return;
+    }
+    this.proactiveTimerId = setTimeout(() => {
+      this.proactiveTimerId = null;
+      void this.refresh();
+    }, delay);
+  }
+
+  private cancelProactiveRefresh(): void {
+    if (this.proactiveTimerId !== null) {
+      clearTimeout(this.proactiveTimerId);
+      this.proactiveTimerId = null;
+    }
+  }
+
+  private handleBroadcast(message: SessionBroadcastMessage): void {
+    if (message.type === 'SESSION_UPDATED') {
+      this.sessionSignal.set(message.session);
+      this.storage.saveSession(message.session);
+      this.scheduleProactiveRefresh(message.session);
+    } else if (message.type === 'SESSION_CLEARED') {
+      const wasSignedIn = this.sessionSignal() !== null;
+      this.clearLocalState(false);
+      if (wasSignedIn) {
+        void this.router.navigateByUrl('/sign-in', { replaceUrl: true });
+      }
+    }
+  }
+
+  private postBroadcast(message: SessionBroadcastMessage): void {
+    try {
+      this.channel?.postMessage(message);
+    } catch {
+      // Ignore closed channel errors during teardown.
+    }
+  }
+}
+
+function isExpired(timestamp: string, bufferMs = 0): boolean {
+  const value = Date.parse(timestamp);
+  return Number.isNaN(value) || value - bufferMs <= Date.now();
+}
+
+function isSameDevice(a: StoredAuthSession, b: StoredAuthSession): boolean {
+  return (
+    a.user.id === b.user.id &&
+    (a.sessionId === null || b.sessionId === null || a.sessionId === b.sessionId)
+  );
+}
+
+function findSuccessor(
+  presented: StoredAuthSession,
+  candidates: readonly (StoredAuthSession | null)[],
+): StoredAuthSession | null {
+  return (
+    candidates.find(
+      (candidate): candidate is StoredAuthSession =>
+        candidate !== null &&
+        isSameDevice(candidate, presented) &&
+        candidate.refreshToken !== presented.refreshToken &&
+        !isExpired(candidate.refreshTokenExpiresAt) &&
+        Date.parse(candidate.refreshTokenExpiresAt) >= Date.parse(presented.refreshTokenExpiresAt),
+    ) ?? null
+  );
+}
+
+function isTransientNetworkError(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === 0;
+}
+
+function createBroadcastChannel(): BroadcastChannel | null {
+  try {
+    return typeof BroadcastChannel === 'function' ? new BroadcastChannel(BROADCAST_CHANNEL_NAME) : null;
+  } catch {
+    return null;
+  }
+}

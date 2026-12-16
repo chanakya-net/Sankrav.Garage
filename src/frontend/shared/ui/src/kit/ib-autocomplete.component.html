@@ -1,0 +1,64 @@
+<!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus -- This container handles bubbled key events while focus stays on its controls. -->
+<div
+  #anchor
+  class="ib-autocomplete"
+  [class.ib-autocomplete--with-toggle]="showToggle()"
+  (focusin)="openMenu()"
+  (focusout)="onFocusOut($event)"
+  (input)="onInput($event)"
+  (keydown)="onKeydown($event)"
+>
+  <ng-content />
+  @if (showToggle()) {
+    <button
+      type="button"
+      class="ib-autocomplete__toggle"
+      tabindex="-1"
+      aria-hidden="true"
+      [disabled]="disabled()"
+      (mousedown)="$event.preventDefault()"
+      (click)="toggleMenu()"
+    >
+      <svg lucideChevronDown [size]="15" />
+    </button>
+  }
+
+  <brn-popover
+    align="start"
+    [sideOffset]="4"
+    [role]="null"
+    [attachTo]="anchor"
+    [state]="isOpen() && filteredOptions().length > 0 ? 'open' : 'closed'"
+    [restoreFocus]="false"
+    [autoFocus]="false"
+    (closed)="onPopoverClosed()"
+  >
+    <ng-template brnPopoverContent class="ib-popover-pane">
+      <div
+        class="ib-autocomplete__panel"
+        role="listbox"
+        [id]="listId()"
+        [attr.aria-label]="ariaLabel() || null"
+        [style.width.px]="panelWidth()"
+      >
+        @for (option of filteredOptions(); track option; let idx = $index) {
+          <button
+            type="button"
+            role="option"
+            class="ib-autocomplete__item"
+            [class.ib-autocomplete__item--mono]="mono()"
+            [attr.data-option-index]="idx"
+            [attr.data-value]="option"
+            [attr.aria-selected]="idx === activeIndex() || option === value()"
+            [attr.data-highlighted]="idx === activeIndex() ? '' : null"
+            (mousedown)="$event.preventDefault()"
+            (mouseenter)="activeIndex.set(idx)"
+            (click)="choose(option)"
+          >
+            {{ option }}
+          </button>
+        }
+      </div>
+    </ng-template>
+  </brn-popover>
+</div>

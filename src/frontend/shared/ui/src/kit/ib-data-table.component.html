@@ -1,0 +1,77 @@
+<div class="ib-table-wrap" [class.ib-table-wrap--contained]="scrollLabel()">
+  <div
+    [class.ib-table-viewport]="scrollLabel()"
+    [attr.role]="scrollLabel() ? 'region' : null"
+    [attr.aria-label]="scrollLabel() || null"
+    [attr.tabindex]="scrollLabel() ? 0 : null"
+  >
+    <table class="ib-table" [attr.aria-label]="ariaLabel() || null">
+      <thead>
+        <tr>
+          @for (col of columns(); track col.id) {
+            <th
+              scope="col"
+              [class.ib-table__num]="col.align === 'right'"
+              [style.width]="col.width ?? null"
+              [attr.aria-sort]="ariaSort(col.id)"
+            >
+              @if (col.sortable) {
+                <button type="button" class="ib-table__sort-btn" (click)="toggleSort(col.id)">
+                  <span>{{ col.header }}</span>
+                  @if (sort().columnId === col.id && sort().direction === 'asc') {
+                    <svg lucideArrowUp [size]="14" />
+                  } @else if (sort().columnId === col.id && sort().direction === 'desc') {
+                    <svg lucideArrowDown [size]="14" />
+                  } @else {
+                    <svg lucideArrowUpDown [size]="14" />
+                  }
+                </button>
+              } @else {
+                {{ col.header }}
+              }
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @if (loading()) {
+          @for (index of skeletonRows(); track index) {
+            <tr>
+              @for (col of columns(); track col.id) {
+                <td>
+                  <span class="ib-skeleton h-4 w-4/5"></span>
+                </td>
+              }
+            </tr>
+          }
+        } @else if (displayedRows().length === 0) {
+          <tr>
+            <td [attr.colspan]="columns().length">
+              <ng-content select="[ibTableEmpty]" />
+            </td>
+          </tr>
+        } @else {
+          @for (row of displayedRows(); track trackRow(row, $index)) {
+            <tr
+              [class.ib-table__row--clickable]="clickable()"
+              [attr.tabindex]="clickable() ? 0 : null"
+              (click)="onRowClick(row)"
+              (keydown.enter)="onRowClick(row)"
+            >
+              @for (col of columns(); track col.id) {
+                <td [class.ib-table__num]="col.align === 'right'">
+                  @if (col.template) {
+                    <ng-container *ngTemplateOutlet="col.template; context: { $implicit: row, row: row }" />
+                  } @else {
+                    {{ col.cell ? (col.cell(row) ?? '') : '' }}
+                  }
+                </td>
+              }
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+  <ng-content select="[ibTableFooter]" />
+</div>
