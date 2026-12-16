@@ -1,9 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { type Observable, map, tap } from 'rxjs';
 import type {
   CreateWorkshopResponse,
   StaffInvitationDto,
+  WorkshopDto,
   WorkshopMemberDto,
   WorkshopRole,
 } from '../api/garage.contracts';
@@ -22,35 +23,49 @@ export class WorkshopService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
 
-  async createWorkshop(payload: CreateWorkshopPayload): Promise<CreateWorkshopResponse> {
-    const response = await firstValueFrom(this.http.post<CreateWorkshopResponse>('/api/workshops', payload));
-    this.auth.applySession(response.session);
-    return response;
+  /** The reply carries a session for the new workshop; it is installed before the caller sees the reply. */
+  createWorkshop(payload: CreateWorkshopPayload): Observable<CreateWorkshopResponse> {
+    return this.http
+      .post<CreateWorkshopResponse>('/api/workshops', payload)
+      .pipe(tap((response) => this.auth.applySession(response.session)));
   }
 
-  async listMembers(workshopId: string): Promise<readonly WorkshopMemberDto[]> {
-    return firstValueFrom(this.http.get<readonly WorkshopMemberDto[]>(`/api/workshops/${workshopId}/members`));
+  getWorkshop(workshopId: string): Observable<WorkshopDto> {
+    return this.http.get<WorkshopDto>(`/api/workshops/${workshopId}`);
   }
 
-  async changeMemberRole(workshopId: string, memberId: string, role: WorkshopRole): Promise<WorkshopMemberDto> {
-    return firstValueFrom(
-      this.http.patch<WorkshopMemberDto>(`/api/workshops/${workshopId}/members/${memberId}`, { role }),
-    );
+  /** The API replaces the whole profile, so callers send the current values with their change. */
+  updateWorkshop(
+    workshop: WorkshopDto,
+    changes: Partial<Pick<WorkshopDto, 'jobAgeingDays'>>,
+  ): Observable<WorkshopDto> {
+    return this.http.patch<WorkshopDto>(`/api/workshops/${workshop.id}`, {
+      name: workshop.name,
+      phone: workshop.phone,
+      address: workshop.address,
+      timeZone: workshop.timeZone,
+      documentLanguage: workshop.documentLanguage,
+      jobAgeingDays: changes.jobAgeingDays ?? workshop.jobAgeingDays,
+    });
   }
 
-  async removeMember(workshopId: string, memberId: string): Promise<void> {
-    await firstValueFrom(this.http.delete(`/api/workshops/${workshopId}/members/${memberId}`));
+  listMembers(workshopId: string): Observable<readonly WorkshopMemberDto[]> {
+    return this.http.get<readonly WorkshopMemberDto[]>(`/api/workshops/${workshopId}/members`);
   }
 
-  async inviteStaff(workshopId: string, email: string, role: WorkshopRole): Promise<StaffInvitationDto> {
-    return firstValueFrom(
-      this.http.post<StaffInvitationDto>(`/api/workshops/${workshopId}/invitations`, { email, role }),
-    );
+  changeMemberRole(workshopId: string, memberId: string, role: WorkshopRole): Observable<WorkshopMemberDto> {
+    return this.http.patch<WorkshopMemberDto>(`/api/workshops/${workshopId}/members/${memberId}`, { role });
   }
 
-  async listInvitations(workshopId: string): Promise<readonly StaffInvitationDto[]> {
-    return firstValueFrom(
-      this.http.get<readonly StaffInvitationDto[]>(`/api/workshops/${workshopId}/invitations`),
-    );
+  removeMember(workshopId: string, memberId: string): Observable<void> {
+    return this.http.delete(`/api/workshops/${workshopId}/members/${memberId}`).pipe(map(() => undefined));
+  }
+
+  inviteStaff(workshopId: string, email: string, role: WorkshopRole): Observable<StaffInvitationDto> {
+    return this.http.post<StaffInvitationDto>(`/api/workshops/${workshopId}/invitations`, { email, role });
+  }
+
+  listInvitations(workshopId: string): Observable<readonly StaffInvitationDto[]> {
+    return this.http.get<readonly StaffInvitationDto[]>(`/api/workshops/${workshopId}/invitations`);
   }
 }

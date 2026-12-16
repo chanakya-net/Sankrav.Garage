@@ -10,7 +10,8 @@ public sealed record WorkshopDto(
     string Address,
     string TimeZone,
     string DocumentLanguage,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    int JobAgeingDays);
 
 public sealed record CreateWorkshopResponse(
     WorkshopDto Workshop,

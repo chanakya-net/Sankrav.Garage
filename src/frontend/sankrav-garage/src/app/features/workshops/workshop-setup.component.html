@@ -1,0 +1,50 @@
+<app-auth-layout [loading]="submitting()">
+  <button
+    auth-header-extra
+    ibButton
+    variant="secondary"
+    size="sm"
+    type="button"
+    [attr.aria-label]="'app.signOut' | transloco"
+    (click)="signOut()">
+    <svg lucideLogOut [size]="15" aria-hidden="true"></svg>
+    <span>{{ 'app.signOut' | transloco }}</span>
+  </button>
+
+  <header class="ib-auth-header">
+    <h1>{{ 'workshop.setupTitle' | transloco }}</h1>
+    <p>{{ 'workshop.setupSubtitle' | transloco }}</p>
+  </header>
+
+  <form class="ib-auth-body" [formGroup]="form" (ngSubmit)="submit()">
+    @if (errorMessage()) {
+      <p role="alert" class="ib-auth-alert ib-auth-alert--danger">{{ errorMessage() }}</p>
+    }
+
+    <div class="ib-auth-field">
+      <label for="workshop-name">{{ 'workshop.name' | transloco }}</label>
+      <input id="workshop-name" class="ib-input" type="text" formControlName="name" />
+    </div>
+
+    <div class="ib-auth-field">
+      <label for="workshop-phone">{{ 'workshop.phone' | transloco }}</label>
+      <input id="workshop-phone" class="ib-input" type="tel" autocomplete="tel" formControlName="phone" />
+    </div>
+
+    <div class="ib-auth-field">
+      <label for="workshop-address">{{ 'workshop.address' | transloco }}</label>
+      <textarea id="workshop-address" class="ib-textarea" formControlName="address"></textarea>
+    </div>
+
+    <button
+      ibButton
+      variant="primary"
+      size="lg"
+      type="submit"
+      class="w-full"
+      [disabled]="submitting()"
+      [loading]="submitting()">
+      {{ (submitting() ? 'app.loading' : 'workshop.createButton') | transloco }}
+    </button>
+  </form>
+</app-auth-layout>

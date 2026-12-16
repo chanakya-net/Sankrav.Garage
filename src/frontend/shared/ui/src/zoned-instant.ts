@@ -64,7 +64,7 @@ function withoutTrailingZeros(digits: string): string {
  */
 @Component({
   selector: 'ib-zoned-instant',
-  template: `@if (text(); as shown) {<time [attr.datetime]="value()">{{ shown }}</time>} @else {<span>{{ fallback() }}</span>}`,
+  templateUrl: './zoned-instant.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ZonedInstantComponent {

@@ -1,0 +1,72 @@
+<div class="grid min-w-0 gap-4" [formGroup]="form()">
+  <div class="grid gap-1.5">
+    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" [for]="idPrefix() + '-odometer'">
+      {{ 'intake.odometer' | transloco }}
+    </label>
+    <input
+      class="ib-input text-lg"
+      type="text"
+      inputmode="numeric"
+      pattern="[0-9]*"
+      autocomplete="off"
+      maxlength="7"
+      data-testid="intake-odometer"
+      [id]="idPrefix() + '-odometer'"
+      formControlName="odometerKm"
+      (input)="keepDigits()" />
+    @if (odometerBelowLastVisit()) {
+      <p
+        class="flex items-start gap-2 rounded-[var(--ib-radius-md)] border border-[var(--ib-warn-border)]
+               bg-[var(--ib-warn-bg)] p-2.5 text-sm text-[var(--ib-warn-fg)]"
+        role="status"
+        data-testid="odometer-warning">
+        <svg lucideAlertCircle [size]="16" class="mt-0.5 shrink-0" aria-hidden="true"></svg>
+        <span class="min-w-0">{{ 'intake.odometerWarning' | transloco: { km: lastOdometerKm() } }}</span>
+      </p>
+    }
+  </div>
+
+  <div class="grid gap-1.5">
+    <div class="flex items-center justify-between gap-2">
+      <span class="text-sm font-semibold text-[var(--ib-ink-2)]" [id]="idPrefix() + '-fuel-label'">
+        {{ 'intake.fuel' | transloco }}
+      </span>
+      @if (form().controls.fuelLevel.value !== null) {
+        <button type="button" class="ib-btn ib-btn--ghost ib-btn--sm" (click)="setFuel(null)">
+          {{ 'intake.fuelClear' | transloco }}
+        </button>
+      }
+    </div>
+    <app-fuel-gauge
+      [value]="form().controls.fuelLevel.value"
+      [labelledBy]="idPrefix() + '-fuel-label'"
+      (valueChange)="setFuel($event)" />
+  </div>
+
+  @for (field of textFields; track field.control) {
+    <div class="grid gap-1.5">
+      <label class="text-sm font-semibold text-[var(--ib-ink-2)]" [for]="idPrefix() + '-' + field.control">
+        {{ field.label | transloco }}
+      </label>
+      <textarea
+        class="ib-textarea"
+        rows="2"
+        maxlength="2000"
+        [id]="idPrefix() + '-' + field.control"
+        [attr.data-testid]="'intake-' + field.control"
+        [formControlName]="field.control"></textarea>
+    </div>
+  }
+
+  <div class="grid gap-1.5">
+    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" [for]="idPrefix() + '-handover'">
+      {{ 'intake.expectedHandover' | transloco }}
+    </label>
+    <input
+      class="ib-input"
+      type="date"
+      data-testid="intake-expectedHandover"
+      [id]="idPrefix() + '-handover'"
+      formControlName="expectedHandover" />
+  </div>
+</div>

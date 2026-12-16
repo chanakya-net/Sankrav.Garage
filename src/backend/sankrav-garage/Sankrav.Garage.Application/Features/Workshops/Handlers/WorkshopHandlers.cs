@@ -14,7 +14,8 @@ public sealed record CreateWorkshopCommand(
     string Phone,
     string Address,
     string? TimeZone = null,
-    string? DocumentLanguage = null);
+    string? DocumentLanguage = null,
+    int? JobAgeingDays = null);
 
 public sealed class CreateWorkshopCommandValidator : AbstractValidator<CreateWorkshopCommand>
 {
@@ -25,6 +26,9 @@ public sealed class CreateWorkshopCommandValidator : AbstractValidator<CreateWor
         RuleFor(x => x.Address).NotEmpty().MaximumLength(500);
         RuleFor(x => x.TimeZone).MaximumLength(64).When(x => !string.IsNullOrWhiteSpace(x.TimeZone));
         RuleFor(x => x.DocumentLanguage).MaximumLength(16).When(x => !string.IsNullOrWhiteSpace(x.DocumentLanguage));
+        RuleFor(x => x.JobAgeingDays)
+            .InclusiveBetween(1, Workshop.MaxJobAgeingDays)
+            .When(x => x.JobAgeingDays.HasValue);
     }
 }
 
@@ -53,7 +57,8 @@ public sealed class CreateWorkshopCommandHandler(
             command.Phone,
             command.Address,
             command.TimeZone,
-            command.DocumentLanguage);
+            command.DocumentLanguage,
+            command.JobAgeingDays);
 
         var workshopResult = Workshop.Create(Guid.NewGuid(), profile, now);
         if (workshopResult.IsError)
@@ -77,7 +82,7 @@ public sealed class CreateWorkshopCommandHandler(
         }
 
         var w = created.Value.Workshop;
-        var workshopDto = new WorkshopDto(w.Id, w.Name, w.Phone, w.Address, w.TimeZone, w.DocumentLanguage, w.CreatedAt);
+        var workshopDto = WorkshopDtoMapper.ToDto(w);
         var sessionDto = AuthResponseFactory.Create(created.Value.Session, refreshToken.Plaintext, tokenIssuer, now);
         return new CreateWorkshopResponse(workshopDto, sessionDto);
     }
@@ -96,14 +101,7 @@ public sealed class GetWorkshopQueryHandler(IWorkshopPersistence persistence)
             return GarageErrors.Workshop.NotFound;
         }
 
-        return new WorkshopDto(
-            workshop.Id,
-            workshop.Name,
-            workshop.Phone,
-            workshop.Address,
-            workshop.TimeZone,
-            workshop.DocumentLanguage,
-            workshop.CreatedAt);
+        return WorkshopDtoMapper.ToDto(workshop);
     }
 }
 
@@ -113,7 +111,8 @@ public sealed record UpdateWorkshopCommand(
     string Phone,
     string Address,
     string? TimeZone = null,
-    string? DocumentLanguage = null);
+    string? DocumentLanguage = null,
+    int? JobAgeingDays = null);
 
 public sealed class UpdateWorkshopCommandValidator : AbstractValidator<UpdateWorkshopCommand>
 {
@@ -125,6 +124,9 @@ public sealed class UpdateWorkshopCommandValidator : AbstractValidator<UpdateWor
         RuleFor(x => x.Address).NotEmpty().MaximumLength(500);
         RuleFor(x => x.TimeZone).MaximumLength(64).When(x => !string.IsNullOrWhiteSpace(x.TimeZone));
         RuleFor(x => x.DocumentLanguage).MaximumLength(16).When(x => !string.IsNullOrWhiteSpace(x.DocumentLanguage));
+        RuleFor(x => x.JobAgeingDays)
+            .InclusiveBetween(1, Workshop.MaxJobAgeingDays)
+            .When(x => x.JobAgeingDays.HasValue);
     }
 }
 
@@ -143,7 +145,8 @@ public sealed class UpdateWorkshopCommandHandler(
             command.Phone,
             command.Address,
             command.TimeZone,
-            command.DocumentLanguage);
+            command.DocumentLanguage,
+            command.JobAgeingDays);
 
         var updated = await persistence.UpdateWorkshopAsync(command.WorkshopId, profile, now, cancellationToken);
         if (updated.IsError)
@@ -151,7 +154,23 @@ public sealed class UpdateWorkshopCommandHandler(
             return updated.Errors;
         }
 
-        var w = updated.Value;
-        return new WorkshopDto(w.Id, w.Name, w.Phone, w.Address, w.TimeZone, w.DocumentLanguage, w.CreatedAt);
+        return WorkshopDtoMapper.ToDto(updated.Value);
+    }
+}
+
+public static class WorkshopDtoMapper
+{
+    public static WorkshopDto ToDto(Workshop workshop)
+    {
+        ArgumentNullException.ThrowIfNull(workshop);
+        return new WorkshopDto(
+            workshop.Id,
+            workshop.Name,
+            workshop.Phone,
+            workshop.Address,
+            workshop.TimeZone,
+            workshop.DocumentLanguage,
+            workshop.CreatedAt,
+            workshop.JobAgeingDays);
     }
 }

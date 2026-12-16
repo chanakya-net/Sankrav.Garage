@@ -1,0 +1,32 @@
+<div class="grid min-w-0 gap-4">
+  <form class="grid gap-2" [formGroup]="noteForm" (ngSubmit)="addNote()">
+    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="job-note-body">{{ 'jobs.detail.noteLabel' | transloco }}</label>
+    <textarea
+      id="job-note-body"
+      class="ib-textarea"
+      rows="3"
+      maxlength="4000"
+      data-testid="note-body"
+      [formControl]="body"></textarea>
+    <ib-error-banner [message]="store.noteError()" />
+    <button ibButton variant="primary" type="submit" data-testid="add-note" [disabled]="store.noteSaving()" [loading]="store.noteSaving()">
+      <svg lucideStickyNote [size]="16" aria-hidden="true"></svg>
+      <span>{{ 'jobs.detail.addNote' | transloco }}</span>
+    </button>
+  </form>
+
+  @if (sortedNotes().length === 0) {
+    <p class="text-sm text-[var(--ib-muted)]">{{ 'jobs.detail.notesEmpty' | transloco }}</p>
+  } @else {
+    <ul class="grid min-w-0 divide-y divide-[var(--ib-border)] border-t border-[var(--ib-border)]" data-testid="note-list">
+      @for (note of sortedNotes(); track note.id) {
+        <li class="grid min-w-0 gap-1 py-3">
+          <p class="whitespace-pre-line text-base [overflow-wrap:anywhere]">{{ note.body }}</p>
+          <p class="break-words text-sm text-[var(--ib-muted)]">
+            {{ 'jobs.detail.byAt' | transloco: { name: note.authorName, time: timeLabel(note.createdAt) } }}
+          </p>
+        </li>
+      }
+    </ul>
+  }
+</div>

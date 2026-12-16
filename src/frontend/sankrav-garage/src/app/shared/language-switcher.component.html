@@ -1,0 +1,10 @@
+<div class="inline-flex items-center gap-1.5 text-[var(--ib-ink-2)]">
+  <svg lucideGlobe [size]="16" aria-hidden="true"></svg>
+  <ib-select
+    triggerId="language-switcher"
+    align="end"
+    [options]="options"
+    [value]="localization.currentLanguage()"
+    [ariaLabel]="'app.languageLabel' | transloco"
+    (valueChange)="onSelect($event)" />
+</div>

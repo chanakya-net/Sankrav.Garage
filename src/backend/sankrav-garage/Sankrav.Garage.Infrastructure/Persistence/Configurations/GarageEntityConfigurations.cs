@@ -17,6 +17,7 @@ internal sealed class WorkshopConfiguration : IEntityTypeConfiguration<Workshop>
         builder.Property(w => w.Address).HasMaxLength(500).IsRequired();
         builder.Property(w => w.TimeZone).HasMaxLength(64).IsRequired();
         builder.Property(w => w.DocumentLanguage).HasMaxLength(16).IsRequired();
+        builder.Property(w => w.JobAgeingDays).IsRequired();
         builder.Property(w => w.CreatedAt).IsRequired();
         builder.Property(w => w.UpdatedAt).IsRequired();
     }

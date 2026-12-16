@@ -1,3 +1,4 @@
+import { firstValueFrom } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -33,6 +34,7 @@ describe('WorkshopService', () => {
         address: 'Road 1',
         timeZone: 'Asia/Kolkata',
         documentLanguage: 'en-IN',
+        jobAgeingDays: 7,
         createdAt: '2026-12-16T00:00:00Z',
       },
       session: {
@@ -45,32 +47,32 @@ describe('WorkshopService', () => {
       },
     };
 
-    const createPromise = service.createWorkshop({ name: 'Apex', phone: '999', address: 'Road 1' });
+    const createPromise = firstValueFrom(service.createWorkshop({ name: 'Apex', phone: '999', address: 'Road 1' }));
     http.expectOne('/api/workshops').flush(response);
     await createPromise;
     expect(auth.activeWorkshop()?.workshopId).toBe('w1');
 
-    const membersPromise = service.listMembers('w1');
+    const membersPromise = firstValueFrom(service.listMembers('w1'));
     http.expectOne('/api/workshops/w1/members').flush([]);
     expect(await membersPromise).toEqual([]);
 
-    const rolePromise = service.changeMemberRole('w1', 'm2', 'Adviser');
+    const rolePromise = firstValueFrom(service.changeMemberRole('w1', 'm2', 'Adviser'));
     const roleReq = http.expectOne('/api/workshops/w1/members/m2');
     expect(roleReq.request.method).toBe('PATCH');
     roleReq.flush({ memberId: 'm2', role: 'Adviser' });
     expect((await rolePromise).role).toBe('Adviser');
 
-    const removePromise = service.removeMember('w1', 'm2');
+    const removePromise = firstValueFrom(service.removeMember('w1', 'm2'));
     const delReq = http.expectOne('/api/workshops/w1/members/m2');
     expect(delReq.request.method).toBe('DELETE');
     delReq.flush(null);
     await removePromise;
 
-    const invitePromise = service.inviteStaff('w1', 'ravi@g.in', 'Mechanic');
+    const invitePromise = firstValueFrom(service.inviteStaff('w1', 'ravi@g.in', 'Mechanic'));
     http.expectOne('/api/workshops/w1/invitations').flush({ id: 'i1', email: 'ravi@g.in', role: 'Mechanic' });
     expect((await invitePromise).id).toBe('i1');
 
-    const listInvPromise = service.listInvitations('w1');
+    const listInvPromise = firstValueFrom(service.listInvitations('w1'));
     http.expectOne('/api/workshops/w1/invitations').flush([]);
     expect(await listInvPromise).toEqual([]);
   });

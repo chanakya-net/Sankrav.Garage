@@ -57,6 +57,10 @@ public static class GarageErrors
         public static Error InvalidAddress => Error.Validation(
             "Workshop.InvalidAddress",
             "Workshop address is required.");
+
+        public static Error InvalidJobAgeingDays => Error.Validation(
+            "Workshop.InvalidJobAgeingDays",
+            "The ageing alert must be between 1 and 365 days.");
     }
 
     public static class Member
@@ -76,6 +80,83 @@ public static class GarageErrors
         public static Error AlreadyRemoved => Error.Conflict(
             "Member.AlreadyRemoved",
             "This member has already been removed.");
+    }
+
+    public static class Customer
+    {
+        public static Error NotFound => Error.NotFound(
+            "Customer.NotFound",
+            "The requested customer could not be found.");
+
+        public static Error InvalidName => Error.Validation(
+            "Customer.InvalidName",
+            "Customer name is required and must be at most 160 characters.");
+
+        public static Error InvalidPhone => Error.Validation(
+            "Customer.InvalidPhone",
+            "Customer phone number is required and must contain digits.");
+    }
+
+    public static class Vehicle
+    {
+        public static Error NotFound => Error.NotFound(
+            "Vehicle.NotFound",
+            "The requested vehicle could not be found.");
+
+        public static Error InvalidRegistration => Error.Validation(
+            "Vehicle.InvalidRegistration",
+            "Registration number is required and must contain letters or digits.");
+
+        public static Error InvalidMakeModel => Error.Validation(
+            "Vehicle.InvalidMakeModel",
+            "Make and model must be at most 120 characters.");
+    }
+
+    public static class Job
+    {
+        public static Error NotFound => Error.NotFound(
+            "Job.NotFound",
+            "The requested job could not be found.");
+
+        public static Error RevisionConflict => Error.Conflict(
+            "Job.RevisionConflict",
+            "Someone else changed this job. Compare both versions and decide what to keep.");
+
+        public static Error InvalidStatusMove => Error.Conflict(
+            "Job.InvalidStatusMove",
+            "The job cannot move to that status from its current status.");
+
+        public static Error StatusMoveForbidden => Error.Forbidden(
+            "Job.StatusMoveForbidden",
+            "Your role cannot make this status change.");
+
+        public static Error Closed => Error.Conflict(
+            "Job.Closed",
+            "This job is closed and can no longer be changed.");
+
+        public static Error RequestKeyReused => Error.Conflict(
+            "Job.RequestKeyReused",
+            "This request key was already used for a different job.");
+
+        public static Error AssigneeNotFound => Error.Validation(
+            "Job.AssigneeNotFound",
+            "The selected staff member is not an active member of this workshop.");
+
+        public static Error NoteIdTaken => Error.Conflict(
+            "Job.NoteIdTaken",
+            "This note ID was already used for a different note.");
+
+        public static Error InvalidNote => Error.Validation(
+            "Job.InvalidNote",
+            "A note needs an ID and text of at most 4000 characters.");
+
+        public static Error InvalidIntake => Error.Validation(
+            "Job.InvalidIntake",
+            "Intake values are out of range.");
+
+        public static Error VehicleNotOwnedByCustomer => Error.Validation(
+            "Job.VehicleNotOwnedByCustomer",
+            "The selected vehicle does not belong to the selected customer.");
     }
 
     public static class Invitation

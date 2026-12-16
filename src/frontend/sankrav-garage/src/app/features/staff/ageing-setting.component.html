@@ -1,0 +1,30 @@
+<ib-card [title]="'staff.ageingTitle' | transloco">
+  <ib-error-banner [message]="store.ageingError()" />
+  <form class="grid gap-2" [formGroup]="form" (ngSubmit)="save()">
+    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="ageing-days">{{ 'staff.ageingLabel' | transloco }}</label>
+    <div class="flex items-center gap-2">
+      <input
+        id="ageing-days"
+        class="ib-input w-28 text-base"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        step="1"
+        [max]="maxDays"
+        data-testid="ageing-days"
+        [formControl]="days"
+        [attr.aria-invalid]="days.touched && days.invalid"
+        aria-describedby="ageing-hint" />
+      <button
+        ibButton
+        variant="primary"
+        type="submit"
+        data-testid="save-ageing"
+        [disabled]="store.ageingSaving() || !store.workshop() || days.pristine || days.invalid"
+        [loading]="store.ageingSaving()">
+        {{ 'staff.ageingSave' | transloco }}
+      </button>
+    </div>
+    <p id="ageing-hint" class="text-sm text-[var(--ib-muted)]">{{ 'staff.ageingHint' | transloco }}</p>
+  </form>
+</ib-card>

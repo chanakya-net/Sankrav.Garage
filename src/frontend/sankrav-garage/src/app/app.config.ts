@@ -6,7 +6,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideTransloco, translocoConfig } from '@jsverse/transloco';
 import { IB_THEME_APP_ID, IbThemeService } from '@sankrav.garage/ui/theme';
@@ -21,7 +21,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     { provide: IB_THEME_APP_ID, useValue: 'garage' },
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withFetch(), withInterceptors([authInterceptor])),
     provideTransloco({
       config: translocoConfig({

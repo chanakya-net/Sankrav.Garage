@@ -1,0 +1,30 @@
+<div class="grid min-w-0 gap-3">
+  <ib-error-banner [message]="errorMessage()" [retryLabel]="'app.retry' | transloco" (retry)="load()" />
+  @if (loading() && events().length === 0) {
+    <div class="h-16 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]" aria-busy="true"></div>
+  } @else if (views().length === 0) {
+    <p class="text-sm text-[var(--ib-muted)]">{{ 'jobs.detail.historyEmpty' | transloco }}</p>
+  } @else {
+    <ol class="grid min-w-0 gap-3" data-testid="history-list">
+      @for (event of views(); track event.id) {
+        <li class="grid min-w-0 gap-1 border-s-2 border-[var(--ib-primary-border)] ps-3" data-testid="history-event">
+          <p class="break-words text-sm font-semibold">{{ event.kind }}</p>
+          <p class="break-words text-xs text-[var(--ib-muted)]" data-testid="history-who-when">
+            {{ 'jobs.detail.byAt' | transloco: { name: event.who, time: event.when } }}
+          </p>
+          @if (event.changes.length > 0) {
+            <ul class="grid min-w-0 gap-1 text-sm">
+              @for (change of event.changes; track $index) {
+                <li class="min-w-0 [overflow-wrap:anywhere]">
+                  <span class="font-semibold">{{ change.label }}:</span>
+                  <span class="text-[var(--ib-muted)]"> {{ change.from }} → </span>
+                  <span>{{ change.to }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ol>
+  }
+</div>

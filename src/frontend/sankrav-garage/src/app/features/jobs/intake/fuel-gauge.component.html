@@ -1,0 +1,36 @@
+<div class="grid gap-2">
+  <div
+    role="radiogroup"
+    class="grid grid-cols-9 items-end gap-1"
+    data-testid="fuel-gauge"
+    [attr.aria-labelledby]="labelledBy()">
+    @for (step of steps; track step) {
+      <button
+        type="button"
+        role="radio"
+        [class]="buttonClass(step)"
+        [attr.aria-checked]="value() === step"
+        [attr.tabindex]="tabIndexFor(step)"
+        [attr.aria-label]="'intake.fuelStep' | transloco: { step: step }"
+        [attr.data-step]="step"
+        (click)="select(step)"
+        (keydown)="onKeydown($event)">
+        <span
+          aria-hidden="true"
+          [style.height.px]="8 + step * 4"
+          [class]="barClass(step)"></span>
+      </button>
+    }
+  </div>
+  <div class="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ib-muted)]">
+    <span>{{ 'intake.fuelEmpty' | transloco }}</span>
+    <span class="text-[var(--ib-ink)]" aria-live="polite">
+      @if (value() !== null) {
+        {{ 'intake.fuelStep' | transloco: { step: value() } }}
+      } @else {
+        {{ 'jobs.detail.notRecorded' | transloco }}
+      }
+    </span>
+    <span>{{ 'intake.fuelFull' | transloco }}</span>
+  </div>
+</div>

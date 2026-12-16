@@ -1,0 +1,82 @@
+<section class="grid min-w-0 gap-4">
+  <a ibButton variant="ghost" size="sm" class="justify-self-start" routerLink="/app/jobs">
+    <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+    <span>{{ 'jobs.backToBook' | transloco }}</span>
+  </a>
+  <ib-page-header [title]="'intake.title' | transloco" [subtitle]="'intake.subtitle' | transloco" />
+
+  @if (store.draftRestored()) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ib-radius-md)] border
+             border-[var(--ib-info-border)] bg-[var(--ib-info-bg)] p-3 text-sm text-[var(--ib-info-fg)]"
+      role="status"
+      data-testid="draft-restored">
+      <span class="min-w-0">{{ 'intake.draftRestored' | transloco }}</span>
+      <button ibButton variant="ghost" size="sm" type="button" (click)="startOver()">
+        {{ 'intake.discardDraft' | transloco }}
+      </button>
+    </div>
+  }
+
+  @if (store.keyReused()) {
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ib-radius-md)] border
+             border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn-fg)]"
+      role="alert"
+      data-testid="intake-key-reused">
+      <span class="min-w-0">{{ 'errors.codes.Job_RequestKeyReused' | transloco }}</span>
+      <button ibButton variant="secondary" size="sm" type="button" data-testid="intake-start-over" (click)="startOver()">
+        {{ 'intake.discardDraft' | transloco }}
+      </button>
+    </div>
+  }
+
+  <ol class="grid grid-cols-2 gap-3 text-sm font-semibold" [attr.aria-label]="'intake.title' | transloco">
+    <li [class]="stepClass(!store.hasVehicle())" [attr.aria-current]="store.hasVehicle() ? null : 'step'">
+      1. {{ 'intake.stepCustomer' | transloco }}
+    </li>
+    <li [class]="stepClass(store.hasVehicle())" [attr.aria-current]="store.hasVehicle() ? 'step' : null">
+      2. {{ 'intake.stepIntake' | transloco }}
+    </li>
+  </ol>
+
+  @if (store.customer() && store.vehicle()) {
+    <div class="garage-list flex min-w-0 flex-wrap items-start justify-between gap-3 p-4" data-testid="intake-selection">
+      <div class="grid min-w-0 gap-1.5">
+        <app-plate size="lg" [value]="store.vehicle()?.registrationNumber" />
+        <p class="break-words">
+          <span class="font-semibold">{{ store.customer()?.name }}</span>
+          <span class="text-[var(--ib-muted)]"> · {{ store.customer()?.phone }}</span>
+        </p>
+        @if (store.vehicle()?.makeModel) {
+          <p class="break-words text-sm text-[var(--ib-muted)]">{{ store.vehicle()?.makeModel }}</p>
+        }
+      </div>
+      <button ibButton variant="secondary" size="sm" type="button" data-testid="change-customer" (click)="store.changeCustomer()">
+        {{ 'intake.change' | transloco }}
+      </button>
+    </div>
+
+    <section class="garage-list grid min-w-0 gap-4 p-4" aria-labelledby="intake-details-title">
+      <h2 id="intake-details-title" class="text-lg font-bold">{{ 'intake.stepIntake' | transloco }}</h2>
+      <app-intake-fields idPrefix="new-intake" [form]="form" [lastOdometerKm]="store.vehicle()?.lastOdometerKm ?? null" />
+    </section>
+
+    <ib-error-banner [message]="store.errorMessage()" />
+    <button
+      ibButton
+      variant="primary"
+      size="lg"
+      type="button"
+      class="w-full"
+      data-testid="open-job"
+      [disabled]="store.submitting()"
+      [loading]="store.submitting()"
+      (click)="store.openJob()">
+      <svg lucideCheck [size]="18" aria-hidden="true"></svg>
+      <span>{{ (store.lostReply() ? 'intake.retryOpen' : 'intake.openJob') | transloco }}</span>
+    </button>
+  } @else {
+    <app-customer-picker (picked)="store.pick($event)" />
+  }
+</section>

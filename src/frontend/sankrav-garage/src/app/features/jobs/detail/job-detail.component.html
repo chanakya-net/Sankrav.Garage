@@ -1,0 +1,154 @@
+<section class="grid min-w-0 gap-3">
+  <a ibButton variant="ghost" size="sm" class="-ms-2 justify-self-start" routerLink="/app/jobs">
+    <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+    <span>{{ 'jobs.backToBook' | transloco }}</span>
+  </a>
+  <ib-error-banner [message]="store.errorMessage()" [retryLabel]="store.job() ? '' : ('app.retry' | transloco)" (retry)="store.reload()" />
+
+  @if (store.job(); as job) {
+    <header class="grid min-w-0 gap-1.5" data-testid="job-header">
+      <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+        <app-plate size="lg" data-testid="job-vehicle" [value]="job.registrationNumber" />
+        <h1 class="text-lg font-bold text-[var(--ib-muted)]" data-testid="job-number">
+          {{ 'jobs.jobNumber' | transloco: { number: job.jobNumber } }}
+        </h1>
+        <span data-testid="job-status" [class]="'garage-status ms-auto garage-status--' + toneFor(job.workStatus)">
+          {{ ('jobs.status.' + job.workStatus) | transloco }}
+        </span>
+      </div>
+      @if (hasDelay(job.delayReason)) {
+        <p class="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--ib-warn-fg)]" data-testid="job-delay-reason">
+          @if (job.delayReason === 'WaitingForParts') {
+            <svg lucidePackage [size]="15" aria-hidden="true"></svg>
+          } @else {
+            <svg lucidePhone [size]="15" aria-hidden="true"></svg>
+          }
+          {{ ('jobs.delay.' + job.delayReason) | transloco }}
+        </p>
+      }
+      <p class="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-[var(--ib-muted)]">
+        <span class="break-words text-base font-semibold text-[var(--ib-ink)]" data-testid="job-customer">{{ job.customerName }}</span>
+        <a
+          class="inline-flex min-h-[44px] items-center gap-1 font-semibold text-[var(--ib-primary-ink)] underline-offset-4 hover:underline"
+          [href]="'tel:' + phoneLink(job.customerPhone)">
+          <svg lucidePhone [size]="14" aria-hidden="true"></svg>
+          <span>{{ job.customerPhone }}</span>
+        </a>
+        @if (job.makeModel) {
+          <span aria-hidden="true">·</span>
+          <span class="break-words">{{ job.makeModel }}</span>
+        }
+      </p>
+    </header>
+
+    <dl class="grid min-w-0 grid-cols-3 gap-x-3 border-y border-[var(--ib-border)] py-2.5 text-sm">
+      <div class="min-w-0">
+        <dt class="flex items-start gap-1 text-[0.8125rem] text-[var(--ib-muted)]">
+          <svg lucideUserRound [size]="13" aria-hidden="true" class="mt-px shrink-0"></svg>
+          <span class="leading-tight">{{ 'jobs.detail.assignee' | transloco }}</span>
+        </dt>
+        <dd class="break-words font-semibold" data-testid="job-assignee">
+          {{ job.assignee?.displayName ?? ('jobs.unassigned' | transloco) }}
+        </dd>
+      </div>
+      <div class="min-w-0">
+        <dt class="flex items-start gap-1 text-[0.8125rem] text-[var(--ib-muted)]">
+          <svg lucideCalendarClock [size]="13" aria-hidden="true" class="mt-px shrink-0"></svg>
+          <span class="leading-tight">{{ 'jobs.fields.expectedHandover' | transloco }}</span>
+        </dt>
+        <dd [class]="store.overdue() ? 'break-words font-semibold text-[var(--ib-danger-fg)]' : 'break-words font-semibold'">
+          {{ job.expectedHandover ? dateLabel(job.expectedHandover) : ('jobs.detail.notRecorded' | transloco) }}
+        </dd>
+      </div>
+      <div class="min-w-0">
+        <dt class="text-[0.8125rem] leading-tight text-[var(--ib-muted)]">{{ 'jobs.detail.opened' | transloco }}</dt>
+        <dd class="break-words font-semibold">{{ shortTimeLabel(job.openedAt) }}</dd>
+      </div>
+    </dl>
+
+    @if (!store.isClosed()) {
+      <section class="min-w-0" [attr.aria-label]="'jobs.detail.actions' | transloco">
+        <app-job-actions
+          [job]="job"
+          [assignees]="store.assignees()"
+          [canAssign]="store.isDesk()"
+          [busy]="store.busy()"
+          (changeRequested)="store.submit($event)" />
+      </section>
+    }
+
+    <ib-segmented-control
+      class="garage-wrap-segments block min-w-0"
+      [options]="tabOptions()"
+      [value]="tab()"
+      [ariaLabel]="'jobs.detail.tabsLabel' | transloco"
+      (valueChange)="tab.set($event)" />
+
+    @switch (tab()) {
+      @case ('intake') {
+        <div class="garage-list grid min-w-0 gap-3 p-3 sm:p-4">
+          @if (store.editing()) {
+            <div class="grid min-w-0 gap-4">
+              <app-intake-fields idPrefix="edit-intake" [form]="editForm" [lastOdometerKm]="job.previousOdometerKm" />
+              <div class="grid gap-2 sm:grid-cols-2">
+                <button
+                  ibButton
+                  variant="primary"
+                  size="lg"
+                  type="button"
+                  data-testid="save-intake"
+                  [disabled]="store.busy()"
+                  [loading]="store.busy()"
+                  (click)="saveIntake()">
+                  <svg lucideSave [size]="16" aria-hidden="true"></svg>
+                  <span>{{ 'jobs.detail.saveIntake' | transloco }}</span>
+                </button>
+                <button ibButton variant="ghost" type="button" [disabled]="store.busy()" (click)="store.stopEditing()">
+                  {{ 'jobs.detail.cancelEdit' | transloco }}
+                </button>
+              </div>
+            </div>
+          } @else {
+            <app-job-intake-summary [job]="job" />
+            @if (store.canEditIntake()) {
+              <button
+                ibButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                class="justify-self-start"
+                data-testid="edit-intake"
+                (click)="startEdit()">
+                <svg lucidePencil [size]="15" aria-hidden="true"></svg>
+                <span>{{ 'jobs.detail.editIntake' | transloco }}</span>
+              </button>
+            }
+          }
+        </div>
+      }
+      @case ('notes') {
+        <div class="garage-list min-w-0 p-3 sm:p-4">
+          <app-job-notes [timeZone]="job.timeZone" [notes]="job.notes" />
+        </div>
+      }
+      @case ('history') {
+        <div class="garage-list min-w-0 p-3 sm:p-4">
+          <app-job-history [jobId]="job.id" [timeZone]="job.timeZone" [version]="store.historyVersion()" />
+        </div>
+      }
+    }
+
+    <app-job-conflict-dialog
+      [open]="store.conflict() !== null"
+      [busy]="store.busy()"
+      [mine]="store.conflict()?.mine ?? null"
+      [theirs]="store.conflict()?.theirs ?? null"
+      (keepTheirs)="store.keepTheirs()"
+      (applyMine)="store.applyMine()" />
+  } @else if (store.loading()) {
+    <div class="grid gap-3" aria-busy="true">
+      <div class="h-10 w-40 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"></div>
+      <div class="h-32 rounded-[var(--ib-radius-lg)] bg-[var(--ib-surface-2)]"></div>
+    </div>
+  }
+</section>

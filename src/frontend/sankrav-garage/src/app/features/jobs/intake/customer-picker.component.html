@@ -1,0 +1,200 @@
+<div class="grid min-w-0 gap-4">
+  <ib-error-banner [message]="store.errorMessage()" />
+  @switch (store.mode()) {
+    @case ('search') {
+      <div class="grid gap-1.5">
+        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="customer-search">
+          {{ 'intake.searchLabel' | transloco }}
+        </label>
+        <div class="relative">
+          <svg
+            lucideSearch
+            [size]="16"
+            aria-hidden="true"
+            class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[var(--ib-muted)]"></svg>
+          <input
+            id="customer-search"
+            class="ib-input garage-search text-base"
+            type="search"
+            autocomplete="off"
+            data-testid="customer-search"
+            [placeholder]="'intake.searchPlaceholder' | transloco"
+            [value]="store.query()"
+            (input)="onQuery($event)" />
+        </div>
+        <p class="text-sm text-[var(--ib-muted)]">{{ 'intake.searchHint' | transloco }}</p>
+      </div>
+
+      @if (store.searched() && store.results().length === 0) {
+        <p class="text-sm text-[var(--ib-muted)]" data-testid="customer-no-matches">{{ 'intake.noMatches' | transloco }}</p>
+      }
+
+      <ul class="garage-list" [class.hidden]="store.results().length === 0" data-testid="customer-results">
+        @for (customer of store.results(); track customer.id) {
+          <li class="grid min-w-0 gap-2 p-4" data-testid="customer-result">
+            <div class="flex min-w-0 items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="break-words font-semibold text-[var(--ib-ink)]">{{ customer.name }}</p>
+                <p class="break-words text-sm text-[var(--ib-muted)]">{{ customer.phone }}</p>
+              </div>
+              <button
+                ibButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="-me-2 shrink-0"
+                data-testid="edit-customer"
+                (click)="store.showEditCustomer(customer)">
+                <svg lucidePencil [size]="15" aria-hidden="true"></svg>
+                <span>{{ 'intake.editCustomer' | transloco }}</span>
+              </button>
+            </div>
+            @if (customer.vehicles.length === 0) {
+              <p class="text-sm text-[var(--ib-muted)]">{{ 'intake.noVehicles' | transloco }}</p>
+            }
+            <div class="grid min-w-0 gap-2">
+              @for (vehicle of customer.vehicles; track vehicle.id) {
+                <button
+                  ibButton
+                  variant="secondary"
+                  size="lg"
+                  type="button"
+                  class="garage-pick"
+                  data-testid="pick-vehicle"
+                  (click)="pick(customer, vehicle)">
+                  <app-plate [value]="vehicle.registrationNumber" />
+                  @if (vehicle.makeModel) {
+                    <span class="min-w-0 break-words text-start font-normal text-[var(--ib-ink-2)]">{{ vehicle.makeModel }}</span>
+                  }
+                </button>
+              }
+              <button ibButton variant="ghost" type="button" data-testid="add-vehicle" (click)="startNewVehicle(customer)">
+                <svg lucidePlus [size]="16" aria-hidden="true"></svg>
+                <span>{{ 'intake.addVehicle' | transloco }}</span>
+              </button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      <button ibButton variant="outline" size="lg" type="button" data-testid="new-customer" (click)="startNewCustomer()">
+        <svg lucideUserPlus [size]="18" aria-hidden="true"></svg>
+        <span>{{ 'intake.newCustomer' | transloco }}</span>
+      </button>
+    }
+    @case ('newCustomer') {
+      <form class="grid gap-3" [formGroup]="customerForm" (ngSubmit)="submitCustomer()">
+        <h2 class="text-base font-bold">{{ 'intake.newCustomer' | transloco }}</h2>
+        <div class="grid gap-1.5">
+          <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-customer-name">
+            {{ 'intake.customerName' | transloco }}
+          </label>
+          <input
+            id="new-customer-name"
+            class="ib-input text-base"
+            autocomplete="off"
+            data-testid="new-customer-name"
+            formControlName="name"
+            [attr.aria-invalid]="customerForm.controls.name.touched && customerForm.controls.name.invalid" />
+        </div>
+        <div class="grid gap-1.5">
+          <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-customer-phone">
+            {{ 'intake.customerPhone' | transloco }}
+          </label>
+          <input
+            id="new-customer-phone"
+            class="ib-input text-base"
+            type="tel"
+            inputmode="tel"
+            autocomplete="off"
+            data-testid="new-customer-phone"
+            formControlName="phone"
+            [attr.aria-invalid]="customerForm.controls.phone.touched && customerForm.controls.phone.invalid" />
+        </div>
+        <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer" [disabled]="store.busy()" [loading]="store.busy()">
+          {{ 'intake.saveCustomer' | transloco }}
+        </button>
+        <button ibButton variant="ghost" type="button" (click)="store.backToSearch()">{{ 'intake.cancel' | transloco }}</button>
+      </form>
+    }
+    @case ('phoneMatches') {
+      <section class="grid min-w-0 gap-3" data-testid="phone-matches">
+        <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] p-3" role="status">
+          <h2 class="text-base font-bold text-[var(--ib-warn-fg)]">{{ 'intake.phoneMatchesTitle' | transloco }}</h2>
+          <p class="text-sm text-[var(--ib-warn-fg)]">{{ 'intake.phoneMatchesBody' | transloco }}</p>
+        </div>
+        <ul class="grid min-w-0 gap-3">
+          @for (match of store.phoneMatches(); track match.id) {
+            <li class="ib-panel ib-panel--compact grid min-w-0 gap-2" data-testid="phone-match">
+              <p class="break-words font-semibold">{{ match.name }}</p>
+              <p class="break-words text-sm text-[var(--ib-muted)]">{{ match.phone }}</p>
+              <ul class="flex flex-wrap gap-2 text-sm">
+                @for (vehicle of match.vehicles; track vehicle.id) {
+                  <li><app-plate [value]="vehicle.registrationNumber" /></li>
+                } @empty {
+                  <li class="text-[var(--ib-muted)]">{{ 'intake.noVehicles' | transloco }}</li>
+                }
+              </ul>
+              <button ibButton variant="secondary" type="button" data-testid="use-existing-customer" (click)="useExisting(match)">
+                {{ 'intake.useThisCustomer' | transloco }}
+              </button>
+            </li>
+          }
+        </ul>
+        <button
+          ibButton
+          variant="primary"
+          size="lg"
+          type="button"
+          data-testid="create-customer-anyway"
+          [disabled]="store.busy()"
+          [loading]="store.busy()"
+          (click)="createAnyway()">
+          {{ 'intake.createAnyway' | transloco }}
+        </button>
+        <button ibButton variant="ghost" type="button" (click)="store.backToSearch()">{{ 'intake.cancel' | transloco }}</button>
+      </section>
+    }
+    @case ('newVehicle') {
+      <form class="grid gap-3" [formGroup]="vehicleForm" (ngSubmit)="submitVehicle()">
+        <h2 class="break-words text-base font-bold">
+          {{ 'intake.vehicleFor' | transloco: { name: store.vehicleOwner()?.name ?? '' } }}
+        </h2>
+        <div class="grid gap-1.5">
+          <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-vehicle-registration">
+            {{ 'intake.registration' | transloco }}
+          </label>
+          <input
+            id="new-vehicle-registration"
+            class="ib-input text-base font-semibold tracking-wide"
+            autocomplete="off"
+            appUppercase
+            data-testid="new-vehicle-registration"
+            formControlName="registrationNumber"
+            [attr.aria-invalid]="vehicleForm.controls.registrationNumber.touched &&
+              vehicleForm.controls.registrationNumber.invalid" />
+        </div>
+        <div class="grid gap-1.5">
+          <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-vehicle-make">
+            {{ 'intake.makeModel' | transloco }}
+          </label>
+          <input
+            id="new-vehicle-make"
+            class="ib-input text-base"
+            autocomplete="off"
+            data-testid="new-vehicle-make"
+            formControlName="makeModel" />
+        </div>
+        <button ibButton variant="primary" size="lg" type="submit" data-testid="save-vehicle" [disabled]="store.busy()" [loading]="store.busy()">
+          {{ 'intake.saveVehicle' | transloco }}
+        </button>
+        <button ibButton variant="ghost" type="button" (click)="store.backToSearch()">{{ 'intake.cancel' | transloco }}</button>
+      </form>
+    }
+    @case ('editCustomer') {
+      @if (store.editTarget(); as target) {
+        <app-customer-edit [customer]="target" (saved)="store.customerSaved($event)" (moved)="store.vehicleMoved()" (closed)="store.backToSearch()" />
+      }
+    }
+  }
+</div>

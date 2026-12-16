@@ -1,12 +1,23 @@
+# Local stack for Sankrav Garage, shaped like the Sankrav Retail stack.
+#
+#   docker compose up -d                      PostgreSQL only (for dotnet run / ng serve)
+#   docker compose --profile full up -d --build   everything: DB, migration, API, web, Mailpit
+#
+# Every host port is bound to 127.0.0.1 and can be moved with a GARAGE_*_PORT variable
+# (shell or the git-ignored root .env) so this stack runs beside other local stacks.
+#   Web     http://localhost:${GARAGE_WEB_PORT:-4100}
+#   API     http://localhost:${GARAGE_API_PORT:-8080}/health
+#   Mailpit http://localhost:${GARAGE_MAILPIT_UI_PORT:-8026}  (sign-up codes and invitations)
 services:
   postgres:
     image: postgres:17-alpine
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_postgres
     environment:
       POSTGRES_DB: sankrav_garage
       POSTGRES_USER: garage_migrator
       POSTGRES_PASSWORD: ${GARAGE_MIGRATOR_PASSWORD:-garage_migrator_local_dev}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${GARAGE_POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U garage_migrator -d sankrav_garage"]
       interval: 5s
@@ -15,9 +26,11 @@ services:
     volumes:
       - garage_pgdata:/var/lib/postgresql/data
 
+  # Creates the restricted runtime login (NOBYPASSRLS, no DDL) before any migration.
   db-bootstrap:
     image: postgres:17-alpine
     profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_db_bootstrap
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,22 +54,30 @@ services:
       - runtime_password=${GARAGE_APP_PASSWORD:-garage_app_local_dev}
       - -f
       - /scripts/local-garage-role.sql
+    restart: "no"
 
+  # The schema (tables, FORCE RLS policies), applied by the migration bundle as the
+  # schema owner. The API never migrates.
   garage-migrate:
     build:
       context: .
       dockerfile: src/backend/sankrav-garage/Dockerfile.migrate
     profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_migrate
     depends_on:
       db-bootstrap:
         condition: service_completed_successfully
     environment:
       ConnectionStrings__GarageDatabase: >-
         Host=postgres;Port=5432;Database=sankrav_garage;Username=garage_migrator;Password=${GARAGE_MIGRATOR_PASSWORD:-garage_migrator_local_dev}
+    restart: "no"
 
+  # Grants the runtime login data access to what the migration created. Runs after the
+  # migration on every `up`, so a table added by a later migration picks up its grant.
   db-runtime-grants:
     image: postgres:17-alpine
     profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_db_runtime_grants
     depends_on:
       garage-migrate:
         condition: service_completed_successfully
@@ -78,25 +99,76 @@ services:
       - stage=grants
       - -f
       - /scripts/local-garage-role.sql
+    restart: "no"
+
+  # Local email capture: verification codes, password resets and staff invitations land
+  # here instead of a real inbox. Loopback only, because it accepts mail from anyone.
+  mailpit:
+    image: axllent/mailpit:v1.33
+    profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_mailpit
+    ports:
+      - "127.0.0.1:${GARAGE_MAILPIT_SMTP_PORT:-1026}:1025"
+      - "127.0.0.1:${GARAGE_MAILPIT_UI_PORT:-8026}:8025"
+    environment:
+      MP_MAX_MESSAGES: "500"
 
   garage-api:
     build:
       context: .
       dockerfile: src/backend/sankrav-garage/Dockerfile
     profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_api
     depends_on:
       db-runtime-grants:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "8080"
+      # The restricted role, not the schema owner: the owner would bypass every RLS
+      # policy, and RuntimeRoleGuard refuses to start that way.
       ConnectionStrings__GarageDatabase: >-
         Host=postgres;Port=5432;Database=sankrav_garage;Username=garage_app;Password=${GARAGE_APP_PASSWORD:-garage_app_local_dev};Maximum Pool Size=12
       Database__RequireRestrictedRuntimeRole: "true"
+      # The web container forwards /api with X-Forwarded-For; trust it on the compose
+      # network so rate limits key on the browser, not on the proxy.
       Proxy__ForwardLimit: "1"
+      Proxy__TrustPrivateNetworks: "true"
       Jwt__SigningKey: ${GARAGE_JWT_SIGNING_KEY:-local-dev-only-signing-key-change-in-production-32chars}
       RateLimiting__BucketKey: ${GARAGE_RATE_LIMIT_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
+      Email__Host: mailpit
+      Email__Port: "1025"
+      Email__UseStartTls: "false"
+      Email__FromAddress: no-reply@garage.sankrav.local
+      Email__FromName: Sankrav Garage (local)
+      Email__PublicAppBaseUrl: http://localhost:${GARAGE_WEB_PORT:-4100}
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${GARAGE_API_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "--max-time", "5", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: on-failure
+
+  garage-web:
+    build:
+      context: .
+      dockerfile: src/frontend/sankrav-garage/Dockerfile
+    profiles: ["full"]
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_web
+    environment:
+      NODE_ENV: production
+      # Where the web server forwards /api and /health.
+      API_ORIGIN: http://garage-api:8080
+    ports:
+      - "127.0.0.1:${GARAGE_WEB_PORT:-4100}:4000"
+    depends_on:
+      garage-api:
+        condition: service_healthy
+    restart: on-failure
 
 volumes:
   garage_pgdata:

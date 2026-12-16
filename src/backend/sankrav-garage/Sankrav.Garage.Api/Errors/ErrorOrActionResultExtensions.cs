@@ -1,5 +1,6 @@
 using ErrorOr;
 using Microsoft.AspNetCore.Mvc;
+using Sankrav.Garage.Application.Features.Jobs;
 
 namespace Sankrav.Garage.Api.Errors;
 
@@ -40,7 +41,13 @@ public static class ErrorOrActionResultExtensions
             ? errors.Select(e => new PublicFieldError(e.Code, e.Description)).ToArray()
             : null;
 
-        var payload = new PublicError(status, primary.Code, primary.Description, traceId, fieldErrors);
+        // A revision conflict carries the record as it is now, so the phone can show both versions side by side.
+        object? current = primary.Type == ErrorType.Conflict
+            && primary.Metadata?.TryGetValue(JobConflicts.CurrentMetadataKey, out var value) == true
+                ? value
+                : null;
+
+        var payload = new PublicError(status, primary.Code, primary.Description, traceId, fieldErrors, current);
         return new ObjectResult(payload)
         {
             StatusCode = status,

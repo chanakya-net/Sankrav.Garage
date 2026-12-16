@@ -7,6 +7,8 @@ using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
+using Sankrav.Garage.Application.Features.Customers.Abstractions;
+using Sankrav.Garage.Application.Features.Jobs.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Notifications;
 using Sankrav.Garage.Infrastructure.Persistence;
@@ -86,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<ILiveSessionAuthority, LiveSessionAuthority>();
         services.AddScoped<IAuthPersistence, AuthPersistence>();
         services.AddScoped<IWorkshopPersistence, WorkshopPersistence>();
+        services.AddScoped<ICustomerPersistence, CustomerPersistence>();
+        services.AddScoped<IJobPersistence, JobPersistence>();
 
         services.AddHostedService<RuntimeRoleGuard>();
     }

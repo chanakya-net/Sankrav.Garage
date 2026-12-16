@@ -21,10 +21,23 @@ Scope: `src/backend/sankrav-garage/`. Commands and local setup: [README](README.
 
 - **Connection pool budget**: `EnforcePoolBudget` caps PostgreSQL pools at `12` connections per API replica.
 - **Singleton row-lock interceptor**: Always register `RowLockCommandInterceptor.Instance` (never `new` per `DbContext`) so EF Core caches its internal service provider and enforces active-transaction + leading-tag validation.
-- **Row-Level Security**: `workshops`, `workshop_members`, `staff_invitations`, and `staff_sessions` enforce `ENABLE` + `FORCE ROW LEVEL SECURITY`. Every transaction applies `set_config(..., true)` locally (`PostgresSessionSettings`), never leaving tenant settings on pooled connections.
+- **Row-Level Security**: `workshops`, `workshop_members`, `staff_invitations`, `staff_sessions`, and every job-book table (`customers`, `vehicles`, `jobs`, `job_intakes`, `job_notes`, `job_events`, `job_number_counters`, `request_keys`) enforce `ENABLE` + `FORCE ROW LEVEL SECURITY`. Every transaction applies `set_config(..., true)` locally (`PostgresSessionSettings`), never leaving tenant settings on pooled connections.
 - **Table & SQL manifests**: `TenantPolicyManifest` must classify every EF-mapped table (`TenantPolicyAndSchemaTests`). Business logic stays in C#; `SqlLogicPolicy_HasZeroUserDefinedTriggersOrFunctions` blocks unapproved triggers/functions.
 - **Canonical lock orders** (deadlock-free):
   - Auth mutations: `staff_users` → `auth_verification_codes` / `staff_sessions`.
   - Member role change / removal (last-owner guard): `workshops` (`FOR UPDATE`) → `workshop_members` (`FOR UPDATE`) → set-based `staff_sessions` revocation.
   - Invitation acceptance: `staff_invitations` (`FOR UPDATE`) → `staff_users` → `workshop_members` → `staff_sessions`.
+  - Open job: `request_keys` (claim insert) → `job_number_counters` (upsert, held to commit) → insert `jobs` / `job_intakes` / `job_events`.
+  - Revisioned job change (intake, status, assignment): `jobs` (`FOR NO KEY UPDATE`) → revision check → `job_intakes` → insert `job_events`.
+  - Notes never lock `jobs`; their foreign key takes only a key-share lock, which `FOR NO KEY UPDATE` does not block.
+- **Cross-workshop foreign keys**: job-book child rows reference parents through `(workshop_id, id)` alternate keys, because foreign-key checks bypass RLS.
 - **Refresh reuse revocation**: Presenting a consumed refresh token revokes the entire `FamilyId` using `CancellationToken.None` so client disconnects cannot abort revocation.
+
+## Job Book (Stage 2)
+
+- **Revision gate**: every change to a job's status, intake, lines or assignment names `expectedRevision`. `JobPersistence.ChangeJobAsync` is the only write path: it locks the row, then checks the revision, then applies the Domain change and writes the `job_events` row in the same transaction. A stale revision answers `409 Job.RevisionConflict` with `current` (the job as it is now). Notes are the only job write without a revision and never raise it. `JobRevisionGatePolicyTests` (reflection) and `EveryJobChangingRoute_RefusesAStaleRevisionAndChangesNothing` (integration) walk the routes to prove it.
+- **Status rules**: `Domain/Jobs/JobStatusRules` is the single table of allowed moves and roles. Delivery (stage 5) is not in the table yet.
+- **Request keys**: `RequestFingerprint` (Application) hashes the request content; `RequestKeyLedger` (Infrastructure) claims `(workshop_id, scope, key)` with `INSERT … ON CONFLICT DO NOTHING` inside the caller's transaction. A retry with the same content replays the stored result; different content is refused. Later stages reuse both pieces.
+- **Visibility**: mechanics see only jobs assigned to them. A job the caller may not see answers `404 Job.NotFound`, exactly like a job that does not exist.
+- **Snapshots**: a job keeps the customer name, phone and registration as typed at intake. Editing or moving a customer or vehicle never rewrites an old job.
+- **Time**: jobs store instants (`opened_at`) and never expire at midnight. The ageing alert is worked out when the job book loads from `workshops.job_ageing_days` (default 7, pending agreement with the pilot garage), and only Owner/Manager callers get `isAgeing = true`.

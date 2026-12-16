@@ -53,7 +53,6 @@ public static class WolverineHostExtensions
 
         services.CritterStackDefaults(defaults =>
         {
-            defaults.ApplicationAssembly = applicationAssembly;
             defaults.Production.GeneratedCodeMode = TypeLoadMode.Static;
             defaults.Production.AssertAllPreGeneratedTypesExist = true;
             if (useStaticInDevelopment)
@@ -66,12 +65,13 @@ public static class WolverineHostExtensions
         services.AddWolverine(ExtensionDiscovery.ManualOnly, opts =>
         {
             opts.ServiceLocationPolicy = ServiceLocationPolicy.AllowedButWarn;
+            // Handlers live in the Application assembly; the generated code lives in the entry (Api)
+            // assembly, where `codegen write` puts it and TypeLoadMode.Static looks for it.
             opts.Discovery.IncludeAssembly(applicationAssembly);
             opts.UseRuntimeCompilation();
             opts.UseFluentValidation(RegistrationBehavior.ExplicitRegistration);
             opts.Policies.MessageFailureLogLevel(LogLevel.None);
             opts.Tracking.RecordExceptionsOnSpans = false;
-            opts.ApplicationAssembly = applicationAssembly;
 
             opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchVerificationEmailMessage>()
                 .ToLocalQueue("auth-emails");

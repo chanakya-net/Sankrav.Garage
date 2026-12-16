@@ -28,7 +28,8 @@ public sealed class WorkshopsController(IMessageBus bus, ICurrentStaffContext cu
                 request.Phone,
                 request.Address,
                 request.TimeZone,
-                request.DocumentLanguage),
+                request.DocumentLanguage,
+                request.JobAgeingDays),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status201Created);
     }
@@ -58,7 +59,8 @@ public sealed class WorkshopsController(IMessageBus bus, ICurrentStaffContext cu
                 request.Phone,
                 request.Address,
                 request.TimeZone,
-                request.DocumentLanguage),
+                request.DocumentLanguage,
+                request.JobAgeingDays),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status200OK);
     }
@@ -144,7 +146,8 @@ public sealed record WorkshopProfileRequest(
     string Phone,
     string Address,
     string? TimeZone = null,
-    string? DocumentLanguage = null);
+    string? DocumentLanguage = null,
+    int? JobAgeingDays = null);
 
 public sealed record InviteStaffRequest(string Email, WorkshopRole Role);
 
