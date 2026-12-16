@@ -51,3 +51,17 @@ internal sealed class JobPhotoConfiguration : IEntityTypeConfiguration<JobPhoto>
         builder.HasIndex(p => new { p.WorkshopId, p.RemovedByMemberId }).HasDatabaseName("ix_job_photos_workshop_removed_by");
     }
 }
+
+internal sealed class WorkshopStorageDayConfiguration : IEntityTypeConfiguration<WorkshopStorageDay>
+{
+    public void Configure(EntityTypeBuilder<WorkshopStorageDay> builder)
+    {
+        builder.ToTable("workshop_storage_days");
+        builder.HasKey(d => new { d.WorkshopId, d.Day });
+        builder.HasOne<Workshop>()
+            .WithMany()
+            .HasForeignKey(d => d.WorkshopId)
+            .HasConstraintName("fk_workshop_storage_days_workshop")
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -44,6 +44,9 @@ public sealed class JobPhoto
     public DateTimeOffset? RemovedAt { get; private set; }
     public Guid? RemovedByMemberId { get; private set; }
 
+    /// <summary>Set when retention deleted the files and the location. The row stays for the job history.</summary>
+    public DateTimeOffset? PurgedAt { get; private set; }
+
     public bool PhoneClockLooksWrong => TakenAt > UploadedAt + PhotoEvidence.ClockSkewAllowance;
 
     public PhotoEvidence Evidence =>
@@ -107,6 +110,16 @@ public sealed class JobPhoto
             && Width == other.Width
             && Height == other.Height
             && Evidence == other.Evidence;
+    }
+
+    /// <summary>Retention: the files are deleted by the caller; this drops the location evidence.</summary>
+    public void Purge(DateTimeOffset now)
+    {
+        PurgedAt ??= now;
+        Latitude = null;
+        Longitude = null;
+        LocationAccuracyM = null;
+        LocationSource = PhotoLocationSource.None;
     }
 
     public ErrorOr<Success> Remove(Guid memberId, DateTimeOffset now)

@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216204959_JobPhotos";
+    public override string LastMigrationId => "20261216212117_PhotoStorageMeasure";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -457,6 +457,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer")
                     .HasColumnName("preview_bytes");
 
+                b.Property<DateTimeOffset?>("PurgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("purged_at");
+
                 b.Property<DateTimeOffset?>("RemovedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("removed_at");
@@ -888,6 +892,38 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("workshop_members");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopStorageDay", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<long>("BytesAdded")
+                    .HasColumnType("bigint")
+                    .HasColumnName("bytes_added");
+
+                b.Property<long>("BytesDeleted")
+                    .HasColumnType("bigint")
+                    .HasColumnName("bytes_deleted");
+
+                b.Property<int>("PhotosAdded")
+                    .HasColumnType("integer")
+                    .HasColumnName("photos_added");
+
+                b.Property<int>("PhotosDeleted")
+                    .HasColumnType("integer")
+                    .HasColumnName("photos_deleted");
+
+                b.HasKey("WorkshopId", "Day")
+                    .HasName("pk_workshop_storage_days");
+
+                b.ToTable("workshop_storage_days");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>
             {
                 b.Property<Guid>("WorkshopId")
@@ -1159,6 +1195,16 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_workshop_members_workshops_workshop_id");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopStorageDay", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Workshop", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_workshop_storage_days_workshop");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>

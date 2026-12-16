@@ -84,6 +84,7 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
                 : GarageErrors.Photo.IdTaken;
         }
 
+        await AddUsageAsync(p.WorkshopId, p.UploadedAt, photos: 1, bytes: p.Bytes + p.PreviewBytes, cancellationToken);
         dbContext.JobEvents.Add(JobEvent.Record(
             job,
             JobEventKind.PhotoAdded,
@@ -112,7 +113,7 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
             from p in dbContext.JobPhotos.AsNoTracking()
             join m in dbContext.WorkshopMembers.AsNoTracking() on new { p.WorkshopId, Id = p.MemberId } equals new { m.WorkshopId, m.Id }
             join u in dbContext.StaffUsers.AsNoTracking() on m.StaffUserId equals u.Id
-            where p.WorkshopId == scope.WorkshopId && p.JobId == jobId && p.RemovedAt == null
+            where p.WorkshopId == scope.WorkshopId && p.JobId == jobId && p.RemovedAt == null && p.PurgedAt == null
             orderby p.TakenAt, p.Id
             select new StoredPhoto(p, u.DisplayName))
             .ToListAsync(cancellationToken);
@@ -157,6 +158,71 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
         return Result.Success;
     }
 
+    public async Task<PhotoStorageUsage> GetStorageUsageAsync(Guid workshopId, CancellationToken cancellationToken)
+    {
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
+        var days = dbContext.WorkshopStorageDays.AsNoTracking().Where(d => d.WorkshopId == workshopId);
+        var usage = await days
+            .GroupBy(d => d.WorkshopId)
+            .Select(g => new PhotoStorageUsage(
+                g.Sum(d => d.PhotosAdded) - g.Sum(d => d.PhotosDeleted),
+                g.Sum(d => d.BytesAdded) - g.Sum(d => d.BytesDeleted),
+                g.Min(d => (DateOnly?)d.Day)))
+            .SingleOrDefaultAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return usage ?? new PhotoStorageUsage(0, 0, null);
+    }
+
+    public async Task<IReadOnlyList<JobPhoto>> FindExpiredAsync(
+        Guid workshopId,
+        DateTimeOffset closedBefore,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
+        var expired = await (
+            from p in dbContext.JobPhotos.AsNoTracking()
+            join j in dbContext.Jobs.AsNoTracking() on new { p.WorkshopId, Id = p.JobId } equals new { j.WorkshopId, j.Id }
+            where p.WorkshopId == workshopId && p.PurgedAt == null && j.ClosedAt != null && j.ClosedAt < closedBefore
+            orderby j.ClosedAt, p.Id
+            select p)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return expired;
+    }
+
+    public async Task MarkPurgedAsync(
+        Guid workshopId,
+        IReadOnlyCollection<Guid> photoIds,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(photoIds);
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
+        var ids = photoIds.ToArray();
+        var photos = await dbContext.JobPhotos
+            .Where(p => p.WorkshopId == workshopId && ids.Contains(p.Id) && p.PurgedAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var photo in photos)
+        {
+            photo.Purge(now);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        if (photos.Count > 0)
+        {
+            await AddUsageAsync(
+                workshopId,
+                now,
+                photos: -photos.Count,
+                bytes: -photos.Sum(p => (long)p.Bytes + p.PreviewBytes),
+                cancellationToken);
+        }
+
+        await tx.CommitAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlySet<Guid>> FindSavedPhotoIdsAsync(
         Guid workshopId,
         IReadOnlyCollection<Guid> photoIds,
@@ -171,6 +237,25 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
             .ToListAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return saved.ToHashSet();
+    }
+
+    /// <summary>Positive values count as added, negative as deleted, on the UTC day of <paramref name="at"/>.</summary>
+    private async Task AddUsageAsync(Guid workshopId, DateTimeOffset at, int photos, long bytes, CancellationToken cancellationToken)
+    {
+        var day = DateOnly.FromDateTime(at.UtcDateTime);
+        var (added, addedBytes) = photos > 0 ? (photos, bytes) : (0, 0L);
+        var (deleted, deletedBytes) = photos < 0 ? (-photos, -bytes) : (0, 0L);
+        await dbContext.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO workshop_storage_days (workshop_id, day, photos_added, bytes_added, photos_deleted, bytes_deleted)
+            VALUES ({workshopId}, {day}, {added}, {addedBytes}, {deleted}, {deletedBytes})
+            ON CONFLICT (workshop_id, day) DO UPDATE SET
+                photos_added = workshop_storage_days.photos_added + excluded.photos_added,
+                bytes_added = workshop_storage_days.bytes_added + excluded.bytes_added,
+                photos_deleted = workshop_storage_days.photos_deleted + excluded.photos_deleted,
+                bytes_deleted = workshop_storage_days.bytes_deleted + excluded.bytes_deleted
+            """,
+            cancellationToken);
     }
 
     private async Task<Job?> FindVisibleJobAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)

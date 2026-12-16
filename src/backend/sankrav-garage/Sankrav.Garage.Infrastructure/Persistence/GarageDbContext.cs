@@ -21,6 +21,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<JobIntake> JobIntakes => Set<JobIntake>();
     public DbSet<JobNote> JobNotes => Set<JobNote>();
     public DbSet<JobPhoto> JobPhotos => Set<JobPhoto>();
+    public DbSet<WorkshopStorageDay> WorkshopStorageDays => Set<WorkshopStorageDay>();
     public DbSet<JobEvent> JobEvents => Set<JobEvent>();
     public DbSet<JobNumberCounterRecord> JobNumberCounters => Set<JobNumberCounterRecord>();
     public DbSet<RequestKeyRecord> RequestKeys => Set<RequestKeyRecord>();

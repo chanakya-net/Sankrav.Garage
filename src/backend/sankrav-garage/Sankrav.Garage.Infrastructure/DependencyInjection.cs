@@ -108,12 +108,15 @@ public static class DependencyInjection
     // Options validation still refuses a missing or unsafe configuration at startup.
     private static void AddPhotoStorage(IServiceCollection services, IConfiguration configuration)
     {
+        services.AddOptions<PhotoRetentionOptions>().Bind(configuration.GetSection(PhotoRetentionOptions.SectionName));
         var provider = configuration.GetSection(PhotoStorageOptions.SectionName)[nameof(PhotoStorageOptions.Provider)];
         if (string.Equals(provider, PhotoStorageOptions.AzureBlobProvider, StringComparison.Ordinal))
         {
             services.AddSingleton<IPhotoBlobStore, AzureBlobPhotoStore>();
             services.AddSingleton<OrphanPhotoCleanup>();
             services.AddHostedService<OrphanPhotoCleanupWorker>();
+            services.AddSingleton<PhotoRetention>();
+            services.AddHostedService<PhotoRetentionWorker>();
         }
         else
         {
