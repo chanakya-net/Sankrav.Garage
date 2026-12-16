@@ -159,6 +159,50 @@ public static class GarageErrors
             "The selected vehicle does not belong to the selected customer.");
     }
 
+    public static class Photo
+    {
+        public const string BodyIncompleteCode = "Photo.BodyIncomplete";
+
+        public static Error NotFound => Error.NotFound(
+            "Photo.NotFound",
+            "The photo was not found.");
+
+        public static Error InvalidFile => Error.Validation(
+            "Photo.InvalidFile",
+            "The file is not an accepted JPEG photo of the allowed size.");
+
+        public static Error TooLarge => Error.Custom(
+            413,
+            "Photo.TooLarge",
+            "The photo is larger than 2 MB.");
+
+        /// <summary>The bytes do not match the length or hash the phone declared. The phone resends.</summary>
+        public static Error BodyIncomplete => Error.Validation(
+            BodyIncompleteCode,
+            "The photo did not arrive complete. It will be sent again.");
+
+        public static Error MetadataPresent => Error.Validation(
+            "Photo.MetadataPresent",
+            "The photo still carries EXIF, XMP or IPTC data.");
+
+        public static Error InvalidEvidence => Error.Validation(
+            "Photo.InvalidEvidence",
+            "The time or location sent with the photo is out of range.");
+
+        public static Error IdTaken => Error.Conflict(
+            "Photo.IdTaken",
+            "Another photo was already saved with this ID.");
+
+        public static Error LimitReached => Error.Conflict(
+            "Photo.LimitReached",
+            "This job already has the most photos allowed.");
+
+        public static Error StorageUnavailable => Error.Custom(
+            503,
+            "Photo.StorageUnavailable",
+            "Photo storage is unavailable. The photo stays on the phone and is sent later.");
+    }
+
     public static class Invitation
     {
         public static Error InvalidOrExpired => Error.Conflict(

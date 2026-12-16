@@ -56,8 +56,10 @@ public static class ErrorOrActionResultExtensions
     }
 
     private static int MapStatusCode(Error error) =>
-        error.NumericType == StatusCodes.Status429TooManyRequests
-            ? StatusCodes.Status429TooManyRequests
+        error.NumericType is StatusCodes.Status413PayloadTooLarge
+            or StatusCodes.Status429TooManyRequests
+            or StatusCodes.Status503ServiceUnavailable
+            ? error.NumericType
             : error.Type switch
             {
                 ErrorType.Validation => StatusCodes.Status400BadRequest,

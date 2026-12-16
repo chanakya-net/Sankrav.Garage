@@ -281,7 +281,8 @@ public sealed class GarageApiFactory(
     bool enableRateLimiting = false,
     bool useMigratorRole = false,
     bool requireRestrictedRuntimeRole = true,
-    TimeProvider? timeProvider = null) : WebApplicationFactory<Program>
+    TimeProvider? timeProvider = null,
+    string? photoStorageConnectionString = null) : WebApplicationFactory<Program>
 {
     public static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -304,6 +305,14 @@ public sealed class GarageApiFactory(
         builder.UseSetting("Jwt:SigningKey", "integration-test-jwt-signing-key-32-chars-minimum!");
         builder.UseSetting("RateLimiting:Enabled", enableRateLimiting ? "true" : "false");
         builder.UseSetting("RateLimiting:FailClosed", "true");
+        if (photoStorageConnectionString is not null)
+        {
+            builder.UseSetting("PhotoStorage:Provider", "AzureBlob");
+            builder.UseSetting("PhotoStorage:ConnectionString", photoStorageConnectionString);
+            builder.UseSetting("PhotoStorage:CreateContainerIfNotExists", "true");
+            builder.UseSetting("PhotoStorage:ContainerName", SharedAzuriteFixture.NewContainerName());
+        }
+
         builder.UseSetting(
             "RateLimiting:BucketKey",
             Convert.ToBase64String(Enumerable.Range(1, 32).Select(i => (byte)i).ToArray()));

@@ -20,6 +20,12 @@ public interface IPhotoBlobStore
 
     Task DeleteIfExistsAsync(string key, CancellationToken cancellationToken);
 
+    /// <summary>Keys of files created before <paramref name="createdBefore"/>, for the orphan cleanup.</summary>
+    IAsyncEnumerable<string> ListKeysCreatedBeforeAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken);
+
+    /// <summary>How long viewing links work (PhotoStorage:ReadLinkMinutes).</summary>
+    TimeSpan ReadLinkLifetime { get; }
+
     /// <summary>A read-only link to one file that stops working after <paramref name="lifetime"/>.</summary>
     Task<Uri> CreateReadLinkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken);
 }
@@ -57,4 +63,19 @@ public static class PhotoBlobKeys
 
     public static string Preview(Guid workshopId, Guid jobId, Guid photoId) =>
         Photo(workshopId, jobId, photoId) + ".preview";
+
+    /// <summary>Reads the workshop and photo IDs back from a photo or preview key.</summary>
+    public static bool TryParse(string key, out Guid workshopId, out Guid photoId)
+    {
+        workshopId = Guid.Empty;
+        photoId = Guid.Empty;
+        var parts = (key ?? string.Empty).Split('/');
+        if (parts.Length != 3)
+        {
+            return false;
+        }
+
+        var photoPart = parts[2].EndsWith(".preview", StringComparison.Ordinal) ? parts[2][..^".preview".Length] : parts[2];
+        return Guid.TryParse(parts[0], out workshopId) && Guid.TryParse(parts[1], out _) && Guid.TryParse(photoPart, out photoId);
+    }
 }

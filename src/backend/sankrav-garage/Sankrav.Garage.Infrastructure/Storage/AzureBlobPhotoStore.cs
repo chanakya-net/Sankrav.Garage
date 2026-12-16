@@ -13,7 +13,7 @@ namespace Sankrav.Garage.Infrastructure.Storage;
 /// Photos in a private Azure Blob container. In Azure the API signs in with its managed identity and
 /// signs viewing links with a user delegation key; against Azurite it uses the emulator's well-known key.
 /// </summary>
-internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
+public sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
 {
     internal const string Sha256MetadataKey = "sha256";
     private static readonly TimeSpan DelegationKeyLifetime = TimeSpan.FromHours(1);
@@ -29,7 +29,7 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
     private UserDelegationKey? _delegationKey;
 
     public AzureBlobPhotoStore(IOptions<PhotoStorageOptions> options, TimeProvider time)
-        : this(CreateServiceClient(options.Value), options.Value, time)
+        : this(CreateServiceClient(ValueOf(options)), ValueOf(options), time)
     {
     }
 
@@ -40,12 +40,71 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
         _container = service.GetBlobContainerClient(options.ContainerName);
         _time = time;
         _createContainer = options.UsesEmulator && options.CreateContainerIfNotExists;
+        ReadLinkLifetime = TimeSpan.FromMinutes(options.ReadLinkMinutes);
         _emulatorPublicEndpoint = options.UsesEmulator && !string.IsNullOrWhiteSpace(options.EmulatorPublicBlobEndpoint)
             ? new Uri(options.EmulatorPublicBlobEndpoint.TrimEnd('/') + "/")
             : null;
     }
 
-    public async Task<BlobPutOutcome> PutIfAbsentAsync(
+    public TimeSpan ReadLinkLifetime { get; }
+
+    public Task<BlobPutOutcome> PutIfAbsentAsync(
+        string key,
+        ReadOnlyMemory<byte> content,
+        string sha256Hex,
+        CancellationToken cancellationToken) =>
+        GuardAsync(() => PutCoreAsync(key, content, sha256Hex, cancellationToken), cancellationToken);
+
+    public Task DeleteIfExistsAsync(string key, CancellationToken cancellationToken) =>
+        GuardAsync(
+            async () =>
+            {
+                await EnsureContainerAsync(cancellationToken);
+                var response = await _container.GetBlobClient(key).DeleteIfExistsAsync(
+                    DeleteSnapshotsOption.IncludeSnapshots,
+                    cancellationToken: cancellationToken);
+                return response.Value;
+            },
+            cancellationToken);
+
+    public async IAsyncEnumerable<string> ListKeysCreatedBeforeAsync(
+        DateTimeOffset createdBefore,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await EnsureContainerAsync(cancellationToken);
+        await foreach (var item in _container.GetBlobsAsync(cancellationToken: cancellationToken))
+        {
+            if (item.Properties.CreatedOn is { } created && created < createdBefore)
+            {
+                yield return item.Name;
+            }
+        }
+    }
+
+    public Task<Uri> CreateReadLinkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>
+        GuardAsync(() => CreateReadLinkCoreAsync(key, lifetime, cancellationToken), cancellationToken);
+
+    public void Dispose() => _gate.Dispose();
+
+    /// <summary>Every storage failure becomes one exception the upload maps to 503; cancellation passes through.</summary>
+    private static async Task<T> GuardAsync<T>(Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await work();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is RequestFailedException or AuthenticationFailedException
+            or HttpRequestException or TimeoutException or OperationCanceledException or AggregateException)
+        {
+            throw new PhotoStorageUnavailableException("Photo storage request failed.", ex);
+        }
+    }
+
+    private async Task<BlobPutOutcome> PutCoreAsync(
         string key,
         ReadOnlyMemory<byte> content,
         string sha256Hex,
@@ -73,21 +132,9 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
                 ? BlobPutOutcome.AlreadyStoredSameContent
                 : BlobPutOutcome.AlreadyStoredDifferentContent;
         }
-        catch (RequestFailedException ex)
-        {
-            throw new PhotoStorageUnavailableException("Photo storage refused the write.", ex);
-        }
     }
 
-    public async Task DeleteIfExistsAsync(string key, CancellationToken cancellationToken)
-    {
-        await EnsureContainerAsync(cancellationToken);
-        await _container.GetBlobClient(key).DeleteIfExistsAsync(
-            DeleteSnapshotsOption.IncludeSnapshots,
-            cancellationToken: cancellationToken);
-    }
-
-    public async Task<Uri> CreateReadLinkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
+    private async Task<Uri> CreateReadLinkCoreAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken)
     {
         var blob = _container.GetBlobClient(key);
         var now = _time.GetUtcNow();
@@ -112,8 +159,6 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
         var query = sas.ToSasQueryParameters(delegationKey, _service.AccountName);
         return new UriBuilder(blob.Uri) { Query = query.ToString() }.Uri;
     }
-
-    public void Dispose() => _gate.Dispose();
 
     private async Task<UserDelegationKey> GetDelegationKeyAsync(DateTimeOffset now, CancellationToken cancellationToken)
     {
@@ -178,6 +223,12 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
         }
     }
 
+    private static PhotoStorageOptions ValueOf(IOptions<PhotoStorageOptions> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options.Value;
+    }
+
     private static BlobServiceClient CreateServiceClient(PhotoStorageOptions options)
     {
         if (options.UsesEmulator)
@@ -193,8 +244,10 @@ internal sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
 }
 
 /// <summary>Used only in Development and Testing when no storage is configured.</summary>
-internal sealed class DisabledPhotoBlobStore : IPhotoBlobStore
+public sealed class DisabledPhotoBlobStore : IPhotoBlobStore
 {
+    public TimeSpan ReadLinkLifetime => TimeSpan.FromMinutes(5);
+
     public Task<BlobPutOutcome> PutIfAbsentAsync(
         string key,
         ReadOnlyMemory<byte> content,
@@ -203,6 +256,9 @@ internal sealed class DisabledPhotoBlobStore : IPhotoBlobStore
 
     public Task DeleteIfExistsAsync(string key, CancellationToken cancellationToken) =>
         throw new PhotoStorageUnavailableException();
+
+    public IAsyncEnumerable<string> ListKeysCreatedBeforeAsync(DateTimeOffset createdBefore, CancellationToken cancellationToken) =>
+        AsyncEnumerable.Empty<string>();
 
     public Task<Uri> CreateReadLinkAsync(string key, TimeSpan lifetime, CancellationToken cancellationToken) =>
         throw new PhotoStorageUnavailableException();

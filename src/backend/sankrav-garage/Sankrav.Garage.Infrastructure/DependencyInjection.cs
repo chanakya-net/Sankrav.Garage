@@ -10,6 +10,7 @@ using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
+using Sankrav.Garage.Application.Features.Photos.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Notifications;
 using Sankrav.Garage.Infrastructure.Persistence;
@@ -54,6 +55,7 @@ public static class DependencyInjection
 
         AddOptions(services, configuration);
         AddServices(services);
+        AddPhotoStorage(services, configuration);
         return services;
     }
 
@@ -91,21 +93,32 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IAuthEmailSender, MailKitAuthEmailSender>();
         services.AddSingleton<IAtomicRateLimitStore, PostgresRateLimitStore>();
-        services.AddSingleton<IPhotoBlobStore>(sp =>
-        {
-            var photoOptions = sp.GetRequiredService<IOptions<PhotoStorageOptions>>();
-            return photoOptions.Value.IsEnabled
-                ? new AzureBlobPhotoStore(photoOptions, sp.GetRequiredService<TimeProvider>())
-                : new DisabledPhotoBlobStore();
-        });
 
         services.AddScoped<ILiveSessionAuthority, LiveSessionAuthority>();
         services.AddScoped<IAuthPersistence, AuthPersistence>();
         services.AddScoped<IWorkshopPersistence, WorkshopPersistence>();
         services.AddScoped<ICustomerPersistence, CustomerPersistence>();
         services.AddScoped<IJobPersistence, JobPersistence>();
+        services.AddScoped<IPhotoPersistence, PhotoPersistence>();
 
         services.AddHostedService<RuntimeRoleGuard>();
+    }
+
+    // Registered by concrete type, not a factory, so Wolverine can build handlers without service location.
+    // Options validation still refuses a missing or unsafe configuration at startup.
+    private static void AddPhotoStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var provider = configuration.GetSection(PhotoStorageOptions.SectionName)[nameof(PhotoStorageOptions.Provider)];
+        if (string.Equals(provider, PhotoStorageOptions.AzureBlobProvider, StringComparison.Ordinal))
+        {
+            services.AddSingleton<IPhotoBlobStore, AzureBlobPhotoStore>();
+            services.AddSingleton<OrphanPhotoCleanup>();
+            services.AddHostedService<OrphanPhotoCleanupWorker>();
+        }
+        else
+        {
+            services.AddSingleton<IPhotoBlobStore, DisabledPhotoBlobStore>();
+        }
     }
 
     internal static string EnforcePoolBudget(string connectionString)
