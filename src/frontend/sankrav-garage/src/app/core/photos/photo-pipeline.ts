@@ -50,9 +50,15 @@ export async function compressPhoto<T extends DecodedImage>(file: Blob, deps: Pi
     if (image.width < 1 || image.height < 1) {
       throw new PhotoPipelineError('unreadable');
     }
-    const main = await encodeWithin(image, deps, ENCODE_LADDER, PHOTO_LIMITS.maxBytes);
+    const main = await encodeWithin(image, deps, ENCODE_LADDER, PHOTO_LIMITS.targetBytes, PHOTO_LIMITS.maxBytes);
     const previewSteps = PREVIEW_LADDER.map((quality) => ({ longSide: PHOTO_LIMITS.previewLongSide, quality }));
-    const preview = await encodeWithin(image, deps, previewSteps, PHOTO_LIMITS.maxPreviewBytes);
+    const preview = await encodeWithin(
+      image,
+      deps,
+      previewSteps,
+      PHOTO_LIMITS.maxPreviewBytes,
+      PHOTO_LIMITS.maxPreviewBytes,
+    );
     return {
       photo: main.bytes,
       preview: preview.bytes,
@@ -69,8 +75,11 @@ async function encodeWithin<T extends DecodedImage>(
   image: T,
   deps: PipelineDeps<T>,
   steps: readonly { readonly longSide: number; readonly quality: number }[],
+  targetBytes: number,
   maxBytes: number,
 ): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  // The first step at or under the target wins; if none is, the smallest result under the hard limit.
+  let fallback: { bytes: Uint8Array; width: number; height: number } | null = null;
   for (const step of steps) {
     const size = fitWithin(image.width, image.height, step.longSide);
     const blob = await deps.encodeJpeg(image, size.width, size.height, step.quality);
@@ -78,9 +87,15 @@ async function encodeWithin<T extends DecodedImage>(
       throw new PhotoPipelineError('unreadable');
     }
     const bytes = stripJpegMetadata(new Uint8Array(await blob.arrayBuffer()));
-    if (bytes.byteLength <= maxBytes) {
+    if (bytes.byteLength <= targetBytes) {
       return { bytes, ...size };
     }
+    if (bytes.byteLength <= maxBytes && (!fallback || bytes.byteLength < fallback.bytes.byteLength)) {
+      fallback = { bytes, ...size };
+    }
+  }
+  if (fallback) {
+    return fallback;
   }
   throw new PhotoPipelineError('too-large');
 }
@@ -94,12 +109,17 @@ export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
   let at = 2;
   let removed = false;
   while (at + 4 <= bytes.length && bytes[at] === 0xff) {
+    if (bytes[at + 1] === 0xff) {
+      at++; // fill byte before a marker
+      continue;
+    }
     const marker = bytes[at + 1];
     if (marker === 0xda || marker === 0xd9) {
       break;
     }
-    const end = at + 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
-    if (end > bytes.length) {
+    const length = (bytes[at + 2] << 8) | bytes[at + 3];
+    const end = at + 2 + length;
+    if (length < 2 || end > bytes.length) {
       return bytes;
     }
     if (marker === 0xe1 || marker === 0xed) {

@@ -94,6 +94,7 @@ export const JobPhotosStore = signalStore(
           return false;
         }
       },
+      _scheduleRenewal: scheduleRenewal,
       _clearTimer(): void {
         if (store._renewTimer.id !== null) {
           clearTimeout(store._renewTimer.id);
@@ -108,6 +109,8 @@ export const JobPhotosStore = signalStore(
         const dto = body as JobPhotoDto | null;
         if (item.kind === 'photo' && item.jobId === store.jobId() && dto?.id) {
           patchState(store, (s) => ({ photos: [...s.photos.filter((p) => p.id !== dto.id), dto] }));
+          // A new job's list was empty, so no renewal was set; the new photo's links expire too.
+          store._scheduleRenewal(store.photos());
         }
       });
     },

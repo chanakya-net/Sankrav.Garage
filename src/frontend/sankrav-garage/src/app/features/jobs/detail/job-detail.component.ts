@@ -86,8 +86,12 @@ export class JobDetailComponent {
     source: this.photos,
     computation: (photos, previous) => (photos === 'intake' ? 'photos' : (previous?.value ?? 'intake')),
   });
-  /** Photos and notes of this job still on the phone. */
-  protected readonly waitingHere = computed(() => this.outbox.forJob(this.id()).length);
+  /** Photos of this job still on the phone, including those being prepared (notes show in the Notes tab). */
+  protected readonly waitingHere = computed(
+    () =>
+      this.outbox.forJob(this.id()).filter((item) => item.kind === 'photo').length +
+      this.outbox.preparing().filter((p) => p.jobId === this.id()).length,
+  );
   protected readonly editForm = createIntakeForm();
   protected readonly toneFor = statusTone;
   protected readonly hasDelay = hasDelay;

@@ -1,5 +1,5 @@
 import { NO_EXIF, parseExifTime, readExifEvidence } from './exif';
-import { SAME_CAPTURE_WINDOW_MS, buildEvidence } from './photo-evidence';
+import { SAME_CAPTURE_WINDOW_MS, buildEvidence, wantsDeviceFix } from './photo-evidence';
 import { PHOTO_LIMITS } from './photo-limits';
 import { type DecodedImage, PhotoPipelineError, compressPhoto, fitWithin, sha256Hex, stripJpegMetadata } from './photo-pipeline';
 import { currentFix } from './photo-processor.service';
@@ -100,21 +100,21 @@ describe('Photo evidence rules', () => {
   });
 });
 
-describe('Compression pipeline', () => {
-  class FakeImage implements DecodedImage {
-    closed = false;
-    constructor(readonly width: number, readonly height: number) {}
-    close(): void {
-      this.closed = true;
-    }
+class FakeImage implements DecodedImage {
+  closed = false;
+  constructor(readonly width: number, readonly height: number) {}
+  close(): void {
+    this.closed = true;
   }
+}
 
-  const jpeg = (size: number, withExif = false) => {
-    const scan = [...new Array<number>(size).fill(0), 0xff, 0xd9];
-    const body = withExif ? jpegWithExif({ dateTimeOriginal: '2026:12:17 09:30:15' }, scan) : null;
-    return new Blob([body ?? new Uint8Array(size)], { type: 'image/jpeg' });
-  };
+const jpeg = (size: number, withExif = false) => {
+  const scan = [...new Array<number>(size).fill(0), 0xff, 0xd9];
+  const body = withExif ? jpegWithExif({ dateTimeOriginal: '2026:12:17 09:30:15' }, scan) : null;
+  return new Blob([body ?? new Uint8Array(size)], { type: 'image/jpeg' });
+};
 
+describe('Compression pipeline', () => {
   it('fits the long side within the limit and never enlarges', () => {
     expect(fitWithin(5712, 4284, 2560)).toEqual({ width: 2560, height: 1920 });
     expect(fitWithin(3024, 4032, 480)).toEqual({ width: 360, height: 480 });
@@ -160,5 +160,47 @@ describe('Compression pipeline', () => {
     const deps = { decode: async () => new FakeImage(100, 100), encodeJpeg: async () => jpeg(10, true) };
     const result = await compressPhoto(new Blob(['x']), deps);
     expect(readExifEvidence(buffer(result.photo))).toEqual(NO_EXIF);
+  });
+});
+
+describe('Photo evidence and compression edge cases', () => {
+  const capturedAt = new Date('2026-12-17T04:05:00Z');
+  const fix = { latitude: 18.52043, longitude: 73.85675, accuracyM: 14.27 };
+
+  it('gives a gallery photo with no time of its own no position, but a camera photo the phone position', () => {
+    expect(buildEvidence(NO_EXIF, capturedAt, fix, 'gallery').locationSource).toBe('None');
+    expect(buildEvidence(NO_EXIF, capturedAt, fix, 'camera').locationSource).toBe('Device');
+    expect(wantsDeviceFix(NO_EXIF, capturedAt, 'gallery')).toBe(false);
+    const justNow = { ...NO_EXIF, takenAt: new Date(capturedAt.getTime() - 60_000) };
+    expect(wantsDeviceFix(justNow, capturedAt, 'gallery')).toBe(true);
+    const withGps = { ...justNow, latitude: 18.5, longitude: 73.8 };
+    expect(wantsDeviceFix(withGps, capturedAt, 'camera')).toBe(false);
+  });
+
+  it('sends no accuracy rather than a value the server would refuse', () => {
+    expect(buildEvidence(NO_EXIF, capturedAt, { ...fix, accuracyM: Number.NaN }).locationAccuracyM).toBeNull();
+    expect(buildEvidence(NO_EXIF, capturedAt, { ...fix, accuracyM: -3 }).locationAccuracyM).toBe(0);
+  });
+
+  it('encodes again when a photo is over 1.8 MB, and keeps the smallest result under 2 MB if none gets there', async () => {
+    const calls: string[] = [];
+    const result = await compressPhoto(new Blob(['x']), {
+      decode: async () => new FakeImage(5712, 4284),
+      encodeJpeg: async (_img, width, _height, quality) => {
+        calls.push(`${width}@${quality}`);
+        if (width <= 480) return jpeg(50_000);
+        return jpeg(quality === 0.82 ? 1_950_000 : 1_900_000);
+      },
+    });
+    expect(calls.slice(0, 2)).toEqual(['2560@0.82', '2560@0.72']);
+    expect(result.photo.byteLength).toBeLessThanOrEqual(PHOTO_LIMITS.maxBytes);
+    expect(result.photo.byteLength).toBeLessThan(1_950_000);
+  });
+
+  it('skips fill bytes before a marker and leaves a broken segment length alone', () => {
+    const filled = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xe1, 0x00, 0x04, 0x01, 0x02, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    expect(Array.from(stripJpegMetadata(filled))).toEqual([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]);
+    const broken = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x01, 0xff, 0xe1, 0x00, 0x02, 0xff, 0xd9]);
+    expect(stripJpegMetadata(broken)).toBe(broken);
   });
 });

@@ -387,7 +387,9 @@
     "confirmRemoveMessage": "It will no longer show on this job.",
     "confirmRemove": "Remove",
     "keep": "Keep photo",
-    "removed": "Photo removed."
+    "removed": "Photo removed.",
+    "tooLarge": "This photo is too large even after shrinking it. Try another photo.",
+    "unsupported": "This browser cannot prepare photos here. Open the app over https or as the installed app."
   },
   "outbox": {
     "waiting": "{{ count }} waiting to upload",

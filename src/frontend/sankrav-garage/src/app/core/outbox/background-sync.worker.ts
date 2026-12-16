@@ -22,11 +22,12 @@ interface SyncEvent extends ExtendableEvent {
 
 const AUTH_CHANNEL = 'sankrav-garage.auth.session';
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(AUTH_CHANNEL) : null;
-let active: WorkerSession | null = null;
+/** Chrome can start a new sync run before the last one ends; a sign-out must stop every one of them. */
+const active = new Set<WorkerSession>();
 
 channel?.addEventListener('message', (event: MessageEvent<{ type?: string }>) => {
   if (event.data?.type === 'SESSION_CLEARED') {
-    active?.clear();
+    active.forEach((session) => session.clear());
   }
 });
 
@@ -45,7 +46,7 @@ export async function runBackgroundUpload(): Promise<void> {
     locks: navigator.locks ?? null,
     announce: (next: StoredAuthSession) => channel?.postMessage({ type: 'SESSION_UPDATED', session: next, source: 'worker' }),
   });
-  active = session;
+  active.add(session);
   try {
     const start = await session.current();
     const workshopId = start?.activeWorkshop?.workshopId;
@@ -64,9 +65,7 @@ export async function runBackgroundUpload(): Promise<void> {
       throw new Error('Photos still waiting');
     }
   } finally {
-    if (active === session) {
-      active = null;
-    }
+    active.delete(session);
   }
 }
 

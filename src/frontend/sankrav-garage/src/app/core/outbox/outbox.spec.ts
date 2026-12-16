@@ -2,7 +2,7 @@ import { readRememberedSession, writeRememberedSession } from '../auth/remembere
 import type { StoredAuthSession } from '../auth/session-record';
 import { fetchTransport } from './fetch-transport';
 import { withMemoryFallback } from './memory-fallback.store';
-import { type OutboxTransport, type SendResult, backoffMs, classify, drainOutbox } from './outbox-sender';
+import { type OutboxTransport, type SendResult, WorkNotifier, backoffMs, classify, drainOutbox } from './outbox-sender';
 import { indexedDbOutbox } from './outbox.store';
 import { FILES, OWNER, deferred, memoryLocks, noteItem, photoItem } from './outbox.testing';
 import { WorkerSession } from './worker-session';
@@ -252,5 +252,33 @@ describe('Service worker session', () => {
     const result = await fetchTransport(ws, 'u1', fetcher as unknown as typeof fetch).send(photoItem('p1'), FILES);
     expect(result.status).toBe(401);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('Phone queue: review fixes', () => {
+  it('starts a photo saved during a run in a free slot, without waiting for the one in flight', async () => {
+    await seed(1);
+    const server = heldServer();
+    const more = new WorkNotifier();
+    const run = drainOutbox(OWNER, { store: indexedDbOutbox, transport: server.transport, moreWork: () => more.wait() });
+    await vi.waitFor(() => expect(server.calls).toEqual(['p1']));
+    await indexedDbOutbox.add(photoItem('p2'), FILES);
+    more.notify();
+    await vi.waitFor(() => expect(server.calls).toEqual(['p1', 'p2']));
+    await server.releaseAll();
+    expect((await run).sent).toBe(2);
+  });
+
+  it('never writes one person\'s refreshed tokens over someone who signed in meanwhile', async () => {
+    await writeRememberedSession(session());
+    const gate = deferred<Response>();
+    const slow = workerSession((() => gate.promise) as unknown as typeof fetch);
+    const pending = slow.ws.accessToken('u1');
+    await new Promise((r) => setTimeout(r, 5));
+    const ravi = session({ user: { ...session().user, id: 'u2' }, sessionId: 's2', refreshToken: 'ravi-refresh' });
+    await writeRememberedSession(ravi);
+    gate.resolve(new Response(JSON.stringify(refreshed), { status: 200 }));
+    expect(await pending).toBeNull();
+    expect((await readRememberedSession())?.refreshToken).toBe('ravi-refresh');
   });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideCamera,
@@ -24,7 +24,8 @@ import type { JobPhotoDto } from '../../../core/api/photos.contracts';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import type { PhotoOutboxItem } from '../../../core/outbox/outbox.model';
 import { OutboxService } from '../../../core/outbox/outbox.service';
-import type { PhotoKind } from '../../../core/photos/photo-evidence';
+import type { PhotoKind, PhotoSource } from '../../../core/photos/photo-evidence';
+import type { AddPhotoOutcome } from '../../../core/outbox/outbox.service';
 import { PhotoProcessor } from '../../../core/photos/photo-processor.service';
 import { JobPhotosStore } from './job-photos.store';
 import { OutboxThumbComponent } from './outbox-thumb.component';
@@ -94,8 +95,26 @@ export class JobPhotosComponent {
   protected readonly kind = signal<PhotoKind>('Outside');
   protected readonly step = signal(0);
   protected readonly steps = INTAKE_STEPS;
-  protected readonly unreadable = signal(false);
-  protected readonly viewing = signal<JobPhotoDto | null>(null);
+  /** Why the last photo could not be prepared, shown until the next one. */
+  protected readonly problem = signal<Exclude<AddPhotoOutcome, 'saved' | 'signed-out'> | null>(null);
+  protected readonly problemKey = computed(() => {
+    switch (this.problem()) {
+      case 'too-large':
+        return 'photos.tooLarge';
+      case 'unsupported':
+        return 'photos.unsupported';
+      case 'unreadable':
+        return 'photos.unreadable';
+      default:
+        return null;
+    }
+  });
+  /**
+   * The open photo by ID, read from the store: when its links are renewed, the viewer gets the new ones
+   * instead of keeping expired links.
+   */
+  private readonly viewingId = signal<string | null>(null);
+  protected readonly viewing = computed(() => this.store.photos().find((p) => p.id === this.viewingId()) ?? null);
 
   protected readonly kindOptions = computed<readonly IbSegmentedOption<PhotoKind>[]>(() => {
     this.localization.currentLanguage();
@@ -127,6 +146,8 @@ export class JobPhotosComponent {
 
   constructor() {
     this.processor.warm();
+    this.processor.startLocation();
+    inject(DestroyRef).onDestroy(() => this.processor.stopLocation());
     effect(() => this.store.load(this.jobId()));
   }
 
@@ -135,7 +156,11 @@ export class JobPhotosComponent {
   }
 
   /** Every file the camera or gallery returns starts its own pipeline at once. */
-  protected async onFiles(event: Event): Promise<void> {
+  protected view(photo: JobPhotoDto | null): void {
+    this.viewingId.set(photo?.id ?? null);
+  }
+
+  protected async onFiles(event: Event, source: PhotoSource): Promise<void> {
     const inputEl = event.target as HTMLInputElement;
     const files = Array.from(inputEl.files ?? []);
     inputEl.value = '';
@@ -146,11 +171,16 @@ export class JobPhotosComponent {
     if (this.currentStep()) {
       this.next();
     }
-    this.unreadable.set(false);
+    this.problem.set(null);
     const capturedAt = new Date();
-    const results = await Promise.all(files.map((file) => this.outbox.addPhoto(this.jobId(), kind, file, capturedAt)));
-    if (results.includes(false)) {
-      this.unreadable.set(true);
+    const results = await Promise.all(
+      files.map((file) => this.outbox.addPhoto(this.jobId(), kind, file, capturedAt, source)),
+    );
+    const failed = results.find(
+      (r): r is Exclude<AddPhotoOutcome, 'saved' | 'signed-out'> => r !== 'saved' && r !== 'signed-out',
+    );
+    if (failed) {
+      this.problem.set(failed);
     }
   }
 
@@ -177,7 +207,7 @@ export class JobPhotosComponent {
       tone: 'danger',
     });
     if (ok && (await this.store.remove(photo.id))) {
-      this.viewing.set(null);
+      this.viewingId.set(null);
       this.toast.show('success', this.transloco.translate('photos.removed'));
     }
   }

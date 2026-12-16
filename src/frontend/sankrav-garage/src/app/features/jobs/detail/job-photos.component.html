@@ -1,7 +1,7 @@
 <div class="grid min-w-0 gap-4" data-testid="job-photos">
   <!-- capture opens the phone's own camera app on Android and iPhone; the gallery input allows several. -->
-  <input #camera class="hidden" type="file" accept="image/*" capture="environment" data-testid="photo-camera-input" (change)="onFiles($event)" />
-  <input #gallery class="hidden" type="file" accept="image/*" multiple data-testid="photo-gallery-input" (change)="onFiles($event)" />
+  <input #camera class="hidden" type="file" accept="image/*" capture="environment" data-testid="photo-camera-input" (change)="onFiles($event, 'camera')" />
+  <input #gallery class="hidden" type="file" accept="image/*" multiple data-testid="photo-gallery-input" (change)="onFiles($event, 'gallery')" />
 
   @if (currentStep(); as s) {
     <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-primary)] bg-[var(--ib-primary-soft)] p-3"
@@ -55,8 +55,8 @@
     <span>{{ (processor.locationDenied() ? 'photos.locationOffSession' : 'photos.locationWhy') | transloco }}</span>
   </p>
 
-  @if (unreadable()) {
-    <ib-error-banner [message]="'photos.unreadable' | transloco" />
+  @if (problemKey(); as key) {
+    <ib-error-banner [message]="key | transloco" />
   }
   <ib-error-banner [message]="store.error()" [retryLabel]="'app.retry' | transloco" (retry)="store.load(jobId())" />
 
@@ -74,7 +74,7 @@
     </p>
   }
 
-  @if (tiles().length === 0 && !store.loading()) {
+  @if (tiles().length === 0 && !store.loading() && !store.error()) {
     <p class="text-sm text-[var(--ib-muted)]">{{ 'photos.empty' | transloco }}</p>
   } @else {
     <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4" data-testid="photo-grid">
@@ -129,7 +129,7 @@
                 class="relative block aspect-square w-full overflow-hidden rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"
                 data-testid="photo-tile-saved"
                 [attr.aria-label]="('photos.kind.' + tile.photo.kind) | transloco"
-                (click)="viewing.set(tile.photo)">
+                (click)="view(tile.photo)">
                 <img class="h-full w-full object-cover" loading="lazy" [src]="tile.photo.previewUrl" alt="" (error)="store.linkBroken()" />
                 @if (tile.photo.locationSource === 'None') {
                   <span class="garage-photo-badge" [attr.title]="'photos.locationOff' | transloco">
@@ -150,7 +150,7 @@
     [timeZone]="timeZone()"
     [canRemove]="canRemove()"
     [busy]="store.removing()"
-    (closed)="viewing.set(null)"
+    (closed)="view(null)"
     (linkBroken)="store.linkBroken()"
     (removeRequested)="remove($event)" />
 </div>

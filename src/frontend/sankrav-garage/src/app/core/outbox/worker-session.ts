@@ -1,5 +1,5 @@
 import type { AuthSessionResponse } from '../api/garage.contracts';
-import { type StoredAuthSession, isExpired, toStoredSession } from '../auth/session-record';
+import { type StoredAuthSession, isExpired, isSameDevice, toStoredSession } from '../auth/session-record';
 import { refreshLockName } from './outbox.model';
 
 const ACCESS_SKEW_MS = 30_000;
@@ -95,8 +95,10 @@ export class WorkerSession {
       return null;
     }
     const next = toStoredSession((await response.json()) as AuthSessionResponse, true);
-    // Signed out while the refresh was on its way: do not bring the session back.
-    if (this.cleared || (await this.deps.read()) === null) {
+    // Signed out while the refresh was on its way, possibly with someone else signed in since: never
+    // bring the session back, and never overwrite another person's session with these tokens.
+    const after = await this.deps.read();
+    if (this.cleared || !after || !isSameDevice(after, latest)) {
       return null;
     }
     await this.deps.write(next);

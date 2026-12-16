@@ -3,7 +3,8 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signa
 import { Subject, TimeoutError, firstValueFrom, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { newClientId } from '../jobs/job.service';
-import type { PhotoKind } from '../photos/photo-evidence';
+import type { PhotoKind, PhotoSource } from '../photos/photo-evidence';
+import { type PipelineFailure, PhotoPipelineError } from '../photos/photo-pipeline';
 import { PhotoProcessor } from '../photos/photo-processor.service';
 import { OUTBOX_SYNC_TAG, type OutboxItem, ownerKey } from './outbox.model';
 import {
@@ -12,6 +13,7 @@ import {
   type NetworkHints,
   type OutboxTransport,
   type SendResult,
+  WorkNotifier,
   drainOutbox,
   photoForm,
   sendPath,
@@ -41,6 +43,9 @@ export interface PreparingPhoto {
   readonly photoKind: PhotoKind;
 }
 
+/** 'saved' once the photo is safely on the phone; otherwise why it could not be prepared. */
+export type AddPhotoOutcome = 'saved' | 'signed-out' | PipelineFailure;
+
 export interface SentItem {
   readonly item: OutboxItem;
   readonly body: unknown;
@@ -65,6 +70,7 @@ export class OutboxService {
   private readonly sendingSignal = signal<ReadonlySet<string>>(new Set());
   private readonly sentSubject = new Subject<SentItem>();
   private draining: Promise<void> | null = null;
+  private readonly moreWork = new WorkNotifier();
   private pendingKick: { force: boolean } | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private persistAsked = false;
@@ -98,7 +104,10 @@ export class OutboxService {
         this.itemsSignal.set([]);
         this.preparingSignal.set([]);
         if (owner) {
-          void this.refresh().then(() => this.kick(true));
+          void this.refresh().then(() => {
+            this.kick(true);
+            this.registerIfWaiting();
+          });
         }
       });
     });
@@ -131,18 +140,24 @@ export class OutboxService {
 
   /**
    * Called the moment the camera returns a photo. Shown as Preparing at once; saved as Waiting once
-   * compressed; sent as soon as a slot is free. Resolves false when the photo could not be read.
+   * compressed; sent as soon as a slot is free.
    */
-  async addPhoto(jobId: string, photoKind: PhotoKind, file: Blob, capturedAt = new Date()): Promise<boolean> {
+  async addPhoto(
+    jobId: string,
+    photoKind: PhotoKind,
+    file: Blob,
+    capturedAt = new Date(),
+    source: PhotoSource = 'camera',
+  ): Promise<AddPhotoOutcome> {
     const session = this.auth.session();
     const workshopId = session?.activeWorkshop?.workshopId;
     if (!session || !workshopId) {
-      return false;
+      return 'signed-out';
     }
     const id = newClientId();
     this.preparingSignal.update((list) => [...list, { id, jobId, photoKind }]);
     try {
-      const processed = await this.processor.capture(file, capturedAt);
+      const processed = await this.processor.capture(file, capturedAt, source);
       const [photo, preview] = await Promise.all([processed.photo.arrayBuffer(), processed.preview.arrayBuffer()]);
       await this.store.add(
         {
@@ -158,9 +173,10 @@ export class OutboxService {
         { photo, preview },
       );
       this.askForLastingStorage();
-      return true;
-    } catch {
-      return false;
+      void this.registerBackgroundSync();
+      return 'saved';
+    } catch (error: unknown) {
+      return error instanceof PhotoPipelineError ? error.reason : 'unreadable';
     } finally {
       this.preparingSignal.update((list) => list.filter((p) => p.id !== id));
       await this.refresh();
@@ -178,6 +194,7 @@ export class OutboxService {
     if (!(await this.store.get(noteId))) {
       await this.store.add({ ...this.base(noteId, session.user.id, workshopId, jobId), kind: 'note', body }, null);
     }
+    void this.registerBackgroundSync();
     await this.refresh();
     this.kick();
     return true;
@@ -193,6 +210,7 @@ export class OutboxService {
     const item = await this.store.get(id);
     if (item) {
       await this.store.update({ ...item, state: 'waiting', failure: null, nextAttemptAt: 0 });
+      void this.registerBackgroundSync();
       await this.refresh();
       this.kick(true);
     }
@@ -203,15 +221,20 @@ export class OutboxService {
     await this.refresh();
   }
 
-  /** For the sign-out warning: everything this person still has on the phone, in any workshop. */
-  pendingForUser(userId: string): Promise<number> {
-    return this.store.countByUser(userId);
+  /**
+   * For the sign-out warning: everything this person still has on the phone, in any workshop, including
+   * photos still being compressed (they are saved for this person once ready).
+   */
+  async pendingForUser(userId: string): Promise<number> {
+    const preparing = this.auth.user()?.id === userId ? this.preparingSignal().length : 0;
+    return preparing + (await this.store.countByUser(userId));
   }
 
   /** Starts a run now, or right after the current one. `force` ignores back-off. */
   kick(force = false): void {
     if (this.draining) {
       this.pendingKick = { force: force || (this.pendingKick?.force ?? false) };
+      this.moreWork.notify();
       return;
     }
     const owner = this.owner();
@@ -229,6 +252,7 @@ export class OutboxService {
         shouldStop: () => this.owner() !== owner,
         onSent: (item, body) => this.sentSubject.next({ item, body }),
         onChange: () => void this.refresh(),
+        moreWork: () => this.moreWork.wait(),
       },
       force,
     )
@@ -252,7 +276,13 @@ export class OutboxService {
     }
     const due = Math.min(...waiting.map((item) => item.nextAttemptAt));
     this.retryTimer = setTimeout(() => this.kick(), Math.max(1_000, due - Date.now()));
-    void this.registerBackgroundSync();
+  }
+
+  /** At start-up: items left from an earlier visit need the background run too. */
+  private registerIfWaiting(): void {
+    if (this.itemsSignal().some((item) => item.state === 'waiting')) {
+      void this.registerBackgroundSync();
+    }
   }
 
   private async refresh(): Promise<void> {

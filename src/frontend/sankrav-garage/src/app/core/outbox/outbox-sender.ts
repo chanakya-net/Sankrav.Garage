@@ -30,6 +30,11 @@ export interface DrainDeps {
   readonly shouldStop?: () => boolean;
   readonly onSent?: (item: OutboxItem, body: unknown) => void;
   readonly onChange?: () => void;
+  /**
+   * Resolves when new items were saved while this run is going (the page passes its notifier). The run
+   * then fills free slots at once instead of waiting for the items already in flight (decision S3-6).
+   */
+  moreWork?: () => Promise<void>;
 }
 
 export interface DrainResult {
@@ -131,82 +136,136 @@ const noLock: ItemLock = (_name, work) => work();
 export async function drainOutbox(owner: string, deps: DrainDeps, force = false): Promise<DrainResult> {
   const now = deps.now ?? Date.now;
   const lock = deps.lock ?? noLock;
-  const limit = new AdaptiveLimit(deps.network ?? (() => undefined));
-  const queue = (await deps.store.list(owner)).filter(
-    (item) => item.state === 'waiting' && (force || item.nextAttemptAt <= now()),
-  );
-  let sent = 0;
-  let failed = 0;
-  let stoppedBy: DrainResult['stoppedBy'] = null;
-  const running = new Set<Promise<void>>();
+  const run: DrainRun = {
+    deps,
+    now,
+    limit: new AdaptiveLimit(deps.network ?? (() => undefined)),
+    sent: 0,
+    failed: 0,
+    stoppedBy: null,
+  };
+  const started = new Set<string>();
+  const due = async (): Promise<OutboxItem[]> =>
+    (await deps.store.list(owner)).filter(
+      (item) => item.state === 'waiting' && !started.has(item.id) && (force || item.nextAttemptAt <= now()),
+    );
 
   const sendOne = async (queued: OutboxItem): Promise<void> => {
     const outcome = await lock(itemLockName(queued.id), async () => {
       const item = await deps.store.get(queued.id);
-      if (!item || item.state !== 'waiting' || stoppedBy || deps.shouldStop?.()) {
-        stoppedBy ??= deps.shouldStop?.() ? 'signed-out' : null;
+      if (!item || item.state !== 'waiting' || run.stoppedBy || deps.shouldStop?.()) {
+        run.stoppedBy ??= deps.shouldStop?.() ? 'signed-out' : null;
         return;
       }
       const files = item.kind === 'photo' ? await deps.store.files(item.id) : null;
       if (item.kind === 'photo' && !files) {
         await deps.store.update({ ...item, state: 'failed', failure: 'Photo.FileMissing' });
-        failed++;
+        run.failed++;
         return;
       }
       const result = await deps.transport.send(item, files);
       const verdict = classify(result);
-      await settle(item, verdict);
+      await settle(run, item, verdict);
       if (verdict.kind === 'sent') {
         deps.onSent?.(item, 'body' in result ? result.body : null);
       }
     });
-    if (outcome === 'busy') {
+    if (outcome !== 'busy') {
+      deps.onChange?.();
+    }
+  };
+
+  await fillSlots(run, await due(), due, started, sendOne);
+  const left = (await deps.store.list(owner)).filter((item) => item.state === 'waiting').length;
+  return { sent: run.sent, failed: run.failed, waiting: left, stoppedBy: run.stoppedBy, limitTrace: run.limit.trace };
+}
+
+interface DrainRun {
+  readonly deps: DrainDeps;
+  readonly now: () => number;
+  readonly limit: AdaptiveLimit;
+  sent: number;
+  failed: number;
+  stoppedBy: DrainResult['stoppedBy'];
+}
+
+/**
+ * Keeps up to `limit.current` sends going. Each item is tried at most once per run; anything saved
+ * meanwhile joins as soon as a slot is free, instead of waiting for the sends already in flight.
+ */
+async function fillSlots(
+  run: DrainRun,
+  queue: OutboxItem[],
+  due: () => Promise<OutboxItem[]>,
+  started: Set<string>,
+  sendOne: (item: OutboxItem) => Promise<void>,
+): Promise<void> {
+  const running = new Set<Promise<void>>();
+  for (;;) {
+    while (!run.stoppedBy && queue.length > 0 && running.size < run.limit.current) {
+      const item = queue.shift() as OutboxItem;
+      started.add(item.id);
+      const send: Promise<void> = sendOne(item).finally(() => running.delete(send));
+      running.add(send);
+    }
+    const stopped = isStopped(run);
+    if (running.size === 0 && (queue.length === 0 || stopped)) {
       return;
     }
-    deps.onChange?.();
-  };
+    const more = stopped ? undefined : run.deps.moreWork?.();
+    await Promise.race(more ? [...running, more] : [...running]);
+    if (!isStopped(run)) {
+      queue.splice(0, queue.length, ...(await due()));
+    }
+  }
+}
 
-  const settle = async (item: OutboxItem, verdict: Verdict): Promise<void> => {
-    switch (verdict.kind) {
-      case 'sent':
-        await deps.store.remove(item.id);
-        limit.succeeded();
-        sent++;
-        return;
-      case 'stop':
-        stoppedBy = 'signed-out';
-        return;
-      case 'failed':
-        await deps.store.update({ ...item, state: 'failed', failure: verdict.code, attempts: item.attempts + 1 });
-        failed++;
-        return;
-      case 'retry': {
-        if (verdict.timedOut) {
-          limit.timedOut();
-        }
-        const attempts = item.attempts + 1;
-        await deps.store.update({ ...item, attempts, nextAttemptAt: now() + backoffMs(attempts) });
+function isStopped(run: DrainRun): boolean {
+  return run.stoppedBy !== null || run.deps.shouldStop?.() === true;
+}
+
+async function settle(run: DrainRun, item: OutboxItem, verdict: Verdict): Promise<void> {
+  const { store } = run.deps;
+  switch (verdict.kind) {
+    case 'sent':
+      await store.remove(item.id);
+      run.limit.succeeded();
+      run.sent++;
+      return;
+    case 'stop':
+      run.stoppedBy = 'signed-out';
+      return;
+    case 'failed':
+      await store.update({ ...item, state: 'failed', failure: verdict.code, attempts: item.attempts + 1 });
+      run.failed++;
+      return;
+    case 'retry': {
+      if (verdict.timedOut) {
+        run.limit.timedOut();
       }
+      const attempts = item.attempts + 1;
+      await store.update({ ...item, attempts, nextAttemptAt: run.now() + backoffMs(attempts) });
     }
-  };
+  }
+}
 
-  const tracked = (item: OutboxItem, body: (item: OutboxItem) => Promise<void>) => {
-    const run: Promise<void> = body(item).finally(() => running.delete(run));
-    running.add(run);
-  };
+/** A wake-up the page fires when it saves an item while a run is going. */
+export class WorkNotifier {
+  private release: () => void = () => undefined;
+  private next = this.fresh();
 
-  while (queue.length > 0 || running.size > 0) {
-    while (!stoppedBy && queue.length > 0 && running.size < limit.current) {
-      tracked(queue.shift() as OutboxItem, sendOne);
-    }
-    if (running.size === 0) {
-      break;
-    }
-    await Promise.race(running);
+  wait(): Promise<void> {
+    return this.next;
   }
 
-  const left = (await deps.store.list(owner)).filter((item) => item.state === 'waiting').length;
-  return { sent, failed, waiting: left, stoppedBy, limitTrace: limit.trace };
+  notify(): void {
+    this.release();
+    this.next = this.fresh();
+  }
+
+  private fresh(): Promise<void> {
+    return new Promise((resolve) => (this.release = resolve));
+  }
 }
 
 /** The multipart body for PUT /api/jobs/{jobId}/photos/{photoId}; field names match UploadJobPhotoForm. */

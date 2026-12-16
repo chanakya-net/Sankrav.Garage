@@ -1,6 +1,8 @@
 /** Mirrors the server's limits in JobPhoto.cs; the server re-checks every one. */
 export const PHOTO_LIMITS = {
   maxBytes: 2 * 1024 * 1024,
+  /** Over this, the next step of the ladder is tried (decision S3-2); 2 MB stays the hard limit. */
+  targetBytes: Math.round(1.8 * 1024 * 1024),
   maxLongSide: 2560,
   previewLongSide: 480,
   maxPreviewBytes: 200 * 1024,
