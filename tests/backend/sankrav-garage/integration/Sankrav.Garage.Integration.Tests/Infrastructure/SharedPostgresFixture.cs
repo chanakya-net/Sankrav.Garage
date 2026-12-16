@@ -186,7 +186,8 @@ public sealed class ClonedGarageDatabase(
 }
 
 [CollectionDefinition("Garage Integration")]
-public sealed class GarageIntegrationFixtureDefinition : ICollectionFixture<SharedPostgresFixture>;
+public sealed class GarageIntegrationFixtureDefinition
+    : ICollectionFixture<SharedPostgresFixture>, ICollectionFixture<SharedAzuriteFixture>;
 
 public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
 {

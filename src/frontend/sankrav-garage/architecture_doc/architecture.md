@@ -28,8 +28,9 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 
 ## Shared-Phone Session Safety
 
-- Access and refresh tokens stay in memory inside `AuthService` (never `localStorage`).
-- `AuthService.signOut()` synchronously clears signals and `sessionStorage` and navigates to `/sign-in` before invoking `POST /api/auth/sign-out`.
+- `AuthService` holds the session in a signal. `AuthStorage` persists it in `localStorage` when the person chose "remember me" and in `sessionStorage` otherwise. Stage 3 moves the "remember me" copy to IndexedDB so the service worker can read it for Background Sync photo uploads (service workers cannot read Web Storage).
+- Refresh tokens are single-use and rotate on every refresh. `RefreshCoordinator` serializes refreshes per user across tabs with the Web Lock `garage.auth.refresh:{userId}`, and the service worker must take the same lock.
+- `AuthService.signOut()` synchronously clears signals, `localStorage` and `sessionStorage` and navigates to `/sign-in` before invoking `POST /api/auth/sign-out`.
 - Any `401` on a non-auth `/api` endpoint immediately clears local state and redirects to `/sign-in`.
 - Half-filled intake drafts are the only job data kept on the phone (`localStorage`, key `garage.intake-draft.v1.{userId}.{workshopId}`, see `core/jobs/intake-draft.storage.ts`). They are removed once the job opens, and `AuthService.clearLocalState()` removes every draft synchronously on sign-out, so the next person on a shared phone never sees them.
 

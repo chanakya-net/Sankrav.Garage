@@ -6,6 +6,7 @@ using Npgsql;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Abstractions.Security;
+using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
@@ -15,6 +16,7 @@ using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Garage.Infrastructure.Persistence.Repositories;
 using Sankrav.Garage.Infrastructure.RateLimiting;
 using Sankrav.Garage.Infrastructure.Security;
+using Sankrav.Garage.Infrastructure.Storage;
 
 namespace Sankrav.Garage.Infrastructure;
 
@@ -74,6 +76,11 @@ public static class DependencyInjection
 
         services.AddOptions<DatabaseSecurityOptions>()
             .Bind(configuration.GetSection(DatabaseSecurityOptions.SectionName));
+
+        services.AddOptions<PhotoStorageOptions>()
+            .Bind(configuration.GetSection(PhotoStorageOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PhotoStorageOptions>, PhotoStorageOptionsValidator>();
     }
 
     private static void AddServices(IServiceCollection services)
@@ -84,6 +91,13 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IAuthEmailSender, MailKitAuthEmailSender>();
         services.AddSingleton<IAtomicRateLimitStore, PostgresRateLimitStore>();
+        services.AddSingleton<IPhotoBlobStore>(sp =>
+        {
+            var photoOptions = sp.GetRequiredService<IOptions<PhotoStorageOptions>>();
+            return photoOptions.Value.IsEnabled
+                ? new AzureBlobPhotoStore(photoOptions, sp.GetRequiredService<TimeProvider>())
+                : new DisabledPhotoBlobStore();
+        });
 
         services.AddScoped<ILiveSessionAuthority, LiveSessionAuthority>();
         services.AddScoped<IAuthPersistence, AuthPersistence>();
