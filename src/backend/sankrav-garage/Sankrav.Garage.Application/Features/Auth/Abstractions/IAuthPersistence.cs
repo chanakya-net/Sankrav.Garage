@@ -37,11 +37,22 @@ public sealed record ConfirmPasswordResetPersistenceInput(
     string NewPasswordHash,
     DateTimeOffset Now);
 
+public sealed record UpdateUnverifiedRegistrationInput(
+    Guid StaffUserId,
+    string DisplayName,
+    string PasswordHash,
+    string? Phone,
+    AuthVerificationCode VerificationCode,
+    DateTimeOffset Now);
+
 public interface IAuthPersistence
 {
     Task<StaffUser?> FindUserByEmailAsync(string emailNormalized, CancellationToken cancellationToken);
     Task<StaffUser?> FindUserByIdAsync(Guid staffUserId, CancellationToken cancellationToken);
     Task<bool> RegisterUserWithCodeAsync(StaffUser user, AuthVerificationCode code, CancellationToken cancellationToken);
+    Task<bool> UpdateUnverifiedRegistrationWithCodeAsync(
+        UpdateUnverifiedRegistrationInput input,
+        CancellationToken cancellationToken);
     Task SaveVerificationCodeAsync(AuthVerificationCode code, CancellationToken cancellationToken);
     Task<ErrorOr<SessionIssueResult>> VerifyEmailAndCreateSessionAsync(
         VerifyEmailPersistenceInput input,

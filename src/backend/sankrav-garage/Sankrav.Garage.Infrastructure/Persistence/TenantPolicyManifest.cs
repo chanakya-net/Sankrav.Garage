@@ -10,7 +10,7 @@ public enum TableTenantCategory
 public sealed record TenantPolicyManifestEntry(
     string TableName,
     TableTenantCategory Category,
-    string? PolicyName = null,
+    IReadOnlyList<string>? PolicyNames = null,
     string? PredicateColumn = null,
     string? RequiredIndexColumn = null,
     string? ExemptionReason = null)
@@ -25,25 +25,31 @@ public static class TenantPolicyManifest
         new(
             "workshops",
             TableTenantCategory.WorkshopData,
-            PolicyName: "workshops_workshop_isolation",
+            PolicyNames: ["workshops_workshop_isolation"],
             PredicateColumn: "id",
             RequiredIndexColumn: "id"),
         new(
             "workshop_members",
             TableTenantCategory.WorkshopData,
-            PolicyName: "workshop_members_workshop_isolation",
+            PolicyNames: ["workshop_members_workshop_isolation"],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
             "staff_invitations",
             TableTenantCategory.WorkshopData,
-            PolicyName: "staff_invitations_workshop_isolation",
+            PolicyNames: ["staff_invitations_workshop_isolation"],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
             "staff_sessions",
             TableTenantCategory.WorkshopData,
-            PolicyName: "staff_sessions_workshop_isolation",
+            PolicyNames:
+            [
+                "staff_sessions_select",
+                "staff_sessions_insert",
+                "staff_sessions_update",
+                "staff_sessions_delete",
+            ],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(

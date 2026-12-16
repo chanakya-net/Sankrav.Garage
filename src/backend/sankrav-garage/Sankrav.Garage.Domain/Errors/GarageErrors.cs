@@ -90,5 +90,9 @@ public static class GarageErrors
         public static Error AccountRegistrationRequired => Error.Validation(
             "Invitation.AccountRegistrationRequired",
             "Provide a display name and password to create your account and accept this invitation.");
+
+        public static Error SignInRequired => Error.Unauthorized(
+            "Invitation.SignInRequired",
+            "Sign in with your existing account to accept this invitation.");
     }
 }

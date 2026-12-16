@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -53,6 +54,18 @@ internal static class GarageApiStartupExtensions
     public static WebApplication UseGarageApiPipeline(this WebApplication app)
     {
         app.UseForwardedHeaders();
+        app.Use(async (context, next) =>
+        {
+            context.Response.OnStarting(() =>
+            {
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                context.Response.Headers.CacheControl = "no-store";
+                context.Response.Headers.Pragma = "no-cache";
+                context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                return Task.CompletedTask;
+            });
+            await next();
+        });
         app.UseMiddleware<ExceptionHandlingMiddleware>();
         app.UseAuthentication();
         app.UseAuthorization();
@@ -97,6 +110,7 @@ internal static class GarageApiStartupExtensions
                     ValidAudience = audience,
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     ValidateLifetime = true,
                     ClockSkew = TimeSpan.FromSeconds(15),
                     NameClaimType = GarageClaimTypes.Subject,
@@ -131,13 +145,38 @@ internal static class GarageApiStartupExtensions
 
     private static void AddGarageForwardedHeaders(this IServiceCollection services, IConfiguration config)
     {
-        var forwardLimit = config.GetValue("Proxy:ForwardLimit", 2);
+        var forwardLimit = config.GetValue("Proxy:ForwardLimit", 1);
+        var trustPrivateNetworks = config.GetValue("Proxy:TrustPrivateNetworks", false);
+        var knownProxies = config.GetSection("Proxy:KnownProxies").Get<string[]>() ?? [];
+        var knownNetworks = config.GetSection("Proxy:KnownNetworks").Get<string[]>() ?? [];
+
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
             options.ForwardLimit = forwardLimit;
-            options.KnownIPNetworks.Clear();
-            options.KnownProxies.Clear();
+
+            if (trustPrivateNetworks)
+            {
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("10.0.0.0"), 8));
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("172.16.0.0"), 12));
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("192.168.0.0"), 16));
+            }
+
+            foreach (var proxy in knownProxies)
+            {
+                if (IPAddress.TryParse(proxy, out var ip))
+                {
+                    options.KnownProxies.Add(ip);
+                }
+            }
+
+            foreach (var cidr in knownNetworks)
+            {
+                if (System.Net.IPNetwork.TryParse(cidr, out var network))
+                {
+                    options.KnownIPNetworks.Add(network);
+                }
+            }
         });
     }
 

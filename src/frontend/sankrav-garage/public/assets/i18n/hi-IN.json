@@ -61,7 +61,8 @@
     "panelPointShifts": "साझा वर्कशॉप फोन पर तुरंत शिफ्ट बदलाव",
     "panelPointRoles": "मालिक, प्रबंधक, सलाहकार और मैकेनिक अनुमतियां",
     "panelPointLanguages": "9 भारतीय भाषाओं में उपलब्ध",
-    "rememberMe": "इस डिवाइस पर साइन इन रखें"
+    "rememberMe": "इस डिवाइस पर साइन इन रखें",
+    "signInToAccept": "निमंत्रण स्वीकार करने के लिए साइन इन करें"
   },
   "workshop": {
     "setupTitle": "अपनी वर्कशॉप सेट करें",
@@ -103,7 +104,27 @@
     "fieldRequired": "यह फ़ील्ड आवश्यक है।",
     "invalidEmail": "वैध ईमेल पता दर्ज करें।",
     "passwordMinLength": "कम से कम 8 अक्षर उपयोग करें।",
-    "invalidCode": "6 अंकों का कोड दर्ज करें।"
+    "invalidCode": "6 अंकों का कोड दर्ज करें।",
+    "codes": {
+      "Auth_InvalidCredentials": "अमान्य ईमेल या पासवर्ड।",
+      "Auth_EmailNotVerified": "साइन इन करने से पहले अपना ईमेल सत्यापित करें।",
+      "Auth_InvalidVerificationCode": "सत्यापन कोड अमान्य या समाप्त हो गया है।",
+      "Auth_InvalidRefreshToken": "आपका सत्र समाप्त हो गया है। फिर से साइन इन करें।",
+      "Auth_AccountInactive": "यह खाता अब सक्रिय नहीं है।",
+      "Auth_Unauthorized": "जारी रखने के लिए साइन इन करें।",
+      "Auth_Forbidden": "आपको इस कार्य की अनुमति नहीं है।",
+      "RateLimit_Exceeded": "बहुत अधिक प्रयास। कृपया कुछ देर बाद पुनः प्रयास करें।",
+      "RateLimit_Unavailable": "सेवा अस्थायी रूप से व्यस्त है। थोड़ी देर में पुनः प्रयास करें।",
+      "Workshop_NotFound": "वर्कशॉप नहीं मिला।",
+      "Member_NotFound": "स्टाफ सदस्य नहीं मिला।",
+      "Member_LastOwnerProtected": "वर्कशॉप में कम से कम एक सक्रिय मालिक होना आवश्यक है।",
+      "Member_AlreadyActive": "यह व्यक्ति पहले से इस वर्कशॉप का सक्रिय सदस्य है।",
+      "Member_AlreadyRemoved": "इस सदस्य को पहले ही हटाया जा चुका है।",
+      "Invitation_InvalidOrExpired": "यह निमंत्रण समाप्त हो गया है या पहले ही उपयोग किया जा चुका है।",
+      "Invitation_EmailMismatch": "यह निमंत्रण किसी अन्य ईमेल पते के लिए है।",
+      "Invitation_AccountRegistrationRequired": "खाता बनाने के लिए अपना पूरा नाम और पासवर्ड दर्ज करें।",
+      "Invitation_SignInRequired": "इस ईमेल के लिए खाता पहले से मौजूद है। निमंत्रण स्वीकार करने के लिए साइन इन करें।"
+    }
   },
   "theme": {
     "appearance": "रूप-रंग",

@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { firstValueFrom, timeout } from 'rxjs';
+import { TimeoutError, firstValueFrom, timeout } from 'rxjs';
 import type {
   AuthSessionResponse,
   GenericAuthAcceptedResponse,
@@ -93,6 +93,7 @@ export class AuthService {
     this.cancelProactiveRefresh();
     this.sessionSignal.set(null);
     this.storage.clearSession();
+    this.storage.clearLastEmail();
     try {
       globalThis.sessionStorage?.clear();
     } catch {
@@ -152,7 +153,7 @@ export class AuthService {
     email: string,
     password: string,
     workshopId?: string,
-    rememberMe = true,
+    rememberMe = false,
   ): Promise<AuthSessionResponse> {
     const trimmed = email.trim();
     const response = await firstValueFrom(
@@ -300,7 +301,11 @@ export class AuthService {
     }
     this.proactiveTimerId = setTimeout(() => {
       this.proactiveTimerId = null;
-      void this.refresh();
+      void this.refresh().then((refreshed) => {
+        if (!refreshed && this.sessionSignal() === null) {
+          void this.router.navigateByUrl('/sign-in', { replaceUrl: true });
+        }
+      });
     }, delay);
   }
 
@@ -363,7 +368,7 @@ function findSuccessor(
 }
 
 function isTransientNetworkError(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === 0;
+  return (error instanceof HttpErrorResponse && error.status === 0) || error instanceof TimeoutError;
 }
 
 function createBroadcastChannel(): BroadcastChannel | null {

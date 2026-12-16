@@ -61,7 +61,8 @@
     "panelPointShifts": "શેર્ડ વર્કશોપ ફોન પર તાત્કાલિક શિફ્ટ ફેરબદલ",
     "panelPointRoles": "માલિક, મેનેજર, સલાહકાર અને મિકેનિક પરવાનગીઓ",
     "panelPointLanguages": "9 ભારતીય ભાષાઓમાં ઉપલબ્ધ",
-    "rememberMe": "આ ઉપકરણ પર સાઇન ઇન રહો"
+    "rememberMe": "આ ઉપકરણ પર સાઇન ઇન રહો",
+    "signInToAccept": "આમંત્રણ સ્વીકારવા માટે સાઇન ઇન કરો"
   },
   "workshop": {
     "setupTitle": "તમારું વર્કશોપ સેટ કરો",
@@ -103,7 +104,27 @@
     "fieldRequired": "આ ફીલ્ડ જરૂરી છે.",
     "invalidEmail": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
     "passwordMinLength": "ઓછામાં ઓછા 8 અક્ષરો વાપરો.",
-    "invalidCode": "6 અંકનો કોડ દાખલ કરો."
+    "invalidCode": "6 અંકનો કોડ દાખલ કરો.",
+    "codes": {
+      "Auth_InvalidCredentials": "અમાન્ય ઇમેઇલ અથવા પાસવર્ડ.",
+      "Auth_EmailNotVerified": "સાઇન ઇન કરતા પહેલાં તમારું ઇમેઇલ ચકાસો.",
+      "Auth_InvalidVerificationCode": "ચકાસણી કોડ અમાન્ય છે અથવા સમાપ્ત થઈ ગયો છે.",
+      "Auth_InvalidRefreshToken": "તમારું સત્ર સમાપ્ત થયું છે. ફરી સાઇન ઇન કરો.",
+      "Auth_AccountInactive": "આ ખાતું હવે સક્રિય નથી.",
+      "Auth_Unauthorized": "ચાલુ રાખવા માટે સાઇન ઇન કરો.",
+      "Auth_Forbidden": "તમને આ ક્રિયાની પરવાનગી નથી.",
+      "RateLimit_Exceeded": "ઘણા બધા પ્રયાસો. થોડી રાહ જોઈને ફરી પ્રયાસ કરો.",
+      "RateLimit_Unavailable": "સેવા અસ્થાયી રૂપે વ્યસ્ત છે. થોડી વારમાં ફરી પ્રયાસ કરો.",
+      "Workshop_NotFound": "વર્કશોપ મળ્યું નથી.",
+      "Member_NotFound": "સ્ટાફ સભ્ય મળ્યો નથી.",
+      "Member_LastOwnerProtected": "વર્કશોપમાં હંમેશા ઓછામાં ઓછા એક સક્રિય માલિક હોવા જરૂરી છે.",
+      "Member_AlreadyActive": "આ વ્યક્તિ પહેલેથી આ વર્કશોપના સક્રિય સભ્ય છે.",
+      "Member_AlreadyRemoved": "આ સભ્યને પહેલેથી દૂર કરવામાં આવ્યા છે.",
+      "Invitation_InvalidOrExpired": "આ આમંત્રણ સમાપ્ત થઈ ગયું છે અથવા પહેલેથી વપરાઈ ગયું છે.",
+      "Invitation_EmailMismatch": "આ આમંત્રણ અલગ ઇમેઇલ સરનામા માટે છે.",
+      "Invitation_AccountRegistrationRequired": "ખાતું બનાવવા માટે તમારું પૂરું નામ અને પાસવર્ડ દાખલ કરો.",
+      "Invitation_SignInRequired": "આ ઇમેઇલ માટે ખાતું પહેલેથી અસ્તિત્વમાં છે. આમંત્રણ સ્વીકારવા માટે સાઇન ઇન કરો."
+    }
   },
   "theme": {
     "appearance": "દેખાવ",

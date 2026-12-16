@@ -60,7 +60,6 @@ public sealed class StaffSession
         DateTimeOffset now)
     {
         ConsumedAt = now;
-        var nextFamily = workshopId == WorkshopId ? FamilyId : Guid.NewGuid();
         return Create(
             new SessionCreateInput(
                 StaffUserId,
@@ -68,7 +67,7 @@ public sealed class StaffSession
                 securityVersion,
                 successorRefreshHash,
                 successorExpiresAt,
-                nextFamily,
+                FamilyId,
                 Id),
             now);
     }

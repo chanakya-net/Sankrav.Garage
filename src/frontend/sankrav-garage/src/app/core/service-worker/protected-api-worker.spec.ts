@@ -1,0 +1,75 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+describe('protected-api-worker.js safety contract', () => {
+  it('bypasses Angular service worker for /api and purges any :data: caches on activate', async () => {
+    const workerPath = path.resolve(process.cwd(), 'service-worker/protected-api-worker.js');
+    const source = fs.readFileSync(workerPath, 'utf8');
+
+    const listeners: Record<string, ((event: unknown) => void)[]> = {};
+    let importedScript = '';
+    const deletedCaches: string[] = [];
+
+    const importScripts = (script: string) => {
+      importedScript = script;
+    };
+    const sandbox = {
+      self: {
+        location: { origin: 'https://garage.example' },
+        importScripts,
+        addEventListener: (type: string, fn: (event: unknown) => void) => {
+          listeners[type] = [...(listeners[type] ?? []), fn];
+        },
+      },
+      caches: {
+        keys: async () => ['ngsw:1:data:dynamic:api', 'ngsw:1:assets:app:cache'],
+        delete: async (key: string) => {
+          deletedCaches.push(key);
+          return true;
+        },
+      },
+      URL,
+    };
+
+    vm.runInNewContext(source, sandbox);
+    expect(importedScript).toBe('./ngsw-angular-worker.js');
+    expect(listeners['fetch']?.length).toBe(1);
+    expect(listeners['activate']?.length).toBe(1);
+
+    // Same-origin /api/ stops immediate propagation so NGSW never intercepts or caches it
+    let apiStopped = false;
+    let apiResponded = false;
+    listeners['fetch'][0]({
+      request: { url: 'https://garage.example/api/workshops/w1/members' },
+      stopImmediatePropagation: () => {
+        apiStopped = true;
+      },
+      respondWith: () => {
+        apiResponded = true;
+      },
+    });
+    expect(apiStopped).toBe(true);
+    expect(apiResponded).toBe(false);
+
+    // Static assets still flow through to NGSW
+    let staticStopped = false;
+    listeners['fetch'][0]({
+      request: { url: 'https://garage.example/assets/i18n/en-IN.json' },
+      stopImmediatePropagation: () => {
+        staticStopped = true;
+      },
+    });
+    expect(staticStopped).toBe(false);
+
+    // Activate purges any :data: cache while keeping :assets: caches
+    const waitPromises: Promise<unknown>[] = [];
+    listeners['activate'][0]({
+      waitUntil: (p: Promise<unknown>) => {
+        waitPromises.push(p);
+      },
+    });
+    await Promise.all(waitPromises);
+    expect(deletedCaches).toEqual(['ngsw:1:data:dynamic:api']);
+  });
+});

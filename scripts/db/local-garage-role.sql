@@ -11,7 +11,9 @@
 SELECT :'stage' = 'bootstrap' AS is_bootstrap, :'stage' = 'grants' AS is_grants \gset
 
 \if :is_bootstrap
+\o /dev/null
 SELECT set_config('garage.runtime_password', :'runtime_password', false);
+\o
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'garage_app') THEN

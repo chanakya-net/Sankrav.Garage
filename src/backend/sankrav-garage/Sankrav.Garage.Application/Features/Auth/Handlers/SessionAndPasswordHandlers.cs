@@ -109,6 +109,7 @@ public sealed class RequestPasswordResetCommandValidator : AbstractValidator<Req
 
 public sealed partial class RequestPasswordResetCommandHandler(
     IAuthPersistence authPersistence,
+    IPasswordHashing passwordHashing,
     IOpaqueTokenPrimitives tokens,
     IAuthEmailSender emailSender,
     TimeProvider timeProvider,
@@ -117,6 +118,7 @@ public sealed partial class RequestPasswordResetCommandHandler(
     public const string AcceptedMessage =
         "If an account exists for that email address, a password reset code has been sent.";
 
+    private const string DummyBcryptHash = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
 
     public async Task<ErrorOr<GenericAuthAcceptedResponse>> Handle(
@@ -152,6 +154,11 @@ public sealed partial class RequestPasswordResetCommandHandler(
             {
                 LogPasswordResetEmailFailed(logger, ex.GetType().Name);
             }
+        }
+        else
+        {
+            // Equalize CPU work on unknown accounts to reduce email-enumeration timing signals.
+            _ = passwordHashing.Verify(command.Email, DummyBcryptHash);
         }
 
         return new GenericAuthAcceptedResponse(AcceptedMessage);

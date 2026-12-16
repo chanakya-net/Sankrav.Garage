@@ -9,32 +9,19 @@ namespace Sankrav.Garage.Integration.Tests.Tests;
 public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
 {
     [Fact]
-    public async Task TenantPolicyManifest_MatchesLiveCatalogAndEnforcesForceRls()
+    public async Task TenantPolicyManifest_MatchesLivePostgresCatalogAndEnforcesForceRls()
     {
         await using var db = await postgres.CloneDatabaseAsync();
-        var options = new DbContextOptionsBuilder<GarageDbContext>()
-            .UseNpgsql(db.MigratorConnectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options;
+        await using var conn = new NpgsqlConnection(db.MigratorConnectionString);
+        await conn.OpenAsync();
 
-        await using var context = new GarageDbContext(options);
-        var modelTables = context.Model.GetEntityTypes()
-            .Select(e => e.GetTableName())
-            .Where(name => !string.IsNullOrEmpty(name))
-            .Cast<string>()
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(n => n, StringComparer.Ordinal)
-            .ToArray();
-
+        var liveTables = await ReadLivePublicTablesAsync(conn);
         var manifestTables = TenantPolicyManifest.Entries
             .Select(e => e.TableName)
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(modelTables, manifestTables);
-
-        await using var conn = new NpgsqlConnection(db.MigratorConnectionString);
-        await conn.OpenAsync();
+        Assert.Equal(liveTables, manifestTables);
 
         foreach (var entry in TenantPolicyManifest.Entries)
         {
@@ -51,12 +38,18 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
 
             Assert.True(rlsEnabled, $"Expected RLS enabled on {entry.TableName}");
             Assert.True(rlsForced, $"Expected FORCE RLS on {entry.TableName}");
-            var policy = Assert.Single(policies);
-            Assert.Equal(entry.PolicyName, policy.PolicyName);
-            Assert.False(string.IsNullOrWhiteSpace(policy.Qual));
-            Assert.False(string.IsNullOrWhiteSpace(policy.WithCheck));
-            Assert.Contains("nullif", policy.Qual, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains(entry.PredicateColumn!, policy.Qual, StringComparison.OrdinalIgnoreCase);
+
+            var expectedNames = entry.PolicyNames!.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            var actualNames = policies.Select(p => p.PolicyName).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            Assert.Equal(expectedNames, actualNames);
+
+            foreach (var policy in policies)
+            {
+                var combined = $"{policy.Qual} {policy.WithCheck}";
+                Assert.Contains("nullif", combined, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains(entry.PredicateColumn!, combined, StringComparison.OrdinalIgnoreCase);
+            }
+
             Assert.True(
                 await HasLeadingIndexAsync(conn, entry.TableName, entry.RequiredIndexColumn!),
                 $"Missing leading index on {entry.TableName}.{entry.RequiredIndexColumn}");
@@ -94,79 +87,124 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
     }
 
     [Fact]
-    public async Task RestrictedRuntimeRole_EnforcesWorkshopRlsIsolationAndBlocksDdl()
+    public async Task RestrictedRuntimeRole_EnforcesFullCrudRlsAcrossAllFourTablesAndBlocksDdl()
     {
         await using var db = await postgres.CloneDatabaseAsync();
-        var workshopA = Guid.NewGuid();
-        var workshopB = Guid.NewGuid();
-        var userA = Guid.NewGuid();
-        var userB = Guid.NewGuid();
-        var memberA = Guid.NewGuid();
-        var memberB = Guid.NewGuid();
-
-        await using (var migrator = new NpgsqlConnection(db.MigratorConnectionString))
-        {
-            await migrator.OpenAsync();
-            await ExecAsync(
-                migrator,
-                $"""
-                INSERT INTO staff_users (
-                    id, display_name, email, email_normalized, email_verified, phone_verified,
-                    password_hash, security_version, is_active, created_at, updated_at)
-                VALUES
-                    ('{userA}', 'Owner A', 'a@g.in', 'a@g.in', true, false, 'h', 1, true, now(), now()),
-                    ('{userB}', 'Owner B', 'b@g.in', 'b@g.in', true, false, 'h', 1, true, now(), now());
-                """);
-
-            await SeedWorkshopAsync(migrator, workshopA, userA, memberA, "Workshop A");
-            await SeedWorkshopAsync(migrator, workshopB, userB, memberB, "Workshop B");
-        }
+        var ids = await SeedTwoWorkshopsFullDataAsync(db.MigratorConnectionString);
 
         await using var runtime = new NpgsqlConnection(db.RuntimeConnectionString);
         await runtime.OpenAsync();
 
-        // 1. Runtime role cannot alter schema (DDL refused)
         var ddlEx = await Assert.ThrowsAsync<PostgresException>(() =>
             ExecAsync(runtime, "CREATE TABLE forbidden_runtime_table (id int);"));
         Assert.Equal("42501", ddlEx.SqlState);
 
-        // 2. Uninitialized context sees 0 rows (fail-closed)
-        await using (var tx = await runtime.BeginTransactionAsync())
-        {
-            Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshops"));
-            Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshop_members"));
-            await tx.RollbackAsync();
-        }
-
-        // 3. Scoped to Workshop A: sees only A, cannot see or insert into B
-        await using (var tx = await runtime.BeginTransactionAsync())
-        {
-            await ExecAsync(runtime, $"SELECT set_config('app.workshop_id', '{workshopA}', true);", tx);
-            Assert.Equal(1L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshops"));
-            Assert.Equal(0L, await ScalarLongAsync(runtime, tx, $"SELECT count(*) FROM workshops WHERE id = '{workshopB}'"));
-            var otherMembersSql = $"SELECT count(*) FROM workshop_members WHERE workshop_id = '{workshopB}'";
-            Assert.Equal(0L, await ScalarLongAsync(runtime, tx, otherMembersSql));
-
-            var writeEx = await Assert.ThrowsAsync<PostgresException>(() =>
-                ExecAsync(
-                    runtime,
-                    $"""
-                    INSERT INTO workshop_members (id, workshop_id, staff_user_id, role, status, created_at, updated_at)
-                    VALUES ('{Guid.NewGuid()}', '{workshopB}', '{userA}', 'Owner', 'Active', now(), now());
-                    """,
-                    tx));
-            Assert.Equal("42501", writeEx.SqlState);
-            await tx.RollbackAsync();
-        }
+        await AssertFailClosedReadsAsync(runtime);
+        await AssertCrossWorkshopCrudBlockedAsync(runtime, ids);
+        await AssertSessionInsertWithoutWorkshopScopeBlockedAsync(runtime, ids);
     }
 
     [Fact]
-    public async Task RuntimeRoleGuard_RefusesSuperuserStartup()
+    public async Task RuntimeRoleGuard_RefusesSuperuserAndNonSuperuserWithDdlRights()
     {
         await using var db = await postgres.CloneDatabaseAsync();
-        await using var factory = new GarageApiFactory(db, useMigratorRole: true, requireRestrictedRuntimeRole: true);
+        await using (var superFactory = new GarageApiFactory(db, useMigratorRole: true, requireRestrictedRuntimeRole: true))
+        {
+            Assert.Throws<InvalidOperationException>(() => superFactory.CreateClient());
+        }
 
-        Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+        // Grant schema CREATE to the non-superuser runtime role and verify RuntimeRoleGuard refuses startup.
+        await using (var migrator = new NpgsqlConnection(db.MigratorConnectionString))
+        {
+            await migrator.OpenAsync();
+            await ExecAsync(migrator, "GRANT CREATE ON SCHEMA public TO garage_app;");
+        }
+
+        await using var ddlFactory = new GarageApiFactory(db, useMigratorRole: false, requireRestrictedRuntimeRole: true);
+        Assert.Throws<InvalidOperationException>(() => ddlFactory.CreateClient());
+    }
+
+    private static async Task AssertFailClosedReadsAsync(NpgsqlConnection runtime)
+    {
+        await using var tx = await runtime.BeginTransactionAsync();
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshops"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshop_members"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM staff_invitations"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM staff_sessions"));
+        await tx.RollbackAsync();
+    }
+
+    private static async Task AssertCrossWorkshopCrudBlockedAsync(NpgsqlConnection runtime, SeedIds ids)
+    {
+        await using var tx = await runtime.BeginTransactionAsync();
+        await ExecAsync(runtime, $"SELECT set_config('app.workshop_id', '{ids.WorkshopA}', true);", tx);
+
+        Assert.Equal(1L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshops"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, $"SELECT count(*) FROM workshops WHERE id = '{ids.WorkshopB}'"));
+        var bMembers = $"SELECT count(*) FROM workshop_members WHERE workshop_id = '{ids.WorkshopB}'";
+        var bInvites = $"SELECT count(*) FROM staff_invitations WHERE workshop_id = '{ids.WorkshopB}'";
+        var bSessions = $"SELECT count(*) FROM staff_sessions WHERE workshop_id = '{ids.WorkshopB}'";
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, bMembers));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, bInvites));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, bSessions));
+
+        Assert.Equal(0, await ExecCountAsync(runtime, $"UPDATE workshops SET name = 'Pwn' WHERE id = '{ids.WorkshopB}'", tx));
+        var updMember = $"UPDATE workshop_members SET role = 'Mechanic' WHERE workshop_id = '{ids.WorkshopB}'";
+        Assert.Equal(0, await ExecCountAsync(runtime, updMember, tx));
+        Assert.Equal(0, await ExecCountAsync(runtime, $"DELETE FROM staff_invitations WHERE workshop_id = '{ids.WorkshopB}'", tx));
+        Assert.Equal(0, await ExecCountAsync(runtime, $"DELETE FROM staff_sessions WHERE workshop_id = '{ids.WorkshopB}'", tx));
+
+        var insertMember = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecAsync(
+                runtime,
+                $"INSERT INTO workshop_members (id, workshop_id, staff_user_id, role, status, created_at, updated_at) " +
+                $"VALUES ('{Guid.NewGuid()}', '{ids.WorkshopB}', '{ids.UserA}', 'Owner', 'Active', now(), now());",
+                tx));
+        Assert.Equal("42501", insertMember.SqlState);
+        await tx.RollbackAsync();
+    }
+
+    private static async Task AssertSessionInsertWithoutWorkshopScopeBlockedAsync(NpgsqlConnection runtime, SeedIds ids)
+    {
+        await using var tx = await runtime.BeginTransactionAsync();
+        await ExecAsync(runtime, "SELECT set_config('app.workshop_id', '', true);", tx);
+        await ExecAsync(runtime, $"SELECT set_config('app.staff_user_id', '{ids.UserA}', true);", tx);
+
+        var sessionInsertEx = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecAsync(
+                runtime,
+                $"""
+                INSERT INTO staff_sessions (
+                    id, family_id, staff_user_id, workshop_id, security_version, refresh_hash, expires_at, created_at)
+                VALUES (
+                    '{Guid.NewGuid()}', '{Guid.NewGuid()}', '{ids.UserA}', '{ids.WorkshopB}',
+                    1, decode('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'hex'),
+                    now() + interval '1 day', now());
+                """,
+                tx));
+        Assert.Equal("42501", sessionInsertEx.SqlState);
+        await tx.RollbackAsync();
+    }
+
+    private static async Task<SeedIds> SeedTwoWorkshopsFullDataAsync(string migratorConn)
+    {
+        var ids = new SeedIds(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await using var migrator = new NpgsqlConnection(migratorConn);
+        await migrator.OpenAsync();
+        await ExecAsync(
+            migrator,
+            $"""
+            INSERT INTO staff_users (
+                id, display_name, email, email_normalized, email_verified, phone_verified,
+                password_hash, security_version, is_active, created_at, updated_at)
+            VALUES
+                ('{ids.UserA}', 'Owner A', 'a@g.in', 'a@g.in', true, false, 'h', 1, true, now(), now()),
+                ('{ids.UserB}', 'Owner B', 'b@g.in', 'b@g.in', true, false, 'h', 1, true, now(), now());
+            """);
+
+        await SeedWorkshopAsync(migrator, ids.WorkshopA, ids.UserA, ids.MemberA, "Workshop A", "11");
+        await SeedWorkshopAsync(migrator, ids.WorkshopB, ids.UserB, ids.MemberB, "Workshop B", "22");
+        return ids;
     }
 
     private static async Task SeedWorkshopAsync(
@@ -174,8 +212,10 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         Guid workshopId,
         Guid userId,
         Guid memberId,
-        string name)
+        string name,
+        string hexByte)
     {
+        var hash = string.Concat(Enumerable.Repeat(hexByte, 32));
         await using var tx = await conn.BeginTransactionAsync();
         await ExecAsync(conn, $"SELECT set_config('app.workshop_id', '{workshopId}', true);", tx);
         await ExecAsync(
@@ -185,9 +225,38 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
             VALUES ('{workshopId}', '{name}', '9999999999', 'Addr', 'Asia/Kolkata', 'en-IN', now(), now());
             INSERT INTO workshop_members (id, workshop_id, staff_user_id, role, status, created_at, updated_at)
             VALUES ('{memberId}', '{workshopId}', '{userId}', 'Owner', 'Active', now(), now());
+            INSERT INTO staff_invitations (
+                id, workshop_id, invited_by_member_id, email, email_normalized, role, token_hash, expires_at, created_at)
+            VALUES (
+                '{Guid.NewGuid()}', '{workshopId}', '{memberId}', 'inv@g.in', 'inv@g.in',
+                'Mechanic', decode('{hash}', 'hex'), now() + interval '7 days', now());
+            INSERT INTO staff_sessions (
+                id, family_id, staff_user_id, workshop_id, security_version, refresh_hash, expires_at, created_at)
+            VALUES (
+                '{Guid.NewGuid()}', '{Guid.NewGuid()}', '{userId}', '{workshopId}',
+                1, decode('{hash}', 'hex'), now() + interval '14 days', now());
             """,
             tx);
         await tx.CommitAsync();
+    }
+
+    private static async Task<string[]> ReadLivePublicTablesAsync(NpgsqlConnection conn)
+    {
+        await using var cmd = new NpgsqlCommand(
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename",
+            conn);
+        var names = new List<string>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            var table = reader.GetString(0);
+            if (!TenantPolicyManifest.UnmappedInfrastructureTables.Contains(table))
+            {
+                names.Add(table);
+            }
+        }
+
+        return [.. names];
     }
 
     private static async Task<(bool Enabled, bool Forced)> ReadRlsFlagsAsync(NpgsqlConnection conn, string tableName)
@@ -255,9 +324,23 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         await cmd.ExecuteNonQueryAsync();
     }
 
+    private static async Task<int> ExecCountAsync(NpgsqlConnection conn, string sql, NpgsqlTransaction tx)
+    {
+        await using var cmd = new NpgsqlCommand(sql, conn, tx);
+        return await cmd.ExecuteNonQueryAsync();
+    }
+
     private static async Task<long> ScalarLongAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string sql)
     {
         await using var cmd = new NpgsqlCommand(sql, conn, tx);
         return (long)(await cmd.ExecuteScalarAsync())!;
     }
+
+    private sealed record SeedIds(
+        Guid WorkshopA,
+        Guid WorkshopB,
+        Guid UserA,
+        Guid UserB,
+        Guid MemberA,
+        Guid MemberB);
 }

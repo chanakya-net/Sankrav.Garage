@@ -92,8 +92,12 @@ public sealed class AuthHandlerTests
     [Fact]
     public async Task Register_ExistingUnverifiedUser_ResendsFreshCode()
     {
-        var unverified = StaffUser.CreateWithEmail("Asha", "owner@garage.in", "h", false, Now);
+        var unverified = StaffUser.CreateWithEmail("Attacker", "owner@garage.in", "attacker_hash", false, Now);
         _persistence.FindUserByEmailAsync("owner@garage.in", Arg.Any<CancellationToken>()).Returns(unverified);
+        _persistence.UpdateUnverifiedRegistrationWithCodeAsync(
+                Arg.Any<UpdateUnverifiedRegistrationInput>(),
+                Arg.Any<CancellationToken>())
+            .Returns(true);
 
         var handler = new RegisterCommandHandler(
             _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RegisterCommandHandler>.Instance);
@@ -101,7 +105,9 @@ public sealed class AuthHandlerTests
         var result = await handler.Handle(new RegisterCommand("Asha", "owner@garage.in", "StrongPass123!"), CancellationToken.None);
 
         Assert.False(result.IsError);
-        await _persistence.Received(1).SaveVerificationCodeAsync(Arg.Any<AuthVerificationCode>(), Arg.Any<CancellationToken>());
+        await _persistence.Received(1).UpdateUnverifiedRegistrationWithCodeAsync(
+            Arg.Is<UpdateUnverifiedRegistrationInput>(i => i.DisplayName == "Asha" && i.PasswordHash == "bcrypt-hash"),
+            Arg.Any<CancellationToken>());
         await _emailSender.Received(1).SendEmailVerificationAsync(Arg.Any<VerificationEmailMessage>(), Arg.Any<CancellationToken>());
     }
 
@@ -209,7 +215,7 @@ public sealed class AuthHandlerTests
 
         _persistence.FindUserByEmailAsync("ok@g.in", Arg.Any<CancellationToken>()).Returns(user);
         var resetReqHandler = new RequestPasswordResetCommandHandler(
-            _persistence, _tokens, _emailSender, _time, NullLogger<RequestPasswordResetCommandHandler>.Instance);
+            _persistence, _hashing, _tokens, _emailSender, _time, NullLogger<RequestPasswordResetCommandHandler>.Instance);
         var resetReq = await resetReqHandler.Handle(new RequestPasswordResetCommand("ok@g.in"), CancellationToken.None);
         Assert.Equal(RequestPasswordResetCommandHandler.AcceptedMessage, resetReq.Value.Message);
 

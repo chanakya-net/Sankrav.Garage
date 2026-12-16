@@ -15,7 +15,13 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 {
     [HttpPost("register")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.register", limit: 10, windowSeconds: 300)]
+    [GarageRateLimit(
+        "auth.register",
+        limit: 20,
+        windowSeconds: 300,
+        accountLimit: 5,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> Register(
         [FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
@@ -29,7 +35,14 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("verify-email")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.verify-email", limit: 15, windowSeconds: 300, backoffSeconds: 60)]
+    [GarageRateLimit(
+        "auth.verify-email",
+        limit: 25,
+        windowSeconds: 300,
+        backoffSeconds: 60,
+        accountLimit: 5,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> VerifyEmail(
         [FromBody] VerifyEmailRequest request,
         CancellationToken cancellationToken)
@@ -43,7 +56,13 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("resend-verification")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.resend-verification", limit: 6, windowSeconds: 300)]
+    [GarageRateLimit(
+        "auth.resend-verification",
+        limit: 12,
+        windowSeconds: 300,
+        accountLimit: 3,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> ResendVerification(
         [FromBody] EmailOnlyRequest request,
         CancellationToken cancellationToken)
@@ -57,7 +76,14 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("sign-in")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.sign-in", limit: 10, windowSeconds: 300, backoffSeconds: 60)]
+    [GarageRateLimit(
+        "auth.sign-in",
+        limit: 20,
+        windowSeconds: 300,
+        backoffSeconds: 60,
+        accountLimit: 8,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> SignIn(
         [FromBody] SignInRequest request,
         CancellationToken cancellationToken)
@@ -97,7 +123,13 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("password-reset")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.password-reset", limit: 6, windowSeconds: 300)]
+    [GarageRateLimit(
+        "auth.password-reset",
+        limit: 12,
+        windowSeconds: 300,
+        accountLimit: 3,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> RequestPasswordReset(
         [FromBody] EmailOnlyRequest request,
         CancellationToken cancellationToken)
@@ -111,7 +143,14 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("password-reset/confirm")]
     [PublicEndpoint]
-    [GarageRateLimit("auth.password-reset-confirm", limit: 10, windowSeconds: 300, backoffSeconds: 60)]
+    [GarageRateLimit(
+        "auth.password-reset-confirm",
+        limit: 20,
+        windowSeconds: 300,
+        backoffSeconds: 60,
+        accountLimit: 5,
+        accountWindowSeconds: 900,
+        accountBackoffSeconds: 300)]
     public async Task<IActionResult> ConfirmPasswordReset(
         [FromBody] ConfirmPasswordResetRequest request,
         CancellationToken cancellationToken)
@@ -135,22 +174,27 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 }
 
 public sealed record RegisterRequest(string DisplayName, string Email, string Password, string? Phone = null)
+    : IRateLimitAccountSubject
 {
+    public string? AccountKey => Email;
     public override string ToString() => nameof(RegisterRequest);
 }
 
-public sealed record VerifyEmailRequest(string Email, string Code)
+public sealed record VerifyEmailRequest(string Email, string Code) : IRateLimitAccountSubject
 {
+    public string? AccountKey => Email;
     public override string ToString() => nameof(VerifyEmailRequest);
 }
 
-public sealed record EmailOnlyRequest(string Email)
+public sealed record EmailOnlyRequest(string Email) : IRateLimitAccountSubject
 {
+    public string? AccountKey => Email;
     public override string ToString() => nameof(EmailOnlyRequest);
 }
 
-public sealed record SignInRequest(string Email, string Password, Guid? WorkshopId = null)
+public sealed record SignInRequest(string Email, string Password, Guid? WorkshopId = null) : IRateLimitAccountSubject
 {
+    public string? AccountKey => Email;
     public override string ToString() => nameof(SignInRequest);
 }
 
@@ -165,6 +209,8 @@ public sealed record SignOutRequest(string? RefreshToken = null)
 }
 
 public sealed record ConfirmPasswordResetRequest(string Email, string Code, string NewPassword)
+    : IRateLimitAccountSubject
 {
+    public string? AccountKey => Email;
     public override string ToString() => nameof(ConfirmPasswordResetRequest);
 }

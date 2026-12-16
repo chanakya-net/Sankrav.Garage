@@ -71,14 +71,17 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         Assert.Equal(HttpStatusCode.NoContent, signOutResp.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await signedInClient.GetAsync("/api/auth/me")).StatusCode);
 
-        // Assert zero secrets appear in any captured redacted log event
+        // Assert log events were actually captured AND zero secrets appear in rendered text or structured properties
+        Assert.NotEmpty(factory.LogSink.Events);
         string[] secrets = [password, code, session1.AccessToken, session1.RefreshToken, session2.RefreshToken, session3.AccessToken];
         foreach (var ev in factory.LogSink.Events)
         {
             var rendered = ev.RenderMessage(System.Globalization.CultureInfo.InvariantCulture);
+            var propText = string.Join(" ", ev.Properties.Values.Select(v => v.ToString()));
             foreach (var secret in secrets)
             {
                 Assert.DoesNotContain(secret, rendered, StringComparison.Ordinal);
+                Assert.DoesNotContain(secret, propText, StringComparison.Ordinal);
             }
         }
     }
@@ -141,15 +144,15 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         clientA.DefaultRequestHeaders.Add("X-Test-Peer", "203.0.113.42");
         clientB.DefaultRequestHeaders.Add("X-Test-Peer", "203.0.113.42");
 
-        // Sign-in limit is 10 per 300s across the shared DB
-        for (var i = 0; i < 10; i++)
+        // Sign-in account limit is 8 per 900s across the shared DB
+        for (var i = 0; i < 8; i++)
         {
             var target = i % 2 == 0 ? clientA : clientB;
             var resp = await target.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("nobody@garage.in", "BadPass123!"));
             Assert.Equal(HttpStatusCode.Unauthorized, resp.StatusCode);
         }
 
-        // 11th request on instance B is rate-limited with 429 + Retry-After
+        // 9th request on instance B is rate-limited with 429 + Retry-After
         var limited = await clientB.PostAsJsonAsync("/api/auth/sign-in", new SignInRequest("nobody@garage.in", "BadPass123!"));
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.True(limited.Headers.Contains("Retry-After"));

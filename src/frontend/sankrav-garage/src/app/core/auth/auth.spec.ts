@@ -57,10 +57,11 @@ function setupAuthTesting(useWebLocks = false): {
 }
 
 describe('AuthService lifecycle & persistence', () => {
-  it('classifies API URLs accurately', () => {
+  it('classifies API URLs accurately and rejects cross-origin URLs', () => {
     expect(isApiUrl('/api/auth/sign-in')).toBe(true);
     expect(isApiUrl('/api')).toBe(true);
-    expect(isApiUrl('https://garage.local/api/workshops')).toBe(true);
+    expect(isApiUrl(`${globalThis.location.origin}/api/workshops`)).toBe(true);
+    expect(isApiUrl('https://evil.example/api/workshops')).toBe(false);
     expect(isApiUrl('assets/i18n/en-IN.json')).toBe(false);
   });
 
@@ -86,12 +87,13 @@ describe('AuthService lifecycle & persistence', () => {
     expect(await bootPromise).toBe(true);
     expect(auth.getAccessToken()).toBe('jwt-access-2');
 
-    // Shared-phone sign-out clears memory, localStorage, and sessionStorage immediately
+    // Shared-phone sign-out clears memory, localStorage, sessionStorage, and last email immediately
     sessionStorage.setItem('temp-draft', 'secret');
     const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const signOutPromise = auth.signOut();
     expect(auth.isAuthenticated()).toBe(false);
     expect(storage.loadSession()).toBeNull();
+    expect(auth.getLastRememberedEmail()).toBe('');
     expect(sessionStorage.getItem('temp-draft')).toBeNull();
     await Promise.resolve();
     http.expectOne('/api/auth/sign-out').flush(null);
@@ -103,33 +105,26 @@ describe('AuthService lifecycle & persistence', () => {
   it('handles temporary sessionStorage mode, register, verify, password reset, and accept invitation', async () => {
     const { auth, storage, http } = setupAuthTesting(false);
     const sample = makeSession();
-
     const regP = auth.register({ displayName: 'Asha', email: 'asha@garage.in', password: 'Password123!' });
     http.expectOne('/api/auth/register').flush({ message: 'sent' });
     expect((await regP).message).toBe('sent');
-
     const resendP = auth.resendVerification('asha@garage.in');
     http.expectOne('/api/auth/resend-verification').flush({ message: 'resent' });
     expect((await resendP).message).toBe('resent');
-
     const verifyP = auth.verifyEmail('asha@garage.in', '123456');
     http.expectOne('/api/auth/verify-email').flush(sample);
     await verifyP;
-
     const signInTemp = auth.signIn('asha@garage.in', 'Password123!', undefined, false);
     http.expectOne('/api/auth/sign-in').flush(sample);
     await signInTemp;
     expect(storage.loadSession()?.rememberMe).toBe(false);
     expect(auth.getLastRememberedEmail()).toBe('');
-
     const resetReq = auth.requestPasswordReset('asha@garage.in');
     http.expectOne('/api/auth/password-reset').flush({ message: 'ok' });
     await resetReq;
-
     const resetConf = auth.confirmPasswordReset('asha@garage.in', '123456', 'NewPass123!');
     http.expectOne('/api/auth/password-reset/confirm').flush(null);
     await resetConf;
-
     const accept = auth.acceptInvitation({ token: 'inv-tok', displayName: 'Ravi', password: 'Password123!' });
     http.expectOne('/api/invitations/accept').flush(sample);
     await accept;
@@ -154,7 +149,16 @@ describe('authInterceptor and route guards', () => {
     retryReq.flush({ ok: true });
     expect((await okPromise).ok).toBe(true);
 
-    // Second 401 where refresh fails clears session and navigates to /sign-in
+    // Transient network error (status 0) during 401 refresh preserves session
+    const blipP = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
+    http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await new Promise((r) => setTimeout(r, 0));
+    http.expectOne('/api/auth/refresh').error(new ProgressEvent('error'));
+    await blipP;
+    expect(auth.session()).not.toBeNull();
+    expect(navSpy).not.toHaveBeenCalled();
+
+    // Second 401 where refresh fails with 401 clears session and navigates to /sign-in
     const failPromise = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
     http.expectOne('/api/workshops/w1/members').flush({}, { status: 401, statusText: 'Unauthorized' });
     await new Promise((r) => setTimeout(r, 0));

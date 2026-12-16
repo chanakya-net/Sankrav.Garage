@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, type OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideUserPlus } from '@lucide/angular';
@@ -148,7 +148,7 @@ const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Me
     </section>
   `,
 })
-export class StaffListComponent implements OnInit {
+export class StaffListComponent {
   private readonly fb = inject(FormBuilder);
   protected readonly auth = inject(AuthService);
   private readonly workshops = inject(WorkshopService);
@@ -176,8 +176,18 @@ export class StaffListComponent implements OnInit {
     role: ['Mechanic' as WorkshopRole, [Validators.required]],
   });
 
-  ngOnInit(): void {
-    void this.loadAll();
+  constructor() {
+    effect(() => {
+      const workshopId = this.auth.activeWorkshop()?.workshopId ?? null;
+      untracked(() => {
+        this.members.set([]);
+        this.invitations.set([]);
+        this.errorMessage.set(null);
+        if (workshopId) {
+          void this.loadAll();
+        }
+      });
+    });
   }
 
   protected isSelf(memberId: string): boolean {

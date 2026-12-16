@@ -20,7 +20,14 @@ const EN = {
     resetSent: 'Reset sent',
     resetSuccess: 'Reset ok',
   },
-  errors: { generic: 'Generic error', invalidCredentials: 'Invalid creds' },
+  errors: {
+    generic: 'Generic error',
+    invalidCredentials: 'Invalid creds',
+    codes: {
+      Invitation_InvalidOrExpired: 'Localized expired invite',
+      Invitation_SignInRequired: 'Localized sign in required',
+    },
+  },
 };
 
 const OWNER_SESSION: AuthSessionResponse = {
@@ -171,11 +178,21 @@ describe('PasswordResetComponent & AcceptInvitationComponent', () => {
     };
 
     comp.form.setValue({ displayName: 'Ravi', password: 'Password123!' });
+    const pSignInReq = comp.submit();
+    http
+      .expectOne('/api/invitations/accept')
+      .flush({ code: 'Invitation.SignInRequired', title: 'Raw English' }, { status: 401, statusText: 'Unauthorized' });
+    await pSignInReq;
+    fixture.detectChanges();
+    expect(comp.errorMessage()).toBe('Localized sign in required');
+
     const pErr = comp.submit();
-    http.expectOne('/api/invitations/accept').flush({ title: 'Expired invite' }, { status: 409, statusText: 'Conflict' });
+    http
+      .expectOne('/api/invitations/accept')
+      .flush({ code: 'Invitation.InvalidOrExpired', title: 'Expired invite' }, { status: 409, statusText: 'Conflict' });
     await pErr;
     fixture.detectChanges();
-    expect(comp.errorMessage()).toBe('Expired invite');
+    expect(comp.errorMessage()).toBe('Localized expired invite');
 
     const pOk = comp.submit();
     http.expectOne('/api/invitations/accept').flush(OWNER_SESSION);

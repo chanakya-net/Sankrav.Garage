@@ -316,7 +316,31 @@ public partial class _20261216162124_Baseline : Migration
 
             ALTER TABLE staff_sessions ENABLE ROW LEVEL SECURITY;
             ALTER TABLE staff_sessions FORCE ROW LEVEL SECURITY;
-            CREATE POLICY staff_sessions_workshop_isolation ON staff_sessions
+            CREATE POLICY staff_sessions_select ON staff_sessions
+                FOR SELECT
+                USING (
+                    workshop_id = nullif(current_setting('app.workshop_id', true), '')::uuid
+                    OR (
+                        nullif(current_setting('app.workshop_id', true), '') IS NULL
+                        AND (
+                            staff_user_id = nullif(current_setting('app.staff_user_id', true), '')::uuid
+                            OR refresh_hash = decode(nullif(current_setting('app.session_refresh_hash', true), ''), 'hex')
+                            OR family_id = nullif(current_setting('app.session_family_id', true), '')::uuid
+                        )
+                    )
+                );
+            CREATE POLICY staff_sessions_insert ON staff_sessions
+                FOR INSERT
+                WITH CHECK (
+                    workshop_id = nullif(current_setting('app.workshop_id', true), '')::uuid
+                    OR (
+                        workshop_id IS NULL
+                        AND nullif(current_setting('app.workshop_id', true), '') IS NULL
+                        AND staff_user_id = nullif(current_setting('app.staff_user_id', true), '')::uuid
+                    )
+                );
+            CREATE POLICY staff_sessions_update ON staff_sessions
+                FOR UPDATE
                 USING (
                     workshop_id = nullif(current_setting('app.workshop_id', true), '')::uuid
                     OR (
@@ -332,15 +356,23 @@ public partial class _20261216162124_Baseline : Migration
                     workshop_id = nullif(current_setting('app.workshop_id', true), '')::uuid
                     OR (
                         workshop_id IS NULL
+                        AND nullif(current_setting('app.workshop_id', true), '') IS NULL
                         AND staff_user_id = nullif(current_setting('app.staff_user_id', true), '')::uuid
                     )
                     OR (
                         nullif(current_setting('app.workshop_id', true), '') IS NULL
+                        AND (revoked_at IS NOT NULL OR consumed_at IS NOT NULL)
                         AND (
                             staff_user_id = nullif(current_setting('app.staff_user_id', true), '')::uuid
+                            OR refresh_hash = decode(nullif(current_setting('app.session_refresh_hash', true), ''), 'hex')
                             OR family_id = nullif(current_setting('app.session_family_id', true), '')::uuid
                         )
                     )
+                );
+            CREATE POLICY staff_sessions_delete ON staff_sessions
+                FOR DELETE
+                USING (
+                    workshop_id = nullif(current_setting('app.workshop_id', true), '')::uuid
                 );
             """);
     }

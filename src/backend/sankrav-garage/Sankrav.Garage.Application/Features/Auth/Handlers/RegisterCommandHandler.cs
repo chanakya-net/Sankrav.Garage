@@ -50,19 +50,20 @@ public sealed partial class RegisterCommandHandler(
         ArgumentNullException.ThrowIfNull(command);
         var now = timeProvider.GetUtcNow();
         var normalizedEmail = StaffUser.NormalizeEmail(command.Email);
+        // Hash unconditionally before checking account existence to avoid an email-enumeration timing oracle.
+        var passwordHash = passwordHashing.Hash(command.Password);
         var existing = await authPersistence.FindUserByEmailAsync(normalizedEmail, cancellationToken);
 
         if (existing is not null)
         {
             if (!existing.EmailVerified && existing.IsActive)
             {
-                await IssueAndSendCodeAsync(existing, now, cancellationToken);
+                await RefreshUnverifiedRegistrationAsync(existing, command, passwordHash, now, cancellationToken);
             }
 
             return new GenericAuthAcceptedResponse(AcceptedMessage);
         }
 
-        var passwordHash = passwordHashing.Hash(command.Password);
         var user = StaffUser.CreateWithEmail(
             command.DisplayName,
             command.Email,
@@ -84,35 +85,58 @@ public sealed partial class RegisterCommandHandler(
         var created = await authPersistence.RegisterUserWithCodeAsync(user, verification, cancellationToken);
         if (created)
         {
-            await TrySendVerificationEmailAsync(user, code, expiresAt, cancellationToken);
+            await TrySendVerificationEmailAsync(user.Email, user.DisplayName, code, expiresAt, cancellationToken);
         }
 
         return new GenericAuthAcceptedResponse(AcceptedMessage);
     }
 
-    private async Task IssueAndSendCodeAsync(StaffUser user, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task RefreshUnverifiedRegistrationAsync(
+        StaffUser existing,
+        RegisterCommand command,
+        string passwordHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
     {
         var code = tokens.CreateNumericCode();
-        var codeHash = tokens.HashVerificationCode(user.Id, VerificationPurpose.EmailVerification, code);
+        var codeHash = tokens.HashVerificationCode(existing.Id, VerificationPurpose.EmailVerification, code);
         var expiresAt = now.Add(CodeLifetime);
         var verification = AuthVerificationCode.Create(
-            user.Id,
+            existing.Id,
             VerificationPurpose.EmailVerification,
             codeHash,
             expiresAt,
             now);
 
-        await authPersistence.SaveVerificationCodeAsync(verification, cancellationToken);
-        await TrySendVerificationEmailAsync(user, code, expiresAt, cancellationToken);
+        var updated = await authPersistence.UpdateUnverifiedRegistrationWithCodeAsync(
+            new UpdateUnverifiedRegistrationInput(
+                existing.Id,
+                command.DisplayName,
+                passwordHash,
+                command.Phone,
+                verification,
+                now),
+            cancellationToken);
+
+        if (updated)
+        {
+            await TrySendVerificationEmailAsync(
+                existing.Email,
+                command.DisplayName.Trim(),
+                code,
+                expiresAt,
+                cancellationToken);
+        }
     }
 
     private async Task TrySendVerificationEmailAsync(
-        StaffUser user,
+        string? email,
+        string displayName,
         string code,
         DateTimeOffset expiresAt,
         CancellationToken cancellationToken)
     {
-        if (user.Email is null)
+        if (email is null)
         {
             return;
         }
@@ -120,7 +144,7 @@ public sealed partial class RegisterCommandHandler(
         try
         {
             await emailSender.SendEmailVerificationAsync(
-                new VerificationEmailMessage(user.Email, user.DisplayName, code, expiresAt),
+                new VerificationEmailMessage(email, displayName, code, expiresAt),
                 cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

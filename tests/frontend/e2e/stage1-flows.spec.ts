@@ -107,10 +107,11 @@ test.describe('Stage 1 phone-width (360x800) flows', () => {
     await expect(page.getByText('Asha DayShift')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Staff' })).toBeVisible();
 
-    // Asha signs out at shift change
+    // Asha signs out at shift change -> previous user's email must NOT remain pre-filled
     await page.getByTestId('sign-out-button').click();
     await expect(page).toHaveURL(/\/sign-in$/);
     await expect(page.getByText('Asha DayShift')).toHaveCount(0);
+    await expect(page.locator('input[formcontrolname="email"]')).toHaveValue('');
 
     // Ravi signs in on the same shared phone as Mechanic
     await page.locator('input[formcontrolname="email"]').fill('ravi@garage.in');

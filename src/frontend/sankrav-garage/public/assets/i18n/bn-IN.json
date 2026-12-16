@@ -61,7 +61,8 @@
     "panelPointShifts": "শেয়ার্ড ওয়ার্কশপ ফোনে তাৎক্ষণিক শিফট বদল",
     "panelPointRoles": "মালিক, ম্যানেজার, অ্যাডভাইজার ও মেকানিক অনুমতি",
     "panelPointLanguages": "৯টি ভারতীয় ভাষায় উপলব্ধ",
-    "rememberMe": "এই ডিভাইসে সাইন ইন থাকুন"
+    "rememberMe": "এই ডিভাইসে সাইন ইন থাকুন",
+    "signInToAccept": "আমন্ত্রণ গ্রহণ করতে সাইন ইন করুন"
   },
   "workshop": {
     "setupTitle": "আপনার ওয়ার্কশপ সেট আপ করুন",
@@ -103,7 +104,27 @@
     "fieldRequired": "এই ঘরটি পূরণ করা আবশ্যক।",
     "invalidEmail": "সঠিক ইমেইল ঠিকানা লিখুন।",
     "passwordMinLength": "কমপক্ষে ৮টি অক্ষর ব্যবহার করুন।",
-    "invalidCode": "৬ সংখ্যার কোড লিখুন।"
+    "invalidCode": "৬ সংখ্যার কোড লিখুন।",
+    "codes": {
+      "Auth_InvalidCredentials": "ভুল ইমেইল বা পাসওয়ার্ড।",
+      "Auth_EmailNotVerified": "সাইন ইন করার আগে আপনার ইমেইল যাচাই করুন।",
+      "Auth_InvalidVerificationCode": "যাচাইকরণ কোডটি অবৈধ বা মেয়াদোত্তীর্ণ।",
+      "Auth_InvalidRefreshToken": "আপনার সেশন শেষ হয়ে গেছে। আবার সাইন ইন করুন।",
+      "Auth_AccountInactive": "এই অ্যাকাউন্টটি আর সক্রিয় নেই।",
+      "Auth_Unauthorized": "চালিয়ে যেতে সাইন ইন করুন।",
+      "Auth_Forbidden": "এই কাজের জন্য আপনার অনুমতি নেই।",
+      "RateLimit_Exceeded": "অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করুন।",
+      "RateLimit_Unavailable": "পরিষেবা সাময়িকভাবে ব্যস্ত। একটু পরে আবার চেষ্টা করুন।",
+      "Workshop_NotFound": "ওয়ার্কশপ পাওয়া যায়নি।",
+      "Member_NotFound": "কর্মী সদস্য পাওয়া যায়নি।",
+      "Member_LastOwnerProtected": "ওয়ার্কশপে সর্বদা অন্তত একজন সক্রিয় মালিক থাকতে হবে।",
+      "Member_AlreadyActive": "এই ব্যক্তি ইতিমধ্যেই ওয়ার্কশপের সক্রিয় সদস্য।",
+      "Member_AlreadyRemoved": "এই সদস্যকে ইতিমধ্যেই অপসারণ করা হয়েছে।",
+      "Invitation_InvalidOrExpired": "এই আমন্ত্রণটির মেয়াদ শেষ হয়ে গেছে বা ইতিমধ্যেই ব্যবহৃত হয়েছে।",
+      "Invitation_EmailMismatch": "এই আমন্ত্রণটি অন্য ইমেইল ঠিকানার জন্য।",
+      "Invitation_AccountRegistrationRequired": "অ্যাকাউন্ট তৈরি করতে আপনার পূর্ণ নাম ও পাসওয়ার্ড লিখুন।",
+      "Invitation_SignInRequired": "এই ইমেইলে ইতিমধ্যেই একটি অ্যাকাউন্ট আছে। আমন্ত্রণ গ্রহণ করতে সাইন ইন করুন।"
+    }
   },
   "theme": {
     "appearance": "চেহারা",

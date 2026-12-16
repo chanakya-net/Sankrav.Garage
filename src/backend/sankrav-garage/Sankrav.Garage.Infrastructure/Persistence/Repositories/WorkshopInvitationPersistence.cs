@@ -182,7 +182,15 @@ public sealed partial class WorkshopPersistence
 
         dbContext.WorkshopMembers.Add(member);
         dbContext.StaffSessions.Add(session);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (PersistenceFailures.IsUniqueViolation(ex))
+        {
+            dbContext.ChangeTracker.Clear();
+            return GarageErrors.Invitation.SignInRequired;
+        }
 
         await dbContext.SetLocalConfigAsync(PostgresSessionSettings.WorkshopIdSetting, string.Empty, cancellationToken);
         var workshops = await QueryActiveWorkshopsAsync(user.Id, cancellationToken);
@@ -223,7 +231,7 @@ public sealed partial class WorkshopPersistence
 
         if (existing is not null)
         {
-            return GarageErrors.Auth.Unauthorized;
+            return GarageErrors.Invitation.SignInRequired;
         }
 
         if (string.IsNullOrWhiteSpace(input.DisplayName) || string.IsNullOrWhiteSpace(input.PasswordHash))

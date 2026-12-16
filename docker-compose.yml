@@ -92,11 +92,11 @@ services:
       ConnectionStrings__GarageDatabase: >-
         Host=postgres;Port=5432;Database=sankrav_garage;Username=garage_app;Password=${GARAGE_APP_PASSWORD:-garage_app_local_dev};Maximum Pool Size=12
       Database__RequireRestrictedRuntimeRole: "true"
-      Proxy__ForwardLimit: "2"
+      Proxy__ForwardLimit: "1"
       Jwt__SigningKey: ${GARAGE_JWT_SIGNING_KEY:-local-dev-only-signing-key-change-in-production-32chars}
       RateLimiting__BucketKey: ${GARAGE_RATE_LIMIT_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   garage_pgdata:

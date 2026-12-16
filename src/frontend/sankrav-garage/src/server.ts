@@ -20,8 +20,30 @@ const NO_CACHE_PATHS = new Set([
   '/favicon.ico',
 ]);
 
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+
 const app = express();
 app.disable('x-powered-by');
+
+app.use((_req, res, next) => {
+  res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 
 if (apiOrigin) {
   app.use(
@@ -29,6 +51,8 @@ if (apiOrigin) {
       target: apiOrigin,
       changeOrigin: true,
       xfwd: true,
+      proxyTimeout: 15_000,
+      timeout: 15_000,
       pathFilter: (pathname: string) => pathname.startsWith('/api/') || pathname === '/health',
     }),
   );

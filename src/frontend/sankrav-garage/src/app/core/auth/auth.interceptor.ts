@@ -41,13 +41,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
       return from(auth.refresh()).pipe(
         switchMap((refreshed) => {
+          if (!refreshed) {
+            // Preserve the session on transient network blips (AuthService keeps sessionSignal non-null).
+            if (auth.session() === null) {
+              void router.navigateByUrl('/sign-in', { replaceUrl: true });
+            }
+            return throwError(() => err);
+          }
+
           if (
-            !refreshed ||
             refreshed.user.id !== (sessionAtRequest?.user.id ?? null) ||
             (refreshed.activeWorkshop?.workshopId ?? null) !== (sessionAtRequest?.activeWorkshop?.workshopId ?? null)
           ) {
-            auth.clearLocalState();
-            void router.navigateByUrl('/sign-in', { replaceUrl: true });
             return throwError(() => err);
           }
 

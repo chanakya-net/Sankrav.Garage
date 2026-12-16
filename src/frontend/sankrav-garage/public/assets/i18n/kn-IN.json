@@ -61,7 +61,8 @@
     "panelPointShifts": "ಹಂಚಿಕೊಂಡ ವರ್ಕ್‌ಶಾಪ್ ಫೋನ್‌ಗಳಲ್ಲಿ ತಕ್ಷಣದ ಶಿಫ್ಟ್ ಬದಲಾವಣೆ",
     "panelPointRoles": "ಮಾಲೀಕ, ಮ್ಯಾನೇಜರ್, ಸಲಹೆಗಾರ ಮತ್ತು ಮೆಕ್ಯಾನಿಕ್ ಅನುಮತಿಗಳು",
     "panelPointLanguages": "9 ಭಾರತೀಯ ಭಾಷೆಗಳಲ್ಲಿ ಲಭ್ಯವಿದೆ",
-    "rememberMe": "ಈ ಸಾಧನದಲ್ಲಿ ಸೈನ್ ಇನ್ ಆಗಿರಿ"
+    "rememberMe": "ಈ ಸಾಧನದಲ್ಲಿ ಸೈನ್ ಇನ್ ಆಗಿರಿ",
+    "signInToAccept": "ಆಹ್ವಾನವನ್ನು ಸ್ವೀಕರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ"
   },
   "workshop": {
     "setupTitle": "ನಿಮ್ಮ ವರ್ಕ್‌ಶಾಪ್ ಹೊಂದಿಸಿ",
@@ -103,7 +104,27 @@
     "fieldRequired": "ಈ ಕ್ಷೇತ್ರ ಅಗತ್ಯವಿದೆ.",
     "invalidEmail": "ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.",
     "passwordMinLength": "ಕನಿಷ್ಠ 8 ಅಕ್ಷರಗಳನ್ನು ಬಳಸಿ.",
-    "invalidCode": "6 ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ."
+    "invalidCode": "6 ಅಂಕಿಯ ಕೋಡ್ ನಮೂದಿಸಿ.",
+    "codes": {
+      "Auth_InvalidCredentials": "ಅಮಾನ್ಯ ಇಮೇಲ್ ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್.",
+      "Auth_EmailNotVerified": "ಸೈನ್ ಇನ್ ಮಾಡುವ ಮೊದಲು ನಿಮ್ಮ ಇಮೇಲ್ ಪರಿಶೀಲಿಸಿ.",
+      "Auth_InvalidVerificationCode": "ಪರಿಶೀಲನಾ ಕೋಡ್ ಅಮಾನ್ಯವಾಗಿದೆ ಅಥವಾ ಅವಧಿ ಮುಗಿದಿದೆ.",
+      "Auth_InvalidRefreshToken": "ನಿಮ್ಮ ಸೆಷನ್ ಮುಗಿದಿದೆ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+      "Auth_AccountInactive": "ಈ ಖಾತೆ ಇನ್ನು ಸಕ್ರಿಯವಾಗಿಲ್ಲ.",
+      "Auth_Unauthorized": "ಮುಂದುವರಿಯಲು ಸೈನ್ ಇನ್ ಮಾಡಿ.",
+      "Auth_Forbidden": "ಈ ಕ್ರಿಯೆಗೆ ನಿಮಗೆ ಅನುಮತಿ ಇಲ್ಲ.",
+      "RateLimit_Exceeded": "ತುಂಬಾ ಪ್ರಯತ್ನಗಳು. ಸ್ವಲ್ಪ ಕಾದು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "RateLimit_Unavailable": "ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ಶೀಘ್ರದಲ್ಲೇ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "Workshop_NotFound": "ವರ್ಕ್‌ಶಾಪ್ ಕಂಡುಬಂದಿಲ್ಲ.",
+      "Member_NotFound": "ಸಿಬ್ಬಂದಿ ಸದಸ್ಯರು ಕಂಡುಬಂದಿಲ್ಲ.",
+      "Member_LastOwnerProtected": "ವರ್ಕ್‌ಶಾಪ್‌ನಲ್ಲಿ ಯಾವಾಗಲೂ ಕನಿಷ್ಠ ಒಬ್ಬ ಸಕ್ರಿಯ ಮಾಲೀಕರು ಇರಬೇಕು.",
+      "Member_AlreadyActive": "ಈ ವ್ಯಕ್ತಿ ಈಗಾಗಲೇ ಈ ವರ್ಕ್‌ಶಾಪ್‌ನ ಸಕ್ರಿಯ ಸದಸ್ಯರಾಗಿದ್ದಾರೆ.",
+      "Member_AlreadyRemoved": "ಈ ಸದಸ್ಯರನ್ನು ಈಗಾಗಲೇ ತೆಗೆದುಹಾಕಲಾಗಿದೆ.",
+      "Invitation_InvalidOrExpired": "ಈ ಆಹ್ವಾನದ ಅವಧಿ ಮುಗಿದಿದೆ ಅಥವಾ ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ.",
+      "Invitation_EmailMismatch": "ಈ ಆಹ್ವಾನವು ಬೇರೆ ಇಮೇಲ್ ವಿಳಾಸಕ್ಕೆ ಸೇರಿದೆ.",
+      "Invitation_AccountRegistrationRequired": "ಖಾತೆ ರಚಿಸಲು ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.",
+      "Invitation_SignInRequired": "ಈ ಇಮೇಲ್‌ಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ. ಆಹ್ವಾನವನ್ನು ಸ್ವೀಕರಿಸಲು ಸೈನ್ ಇನ್ ಮಾಡಿ."
+    }
   },
   "theme": {
     "appearance": "ನೋಟ",

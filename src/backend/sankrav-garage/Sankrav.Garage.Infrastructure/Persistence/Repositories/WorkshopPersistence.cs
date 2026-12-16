@@ -164,20 +164,24 @@ public sealed partial class WorkshopPersistence(
         }
 
         var member = locked.Value;
+        var roleUnchanged = member.IsActive && member.Role == newRole;
         if (member.IsActive && member.Role == WorkshopRole.Owner && newRole != WorkshopRole.Owner
             && await CountActiveOwnersAsync(workshopId, cancellationToken) <= 1)
         {
             return GarageErrors.Member.LastOwnerProtected;
         }
 
-        var changed = member.ChangeRole(newRole, now);
-        if (changed.IsError)
+        if (!roleUnchanged)
         {
-            return changed.Errors;
-        }
+            var changed = member.ChangeRole(newRole, now);
+            if (changed.IsError)
+            {
+                return changed.Errors;
+            }
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-        _ = await RevokeMemberWorkshopSessionsAsync(workshopId, member.StaffUserId, "role-changed", now, cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            _ = await RevokeMemberWorkshopSessionsAsync(workshopId, member.StaffUserId, "role-changed", now, cancellationToken);
+        }
 
         var user = await dbContext.StaffUsers
             .AsNoTracking()

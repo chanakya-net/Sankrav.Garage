@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
-import { extractProblemMessage } from '../../core/api/problem-error';
+import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 
@@ -29,9 +29,20 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 
       <form class="ib-auth-body" [formGroup]="form" (ngSubmit)="submit()">
         @if (errorMessage()) {
-          <div role="alert" class="ib-auth-alert ib-auth-alert--danger space-y-1">
+          <div role="alert" class="ib-auth-alert ib-auth-alert--danger space-y-2">
             <p class="font-medium">{{ errorMessage() }}</p>
-            <p class="text-xs opacity-90">{{ 'auth.inviteExpiredHelp' | transloco }}</p>
+            @if (signInRequired()) {
+              <a
+                ibButton
+                variant="secondary"
+                size="sm"
+                routerLink="/sign-in"
+                [queryParams]="{ redirect: '/accept-invitation?token=' + token }">
+                {{ 'auth.signInToAccept' | transloco }}
+              </a>
+            } @else if (inviteExpired()) {
+              <p class="text-xs opacity-90">{{ 'auth.inviteExpiredHelp' | transloco }}</p>
+            }
           </div>
         }
 
@@ -96,6 +107,8 @@ export class AcceptInvitationComponent {
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly submitting = signal(false);
   protected readonly showPassword = signal(false);
+  protected readonly signInRequired = signal(false);
+  protected readonly inviteExpired = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected readonly form = this.fb.nonNullable.group({
@@ -114,6 +127,8 @@ export class AcceptInvitationComponent {
 
     this.submitting.set(true);
     this.errorMessage.set(null);
+    this.signInRequired.set(false);
+    this.inviteExpired.set(false);
     const { displayName, password } = this.form.getRawValue();
 
     try {
@@ -124,6 +139,9 @@ export class AcceptInvitationComponent {
       });
       await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
     } catch (err: unknown) {
+      const code = extractProblemCode(err);
+      this.signInRequired.set(code === 'Invitation.SignInRequired');
+      this.inviteExpired.set(code === 'Invitation.InvalidOrExpired');
       this.errorMessage.set(extractProblemMessage(err, this.transloco));
     } finally {
       this.submitting.set(false);

@@ -4,8 +4,12 @@ export function isApiUrl(url: string): boolean {
   }
 
   try {
-    const parsed = new URL(url, globalThis.location?.origin ?? 'http://localhost');
-    return parsed.pathname.startsWith('/api/');
+    const baseOrigin = globalThis.location?.origin ?? 'http://localhost';
+    const parsed = new URL(url, baseOrigin);
+    if (parsed.origin !== baseOrigin) {
+      return false;
+    }
+    return parsed.pathname === '/api' || parsed.pathname.startsWith('/api/');
   } catch {
     return false;
   }

@@ -61,7 +61,8 @@
     "panelPointShifts": "Instant shift handoff on shared workshop phones",
     "panelPointRoles": "Owner, manager, adviser, and mechanic permissions",
     "panelPointLanguages": "Available in 9 Indian languages",
-    "rememberMe": "Keep me signed in on this device"
+    "rememberMe": "Keep me signed in on this device",
+    "signInToAccept": "Sign in to accept invitation"
   },
   "workshop": {
     "setupTitle": "Set up your workshop",
@@ -103,7 +104,27 @@
     "fieldRequired": "This field is required.",
     "invalidEmail": "Enter a valid email address.",
     "passwordMinLength": "Use at least 8 characters.",
-    "invalidCode": "Enter the 6-digit code."
+    "invalidCode": "Enter the 6-digit code.",
+    "codes": {
+      "Auth_InvalidCredentials": "Invalid email or password.",
+      "Auth_EmailNotVerified": "Verify your email address before signing in.",
+      "Auth_InvalidVerificationCode": "The verification code is invalid or has expired.",
+      "Auth_InvalidRefreshToken": "Your session has expired. Sign in again.",
+      "Auth_AccountInactive": "This account is no longer active.",
+      "Auth_Unauthorized": "Sign in to continue.",
+      "Auth_Forbidden": "You do not have permission for this action.",
+      "RateLimit_Exceeded": "Too many attempts. Wait a moment and try again.",
+      "RateLimit_Unavailable": "Service is temporarily busy. Try again shortly.",
+      "Workshop_NotFound": "Workshop not found.",
+      "Member_NotFound": "Staff member not found.",
+      "Member_LastOwnerProtected": "A workshop must always have at least one active owner.",
+      "Member_AlreadyActive": "This person is already an active member of the workshop.",
+      "Member_AlreadyRemoved": "This member has already been removed.",
+      "Invitation_InvalidOrExpired": "This invitation has expired or was already used.",
+      "Invitation_EmailMismatch": "This invitation belongs to a different email address.",
+      "Invitation_AccountRegistrationRequired": "Enter your full name and a password to create your account.",
+      "Invitation_SignInRequired": "An account already exists for this email. Sign in to accept this invitation."
+    }
   },
   "theme": {
     "appearance": "Appearance",

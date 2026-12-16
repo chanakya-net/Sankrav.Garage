@@ -7,7 +7,9 @@ public sealed class DesignTimeGarageDbContextFactory : IDesignTimeDbContextFacto
 {
     public GarageDbContext CreateDbContext(string[] args)
     {
-        var connectionString = Environment.GetEnvironmentVariable("GARAGE_DESIGN_CONNECTION_STRING")
+        var connectionString =
+            Environment.GetEnvironmentVariable("ConnectionStrings__GarageDatabase")
+            ?? Environment.GetEnvironmentVariable("GARAGE_DESIGN_CONNECTION_STRING")
             ?? "Host=localhost;Port=5432;Database=sankrav_garage;Username=garage_migrator;Password=design-time-only";
 
         var options = new DbContextOptionsBuilder<GarageDbContext>()

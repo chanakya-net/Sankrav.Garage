@@ -46,6 +46,12 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
                 $"/api/workshops/{workshopA.Id}",
                 new WorkshopProfileRequest("Hacked", "000", "Nowhere"))).StatusCode);
 
+        // Re-read workshop profile to prove the 403 changed nothing
+        var wsAfterDenied = await ownerAClient.GetFromJsonAsync<WorkshopDto>(
+            $"/api/workshops/{workshopA.Id}",
+            GarageApiFactory.JsonOptions);
+        Assert.Equal("Apex Motors", wsAfterDenied?.Name);
+
         // Cross-workshop isolation: Owner B gets 403 and nothing disclosed
         using var ownerBClient = GarageApiFactory.WithBearer(factory.CreateClient(), ownerBScoped.AccessToken);
         var crossResp = await ownerBClient.GetAsync($"/api/workshops/{workshopA.Id}/members");
@@ -176,7 +182,15 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         var statuses = results.Select(r => r.StatusCode).ToArray();
 
         Assert.Single(statuses, s => s == HttpStatusCode.NoContent);
-        Assert.Single(statuses, s => s is HttpStatusCode.Conflict or HttpStatusCode.Unauthorized);
+        Assert.Single(statuses, s => s == HttpStatusCode.Conflict);
+
+        // Re-read members via surviving owner to prove exactly 1 active owner remains
+        var winnerClient = results[0].StatusCode == HttpStatusCode.NoContent ? owner1Client : owner2Client;
+        var finalMembers = await winnerClient.GetFromJsonAsync<List<WorkshopMemberDto>>(
+            $"/api/workshops/{workshop.Id}/members",
+            GarageApiFactory.JsonOptions);
+        Assert.NotNull(finalMembers);
+        Assert.Single(finalMembers!, m => m.Status == MembershipStatus.Active && m.Role == WorkshopRole.Owner);
     }
 
     [Fact]

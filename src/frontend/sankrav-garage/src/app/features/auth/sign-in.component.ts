@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideEye, LucideEyeOff } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
@@ -110,6 +110,7 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 export class SignInComponent {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
 
@@ -120,7 +121,7 @@ export class SignInComponent {
   protected readonly form = this.fb.nonNullable.group({
     email: [this.auth.getLastRememberedEmail(), [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
-    rememberMe: [true],
+    rememberMe: [false],
   });
 
   protected togglePassword(): void {
@@ -139,12 +140,21 @@ export class SignInComponent {
 
     try {
       const session = await this.auth.signIn(email.trim(), password, undefined, rememberMe);
-      const target = session.activeWorkshop ? '/app/jobs' : '/workshop-setup';
+      const redirect = this.safeRedirectUrl();
+      const target = redirect ?? (session.activeWorkshop ? '/app/jobs' : '/workshop-setup');
       await this.router.navigateByUrl(target, { replaceUrl: true });
     } catch (err: unknown) {
       this.errorMessage.set(extractProblemMessage(err, this.transloco, 'errors.invalidCredentials'));
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private safeRedirectUrl(): string | null {
+    const candidate = this.route.snapshot.queryParamMap.get('redirect');
+    if (!candidate || !candidate.startsWith('/') || candidate.startsWith('//')) {
+      return null;
+    }
+    return candidate;
   }
 }

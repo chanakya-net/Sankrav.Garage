@@ -204,7 +204,7 @@ public sealed class DomainEntityTests
         Assert.Equal(session.Id, sameWorkshopNext.ParentSessionId);
 
         var switchedWorkshopNext = sameWorkshopNext.Rotate(workshopB, 1, "HASH3", Now.AddDays(16), Now.AddHours(2));
-        Assert.NotEqual(sameWorkshopNext.FamilyId, switchedWorkshopNext.FamilyId);
+        Assert.Equal(sameWorkshopNext.FamilyId, switchedWorkshopNext.FamilyId);
         Assert.Equal(workshopB, switchedWorkshopNext.WorkshopId);
 
         switchedWorkshopNext.Revoke("signed-out", Now.AddHours(3));

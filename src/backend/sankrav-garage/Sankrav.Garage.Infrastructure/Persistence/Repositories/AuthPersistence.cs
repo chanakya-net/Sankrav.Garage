@@ -48,6 +48,41 @@ public sealed class AuthPersistence(
         }
     }
 
+    public async Task<bool> UpdateUnverifiedRegistrationWithCodeAsync(
+        UpdateUnverifiedRegistrationInput input,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
+
+        var user = await dbContext.StaffUsers
+            .Where(u => u.Id == input.StaffUserId)
+            .ForUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+
+        if (user is null || user.EmailVerified || !user.IsActive)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        await dbContext.AuthVerificationCodes
+            .Where(c =>
+                c.StaffUserId == user.Id
+                && c.Purpose == VerificationPurpose.EmailVerification
+                && c.ConsumedAt == null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(c => c.ConsumedAt, input.Now),
+                cancellationToken);
+
+        user.UpdateUnverifiedRegistration(input.DisplayName, input.PasswordHash, input.Phone, input.Now);
+        dbContext.AuthVerificationCodes.Add(input.VerificationCode);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return true;
+    }
+
     public async Task SaveVerificationCodeAsync(AuthVerificationCode code, CancellationToken cancellationToken)
     {
         dbContext.AuthVerificationCodes.Add(code);
@@ -406,6 +441,15 @@ public sealed class AuthPersistence(
             input.SuccessorRefreshHash,
             input.SuccessorRefreshExpiresAt,
             input.Now);
+
+        // Persist consumption of the old session under the session's own refresh-hash/user scope first,
+        // then switch app.workshop_id to the successor's workshop before inserting the new session row.
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        await dbContext.SetLocalConfigAsync(
+            PostgresSessionSettings.WorkshopIdSetting,
+            successor.WorkshopId?.ToString("D") ?? string.Empty,
+            cancellationToken);
 
         dbContext.StaffSessions.Add(successor);
         await dbContext.SaveChangesAsync(cancellationToken);

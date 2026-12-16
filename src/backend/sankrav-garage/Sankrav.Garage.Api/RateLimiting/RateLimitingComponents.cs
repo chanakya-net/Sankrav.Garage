@@ -86,17 +86,28 @@ public sealed class RateLimitKeyHasher(IOptions<RateLimitOptions> options)
     }
 }
 
+public interface IRateLimitAccountSubject
+{
+    string? AccountKey { get; }
+}
+
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class GarageRateLimitAttribute(
     string policyId,
     int limit,
     int windowSeconds,
-    int backoffSeconds = 0) : Attribute
+    int backoffSeconds = 0,
+    int accountLimit = 0,
+    int accountWindowSeconds = 0,
+    int accountBackoffSeconds = 0) : Attribute
 {
     public string PolicyId { get; } = policyId;
     public int Limit { get; } = limit;
     public int WindowSeconds { get; } = windowSeconds;
     public int BackoffSeconds { get; } = backoffSeconds;
+    public int AccountLimit { get; } = accountLimit;
+    public int AccountWindowSeconds { get; } = accountWindowSeconds > 0 ? accountWindowSeconds : windowSeconds;
+    public int AccountBackoffSeconds { get; } = accountBackoffSeconds > 0 ? accountBackoffSeconds : backoffSeconds;
 }
 
 public sealed class RateLimitActionFilter(
@@ -180,14 +191,45 @@ public sealed class RateLimitActionFilter(
     private List<RateBudget> BuildBudgets(ActionExecutingContext context, GarageRateLimitAttribute policy)
     {
         var ip = RateLimitKeyHasher.NormalizeIp(context.HttpContext.Connection.RemoteIpAddress);
-        var keys = keyHasher.HashKeys($"ip:{ip}");
-        var budgets = new List<RateBudget>(keys.Count);
-        foreach (var key in keys)
+        var ipKeys = keyHasher.HashKeys($"ip:{ip}");
+        var budgets = new List<RateBudget>(ipKeys.Count * 2);
+        foreach (var key in ipKeys)
         {
             budgets.Add(new RateBudget(policy.PolicyId, key, policy.Limit, policy.WindowSeconds, policy.BackoffSeconds));
         }
 
+        if (policy.AccountLimit > 0)
+        {
+            var accountKey = ResolveAccountKey(context);
+            if (!string.IsNullOrWhiteSpace(accountKey))
+            {
+                var acctKeys = keyHasher.HashKeys($"acct:{policy.PolicyId}:{accountKey}");
+                foreach (var key in acctKeys)
+                {
+                    budgets.Add(new RateBudget(
+                        $"{policy.PolicyId}.account",
+                        key,
+                        policy.AccountLimit,
+                        policy.AccountWindowSeconds,
+                        policy.AccountBackoffSeconds));
+                }
+            }
+        }
+
         return budgets;
+    }
+
+    private static string? ResolveAccountKey(ActionExecutingContext context)
+    {
+        foreach (var value in context.ActionArguments.Values)
+        {
+            if (value is IRateLimitAccountSubject subject && !string.IsNullOrWhiteSpace(subject.AccountKey))
+            {
+                return subject.AccountKey.Trim().ToLowerInvariant();
+            }
+        }
+
+        return null;
     }
 }
 

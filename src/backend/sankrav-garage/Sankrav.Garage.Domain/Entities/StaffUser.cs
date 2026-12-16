@@ -71,6 +71,26 @@ public sealed class StaffUser
         UpdatedAt = now;
     }
 
+    public void UpdateUnverifiedRegistration(
+        string displayName,
+        string passwordHash,
+        string? phone,
+        DateTimeOffset now)
+    {
+        if (EmailVerified)
+        {
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(displayName);
+        ArgumentNullException.ThrowIfNull(passwordHash);
+
+        DisplayName = displayName.Trim();
+        PasswordHash = passwordHash;
+        Phone = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        UpdatedAt = now;
+    }
+
     public void UpdatePassword(string newPasswordHash, DateTimeOffset now)
     {
         PasswordHash = newPasswordHash;

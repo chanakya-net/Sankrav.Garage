@@ -61,7 +61,8 @@
     "panelPointShifts": "शेअर केलेल्या वर्कशॉप फोनवर तात्काळ शिफ्ट बदल",
     "panelPointRoles": "मालक, व्यवस्थापक, सल्लागार आणि मेकॅनिक परवानग्या",
     "panelPointLanguages": "९ भारतीय भाषांमध्ये उपलब्ध",
-    "rememberMe": "या डिव्हाइसवर साइन इन राहा"
+    "rememberMe": "या डिव्हाइसवर साइन इन राहा",
+    "signInToAccept": "निमंत्रण स्वीकारण्यासाठी साइन इन करा"
   },
   "workshop": {
     "setupTitle": "तुमचे वर्कशॉप सेट करा",
@@ -103,7 +104,27 @@
     "fieldRequired": "हे फील्ड आवश्यक आहे.",
     "invalidEmail": "वैध ईमेल पत्ता प्रविष्ट करा.",
     "passwordMinLength": "किमान ८ अक्षरे वापरा.",
-    "invalidCode": "६ अंकी कोड प्रविष्ट करा."
+    "invalidCode": "६ अंकी कोड प्रविष्ट करा.",
+    "codes": {
+      "Auth_InvalidCredentials": "अवैध ईमेल किंवा पासवर्ड.",
+      "Auth_EmailNotVerified": "साइन इन करण्यापूर्वी तुमचा ईमेल सत्यापित करा.",
+      "Auth_InvalidVerificationCode": "सत्यापन कोड अवैध आहे किंवा कालबाह्य झाला आहे.",
+      "Auth_InvalidRefreshToken": "तुमचे सत्र संपले आहे. पुन्हा साइन इन करा.",
+      "Auth_AccountInactive": "हे खाते आता सक्रिय नाही.",
+      "Auth_Unauthorized": "सुरू ठेवण्यासाठी साइन इन करा.",
+      "Auth_Forbidden": "तुम्हाला या कृतीची परवानगी नाही.",
+      "RateLimit_Exceeded": "खूप प्रयत्न झाले. थोडा वेळ थांबून पुन्हा प्रयत्न करा.",
+      "RateLimit_Unavailable": "सेवा तात्पुरती व्यस्त आहे. लवकरच पुन्हा प्रयत्न करा.",
+      "Workshop_NotFound": "वर्कशॉप सापडले नाही.",
+      "Member_NotFound": "कर्मचारी सापडला नाही.",
+      "Member_LastOwnerProtected": "वर्कशॉपमध्ये नेहमी किमान एक सक्रिय मालक असणे आवश्यक आहे.",
+      "Member_AlreadyActive": "ही व्यक्ती आधीच या वर्कशॉपची सक्रिय सदस्य आहे.",
+      "Member_AlreadyRemoved": "हा सदस्य आधीच काढून टाकला आहे.",
+      "Invitation_InvalidOrExpired": "हे निमंत्रण कालबाह्य झाले आहे किंवा आधीच वापरले आहे.",
+      "Invitation_EmailMismatch": "हे निमंत्रण वेगळ्या ईमेल पत्त्यासाठी आहे.",
+      "Invitation_AccountRegistrationRequired": "खाते तयार करण्यासाठी तुमचे पूर्ण नाव आणि पासवर्ड प्रविष्ट करा.",
+      "Invitation_SignInRequired": "या ईमेलसाठी खाते आधीच अस्तित्वात आहे. निमंत्रण स्वीकारण्यासाठी साइन इन करा."
+    }
   },
   "theme": {
     "appearance": "दिसणे",
