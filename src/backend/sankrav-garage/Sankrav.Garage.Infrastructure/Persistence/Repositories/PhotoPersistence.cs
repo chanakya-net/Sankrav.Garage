@@ -232,7 +232,7 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
         var ids = photoIds.ToArray();
         var saved = await dbContext.JobPhotos.AsNoTracking()
-            .Where(p => p.WorkshopId == workshopId && ids.Contains(p.Id))
+            .Where(p => p.WorkshopId == workshopId && ids.Contains(p.Id) && p.PurgedAt == null)
             .Select(p => p.Id)
             .ToListAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);

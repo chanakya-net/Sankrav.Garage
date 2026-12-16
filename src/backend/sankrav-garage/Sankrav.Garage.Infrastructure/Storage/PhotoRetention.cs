@@ -79,13 +79,15 @@ public sealed partial class PhotoRetention(
                 return total;
             }
 
+            // Rows first: the location goes and the measure drops even if a file delete fails below.
+            // A file left behind has a purged row, so orphan cleanup removes it on its next run.
+            await persistence.MarkPurgedAsync(workshopId, expired.Select(p => p.Id).ToArray(), time.GetUtcNow(), cancellationToken);
             foreach (var photo in expired)
             {
                 await store.DeleteIfExistsAsync(PhotoBlobKeys.Photo(workshopId, photo.JobId, photo.Id), cancellationToken);
                 await store.DeleteIfExistsAsync(PhotoBlobKeys.Preview(workshopId, photo.JobId, photo.Id), cancellationToken);
             }
 
-            await persistence.MarkPurgedAsync(workshopId, expired.Select(p => p.Id).ToArray(), time.GetUtcNow(), cancellationToken);
             total += expired.Count;
         }
     }

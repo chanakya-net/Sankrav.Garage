@@ -35,6 +35,12 @@ public sealed class PhotoStorageOptions
     /// </summary>
     public string? EmulatorPublicBlobEndpoint { get; set; }
 
+    /// <summary>
+    /// Azurite outside Development and Testing. Only the local Docker stack sets this: it runs the API as
+    /// Production. A deployed API must never store photos in an emulator.
+    /// </summary>
+    public bool AllowEmulator { get; set; }
+
     public string ContainerName { get; set; } = "garage-photos";
 
     /// <summary>How long a viewing link works, in minutes (1–15).</summary>
@@ -70,6 +76,13 @@ internal sealed partial class PhotoStorageOptionsValidator(IHostEnvironment? env
         if (isAzure)
         {
             ValidateTarget(options, failures);
+        }
+
+        if (options.UsesEmulator && !isLocal && !options.AllowEmulator)
+        {
+            failures.Add(
+                "PhotoStorage:ConnectionString (Azurite) is accepted outside Development and Testing only with " +
+                "PhotoStorage:AllowEmulator=true, which only the local Docker stack sets.");
         }
 
         ValidateEmulatorOnlySettings(options, failures);
@@ -113,6 +126,13 @@ internal sealed partial class PhotoStorageOptionsValidator(IHostEnvironment? env
     {
         if (options.UsesEmulator)
         {
+            if (!string.IsNullOrWhiteSpace(options.EmulatorPublicBlobEndpoint)
+                && (!Uri.TryCreate(options.EmulatorPublicBlobEndpoint, UriKind.Absolute, out var endpoint)
+                    || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps)))
+            {
+                failures.Add("PhotoStorage:EmulatorPublicBlobEndpoint must be an absolute http(s) URI.");
+            }
+
             return;
         }
 

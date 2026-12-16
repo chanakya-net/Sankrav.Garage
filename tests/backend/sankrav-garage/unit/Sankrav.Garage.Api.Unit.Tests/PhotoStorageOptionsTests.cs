@@ -35,6 +35,9 @@ public sealed class PhotoStorageOptionsTests
         emulator.ConnectionString = Emulator;
         emulator.CreateContainerIfNotExists = true;
         emulator.EmulatorPublicBlobEndpoint = "http://localhost:10010/devstoreaccount1";
+        Assert.True(Validate(emulator, "Development").Succeeded);
+        Assert.True(Validate(emulator, "Production").Failed);
+        emulator.AllowEmulator = true;
         Assert.True(Validate(emulator, "Production").Succeeded);
 
         var realAccount = Azure(uri: null);
@@ -56,6 +59,18 @@ public sealed class PhotoStorageOptionsTests
         var rewrite = Azure(uri: "https://garagephotos.blob.core.windows.net");
         rewrite.EmulatorPublicBlobEndpoint = "http://localhost:10010/devstoreaccount1";
         Assert.True(Validate(rewrite, "Development").Failed);
+    }
+
+    [Theory]
+    [InlineData("localhost:10010/devstoreaccount1")]
+    [InlineData("/devstoreaccount1")]
+    [InlineData("ftp://localhost:10010/devstoreaccount1")]
+    public void EmulatorPublicEndpoint_MustBeAnAbsoluteHttpUri(string endpoint)
+    {
+        var options = Azure(uri: null);
+        options.ConnectionString = Emulator;
+        options.EmulatorPublicBlobEndpoint = endpoint;
+        Assert.True(Validate(options, "Development").Failed);
     }
 
     [Theory]

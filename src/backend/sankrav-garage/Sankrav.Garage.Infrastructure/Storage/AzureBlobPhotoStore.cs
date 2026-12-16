@@ -71,9 +71,19 @@ public sealed class AzureBlobPhotoStore : IPhotoBlobStore, IDisposable
         DateTimeOffset createdBefore,
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await EnsureContainerAsync(cancellationToken);
-        await foreach (var item in _container.GetBlobsAsync(cancellationToken: cancellationToken))
+        // The cleanup and retention workers call this; an untranslated SDK failure would end the API host.
+        await GuardAsync(
+            async () =>
+            {
+                await EnsureContainerAsync(cancellationToken);
+                return true;
+            },
+            cancellationToken);
+        await using var blobs = _container.GetBlobsAsync(cancellationToken: cancellationToken)
+            .GetAsyncEnumerator(cancellationToken);
+        while (await GuardAsync(async () => await blobs.MoveNextAsync(), cancellationToken))
         {
+            var item = blobs.Current;
             if (item.Properties.CreatedOn is { } created && created < createdBefore)
             {
                 yield return item.Name;

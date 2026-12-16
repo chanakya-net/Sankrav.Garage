@@ -20,6 +20,9 @@ public sealed partial class OrphanPhotoCleanup(
 {
     public static readonly TimeSpan MinimumAge = TimeSpan.FromDays(1);
 
+    /// <summary>Keeps each ID list well inside PostgreSQL's parameter limit.</summary>
+    private const int IdsPerQuery = 500;
+
     public async Task<int> RunOnceAsync(CancellationToken cancellationToken)
     {
         var byWorkshop = new Dictionary<Guid, List<(string Key, Guid PhotoId)>>();
@@ -57,10 +60,12 @@ public sealed partial class OrphanPhotoCleanup(
     {
         await using var scope = scopes.CreateAsyncScope();
         var persistence = scope.ServiceProvider.GetRequiredService<IPhotoPersistence>();
-        var saved = await persistence.FindSavedPhotoIdsAsync(
-            workshopId,
-            files.Select(f => f.PhotoId).Distinct().ToArray(),
-            cancellationToken);
+        var saved = new HashSet<Guid>();
+        foreach (var chunk in files.Select(f => f.PhotoId).Distinct().Chunk(IdsPerQuery))
+        {
+            saved.UnionWith(await persistence.FindSavedPhotoIdsAsync(workshopId, chunk, cancellationToken));
+        }
+
         var deleted = 0;
         foreach (var (key, photoId) in files.Where(f => !saved.Contains(f.PhotoId)))
         {

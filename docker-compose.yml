@@ -182,6 +182,8 @@ services:
       # Job photos in Azurite (public dev key, emulator account only). Viewing links are rewritten to the
       # loopback port so the browser can open them.
       PhotoStorage__Provider: AzureBlob
+      # The API runs as Production here, so the emulator must be allowed explicitly.
+      PhotoStorage__AllowEmulator: "true"
       PhotoStorage__ConnectionString: >-
         DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
       PhotoStorage__CreateContainerIfNotExists: "true"

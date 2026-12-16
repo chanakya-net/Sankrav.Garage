@@ -42,7 +42,10 @@ public interface IPhotoPersistence
     /// <summary>Retention: records that the files are gone, drops the location, and counts the bytes freed.</summary>
     Task MarkPurgedAsync(Guid workshopId, IReadOnlyCollection<Guid> photoIds, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Of the given IDs, those that have a row (removed or not). Used by the orphan cleanup.</summary>
+    /// <summary>
+    /// Of the given IDs, those whose row still needs its files (removed or not, but not purged). Used by the
+    /// orphan cleanup, which also deletes any file retention failed to delete after purging the row.
+    /// </summary>
     Task<IReadOnlySet<Guid>> FindSavedPhotoIdsAsync(
         Guid workshopId,
         IReadOnlyCollection<Guid> photoIds,

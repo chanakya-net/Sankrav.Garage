@@ -67,7 +67,7 @@ public sealed class UploadJobPhotoCommandHandler(
 
         if (check.Value.Existing is { } existing)
         {
-            return new PhotoUploadResult(await PhotoDtoMapper.ToDtoAsync(existing, store, now, cancellationToken), Replayed: true);
+            return await ResultAsync(existing, replayed: true, now, cancellationToken);
         }
 
         var candidate = check.Value.Candidate!;
@@ -83,8 +83,27 @@ public sealed class UploadJobPhotoCommandHandler(
             return saved.Errors;
         }
 
-        var dto = await PhotoDtoMapper.ToDtoAsync(saved.Value.Photo, store, now, cancellationToken);
-        return new PhotoUploadResult(dto, saved.Value.Replayed);
+        return await ResultAsync(saved.Value.Photo, saved.Value.Replayed, now, cancellationToken);
+    }
+
+    /// <summary>
+    /// Signing the viewing links can fail after the photo is saved. That is 503, not 500: the phone keeps the
+    /// photo Waiting and its retry replays the saved photo.
+    /// </summary>
+    private async Task<ErrorOr<PhotoUploadResult>> ResultAsync(
+        StoredPhoto photo,
+        bool replayed,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return new PhotoUploadResult(await PhotoDtoMapper.ToDtoAsync(photo, store, now, cancellationToken), replayed);
+        }
+        catch (PhotoStorageUnavailableException)
+        {
+            return GarageErrors.Photo.StorageUnavailable;
+        }
     }
 
     private async Task<ErrorOr<Success>> StoreFilesAsync(
