@@ -38,7 +38,7 @@ export default defineConfig(
     ignores: ['**/*.spec.ts', '**/*.testing.ts'],
     languageOptions: {
       parserOptions: {
-        project: ['./src/frontend/sankrav-garage/tsconfig.app.json'],
+        project: ['./src/frontend/sankrav-garage/tsconfig.app.json', './src/frontend/sankrav-garage/tsconfig.worker.json'],
         tsconfigRootDir: import.meta.dirname,
       },
     },
