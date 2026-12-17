@@ -66,7 +66,8 @@ public sealed class JobRevisionGatePolicyTests
     {
         var routes = typeof(JobsController).Assembly
             .GetTypes()
-            .Where(t => t == typeof(JobsController) || t == typeof(CustomersController) || t == typeof(VehiclesController))
+            .Where(t => t == typeof(JobsController) || t == typeof(CustomersController) || t == typeof(VehiclesController)
+                || t == typeof(JobPhotosController))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>())
             .Select(a => a.Template ?? string.Empty);

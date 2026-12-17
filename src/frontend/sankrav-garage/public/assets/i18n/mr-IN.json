@@ -145,7 +145,9 @@
       "tabs": {
         "intake": "इनटेक",
         "notes": "नोंदी",
-        "history": "इतिहास"
+        "history": "इतिहास",
+        "photos": "फोटो",
+        "photosWaiting": "फोटो · {{ count }}"
       },
       "editIntake": "इनटेक बदला",
       "saveIntake": "इनटेक जतन करा",
@@ -163,7 +165,9 @@
       "confirmCancelMessage": "जॉब {{ number }} रद्द म्हणून बंद होईल.",
       "confirmCancel": "जॉब रद्द करा",
       "keepJob": "जॉब ठेवा",
-      "notRecordedList": "नोंद नाही: {{ fields }}"
+      "notRecordedList": "नोंद नाही: {{ fields }}",
+      "noteWaiting": "अपलोडच्या प्रतीक्षेत",
+      "noteFailed": "सेव्ह झाले नाही. पुन्हा प्रयत्न करा किंवा हटवा."
     },
     "conflict": {
       "title": "दुसऱ्या कोणीतरी हा जॉब बदलला",
@@ -249,7 +253,17 @@
       "Job_InvalidStatusFilter": "हा स्थिती फिल्टर योग्य नाही.",
       "Job_InvalidAssignedFilter": "हा जबाबदारी फिल्टर योग्य नाही.",
       "Vehicle_InvalidMakeModel": "कंपनी आणि मॉडेल खूप मोठे आहे.",
-      "Workshop_InvalidJobAgeingDays": "जुन्या जॉबच्या सूचनेचे दिवस 1 ते 365 दरम्यान असावेत."
+      "Workshop_InvalidJobAgeingDays": "जुन्या जॉबच्या सूचनेचे दिवस 1 ते 365 दरम्यान असावेत.",
+      "Photo_NotFound": "फोटो सापडला नाही.",
+      "Photo_InvalidFile": "ही फाइल वापरण्याजोगा फोटो नाही.",
+      "Photo_TooLarge": "हा फोटो खूप मोठा आहे.",
+      "Photo_BodyIncomplete": "फोटो पूर्ण पोहोचला नाही. तो पुन्हा पाठवला जाईल.",
+      "Photo_MetadataPresent": "या फोटोत कॅमेरा डेटा असल्याने तो नाकारला.",
+      "Photo_InvalidEvidence": "फोटोची वेळ किंवा लोकेशन योग्य नाही.",
+      "Photo_IdTaken": "या ID ने दुसरा फोटो आधीच सेव्ह झाला आहे.",
+      "Photo_LimitReached": "या कामावर आधीच 60 फोटो आहेत.",
+      "Photo_StorageUnavailable": "फोटो स्टोरेज आत्ता उपलब्ध नाही. तो पुन्हा पाठवला जाईल.",
+      "Photo_FileMissing": "फोटो फाइल या फोनवर नाही."
     }
   },
   "theme": {
@@ -312,5 +326,85 @@
     "moveHere": "इथे हलवा",
     "vehicleMoved": "{{ registration }} आता {{ name }} यांची आहे",
     "customerSaved": "ग्राहक जतन केला"
+  },
+  "photos": {
+    "take": "फोटो काढा",
+    "gallery": "गॅलरीतून",
+    "kindLabel": "फोटोमध्ये काय आहे",
+    "kind": {
+      "FuelGauge": "इंधन गेज",
+      "Outside": "बाहेरील बाजू",
+      "Damage": "नुकसान",
+      "Other": "इतर",
+      "All": "सर्व"
+    },
+    "guide": {
+      "step": "पायरी {{ step }} / {{ total }}",
+      "FuelGauge": "इंधन गेजचा फोटो काढा",
+      "Front": "पुढच्या बाजूचा फोटो काढा",
+      "Right": "उजव्या बाजूचा फोटो काढा",
+      "Back": "मागच्या बाजूचा फोटो काढा",
+      "Left": "डाव्या बाजूचा फोटो काढा",
+      "Damage": "नुकसान असल्यास त्याचा फोटो काढा",
+      "skip": "वगळा",
+      "finished": "इनटेक फोटो पूर्ण झाले. कधीही आणखी जोडू शकता.",
+      "done": "पूर्ण"
+    },
+    "locationWhy": "फोटो कुठे काढला याचा पुरावा म्हणून प्रत्येक फोटोसोबत लोकेशन सेव्ह होते.",
+    "locationOffSession": "लोकेशन बंद आहे. फोटो लोकेशनशिवाय सेव्ह होतील.",
+    "locationOff": "लोकेशन नोंदवले नाही",
+    "noLocationShort": "लोकेशन नाही",
+    "state": {
+      "Preparing": "तयार होत आहे",
+      "Waiting": "प्रतीक्षेत",
+      "Uploading": "अपलोड होत आहे",
+      "Failed": "अयशस्वी"
+    },
+    "retry": "पुन्हा प्रयत्न करा",
+    "discard": "फोनवरून हटवा",
+    "empty": "अजून फोटो नाहीत.",
+    "unreadable": "एक फोटो वाचता आला नाही. पुन्हा काढा.",
+    "waitingOnJob": "{{ count }} अपलोडच्या प्रतीक्षेत",
+    "failedOnJob": "{{ count }} अपलोड झाले नाहीत",
+    "details": {
+      "taken": "काढला",
+      "uploaded": "अपलोड झाला",
+      "location": "लोकेशन",
+      "takenBy": "कोणी काढला",
+      "accuracy": "{{ meters }} मी. च्या आत",
+      "openMap": "नकाशात उघडा",
+      "timeSource": {
+        "File": "कॅमेराची वेळ",
+        "Device": "फोनचे घड्याळ"
+      },
+      "locationSource": {
+        "File": "फोटोमधून",
+        "Device": "फोनवरून"
+      },
+      "clockWrong": "फोनचे घड्याळ चुकीचे वाटते: या फोटोची वेळ अपलोडनंतरची आहे.",
+      "remove": "फोटो काढून टाका"
+    },
+    "confirmRemoveTitle": "हा फोटो काढून टाकायचा?",
+    "confirmRemoveMessage": "तो आता या कामावर दिसणार नाही.",
+    "confirmRemove": "काढून टाका",
+    "keep": "फोटो ठेवा",
+    "removed": "फोटो काढून टाकला.",
+    "tooLarge": "लहान केल्यानंतरही हा फोटो खूप मोठा आहे. दुसरा फोटो वापरून पहा.",
+    "unsupported": "हा ब्राउझर इथे फोटो तयार करू शकत नाही. अ‍ॅप https वर किंवा इंस्टॉल केलेले अ‍ॅप म्हणून उघडा.",
+    "emptyKind": "अजून {{ kind }} फोटो नाहीत.",
+    "askKindTitle": "या फोटोमध्ये काय आहे?",
+    "askKindTitleMany": "या {{ count }} फोटोंमध्ये काय आहे?",
+    "askKindDiscard": "सेव्ह करू नका"
+  },
+  "outbox": {
+    "waiting": "{{ count }} अपलोडच्या प्रतीक्षेत",
+    "failed": "{{ count }} अपलोड झाले नाहीत",
+    "offline": "नेटवर्क नाही. नेटवर्क आल्यावर अपलोड होतील.",
+    "keepOpen": "पूर्ण होईपर्यंत अ‍ॅप उघडे ठेवा.",
+    "storageRefused": "फोनचे स्टोरेज भरले आहे. अ‍ॅप बंद झाल्यास अपलोड न झालेले आयटम हरवतील.",
+    "signOutTitle": "अजून अपलोड झाले नाही",
+    "signOutMessage": "{{ count }} फोटो किंवा नोंदी अजून या फोनवर आहेत. याच फोनवर पुन्हा साइन इन केल्यावर अपलोड होतील. तरीही साइन आउट करायचे?",
+    "signOutConfirm": "साइन आउट",
+    "stay": "साइन इन राहा"
   }
 }

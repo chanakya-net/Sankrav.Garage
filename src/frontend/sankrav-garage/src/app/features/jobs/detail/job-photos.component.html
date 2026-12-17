@@ -1,0 +1,182 @@
+<div class="grid min-w-0 gap-4" data-testid="job-photos">
+  <!-- capture opens the phone's own camera app on Android and iPhone; the gallery input allows several. -->
+  <input #camera class="hidden" type="file" accept="image/*" capture="environment" data-testid="photo-camera-input" (change)="onFiles($event, 'camera')" />
+  <input #gallery class="hidden" type="file" accept="image/*" multiple data-testid="photo-gallery-input" (change)="onFiles($event, 'gallery')" />
+
+  @if (currentStep(); as s) {
+    <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-primary)] bg-[var(--ib-primary-soft)] p-3"
+             data-testid="photo-guide">
+      <p class="text-xs font-semibold text-[var(--ib-muted)]">
+        {{ 'photos.guide.step' | transloco: { step: step() + 1, total: steps.length } }}
+      </p>
+      <p class="text-base font-bold" data-testid="photo-guide-prompt">{{ ('photos.guide.' + s.key) | transloco }}</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button ibButton variant="primary" size="lg" type="button" data-testid="photo-guide-take" (click)="camera.click()">
+          <svg lucideCamera [size]="18" aria-hidden="true"></svg>
+          <span>{{ 'photos.take' | transloco }}</span>
+        </button>
+        <button ibButton variant="secondary" size="lg" type="button" data-testid="photo-guide-skip" (click)="next()">
+          <svg lucideSkipForward [size]="18" aria-hidden="true"></svg>
+          <span>{{ 'photos.guide.skip' | transloco }}</span>
+        </button>
+      </div>
+    </section>
+  } @else if (guided()) {
+    <section class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--ib-radius-md)] border border-[var(--ib-success-border)] bg-[var(--ib-success-bg)] p-3 text-[var(--ib-success-fg)]">
+      <p class="font-semibold">{{ 'photos.guide.finished' | transloco }}</p>
+      <button ibButton variant="primary" type="button" data-testid="photo-guide-done" (click)="finishGuide()">
+        <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+        <span>{{ 'photos.guide.done' | transloco }}</span>
+      </button>
+    </section>
+  } @else {
+    <section class="grid gap-3">
+      <garage-scroll-hint>
+        <ib-segmented-control
+          class="garage-scroll-segments block min-w-0"
+          data-testid="photo-folders"
+          [options]="folderOptions()"
+          [value]="folder()"
+          [ariaLabel]="'photos.kindLabel' | transloco"
+          (valueChange)="folder.set($event)" />
+      </garage-scroll-hint>
+      <div class="grid grid-cols-2 gap-2">
+        <button ibButton variant="primary" size="lg" type="button" data-testid="photo-take" (click)="camera.click()">
+          <svg lucideCamera [size]="18" aria-hidden="true"></svg>
+          <span>{{ 'photos.take' | transloco }}</span>
+        </button>
+        <button ibButton variant="secondary" size="lg" type="button" data-testid="photo-gallery" (click)="gallery.click()">
+          <svg lucideImages [size]="18" aria-hidden="true"></svg>
+          <span>{{ 'photos.gallery' | transloco }}</span>
+        </button>
+      </div>
+    </section>
+  }
+
+  <p class="flex items-start gap-1.5 text-sm text-[var(--ib-muted)]" data-testid="photo-location-note">
+    <svg lucideMapPin [size]="14" aria-hidden="true" class="mt-0.5 shrink-0"></svg>
+    <span>{{ (processor.locationDenied() ? 'photos.locationOffSession' : 'photos.locationWhy') | transloco }}</span>
+  </p>
+
+  @if (problemKey(); as key) {
+    <ib-error-banner [message]="key | transloco" />
+  }
+  <ib-error-banner [message]="store.error()" [retryLabel]="'app.retry' | transloco" (retry)="store.load(jobId())" />
+
+  @if (waiting() > 0 || failed() > 0) {
+    <p class="text-sm font-semibold text-[var(--ib-ink-2)]" data-testid="photo-counts">
+      @if (waiting() > 0) {
+        <span>{{ 'photos.waitingOnJob' | transloco: { count: waiting() } }}</span>
+      }
+      @if (waiting() > 0 && failed() > 0) {
+        <span aria-hidden="true"> · </span>
+      }
+      @if (failed() > 0) {
+        <span class="text-[var(--ib-danger-fg)]">{{ 'photos.failedOnJob' | transloco: { count: failed() } }}</span>
+      }
+    </p>
+  }
+
+  @if (shownTiles().length === 0 && !store.loading() && !store.error()) {
+    <p class="text-sm text-[var(--ib-muted)]" data-testid="photo-empty">
+      @if (folder() === 'All') {
+        {{ 'photos.empty' | transloco }}
+      } @else {
+        {{ 'photos.emptyKind' | transloco: { kind: ('photos.kind.' + folder()) | transloco } }}
+      }
+    </p>
+  } @else {
+    <ul class="grid grid-cols-3 gap-2 sm:grid-cols-4" data-testid="photo-grid">
+      @for (tile of shownTiles(); track tileKey(tile)) {
+        <li class="grid min-w-0 gap-1">
+          @switch (tile.type) {
+            @case ('preparing') {
+              <div class="relative flex aspect-square items-center justify-center rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"
+                   data-testid="photo-tile-preparing">
+                <svg lucideLoaderCircle [size]="22" aria-hidden="true" class="animate-spin text-[var(--ib-muted)]"></svg>
+                <span class="garage-photo-badge">{{ 'photos.state.Preparing' | transloco }}</span>
+              </div>
+            }
+            @case ('local') {
+              <div class="relative aspect-square overflow-hidden rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"
+                   [attr.data-testid]="'photo-tile-' + tile.item.state">
+                <app-outbox-thumb [itemId]="tile.item.id" />
+                @if (tile.item.state === 'failed') {
+                  <span class="garage-photo-badge garage-photo-badge--danger">
+                    <svg lucideTriangleAlert [size]="12" aria-hidden="true"></svg>
+                    {{ 'photos.state.Failed' | transloco }}
+                  </span>
+                } @else {
+                  <span class="garage-photo-badge">
+                    @if (tile.uploading) {
+                      <svg lucideLoaderCircle [size]="12" aria-hidden="true" class="animate-spin"></svg>
+                      {{ 'photos.state.Uploading' | transloco }}
+                    } @else {
+                      <svg lucideClock [size]="12" aria-hidden="true"></svg>
+                      {{ 'photos.state.Waiting' | transloco }}
+                    }
+                  </span>
+                }
+              </div>
+              @if (tile.item.state === 'failed') {
+                <p class="text-xs text-[var(--ib-danger-fg)]">{{ failureText(tile.item) }}</p>
+                <div class="flex gap-1">
+                  <button ibButton variant="secondary" size="icon" type="button" [attr.aria-label]="'photos.retry' | transloco"
+                          (click)="outbox.retry(tile.item.id)">
+                    <svg lucideRotateCcw [size]="16" aria-hidden="true"></svg>
+                  </button>
+                  <button ibButton variant="ghost" size="icon" type="button" [attr.aria-label]="'photos.discard' | transloco"
+                          (click)="outbox.discard(tile.item.id)">
+                    <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+                  </button>
+                </div>
+              }
+            }
+            @case ('saved') {
+              <button
+                type="button"
+                class="relative block aspect-square w-full overflow-hidden rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"
+                data-testid="photo-tile-saved"
+                [attr.aria-label]="('photos.kind.' + tile.photo.kind) | transloco"
+                (click)="view(tile.photo)">
+                <img class="h-full w-full object-cover" loading="lazy" [src]="tile.photo.previewUrl" alt="" (error)="store.linkBroken()" />
+                @if (tile.photo.locationSource === 'None') {
+                  <span class="garage-photo-badge" [attr.title]="'photos.locationOff' | transloco">
+                    <svg lucideMapPin [size]="12" aria-hidden="true"></svg>
+                    {{ 'photos.noLocationShort' | transloco }}
+                  </span>
+                }
+              </button>
+            }
+          }
+        </li>
+      }
+    </ul>
+  }
+
+  <app-photo-viewer
+    [photo]="viewing()"
+    [timeZone]="timeZone()"
+    [canRemove]="canRemove()"
+    [busy]="store.removing()"
+    (closed)="view(null)"
+    (linkBroken)="store.linkBroken()"
+    (removeRequested)="remove($event)" />
+
+  @if (untyped(); as pick) {
+    <ib-dialog
+      [open]="true"
+      [title]="(pick.files.length === 1 ? 'photos.askKindTitle' : 'photos.askKindTitleMany') | transloco: { count: pick.files.length }"
+      [closeLabel]="'photos.askKindDiscard' | transloco"
+      [showFooter]="false"
+      (closed)="untyped.set(null)">
+      <div class="grid grid-cols-2 gap-2" data-testid="photo-ask-kind">
+        @for (k of kinds; track k) {
+          <button ibButton variant="secondary" size="lg" type="button" [attr.data-kind]="k" (click)="chooseKind(k)">
+            {{ ('photos.kind.' + k) | transloco }}
+          </button>
+        }
+      </div>
+    </ib-dialog>
+  }
+</div>

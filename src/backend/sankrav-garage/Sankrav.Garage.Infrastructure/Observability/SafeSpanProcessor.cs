@@ -11,7 +11,11 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
         "db.query.text",
         "exception.message",
         "exception.stacktrace",
+        "url.query",
     ];
+
+    // Outgoing URLs can carry signed storage links (SAS); spans keep the path and drop the query.
+    private static readonly string[] UrlTags = ["url.full", "http.url"];
 
     public override void OnEnd(Activity data)
     {
@@ -25,6 +29,14 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
         foreach (var tag in BlockedTags)
         {
             data.SetTag(tag, null);
+        }
+
+        foreach (var tag in UrlTags)
+        {
+            if (data.GetTagItem(tag) is string url && url.IndexOf('?', StringComparison.Ordinal) is var q and >= 0)
+            {
+                data.SetTag(tag, url[..q]);
+            }
         }
 
         List<string>? parameterKeys = null;

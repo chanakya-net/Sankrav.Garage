@@ -17,14 +17,19 @@ const NO_CACHE_PATHS = new Set([
   '/ngsw.json',
   '/ngsw-worker.js',
   '/ngsw-angular-worker.js',
+  '/garage-background-sync.js',
   '/favicon.ico',
 ]);
+
+// Photos are read straight from private blob storage through short-lived links, so the storage origin
+// (Azure, or Azurite locally) must be allowed for images. blob: shows photos still waiting on the phone.
+const photoStorageOrigin = toOrigin(process.env['PHOTO_STORAGE_ORIGIN']);
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  ['img-src', "'self'", 'data:', 'blob:', photoStorageOrigin].filter(Boolean).join(' '),
   "font-src 'self'",
   "connect-src 'self'",
   "frame-ancestors 'none'",
@@ -41,19 +46,37 @@ app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   next();
 });
 
+/** PUT /api/jobs/{jobId}/photos/{photoId}: up to 2 MB, which takes 25–60 s on a slow 2G/3G uplink. */
+const PHOTO_UPLOAD_PATH = /^\/api\/jobs\/[^/]+\/photos\/[^/]+$/;
+/** Longer than the phone's own 90 s photo timeout, so the phone, not this proxy, decides when to give up. */
+const PHOTO_UPLOAD_TIMEOUT_MS = 120_000;
+const API_TIMEOUT_MS = 15_000;
+
 if (apiOrigin) {
+  const isPhotoUpload = (pathname: string, req: { method?: string }) =>
+    req.method === 'PUT' && PHOTO_UPLOAD_PATH.test(pathname);
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
       changeOrigin: true,
       xfwd: true,
-      proxyTimeout: 15_000,
-      timeout: 15_000,
-      pathFilter: (pathname: string) => pathname.startsWith('/api/') || pathname === '/health',
+      proxyTimeout: PHOTO_UPLOAD_TIMEOUT_MS,
+      timeout: PHOTO_UPLOAD_TIMEOUT_MS,
+      pathFilter: (pathname, req) => isPhotoUpload(pathname, req),
+    }),
+  );
+  app.use(
+    createProxyMiddleware({
+      target: apiOrigin,
+      changeOrigin: true,
+      xfwd: true,
+      proxyTimeout: API_TIMEOUT_MS,
+      timeout: API_TIMEOUT_MS,
+      pathFilter: (pathname, req) => (pathname.startsWith('/api/') || pathname === '/health') && !isPhotoUpload(pathname, req),
     }),
   );
 }
@@ -76,3 +99,17 @@ app.use((_req, res) => {
 });
 
 app.listen(port, bindHost);
+
+/** Only an http(s) origin is accepted; anything else is ignored so it cannot widen the policy. */
+function toOrigin(value: string | undefined): string | null {
+  if (!value?.trim()) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  } catch {
+    return null;
+  }
+}

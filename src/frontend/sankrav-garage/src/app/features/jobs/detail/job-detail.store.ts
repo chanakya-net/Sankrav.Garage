@@ -1,10 +1,11 @@
-import { computed, inject } from '@angular/core';
+import { DestroyRef, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoService } from '@jsverse/transloco';
 import { tapResponse } from '@ngrx/operators';
-import { patchState, signalStore, withComputed, withMethods, withProps, withState } from '@ngrx/signals';
+import { patchState, signalStore, withComputed, withHooks, withMethods, withProps, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { IbToastService } from '@sankrav.garage/ui';
-import { type Observable, exhaustMap, filter, firstValueFrom, forkJoin, map, of, pipe, switchMap, tap } from 'rxjs';
+import { type Observable, exhaustMap, filter, forkJoin, map, of, pipe, switchMap, tap } from 'rxjs';
 import type { JobAssigneeDto, JobDetailDto, JobNoteDto } from '../../../core/api/jobs.contracts';
 import { extractProblemMessage } from '../../../core/api/problem-error';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -14,7 +15,8 @@ import {
   isDeskRole,
   isHandoverOverdue,
 } from '../../../core/jobs/job-presentation';
-import { JobService, extractRevisionConflict, isRetryableFailure, newClientId } from '../../../core/jobs/job.service';
+import { JobService, extractRevisionConflict, newClientId } from '../../../core/jobs/job.service';
+import { OutboxService } from '../../../core/outbox/outbox.service';
 import {
   clearRequestStatus,
   setError,
@@ -63,6 +65,7 @@ export const JobDetailStore = signalStore(
     _auth: inject(AuthService),
     _transloco: inject(TranslocoService),
     _toast: inject(IbToastService),
+    _outbox: inject(OutboxService),
   })),
   withComputed(({ job, _auth }) => ({
     isDesk: computed(() => isDeskRole(_auth.activeWorkshop()?.role)),
@@ -180,8 +183,9 @@ export const JobDetailStore = signalStore(
   }),
   withMethods((store) => ({
     /**
-     * Notes carry no revision: two phones can add notes to one job at once. Resolves true once saved, so
-     * the screen can clear the box; a lost reply keeps the same note id for the retry.
+     * Notes carry no revision: two phones can add notes to one job at once. The note is saved on the phone
+     * first and sent by the outbox (plan 3.5), so a lost reply or no network never loses it. Resolves true
+     * once it is safely on the phone, so the screen can clear the box. The id is made once per note body.
      */
     async addNote(text: string): Promise<boolean> {
       const job = store.job();
@@ -192,32 +196,26 @@ export const JobDetailStore = signalStore(
       const previous = store.pendingNote();
       const pending = previous?.body === body ? previous : { noteId: newClientId(), body };
       patchState(store, { pendingNote: pending, noteSaving: true, noteError: null });
-      try {
-        const note = await firstValueFrom(store._jobsApi.addNote(job.id, pending));
-        // The person may have moved to another job while this was on its way; leave that job alone.
-        if (store.job()?.id !== job.id) {
-          return false;
-        }
-        patchState(store, (state) => ({
-          pendingNote: null,
-          noteSaving: false,
-          job: state.job ? withNote(state.job, note) : state.job,
-        }));
-        return true;
-      } catch (err: unknown) {
-        if (store.job()?.id !== job.id) {
-          return false;
-        }
-        patchState(store, {
-          noteSaving: false,
-          noteError: isRetryableFailure(err)
-            ? store._transloco.translate('jobs.detail.noteRetry')
-            : extractProblemMessage(err, store._transloco),
-        });
-        return false;
-      }
+      const queued = await store._outbox.addNote(job.id, pending.noteId, body).catch(() => false);
+      patchState(store, {
+        noteSaving: false,
+        pendingNote: queued ? null : pending,
+        noteError: queued ? null : store._transloco.translate('jobs.detail.noteRetry'),
+      });
+      return queued;
     },
   })),
+  withHooks({
+    onInit(store) {
+      // A note sent by the outbox joins the job on screen, but only if it belongs to the job shown now.
+      store._outbox.sent$.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(({ item, body }) => {
+        const note = body as JobNoteDto | null;
+        if (item.kind === 'note' && item.jobId === store.job()?.id && note?.id) {
+          patchState(store, (state) => ({ job: state.job ? withNote(state.job, note) : state.job }));
+        }
+      });
+    },
+  }),
 );
 
 /** Sends a change with the revision the person was looking at. */

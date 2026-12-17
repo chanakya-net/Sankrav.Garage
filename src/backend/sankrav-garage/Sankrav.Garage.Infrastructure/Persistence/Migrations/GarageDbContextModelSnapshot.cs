@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216193656_JobPhoneSearchAndNoteKeys";
+    public override string LastMigrationId => "20261216212117_PhotoStorageMeasure";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -395,6 +395,109 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_job_notes_workshop_job_created");
 
                 b.ToTable("job_notes");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobPhoto", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Bytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("bytes");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("content_hash")
+                    .IsFixedLength();
+
+                b.Property<int>("Height")
+                    .HasColumnType("integer")
+                    .HasColumnName("height");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<short>("Kind")
+                    .HasColumnType("smallint")
+                    .HasColumnName("kind");
+
+                b.Property<decimal?>("Latitude")
+                    .HasPrecision(9, 6)
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("latitude");
+
+                b.Property<decimal?>("LocationAccuracyM")
+                    .HasPrecision(8, 1)
+                    .HasColumnType("numeric(8,1)")
+                    .HasColumnName("location_accuracy_m");
+
+                b.Property<short>("LocationSource")
+                    .HasColumnType("smallint")
+                    .HasColumnName("location_source");
+
+                b.Property<decimal?>("Longitude")
+                    .HasPrecision(9, 6)
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("longitude");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<int>("PreviewBytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("preview_bytes");
+
+                b.Property<DateTimeOffset?>("PurgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("purged_at");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<Guid?>("RemovedByMemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("removed_by_member_id");
+
+                b.Property<DateTimeOffset>("TakenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("taken_at");
+
+                b.Property<short>("TakenAtSource")
+                    .HasColumnType("smallint")
+                    .HasColumnName("taken_at_source");
+
+                b.Property<DateTimeOffset>("UploadedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("uploaded_at");
+
+                b.Property<int>("Width")
+                    .HasColumnType("integer")
+                    .HasColumnName("width");
+
+                b.HasKey("WorkshopId", "Id")
+                    .HasName("pk_job_photos");
+
+                b.HasIndex("WorkshopId", "MemberId")
+                    .HasDatabaseName("ix_job_photos_workshop_member");
+
+                b.HasIndex("WorkshopId", "RemovedByMemberId")
+                    .HasDatabaseName("ix_job_photos_workshop_removed_by");
+
+                b.HasIndex("WorkshopId", "JobId", "UploadedAt")
+                    .HasDatabaseName("ix_job_photos_workshop_job_uploaded");
+
+                b.ToTable("job_photos");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffInvitation", b =>
@@ -789,6 +892,38 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("workshop_members");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopStorageDay", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<DateOnly>("Day")
+                    .HasColumnType("date")
+                    .HasColumnName("day");
+
+                b.Property<long>("BytesAdded")
+                    .HasColumnType("bigint")
+                    .HasColumnName("bytes_added");
+
+                b.Property<long>("BytesDeleted")
+                    .HasColumnType("bigint")
+                    .HasColumnName("bytes_deleted");
+
+                b.Property<int>("PhotosAdded")
+                    .HasColumnType("integer")
+                    .HasColumnName("photos_added");
+
+                b.Property<int>("PhotosDeleted")
+                    .HasColumnType("integer")
+                    .HasColumnName("photos_deleted");
+
+                b.HasKey("WorkshopId", "Day")
+                    .HasName("pk_workshop_storage_days");
+
+                b.ToTable("workshop_storage_days");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>
             {
                 b.Property<Guid>("WorkshopId")
@@ -975,6 +1110,32 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_job_notes_member");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobPhoto", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_job_photos_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_job_photos_member");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "RemovedByMemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_job_photos_removed_by");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffInvitation", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
@@ -1034,6 +1195,16 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_workshop_members_workshops_workshop_id");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopStorageDay", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Workshop", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_workshop_storage_days_workshop");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>

@@ -8,6 +8,7 @@
 #   Web     http://localhost:${GARAGE_WEB_PORT:-4100}
 #   API     http://localhost:${GARAGE_API_PORT:-8080}/health
 #   Mailpit http://localhost:${GARAGE_MAILPIT_UI_PORT:-8026}  (sign-up codes and invitations)
+#   Azurite http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}/devstoreaccount1  (photo storage emulator)
 services:
   postgres:
     image: postgres:17-alpine
@@ -25,6 +26,38 @@ services:
       retries: 10
     volumes:
       - garage_pgdata:/var/lib/postgresql/data
+
+  # Local Azure Blob Storage emulator for job photos, copied from the IntelliBill stack. Runs without a
+  # profile so `dotnet run` can use it too. Blob service only. Bound to 127.0.0.1 because it uses the
+  # well-known public Azurite dev key; the API accepts a connection string only for this emulator account.
+  # Host port 10010 (not 10000) so it runs beside IntelliBill's Azurite.
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite:3.34.0
+    container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_azurite
+    command:
+      - azurite-blob
+      - --blobHost
+      - "0.0.0.0"
+      - --blobPort
+      - "10000"
+      - --location
+      - /data
+      - --skipApiVersionCheck
+    ports:
+      - "127.0.0.1:${GARAGE_AZURITE_BLOB_PORT:-10010}:10000"
+    volumes:
+      - garage_azurite_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('net').connect(10000,'127.0.0.1',function(){this.end();process.exit(0)}).on('error',function(){process.exit(1)})",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Creates the restricted runtime login (NOBYPASSRLS, no DDL) before any migration.
   db-bootstrap:
@@ -124,6 +157,8 @@ services:
         condition: service_completed_successfully
       mailpit:
         condition: service_started
+      azurite:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_HTTP_PORTS: "8080"
@@ -144,6 +179,15 @@ services:
       Email__FromAddress: no-reply@garage.sankrav.local
       Email__FromName: Sankrav Garage (local)
       Email__PublicAppBaseUrl: http://localhost:${GARAGE_WEB_PORT:-4100}
+      # Job photos in Azurite (public dev key, emulator account only). Viewing links are rewritten to the
+      # loopback port so the browser can open them.
+      PhotoStorage__Provider: AzureBlob
+      # The API runs as Production here, so the emulator must be allowed explicitly.
+      PhotoStorage__AllowEmulator: "true"
+      PhotoStorage__ConnectionString: >-
+        DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      PhotoStorage__CreateContainerIfNotExists: "true"
+      PhotoStorage__EmulatorPublicBlobEndpoint: http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}/devstoreaccount1
     ports:
       - "127.0.0.1:${GARAGE_API_PORT:-8080}:8080"
     healthcheck:
@@ -163,6 +207,8 @@ services:
       NODE_ENV: production
       # Where the web server forwards /api and /health.
       API_ORIGIN: http://garage-api:8080
+      # Lets the browser load photo viewing links from local Azurite.
+      PHOTO_STORAGE_ORIGIN: http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}
     ports:
       - "127.0.0.1:${GARAGE_WEB_PORT:-4100}:4000"
     depends_on:
@@ -172,3 +218,4 @@ services:
 
 volumes:
   garage_pgdata:
+  garage_azurite_data:

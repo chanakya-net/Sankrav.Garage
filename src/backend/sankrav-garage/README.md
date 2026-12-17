@@ -13,10 +13,10 @@ dotnet build Sankrav.Garage.slnx
 # Run all unit and parallel Testcontainers PostgreSQL integration tests
 dotnet test --solution Sankrav.Garage.slnx
 
-# Full local stack: PostgreSQL, role bootstrap, migration bundle, runtime grants, API, web, Mailpit
+# Full local stack: PostgreSQL, Azurite, role bootstrap, migration bundle, runtime grants, API, web, Mailpit
 docker compose --profile full up -d --build
 
-# PostgreSQL only (for dotnet run / ng serve)
+# PostgreSQL and Azurite only (for dotnet run / ng serve)
 docker compose up -d
 ```
 
@@ -26,6 +26,7 @@ docker compose up -d
 | API | http://localhost:8080/health | `GARAGE_API_PORT` |
 | Mailpit (verification codes, invitations) | http://localhost:8026 | `GARAGE_MAILPIT_UI_PORT` |
 | PostgreSQL | localhost:5432 | `GARAGE_POSTGRES_PORT` |
+| Azurite (photo storage emulator) | http://localhost:10010/devstoreaccount1 | `GARAGE_AZURITE_BLOB_PORT` |
 
 Override ports in a git-ignored root `.env` (see `.env.example`) when another stack already holds them.
 
@@ -33,6 +34,20 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
 
 - `ConnectionStrings:GarageDatabase` and `Jwt:SigningKey` (minimum 32 characters) are required at startup.
 - Outside `Development` (or when `Database:RequireRestrictedRuntimeRole=true`), `RuntimeRoleGuard` aborts startup if the database connection uses a `SUPERUSER` or `BYPASSRLS` role.
+- Photos (`PhotoStorage` section): `Provider` is `AzureBlob` or `Disabled`. `Disabled` is accepted only in Development and Testing, and photo endpoints then answer `503`. In Azure set `BlobServiceUri` (https) and, for a user-assigned identity, `ManagedIdentityClientId`; the identity needs *Storage Blob Data Contributor* and *Storage Blob Delegator*. `ConnectionString`, `CreateContainerIfNotExists` and `EmulatorPublicBlobEndpoint` are accepted only for the Azurite account `devstoreaccount1`, because real accounts have shared keys switched off. Outside Development and Testing, Azurite also needs `AllowEmulator=true`; only `docker-compose.yml` sets it, because its API runs as Production. To use Azurite with `dotnet run`, set `PhotoStorage__Provider=AzureBlob`, `PhotoStorage__CreateContainerIfNotExists=true` and `PhotoStorage__ConnectionString` to the emulator string from `docker-compose.yml` with `BlobEndpoint=http://127.0.0.1:10010/devstoreaccount1;` (`UseDevelopmentStorage=true` assumes port 10000, which IntelliBill's Azurite uses).
+- Photo retention (`PhotoRetention` section): `Enabled` (default `false`) and `KeepDaysAfterClose` (default `365`). Leave it off until the keep period is agreed; when on, photos of jobs closed longer than that are deleted once a day, with their location.
+- Storage per workshop. `FORCE ROW LEVEL SECURITY` applies even to the table owner, so run this as a superuser or a role with `BYPASSRLS`; the runtime role sees only the workshop set in `app.workshop_id`:
+
+  ```sql
+  SELECT w.name,
+         SUM(d.photos_added - d.photos_deleted)                 AS photos,
+         pg_size_pretty(SUM(d.bytes_added - d.bytes_deleted))  AS stored,
+         MIN(d.day)                                             AS since
+  FROM workshop_storage_days d
+  JOIN workshops w ON w.id = d.workshop_id
+  GROUP BY w.name
+  ORDER BY SUM(d.bytes_added - d.bytes_deleted) DESC;
+  ```
 - When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips SMTP delivery without failing registration or invitations.
 - `Program.cs` hands over to JasperFx only when the first argument is a command (`dotnet run -- codegen write`). The Docker build runs that command so Production loads Wolverine handlers statically; the generated code goes into the Api assembly, which is why Wolverine's `ApplicationAssembly` stays the entry assembly and handlers are found through `Discovery.IncludeAssembly`.
 

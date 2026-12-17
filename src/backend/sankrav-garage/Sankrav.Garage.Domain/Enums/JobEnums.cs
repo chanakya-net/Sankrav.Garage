@@ -37,4 +37,6 @@ public enum JobEventKind
     DelayReasonChanged = 4,
     AssignmentChanged = 5,
     NoteAdded = 6,
+    PhotoAdded = 7,
+    PhotoRemoved = 8,
 }

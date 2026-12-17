@@ -83,6 +83,18 @@ public static class TenantPolicyManifest
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
+            "job_photos",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["job_photos_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "workshop_storage_days",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["workshop_storage_days_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
             "job_events",
             TableTenantCategory.WorkshopData,
             PolicyNames: ["job_events_workshop_isolation"],

@@ -228,7 +228,10 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
     [GeneratedRegex(@"(?i)\b((?:Bearer|Basic)\s+)[A-Za-z0-9\-._~+/=]{12,}", RegexOptions.CultureInvariant)]
     private static partial Regex BearerPattern();
 
-    [GeneratedRegex(@"(?i)([?&](?:token|code|otp|secret|password|apikey|refresh)=)[^&\s]+", RegexOptions.CultureInvariant)]
+    // sig, skoid and sktid are the signature and signing identity of Azure SAS links (photo viewing links).
+    [GeneratedRegex(
+        @"(?i)([?&](?:token|code|otp|secret|password|apikey|refresh|sig|skoid|sktid)=)[^&\s]+",
+        RegexOptions.CultureInvariant)]
     private static partial Regex QuerySecretPattern();
 
     [GeneratedRegex(

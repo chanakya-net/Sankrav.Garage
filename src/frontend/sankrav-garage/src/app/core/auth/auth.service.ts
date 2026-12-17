@@ -10,6 +10,7 @@ import type {
 } from '../api/garage.contracts';
 import { clearAllIntakeDrafts } from '../jobs/intake-draft.storage';
 import { AuthStorage, type StoredAuthSession } from './auth.storage';
+import { isExpired, isSameDevice } from './session-record';
 import { RefreshCoordinator } from './refresh-coordinator.service';
 
 export interface RegisterPayload {
@@ -24,8 +25,9 @@ export interface AcceptInvitationPayload {
   readonly password?: string;
 }
 
+/** source 'worker': new tokens from the service worker's background refresh. */
 type SessionBroadcastMessage =
-  | { readonly type: 'SESSION_UPDATED'; readonly session: StoredAuthSession }
+  | { readonly type: 'SESSION_UPDATED'; readonly session: StoredAuthSession; readonly source?: 'worker' }
   | { readonly type: 'SESSION_CLEARED' };
 
 const CLOCK_SKEW_BUFFER_MS = 30_000;
@@ -88,13 +90,13 @@ export class AuthService {
   applySession(session: AuthSessionResponse, rememberMe?: boolean): void {
     const keep = rememberMe ?? this.sessionSignal()?.rememberMe ?? true;
     const stored = this.storage.toStoredSession(session, keep);
-    this.installSession(stored, true);
+    void this.installSession(stored, true);
   }
 
   clearLocalState(broadcast = true): void {
     this.cancelProactiveRefresh();
     this.sessionSignal.set(null);
-    this.storage.clearSession();
+    void this.storage.clearSession();
     this.storage.clearLastEmail();
     clearAllIntakeDrafts();
     try {
@@ -112,7 +114,7 @@ export class AuthService {
       return this.bootstrapInFlight;
     }
 
-    const current = this.sessionSignal();
+    const current = this.sessionSignal() ?? (await this.restoreRemembered());
     if (!current) {
       return false;
     }
@@ -239,10 +241,12 @@ export class AuthService {
       return current;
     }
 
-    const successor = findSuccessor(presented, [current, this.storage.loadSession()]);
+    // The service worker may have refreshed while the app was closed; its tokens are in IndexedDB.
+    const remembered = presented.rememberMe ? await this.storage.loadRememberedSession() : null;
+    const successor = findSuccessor(presented, [current, this.storage.loadSession(), remembered]);
     if (!workshopId && successor) {
       if (successor !== current) {
-        this.installSession(successor, false);
+        await this.installSession(successor, false);
       }
       return successor;
     }
@@ -265,7 +269,8 @@ export class AuthService {
         return now;
       }
       const next = this.storage.toStoredSession(response, presented.rememberMe);
-      this.installSession(next, true);
+      // Written before the refresh lock is released, so the service worker never presents the old token.
+      await this.installSession(next, true);
       return next;
     } catch (error: unknown) {
       const now = this.sessionSignal();
@@ -279,13 +284,29 @@ export class AuthService {
     }
   }
 
-  private installSession(session: StoredAuthSession, broadcast: boolean): void {
+  private installSession(session: StoredAuthSession, broadcast: boolean): Promise<void> {
     this.sessionSignal.set(session);
-    this.storage.saveSession(session);
+    const saved = this.storage.saveSession(session);
     this.scheduleProactiveRefresh(session);
     if (broadcast) {
       this.postBroadcast({ type: 'SESSION_UPDATED', session });
     }
+    return saved;
+  }
+
+  /** The "remember me" session is in IndexedDB, which has no synchronous read. */
+  private async restoreRemembered(): Promise<StoredAuthSession | null> {
+    const remembered = await this.storage.loadRememberedSession();
+    // Someone signed in or out while IndexedDB was being read: theirs wins.
+    if (!remembered || this.sessionSignal() !== null) {
+      return this.sessionSignal();
+    }
+    if (isExpired(remembered.refreshTokenExpiresAt)) {
+      void this.storage.clearSession();
+      return null;
+    }
+    this.sessionSignal.set(remembered);
+    return remembered;
   }
 
   private scheduleProactiveRefresh(session: StoredAuthSession | null): void {
@@ -320,8 +341,15 @@ export class AuthService {
 
   private handleBroadcast(message: SessionBroadcastMessage): void {
     if (message.type === 'SESSION_UPDATED') {
+      const current = this.sessionSignal();
+      // The service worker only refreshes; it must never sign this tab in or switch its person.
+      if (message.source === 'worker' && (!current || !isSameDevice(current, message.session))) {
+        return;
+      }
       this.sessionSignal.set(message.session);
-      this.storage.saveSession(message.session);
+      if (message.source !== 'worker') {
+        void this.storage.saveSession(message.session);
+      }
       this.scheduleProactiveRefresh(message.session);
     } else if (message.type === 'SESSION_CLEARED') {
       const wasSignedIn = this.sessionSignal() !== null;
@@ -341,17 +369,7 @@ export class AuthService {
   }
 }
 
-function isExpired(timestamp: string, bufferMs = 0): boolean {
-  const value = Date.parse(timestamp);
-  return Number.isNaN(value) || value - bufferMs <= Date.now();
-}
 
-function isSameDevice(a: StoredAuthSession, b: StoredAuthSession): boolean {
-  return (
-    a.user.id === b.user.id &&
-    (a.sessionId === null || b.sessionId === null || a.sessionId === b.sessionId)
-  );
-}
 
 function findSuccessor(
   presented: StoredAuthSession,

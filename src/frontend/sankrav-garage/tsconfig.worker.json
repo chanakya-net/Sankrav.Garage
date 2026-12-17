@@ -1,0 +1,9 @@
+/* Web workers (files ending in .worker.ts) compile against the worker library instead of the DOM. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2022", "webworker"],
+    "types": []
+  },
+  "include": ["src/**/*.worker.ts"]
+}

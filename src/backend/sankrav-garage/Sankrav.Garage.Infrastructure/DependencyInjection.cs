@@ -6,15 +6,18 @@ using Npgsql;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Abstractions.Security;
+using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
+using Sankrav.Garage.Application.Features.Photos.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Notifications;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Garage.Infrastructure.Persistence.Repositories;
 using Sankrav.Garage.Infrastructure.RateLimiting;
 using Sankrav.Garage.Infrastructure.Security;
+using Sankrav.Garage.Infrastructure.Storage;
 
 namespace Sankrav.Garage.Infrastructure;
 
@@ -52,6 +55,7 @@ public static class DependencyInjection
 
         AddOptions(services, configuration);
         AddServices(services);
+        AddPhotoStorage(services, configuration);
         return services;
     }
 
@@ -74,6 +78,11 @@ public static class DependencyInjection
 
         services.AddOptions<DatabaseSecurityOptions>()
             .Bind(configuration.GetSection(DatabaseSecurityOptions.SectionName));
+
+        services.AddOptions<PhotoStorageOptions>()
+            .Bind(configuration.GetSection(PhotoStorageOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PhotoStorageOptions>, PhotoStorageOptionsValidator>();
     }
 
     private static void AddServices(IServiceCollection services)
@@ -90,8 +99,29 @@ public static class DependencyInjection
         services.AddScoped<IWorkshopPersistence, WorkshopPersistence>();
         services.AddScoped<ICustomerPersistence, CustomerPersistence>();
         services.AddScoped<IJobPersistence, JobPersistence>();
+        services.AddScoped<IPhotoPersistence, PhotoPersistence>();
 
         services.AddHostedService<RuntimeRoleGuard>();
+    }
+
+    // Registered by concrete type, not a factory, so Wolverine can build handlers without service location.
+    // Options validation still refuses a missing or unsafe configuration at startup.
+    private static void AddPhotoStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<PhotoRetentionOptions>().Bind(configuration.GetSection(PhotoRetentionOptions.SectionName));
+        var provider = configuration.GetSection(PhotoStorageOptions.SectionName)[nameof(PhotoStorageOptions.Provider)];
+        if (string.Equals(provider, PhotoStorageOptions.AzureBlobProvider, StringComparison.Ordinal))
+        {
+            services.AddSingleton<IPhotoBlobStore, AzureBlobPhotoStore>();
+            services.AddSingleton<OrphanPhotoCleanup>();
+            services.AddHostedService<OrphanPhotoCleanupWorker>();
+            services.AddSingleton<PhotoRetention>();
+            services.AddHostedService<PhotoRetentionWorker>();
+        }
+        else
+        {
+            services.AddSingleton<IPhotoBlobStore, DisabledPhotoBlobStore>();
+        }
     }
 
     internal static string EnforcePoolBudget(string connectionString)

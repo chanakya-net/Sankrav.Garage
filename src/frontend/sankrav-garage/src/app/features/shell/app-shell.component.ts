@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideClipboardList,
   LucideLogOut,
@@ -10,12 +10,15 @@ import {
 } from '@lucide/angular';
 import {
   IbButtonDirective,
+  IbConfirmService,
   IbSelectComponent,
   type IbSelectOption,
   IbThemeToggleComponent,
 } from '@sankrav.garage/ui';
 import { AuthService } from '../../core/auth/auth.service';
+import { OutboxService } from '../../core/outbox/outbox.service';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher.component';
+import { OutboxBarComponent } from './outbox-bar.component';
 
 @Component({
   selector: 'app-shell',
@@ -34,12 +37,16 @@ import { LanguageSwitcherComponent } from '../../shared/language-switcher.compon
     LucideSlidersHorizontal,
     LucideX,
     LanguageSwitcherComponent,
+    OutboxBarComponent,
   ],
   templateUrl: './app-shell.component.html',
 })
 export class AppShellComponent {
   protected readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly outbox = inject(OutboxService);
+  private readonly confirm = inject(IbConfirmService);
+  private readonly transloco = inject(TranslocoService);
   protected readonly mobileMenuOpen = signal(false);
 
   protected readonly workshopOptions = computed<readonly IbSelectOption<string>[]>(() =>
@@ -50,8 +57,26 @@ export class AppShellComponent {
     this.mobileMenuOpen.update((open) => !open);
   }
 
+  /**
+   * Items waiting on the phone stay there for this person and upload when they sign in again; warn first
+   * so nobody signs out thinking the photos are saved (flow 3). The sign-out itself still clears at once.
+   */
   protected async signOut(): Promise<void> {
     this.mobileMenuOpen.set(false);
+    const userId = this.auth.user()?.id;
+    const pending = userId ? await this.outbox.pendingForUser(userId).catch(() => 0) : 0;
+    if (pending > 0) {
+      const leave = await this.confirm.confirm({
+        title: this.transloco.translate('outbox.signOutTitle'),
+        message: this.transloco.translate('outbox.signOutMessage', { count: pending }),
+        confirmLabel: this.transloco.translate('outbox.signOutConfirm'),
+        cancelLabel: this.transloco.translate('outbox.stay'),
+        tone: 'danger',
+      });
+      if (!leave) {
+        return;
+      }
+    }
     await this.auth.signOut();
   }
 

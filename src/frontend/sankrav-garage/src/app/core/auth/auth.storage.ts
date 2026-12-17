@@ -1,51 +1,70 @@
 import { Injectable } from '@angular/core';
 import type { AuthSessionResponse } from '../api/garage.contracts';
+import { deleteRememberedSession, readRememberedSession, writeRememberedSession } from './remembered-session.store';
+import { type StoredAuthSession, parseStoredSession, toStoredSession } from './session-record';
 
-export interface StoredAuthSession extends AuthSessionResponse {
-  readonly refreshTokenExpiresAt: string;
-  readonly sessionId: string | null;
-  readonly rememberMe: boolean;
-}
+export type { StoredAuthSession } from './session-record';
 
-const LOCAL_SESSION_KEY = 'garage.auth.session.local';
+/** Stage 1–2 kept "remember me" here; read once, moved to IndexedDB, then deleted (S3-7). */
+export const LEGACY_LOCAL_SESSION_KEY = 'garage.auth.session.local';
 const TEMP_SESSION_KEY = 'garage.auth.session.temporary';
 const LAST_EMAIL_KEY = 'garage.auth.last-email';
-const DEFAULT_REFRESH_FALLBACK_MS = 14 * 24 * 60 * 60 * 1000;
 
+/**
+ * Where the session lives on the phone:
+ * - "remember me": IndexedDB, so the service worker can upload photos after the app closes (Android).
+ * - otherwise: sessionStorage only, gone when the tab closes; its photos upload only while the app is open.
+ * If IndexedDB cannot be opened (some private modes), "remember me" falls back to localStorage.
+ */
 @Injectable({ providedIn: 'root' })
 export class AuthStorage {
+  /** Synchronous part: the tab-only session. The remembered one needs `loadRememberedSession`. */
   loadSession(): StoredAuthSession | null {
-    return (
-      this.tryRead(() => this.readFrom(globalThis.localStorage, LOCAL_SESSION_KEY)) ??
-      this.tryRead(() => this.readFrom(globalThis.sessionStorage, TEMP_SESSION_KEY))
-    );
+    return this.tryRead(() => this.readWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY, false));
   }
 
-  saveSession(session: StoredAuthSession): void {
-    this.clearSession();
+  async loadRememberedSession(): Promise<StoredAuthSession | null> {
+    const legacy = this.tryRead(() => this.readWebStorage(globalThis.localStorage, LEGACY_LOCAL_SESSION_KEY, true));
     try {
-      const serialized = JSON.stringify(session);
-      if (session.rememberMe) {
-        globalThis.localStorage?.setItem(LOCAL_SESSION_KEY, serialized);
-      } else {
-        globalThis.sessionStorage?.setItem(TEMP_SESSION_KEY, serialized);
+      const stored = await readRememberedSession();
+      if (stored) {
+        return stored;
       }
+      if (legacy) {
+        await writeRememberedSession(legacy);
+        this.removeLegacy();
+      }
+      return legacy;
     } catch {
-      // Ignore quota or restricted storage failures.
+      return legacy;
     }
   }
 
-  clearSession(): void {
-    try {
-      globalThis.localStorage?.removeItem(LOCAL_SESSION_KEY);
-    } catch {
-      // Ignore storage access errors.
+  /** Resolves once the session is safely written, so a refresh can release its lock afterwards. */
+  async saveSession(session: StoredAuthSession): Promise<void> {
+    this.removeWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY);
+    if (!session.rememberMe) {
+      this.removeLegacy();
+      void deleteRememberedSession().catch(() => undefined);
+      this.writeWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY, session);
+      return;
     }
     try {
-      globalThis.sessionStorage?.removeItem(TEMP_SESSION_KEY);
+      await writeRememberedSession(session);
+      this.removeLegacy();
     } catch {
-      // Ignore storage access errors.
+      this.writeWebStorage(globalThis.localStorage, LEGACY_LOCAL_SESSION_KEY, session);
     }
+  }
+
+  /**
+   * Shared-phone rule: Web Storage is cleared before this returns, and the IndexedDB delete is issued in
+   * the same tick. Callers also broadcast SESSION_CLEARED so a running service worker stops.
+   */
+  clearSession(): Promise<void> {
+    this.removeWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY);
+    this.removeLegacy();
+    return deleteRememberedSession().catch(() => undefined);
   }
 
   saveLastEmail(email: string): void {
@@ -61,24 +80,15 @@ export class AuthStorage {
   }
 
   clearLastEmail(): void {
-    try {
-      globalThis.localStorage?.removeItem(LAST_EMAIL_KEY);
-    } catch {
-      // Ignore storage access errors.
-    }
+    this.removeWebStorage(globalThis.localStorage, LAST_EMAIL_KEY);
   }
 
   toStoredSession(response: AuthSessionResponse, rememberMe: boolean): StoredAuthSession {
-    const refreshExpiresAt =
-      response.refreshTokenExpiresAt ??
-      new Date(Date.now() + DEFAULT_REFRESH_FALLBACK_MS).toISOString();
+    return toStoredSession(response, rememberMe);
+  }
 
-    return {
-      ...response,
-      refreshTokenExpiresAt: refreshExpiresAt,
-      sessionId: response.sessionId ?? null,
-      rememberMe,
-    };
+  private removeLegacy(): void {
+    this.removeWebStorage(globalThis.localStorage, LEGACY_LOCAL_SESSION_KEY);
   }
 
   private tryRead<T>(reader: () => T): T | null {
@@ -89,35 +99,36 @@ export class AuthStorage {
     }
   }
 
-  private readFrom(storage: Storage | undefined, key: string): StoredAuthSession | null {
+  private writeWebStorage(storage: Storage | undefined, key: string, session: StoredAuthSession): void {
+    try {
+      storage?.setItem(key, JSON.stringify(session));
+    } catch {
+      // Ignore quota or restricted storage failures.
+    }
+  }
+
+  private removeWebStorage(storage: Storage | undefined, key: string): void {
+    try {
+      storage?.removeItem(key);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+
+  private readWebStorage(storage: Storage | undefined, key: string, rememberMe: boolean): StoredAuthSession | null {
     const raw = storage?.getItem(key);
     if (!raw || !storage) {
       return null;
     }
-
+    let parsed: StoredAuthSession | null;
     try {
-      const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
-      if (!parsed.accessToken || !parsed.refreshToken || !parsed.expiresAt || !parsed.user) {
-        storage.removeItem(key);
-        return null;
-      }
-
-      return {
-        accessToken: parsed.accessToken,
-        refreshToken: parsed.refreshToken,
-        expiresAt: parsed.expiresAt,
-        refreshTokenExpiresAt:
-          parsed.refreshTokenExpiresAt ??
-          new Date(Date.now() + DEFAULT_REFRESH_FALLBACK_MS).toISOString(),
-        sessionId: parsed.sessionId ?? null,
-        rememberMe: parsed.rememberMe ?? key === LOCAL_SESSION_KEY,
-        user: parsed.user,
-        activeWorkshop: parsed.activeWorkshop ?? null,
-        workshops: parsed.workshops ?? [],
-      };
+      parsed = parseStoredSession(JSON.parse(raw), rememberMe);
     } catch {
-      storage.removeItem(key);
-      return null;
+      parsed = null;
     }
+    if (!parsed) {
+      storage.removeItem(key);
+    }
+    return parsed;
   }
 }

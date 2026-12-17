@@ -1,0 +1,72 @@
+@if (photo(); as p) {
+  <ib-dialog
+    size="lg"
+    [open]="true"
+    [title]="('photos.kind.' + p.kind) | transloco"
+    [closeLabel]="'app.close' | transloco"
+    [showFooter]="false"
+    [busy]="busy()"
+    (closed)="closed.emit()">
+    <div class="grid gap-4" data-testid="photo-viewer">
+      <img
+        class="max-h-[60dvh] w-full rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)] object-contain"
+        [src]="p.viewUrl"
+        [alt]="('photos.kind.' + p.kind) | transloco"
+        (error)="linkBroken.emit()" />
+
+      @if (p.phoneClockLooksWrong) {
+        <p class="flex items-start gap-2 rounded-[var(--ib-radius-md)] border border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn-fg)]"
+           data-testid="photo-clock-wrong">
+          <svg lucideTriangleAlert [size]="16" aria-hidden="true" class="mt-0.5 shrink-0"></svg>
+          <span>{{ 'photos.details.clockWrong' | transloco }}</span>
+        </p>
+      }
+
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dt class="text-[var(--ib-muted)]">{{ 'photos.details.taken' | transloco }}</dt>
+        <dd class="break-words font-semibold">
+          {{ time(p.takenAt) }}
+          <span class="font-normal text-[var(--ib-muted)]">({{ ('photos.details.timeSource.' + p.takenAtSource) | transloco }})</span>
+        </dd>
+        <dt class="text-[var(--ib-muted)]">{{ 'photos.details.uploaded' | transloco }}</dt>
+        <dd class="break-words">{{ time(p.uploadedAt) }}</dd>
+        <dt class="text-[var(--ib-muted)]">{{ 'photos.details.location' | transloco }}</dt>
+        <dd class="break-words" data-testid="photo-location">
+          @if (p.latitude !== null && p.longitude !== null) {
+            <span class="font-semibold">{{ p.latitude }}, {{ p.longitude }}</span>
+            @if (p.locationAccuracyM !== null) {
+              <span class="text-[var(--ib-muted)]"> · {{ 'photos.details.accuracy' | transloco: { meters: p.locationAccuracyM } }}</span>
+            }
+            <span class="text-[var(--ib-muted)]"> ({{ ('photos.details.locationSource.' + p.locationSource) | transloco }})</span>
+            <a
+              class="mt-1 flex min-h-[44px] items-center gap-1 font-semibold text-[var(--ib-primary-ink)] underline-offset-4 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+              [href]="map(p)">
+              <svg lucideMapPin [size]="14" aria-hidden="true"></svg>
+              <span>{{ 'photos.details.openMap' | transloco }}</span>
+            </a>
+          } @else {
+            <span class="text-[var(--ib-muted)]">{{ 'photos.locationOff' | transloco }}</span>
+          }
+        </dd>
+        <dt class="text-[var(--ib-muted)]">{{ 'photos.details.takenBy' | transloco }}</dt>
+        <dd class="break-words">{{ p.takenByName }}</dd>
+      </dl>
+
+      @if (canRemove()) {
+        <button
+          ibButton
+          variant="secondary"
+          type="button"
+          class="justify-self-start"
+          data-testid="photo-remove"
+          [disabled]="busy()"
+          (click)="removeRequested.emit(p)">
+          <svg lucideTrash2 [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'photos.details.remove' | transloco }}</span>
+        </button>
+      }
+    </div>
+  </ib-dialog>
+}

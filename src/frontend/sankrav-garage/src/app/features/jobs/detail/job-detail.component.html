@@ -126,6 +126,16 @@
           }
         </div>
       }
+      @case ('photos') {
+        <div class="garage-list min-w-0 p-3 sm:p-4">
+          <app-job-photos
+            [jobId]="job.id"
+            [timeZone]="job.timeZone"
+            [canRemove]="store.isDesk()"
+            [guided]="guidedPhotos()"
+            (guidedDone)="endPhotoGuide()" />
+        </div>
+      }
       @case ('notes') {
         <div class="garage-list min-w-0 p-3 sm:p-4">
           <app-job-notes [timeZone]="job.timeZone" [notes]="job.notes" />

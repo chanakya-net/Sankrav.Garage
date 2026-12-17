@@ -8,11 +8,11 @@ describe('protected-api-worker.js safety contract', () => {
     const source = fs.readFileSync(workerPath, 'utf8');
 
     const listeners: Record<string, ((event: unknown) => void)[]> = {};
-    let importedScript = '';
+    const importedScripts: string[] = [];
     const deletedCaches: string[] = [];
 
     const importScripts = (script: string) => {
-      importedScript = script;
+      importedScripts.push(script);
     };
     const sandbox = {
       self: {
@@ -33,7 +33,8 @@ describe('protected-api-worker.js safety contract', () => {
     };
 
     vm.runInNewContext(source, sandbox);
-    expect(importedScript).toBe('./ngsw-angular-worker.js');
+    // The background uploader loads first so its sync listener is registered before Angular's worker.
+    expect(importedScripts).toEqual(['./garage-background-sync.js', './ngsw-angular-worker.js']);
     expect(listeners['fetch']?.length).toBe(1);
     expect(listeners['activate']?.length).toBe(1);
 
@@ -71,6 +72,35 @@ describe('protected-api-worker.js safety contract', () => {
     });
     await Promise.all(waitPromises);
     expect(deletedCaches).toEqual(['ngsw:1:data:dynamic:api']);
+  });
+});
+
+describe('protected-api-worker.js and photo storage links', () => {
+  it('leaves other origins to the browser, so signed photo links are never cached or blocked by connect-src', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'service-worker/protected-api-worker.js'), 'utf8');
+    const fetchListeners: ((event: unknown) => void)[] = [];
+    const sandbox = {
+      self: {
+        location: { origin: 'https://garage.example' },
+        importScripts: () => undefined,
+        addEventListener: (type: string, fn: (event: unknown) => void) => {
+          if (type === 'fetch') {
+            fetchListeners.push(fn);
+          }
+        },
+      },
+      URL,
+    };
+    vm.runInNewContext(source, sandbox);
+
+    let stopped = false;
+    fetchListeners[0]?.({
+      request: { url: 'https://garagephotos.blob.core.windows.net/garage-photos/w/j/p.preview?sig=x' },
+      stopImmediatePropagation: () => {
+        stopped = true;
+      },
+    });
+    expect(stopped).toBe(true);
   });
 });
 
