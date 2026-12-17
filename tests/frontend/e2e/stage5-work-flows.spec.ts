@@ -154,6 +154,37 @@ async function signIn(page: Page, session: unknown): Promise<void> {
 }
 
 test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
+  test('job pencil opens the live contact and refreshes approval eligibility after saving', async ({ page }) => {
+    await signIn(page, OWNER_SESSION);
+    let email: string | null = null;
+    let updates = 0;
+    const contact = { id: JOB.customerId, name: 'Current name', phone: '9876543210', vehicles: [] };
+    await page.route('**/api/customers/c1', async (route) => {
+      if (route.request().method() === 'PATCH') {
+        updates++;
+        expect(json(route)).toEqual({ name: contact.name, phone: contact.phone, email: 'customer@example.test' });
+        email = 'customer@example.test';
+      }
+      await route.fulfill({ json: { ...contact, email } });
+    });
+    await page.route('**/api/jobs/j1/work', (route) => route.fulfill({
+      json: work({ customerHasEmail: !!email, lines: [PADS], estimates: [ESTIMATE], approvalState: 'WaitingForApproval' }),
+    }));
+    await page.goto('/app/jobs/j1');
+    await page.getByRole('button', { name: 'Work', exact: true }).click();
+    await expect(page.getByTestId('send-blocked-reason')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit customer' }).click();
+    await expect(page.getByTestId('edit-customer-name')).toHaveValue(contact.name);
+    await expect(page.getByTestId('edit-customer-phone')).toHaveValue(contact.phone);
+    await page.getByTestId('edit-customer-email').fill('customer@example.test');
+    await page.getByTestId('save-customer-edit').click();
+    await expect(page.getByTestId('customer-edit')).toHaveCount(0);
+    await expect(page.getByTestId('send-approval')).toBeVisible();
+    await expect(page.getByTestId('job-customer')).toHaveText(JOB.customerName);
+    await expectNoHorizontalOverflow(page);
+    expect(updates).toBe(1);
+  });
+
   test('flow 1: adviser adds a priced line, makes an estimate and emails the approval link without seeing it', async ({ page }) => {
     let current = work();
     let estimateKey: unknown = null;
@@ -272,6 +303,7 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
     await page.goto('/app/jobs/j1');
     await page.getByRole('button', { name: 'Work', exact: true }).click();
     await expect(page.getByTestId('prices-hidden-banner')).toBeVisible();
+    await expect(page.getByTestId('job-edit-customer')).toHaveCount(0);
     await expect(page.getByTestId('job-work')).not.toContainText('₹');
     await expect(page.getByTestId('send-approval')).toHaveCount(0);
     await expect(page.getByTestId('resend-approval')).toHaveCount(0);
@@ -339,6 +371,7 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
       completionKey = body['requestKey'];
       expect(body['expectedRevision']).toBe(5);
       expect(body['differenceReason']).toBeNull();
+      expect(body['externalBillNumber']).toBe('INV-77');
       current = {
         ...current,
         revision: 6,
@@ -346,6 +379,7 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
         handover: {
           ...NO_HANDOVER,
           completedAt: '2026-12-16T06:00:00Z',
+          externalBillNumber: 'INV-77',
           latestCompletionDocumentId: 'cmp-1',
           latestCompletionVersion: 1,
           completionTotalPaise: 180_000,
@@ -379,14 +413,51 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
     await expect(page.getByTestId('line-status')).toHaveText('Approved');
     await expect(page.getByTestId('answerable-estimate')).toHaveCount(0);
 
+    await page.getByTestId('bill-number').fill('INV-77');
     await page.getByTestId('complete-job').click();
     await expect(page.getByTestId('completion-note')).toContainText('Completion summary v1 saved');
     expect(typeof completionKey).toBe('string');
 
-    await page.getByTestId('bill-number').fill('INV-77');
+    await expect(page.getByTestId('completion-note')).toContainText('INV-77');
+    await expect(page.getByTestId('bill-number')).toHaveCount(0);
+    await expect(page.getByTestId('complete-job')).toHaveCount(0);
+    await expect(page.getByTestId('record-used')).toHaveCount(0);
+    await expect(page.getByTestId('job-edit-customer')).toHaveCount(0);
     await page.getByTestId('deliver-job').click();
     await expect(page.getByTestId('delivered-note')).toContainText('Delivered. This job is closed.');
     await expect(page.getByTestId('delivered-note')).toContainText('INV-77');
+    await expectNoHorizontalOverflow(page);
+  });
+
+  test('completed jobs keep notes, photos and receipts read-only until a manager or owner reopens', async ({ page }) => {
+    await signIn(page, OWNER_SESSION);
+    await page.route('**/api/alerts', (route) => route.fulfill({ json: { unreadCount: 0, alerts: [] } }));
+    await page.route('**/api/jobs/j1', (route) =>
+      route.fulfill({ json: { ...JOB, workStatus: 'WorkComplete', allowedStatuses: ['InProgress'] } }),
+    );
+    await page.route('**/api/jobs/j1/photos', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/jobs/j1/documents', (route) => route.fulfill({
+      json: { jobId: 'j1', defaultLanguage: 'en-IN', versions: [], linkDefaults: {} },
+    }));
+    await page.route('**/api/jobs/j1/status', (route) => {
+      expect(json(route)).toEqual({ expectedRevision: 2, status: 'InProgress' });
+      return route.fulfill({ json: { ...JOB, revision: 3 } });
+    });
+
+    await page.goto('/app/jobs/j1?photos=intake');
+    await expect(page.getByTestId('job-photos')).toBeVisible();
+    await expect(page.getByTestId('photo-folders')).toBeVisible();
+    for (const action of ['photo-guide', 'photo-take', 'photo-gallery', 'job-edit-customer', 'move-Cancelled']) {
+      await expect(page.getByTestId(action)).toHaveCount(0);
+    }
+    await page.getByRole('button', { name: 'Documents', exact: true }).click();
+    await expect(page.getByTestId('job-documents')).toBeVisible();
+    await expect(page.getByTestId('create-receipt-card')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Notes', exact: true }).click();
+    await expect(page.getByTestId('add-note')).toHaveCount(0);
+    await page.getByTestId('move-InProgress').click();
+    await expect(page.getByTestId('add-note')).toBeVisible();
+    await expect(page.getByTestId('job-edit-customer')).toBeVisible();
     await expectNoHorizontalOverflow(page);
   });
 });

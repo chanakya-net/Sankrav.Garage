@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideCamera,
@@ -103,6 +103,7 @@ export class JobPhotosComponent {
   readonly jobId = input.required<string>();
   readonly timeZone = input.required<string>();
   readonly canRemove = input(false);
+  readonly readOnly = input(false);
   /** Started from intake: walk through the prompts. */
   readonly guided = input(false);
   readonly guidedDone = output<void>();
@@ -174,9 +175,15 @@ export class JobPhotosComponent {
   });
 
   constructor() {
-    this.processor.warm();
-    this.processor.startLocation();
-    inject(DestroyRef).onDestroy(() => this.processor.stopLocation());
+    effect((onCleanup) => {
+      if (this.readOnly()) {
+        this.untyped.set(null);
+        return;
+      }
+      this.processor.warm();
+      this.processor.startLocation();
+      onCleanup(() => this.processor.stopLocation());
+    });
     effect(() => {
       const jobId = this.jobId();
       // A route from one job to another reuses this component: nothing picked for the last job carries over.
@@ -203,7 +210,7 @@ export class JobPhotosComponent {
     const inputEl = event.target as HTMLInputElement;
     const files = Array.from(inputEl.files ?? []);
     inputEl.value = '';
-    if (files.length === 0) {
+    if (this.readOnly() || files.length === 0) {
       return;
     }
     const capturedAt = new Date();
@@ -224,7 +231,7 @@ export class JobPhotosComponent {
   protected async chooseKind(kind: PhotoKind): Promise<void> {
     const pick = this.untyped();
     this.untyped.set(null);
-    if (pick) {
+    if (pick && pick.jobId === this.jobId() && !this.readOnly()) {
       await this.save(pick.jobId, pick.files, kind, pick.capturedAt, pick.source);
     }
   }
@@ -257,6 +264,7 @@ export class JobPhotosComponent {
   }
 
   protected async remove(photo: JobPhotoDto): Promise<void> {
+    const id = this.jobId();
     const ok = await this.confirm.confirm({
       title: this.transloco.translate('photos.confirmRemoveTitle'),
       message: this.transloco.translate('photos.confirmRemoveMessage'),
@@ -264,7 +272,7 @@ export class JobPhotosComponent {
       cancelLabel: this.transloco.translate('photos.keep'),
       tone: 'danger',
     });
-    if (ok && (await this.store.remove(photo.id))) {
+    if (ok && id === this.jobId() && this.canRemove() && !this.readOnly() && (await this.store.remove(photo.id))) {
       this.viewingId.set(null);
       this.toast.show('success', this.transloco.translate('photos.removed'));
     }

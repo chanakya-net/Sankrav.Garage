@@ -1,7 +1,7 @@
 <div class="grid min-w-0 gap-4" data-testid="job-documents">
   <ib-error-banner [message]="store.errorMessage()" [retryLabel]="'app.retry' | transloco" (retry)="store.reload()" />
 
-  @if (canShare()) {
+  @if (canCreate()) {
     <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="create-receipt-card">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-base font-bold">
@@ -162,6 +162,7 @@
             <app-job-document-share-panel
               [version]="version"
               [customerEmail]="job().customerEmail"
+              [canSaveEmailToCustomer]="canSaveEmailToCustomer()"
               [defaults]="store.linkDefaults()"
               [busy]="store.busy()"
               [createdLink]="store.createdLink()"

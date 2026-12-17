@@ -6,7 +6,8 @@ import { patchState, signalStore, withComputed, withHooks, withMethods, withProp
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { IbToastService } from '@sankrav.garage/ui';
 import { type Observable, exhaustMap, filter, forkJoin, map, of, pipe, switchMap, tap } from 'rxjs';
-import type { JobAssigneeDto, JobDetailDto, JobNoteDto } from '../../../core/api/jobs.contracts';
+import type { JobAssigneeDto, JobDetailDto, JobNoteDto, JobWorkStatus } from '../../../core/api/jobs.contracts';
+import type { JobWorkDto } from '../../../core/api/work.contracts';
 import { extractProblemMessage } from '../../../core/api/problem-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
@@ -69,6 +70,13 @@ export const JobDetailStore = signalStore(
   })),
   withComputed(({ job, _auth }) => ({
     isDesk: computed(() => isDeskRole(_auth.activeWorkshop()?.role)),
+    workComplete: computed(() => job()?.workStatus === 'WorkComplete'),
+    canReopen: computed(() => {
+      const role = _auth.activeWorkshop()?.role;
+      const current = job();
+      return (role === 'Owner' || role === 'Manager') && current?.workStatus === 'WorkComplete' &&
+        current.allowedStatuses.includes('InProgress');
+    }),
     isClosed: computed(() => {
       const current = job();
       return current ? isClosedStatus(current.workStatus) : false;
@@ -83,8 +91,10 @@ export const JobDetailStore = signalStore(
       return current ? `${current.revision}:${current.notes.length}` : '';
     }),
   })),
-  withComputed(({ isDesk, isClosed }) => ({
-    canEditIntake: computed(() => isDesk() && !isClosed()),
+  withComputed(({ isDesk, isClosed, workComplete }) => ({
+    photosReadOnly: computed(() => isClosed() || workComplete()),
+    canEditCustomer: computed(() => isDesk() && !workComplete()),
+    canEditIntake: computed(() => isDesk() && !isClosed() && !workComplete()),
   })),
   withMethods((store) => {
     /** switchMap: moving to another job drops the reply for the previous one. */
@@ -104,7 +114,14 @@ export const JobDetailStore = signalStore(
             assignees: store.isDesk() ? store._jobsApi.listAssignees() : of<readonly JobAssigneeDto[]>([]),
           }).pipe(
             tapResponse({
-              next: ({ job, assignees }) => patchState(store, { job, assignees, loading: false }),
+              next: ({ job, assignees }) => {
+                if (job.id !== store.jobId() || job.revision < (store.job()?.revision ?? 0)) {
+                  patchState(store, { loading: false });
+                  return;
+                }
+                const reset = isLockedStatus(job.workStatus) ? { editing: false, conflict: null } : {};
+                patchState(store, { job, assignees, loading: false, ...reset });
+              },
               error: (err: unknown) =>
                 patchState(store, { loading: false }, setError(extractProblemMessage(err, store._transloco))),
             }),
@@ -120,8 +137,24 @@ export const JobDetailStore = signalStore(
           load(jobId);
         }
       },
+      /**
+       * Freeze detail immediately when Work locks the job (complete, delivered or cancelled), even if the
+       * following detail read is slow or fails.
+       */
+      workChanged(work: JobWorkDto): void {
+        const job = store.job();
+        if (!job || job.id !== work.jobId || job.revision > work.revision) return;
+        if (isLockedStatus(work.workStatus)) {
+          patchState(store, {
+            job: { ...job, revision: work.revision, workStatus: work.workStatus, delayReason: 'None', allowedStatuses: [] },
+            editing: false,
+            conflict: null,
+          });
+        }
+        load(job.id);
+      },
       startEditing(): void {
-        patchState(store, { editing: true });
+        if (store.canEditIntake()) patchState(store, { editing: true });
       },
       stopEditing(): void {
         patchState(store, { editing: false });
@@ -134,19 +167,34 @@ export const JobDetailStore = signalStore(
       pipe(
         map((change) => ({ change, base: store.job() })),
         filter((attempt): attempt is { change: JobChange; base: JobDetailDto } => attempt.base !== null),
+        filter(({ change }) => !store.workComplete() || (
+          store.canReopen() && change.kind === 'status' && change.status === 'InProgress' && !change.delayReason
+        )),
         exhaustMap(({ change, base }) => {
           patchState(store, setPending());
           return sendChange(store._jobsApi, base, change).pipe(
             tapResponse({
               next: (job) => {
-                patchState(store, { job, editing: change.kind === 'intake' ? false : store.editing() }, setFulfilled());
+                if (base.id !== store.jobId()) return;
+                if (job.id !== base.id || job.revision < (store.job()?.revision ?? 0)) {
+                  if (store.busy()) patchState(store, setFulfilled());
+                  return;
+                }
+                const stopEditing = change.kind === 'intake' || isLockedStatus(job.workStatus);
+                patchState(store, { job, editing: stopEditing ? false : store.editing() }, setFulfilled());
                 store._toast.show('success', store._transloco.translate('jobs.detail.saved'));
               },
               error: (err: unknown) => {
                 const theirs = extractRevisionConflict(err);
+                if (base.id !== store.jobId()) return;
+                if (theirs && theirs.revision < (store.job()?.revision ?? 0)) {
+                  if (store.busy()) patchState(store, clearRequestStatus());
+                  return;
+                }
                 if (theirs) {
                   const mine = applyChangeLocally(base, change, store.assignees());
-                  patchState(store, { conflict: { change, mine, theirs } }, clearRequestStatus());
+                  const locked = isLockedStatus(theirs.workStatus) ? { job: theirs, editing: false } : {};
+                  patchState(store, { conflict: { change, mine, theirs }, ...locked }, clearRequestStatus());
                 } else {
                   patchState(store, setError(extractProblemMessage(err, store._transloco)));
                 }
@@ -173,7 +221,7 @@ export const JobDetailStore = signalStore(
         }
         patchState(store, { job: conflict.theirs, conflict: null });
         // A job closed in the meantime cannot take the edit; show it as it is now.
-        if (isClosedStatus(conflict.theirs.workStatus)) {
+        if (isLockedStatus(conflict.theirs.workStatus)) {
           patchState(store, { editing: false });
           return;
         }
@@ -190,7 +238,7 @@ export const JobDetailStore = signalStore(
     async addNote(text: string): Promise<boolean> {
       const job = store.job();
       const body = text.trim();
-      if (!job || !body || store.noteSaving()) {
+      if (!job || !body || store.noteSaving() || store.workComplete()) {
         return false;
       }
       const previous = store.pendingNote();
@@ -217,6 +265,11 @@ export const JobDetailStore = signalStore(
     },
   }),
 );
+
+/** Work complete, Delivered and Cancelled jobs take no intake edit, so an open intake form must close. */
+function isLockedStatus(status: JobWorkStatus): boolean {
+  return status === 'WorkComplete' || isClosedStatus(status);
+}
 
 /** Sends a change with the revision the person was looking at. */
 function sendChange(api: JobService, base: JobDetailDto, change: JobChange): Observable<JobDetailDto> {

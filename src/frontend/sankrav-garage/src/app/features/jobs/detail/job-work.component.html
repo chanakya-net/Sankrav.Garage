@@ -45,7 +45,7 @@
         }
       </div>
 
-      @if (editing() === 'new') {
+      @if (canEdit() && editing() === 'new') {
         <app-job-line-form
           [favourites]="store.favourites()"
           [canSetPrices]="work.permissions.canSetPrices"
@@ -59,7 +59,7 @@
       }
 
       @for (line of work.lines; track line.id) {
-        @if (editing() === line.id) {
+        @if (canEdit() && editing() === line.id) {
           <app-job-line-form
             [line]="line"
             [favourites]="store.favourites()"
@@ -136,7 +136,7 @@
               </div>
             }
 
-            @if (usingLine() === line.id) {
+            @if (canEdit() && usingLine() === line.id) {
               <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5" data-testid="used-form">
                 <div class="grid grid-cols-2 gap-2">
                   <input

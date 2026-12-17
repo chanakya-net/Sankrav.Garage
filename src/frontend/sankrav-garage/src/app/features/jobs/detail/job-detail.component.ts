@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, viewChild } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
@@ -12,10 +13,15 @@ import {
 } from '@lucide/angular';
 import {
   IbButtonDirective,
+  IbDialogComponent,
   IbErrorBannerComponent,
   IbSegmentedControlComponent,
   type IbSegmentedOption,
 } from '@sankrav.garage/ui';
+import { extractProblemMessage } from '../../../core/api/problem-error';
+import { AuthService } from '../../../core/auth/auth.service';
+import { CustomerService } from '../../../core/customers/customer.service';
+import { CustomerEditComponent } from '../intake/customer-edit.component';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import {
   formFromJob,
@@ -48,6 +54,8 @@ type JobTab = 'intake' | 'work' | 'photos' | 'documents' | 'notes' | 'history';
     RouterLink,
     TranslocoPipe,
     IbButtonDirective,
+    IbDialogComponent,
+    CustomerEditComponent,
     IbErrorBannerComponent,
     IbSegmentedControlComponent,
     PlateComponent,
@@ -83,6 +91,31 @@ export class JobDetailComponent {
   readonly id = input.required<string>();
   /** `?photos=intake` right after a job opens: start on the photo prompts. */
   readonly photos = input<string | undefined>();
+
+  private readonly auth = inject(AuthService);
+  private readonly customers = inject(CustomerService);
+  private readonly workTab = viewChild(JobWorkComponent);
+  protected readonly editingCustomer = linkedSignal({
+    source: () => [this.id(), this.auth.user()?.id, this.auth.activeWorkshop()?.memberId, this.store.canEditCustomer()],
+    computation: () => false,
+  });
+  protected readonly contact = rxResource({
+    params: () => this.editingCustomer() && this.store.canEditCustomer() ? this.store.job()?.customerId : undefined,
+    stream: ({ params }) => this.customers.get(params),
+  });
+  protected readonly contactError = computed(() => {
+    const error = this.contact.error();
+    if (error) return extractProblemMessage(error, this.transloco);
+    return this.contact.hasValue() && this.contact.value().id !== this.store.job()?.customerId
+      ? this.transloco.translate('errors.generic')
+      : null;
+  });
+
+  protected customerSaved(): void {
+    this.editingCustomer.set(false);
+    this.store.reload();
+    this.workTab()?.refreshCustomer();
+  }
 
   protected readonly guidedPhotos = linkedSignal(() => this.photos() === 'intake');
   /** Opens on Photos when the intake prompts start; dropping the query parameter afterwards keeps the tab. */
@@ -134,7 +167,7 @@ export class JobDetailComponent {
 
   protected startEdit(): void {
     const job = this.store.job();
-    if (job) {
+    if (job && this.store.canEditIntake()) {
       this.editForm.reset(formFromJob(job));
       this.store.startEditing();
     }

@@ -1,19 +1,21 @@
 <div class="grid min-w-0 gap-4">
-  <form class="grid gap-2" [formGroup]="noteForm" (ngSubmit)="addNote()">
-    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="job-note-body">{{ 'jobs.detail.noteLabel' | transloco }}</label>
-    <textarea
-      id="job-note-body"
-      class="ib-textarea"
-      rows="3"
-      maxlength="4000"
-      data-testid="note-body"
-      [formControl]="body"></textarea>
-    <ib-error-banner [message]="store.noteError()" />
-    <button ibButton variant="primary" type="submit" data-testid="add-note" [disabled]="store.noteSaving()" [loading]="store.noteSaving()">
-      <svg lucideStickyNote [size]="16" aria-hidden="true"></svg>
-      <span>{{ 'jobs.detail.addNote' | transloco }}</span>
-    </button>
-  </form>
+  @if (!store.workComplete()) {
+    <form class="grid gap-2" [formGroup]="noteForm" (ngSubmit)="addNote()">
+      <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="job-note-body">{{ 'jobs.detail.noteLabel' | transloco }}</label>
+      <textarea
+        id="job-note-body"
+        class="ib-textarea"
+        rows="3"
+        maxlength="4000"
+        data-testid="note-body"
+        [formControl]="body"></textarea>
+      <ib-error-banner [message]="store.noteError()" />
+      <button ibButton variant="primary" type="submit" data-testid="add-note" [disabled]="store.noteSaving()" [loading]="store.noteSaving()">
+        <svg lucideStickyNote [size]="16" aria-hidden="true"></svg>
+        <span>{{ 'jobs.detail.addNote' | transloco }}</span>
+      </button>
+    </form>
+  }
 
   @if (localNotes().length > 0) {
     <ul class="grid min-w-0 gap-2" data-testid="note-outbox">
@@ -24,10 +26,12 @@
             <div class="flex flex-wrap items-center gap-2 text-sm text-[var(--ib-danger-fg)]">
               <svg lucideTriangleAlert [size]="14" aria-hidden="true"></svg>
               <span>{{ 'jobs.detail.noteFailed' | transloco }}</span>
-              <button ibButton variant="secondary" size="sm" type="button" (click)="outbox.retry(note.id)">
-                <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
-                <span>{{ 'photos.retry' | transloco }}</span>
-              </button>
+              @if (!store.workComplete()) {
+                <button ibButton variant="secondary" size="sm" type="button" (click)="outbox.retry(note.id)">
+                  <svg lucideRotateCcw [size]="14" aria-hidden="true"></svg>
+                  <span>{{ 'photos.retry' | transloco }}</span>
+                </button>
+              }
               <button ibButton variant="ghost" size="sm" type="button" (click)="outbox.discard(note.id)">
                 <svg lucideTrash2 [size]="14" aria-hidden="true"></svg>
                 <span>{{ 'photos.discard' | transloco }}</span>

@@ -2,7 +2,7 @@
   <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="work-approvals">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-base font-bold">{{ 'work.estimatesTitle' | transloco }}</h2>
-      @if (work.permissions.canSendForApproval && store.estimateOutOfDate()) {
+      @if (!store.workComplete() && work.permissions.canSendForApproval && store.estimateOutOfDate()) {
         <button ibButton variant="primary" type="button" data-testid="create-estimate" [disabled]="store.busy()" [loading]="store.busy()" (click)="store.createEstimate()">
           {{ 'work.createEstimate' | transloco }}
         </button>
@@ -121,7 +121,7 @@
             @if (request.senderChangedContact) {
               <p class="text-xs text-[var(--ib-warn-fg)]">{{ 'work.senderChangedContact' | transloco }}</p>
             }
-            @if (canResendRequest(request) || request.canCancel) {
+            @if (!store.workComplete() && (canResendRequest(request) || request.canCancel)) {
               <div class="flex flex-wrap gap-2">
                 @if (canResendRequest(request)) {
                   <button ibButton variant="secondary" size="sm" type="button" data-testid="resend-approval" [disabled]="store.busy()" (click)="store.resendRequest(request.id)">

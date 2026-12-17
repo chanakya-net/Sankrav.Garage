@@ -307,6 +307,7 @@
       "Vehicle_InvalidRegistration": "योग्य नोंदणी क्रमांक लिहा.",
       "Job_NotFound": "जॉब सापडला नाही.",
       "Job_RevisionConflict": "दुसऱ्या कोणीतरी हा जॉब बदलला. तुलना करून निवडा.",
+      "Concurrency_Conflict": "आत्ताच दुसऱ्या कोणीतरी यात बदल केला. रिफ्रेश करून पुन्हा प्रयत्न करा.",
       "Job_InvalidStatusMove": "हा स्थिती बदल आत्ता शक्य नाही.",
       "Job_StatusMoveForbidden": "तुमच्या भूमिकेला हा स्थिती बदल करता येत नाही.",
       "Job_Closed": "हा जॉब बंद आहे आणि बदलता येत नाही.",

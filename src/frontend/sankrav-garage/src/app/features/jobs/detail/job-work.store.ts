@@ -17,6 +17,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatWorkshopShort } from '../../../core/jobs/job-presentation';
 import { WorkService } from '../../../core/work/work.service';
+import { JobDetailStore } from './job-detail.store';
 import { clearRequestStatus, setError, trackRequest, withRequestStatus } from '../../../shared/state/request-status.feature';
 
 /** firstValueFrom rejects with EmptyError when a newer load cut this one short. */
@@ -124,6 +125,7 @@ export const JobWorkStore = signalStore(
   withRequestStatus(),
   withProps(() => ({
     _api: inject(WorkService),
+    _detail: inject(JobDetailStore, { optional: true }),
     _transloco: inject(TranslocoService),
     _toast: inject(IbToastService),
     _localization: inject(LocalizationService),
@@ -137,7 +139,18 @@ export const JobWorkStore = signalStore(
      */
     _view: { epoch: 0, load: 0 },
   })),
-  withComputed(({ work }) => ({
+  withComputed(({ work, _detail }) => ({
+    workComplete: computed(() => {
+      const current = work();
+      return current?.workStatus === 'WorkComplete' ||
+        (current !== null && _detail?.job()?.id === current.jobId && !!_detail?.workComplete());
+    }),
+    canDeliver: computed(() => {
+      const current = work();
+      return current?.workStatus === 'WorkComplete' && current.permissions.canCompleteAndDeliver &&
+        current.handover.latestCompletionVersion !== null && !!current.handover.completedAt && !current.handover.deliveredAt &&
+        (!_detail?.job() || _detail.job()?.revision === current.revision);
+    }),
     permissions: computed(() => work()?.permissions ?? null),
     lines: computed(() => work()?.lines ?? []),
     latestEstimate: computed(() => work()?.estimates[0] ?? null),
@@ -192,8 +205,8 @@ export const JobWorkStore = signalStore(
        * a write is on its way is ignored, and an answer for a job (or workshop) the tab no longer shows is dropped
        * before it touches anything, the busy flag and error banner included.
        */
-      async _write(call: () => Observable<JobWorkDto>, successKey?: string): Promise<boolean> {
-        if (store.busy()) {
+      async _write(call: () => Observable<JobWorkDto>, successKey?: string, delivery = false): Promise<boolean> {
+        if (store.busy() || (delivery ? !store.canDeliver() : store.workComplete())) {
           return false;
         }
         const jobId = store.jobId();
@@ -224,7 +237,7 @@ export const JobWorkStore = signalStore(
       call: (key: string) => Observable<{ readonly work: JobWorkDto }>,
       successKey: string,
     ): Promise<boolean> {
-      if (store.busy()) {
+      if (store.busy() || store.workComplete()) {
         return false;
       }
       const jobId = store.jobId();
@@ -366,8 +379,9 @@ export const JobWorkStore = signalStore(
           'work.completed',
         );
       },
-      deliver(externalBillNumber: string | null): Promise<boolean> {
-        return write(() => store._api.deliver(store.jobId(), revision(), externalBillNumber), 'work.delivered');
+      deliver(): Promise<boolean> {
+        const frozenBill = store.work()?.handover.externalBillNumber ?? null;
+        return write(() => store._api.deliver(store.jobId(), revision(), frozenBill), 'work.delivered', true);
       },
     };
   }),

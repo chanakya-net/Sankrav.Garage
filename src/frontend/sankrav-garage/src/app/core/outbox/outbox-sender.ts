@@ -48,7 +48,8 @@ export interface DrainResult {
 }
 
 const RETRY_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
-const RETRY_CODES = new Set(['Photo.BodyIncomplete', 'Photo.StorageUnavailable']);
+/** Concurrency.Conflict: a 409 for database lock contention (a note or photo raced a job write); sending again is safe. */
+const RETRY_CODES = new Set(['Photo.BodyIncomplete', 'Photo.StorageUnavailable', 'Concurrency.Conflict']);
 const BACKOFF_MS = [10_000, 30_000, 120_000, 600_000];
 
 export type Verdict =

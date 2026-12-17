@@ -43,6 +43,8 @@ export class JobDocumentSharePanelComponent {
 
   readonly version = input.required<DocumentVersionDto>();
   readonly customerEmail = input<string | null>(null);
+  /** False once the customer is locked (Work complete): sharing must never change the customer's saved email. */
+  readonly canSaveEmailToCustomer = input<boolean>(false);
   readonly defaults = input.required<WorkshopDocumentSettingsDto>();
   readonly busy = input<boolean>(false);
   readonly createdLink = input<CreatedDocumentLinkDto | null>(null);
@@ -79,12 +81,13 @@ export class JobDocumentSharePanelComponent {
     effect(() => {
       const email = this.customerEmail() ?? '';
       const defs = this.defaults();
+      const canSave = this.canSaveEmailToCustomer();
       this.version();
       untracked(() => {
         this.copied.set(false);
         this.form.reset({
           recipientEmail: email,
-          saveEmailToCustomer: true,
+          saveEmailToCustomer: canSave,
           expiresInDays: defs.linkDefaultDays,
           deleteAfterDelivery: defs.deleteAfterDeliveryDefault,
           deleteAfterDeliveryDays: defs.deleteAfterDeliveryDays,
@@ -94,6 +97,9 @@ export class JobDocumentSharePanelComponent {
   }
 
   protected showsSaveEmailToggle(): boolean {
+    if (!this.canSaveEmailToCustomer()) {
+      return false;
+    }
     const typed = this.form.controls.recipientEmail.value.trim().toLowerCase();
     const saved = (this.customerEmail() ?? '').trim().toLowerCase();
     return typed.length > 0 && typed !== saved;

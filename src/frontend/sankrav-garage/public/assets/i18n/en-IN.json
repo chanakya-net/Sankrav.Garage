@@ -307,6 +307,7 @@
       "Vehicle_InvalidRegistration": "Enter a valid registration number.",
       "Job_NotFound": "Job not found.",
       "Job_RevisionConflict": "Someone else changed this job. Compare and choose.",
+      "Concurrency_Conflict": "Someone else changed this just now. Refresh and try again.",
       "Job_InvalidStatusMove": "This status change is not allowed now.",
       "Job_StatusMoveForbidden": "Your role cannot make this status change.",
       "Job_Closed": "This job is closed and cannot be changed.",
