@@ -16,7 +16,7 @@ import {
 import { intakeFromForm, isOdometerBelowLastVisit, parseOdometer } from './job-presentation';
 
 const DRAFT: IntakeDraft = {
-  customer: { id: 'c1', name: 'Ravi', phone: '98470', createdAt: '2026-12-01T00:00:00Z', vehicles: [] },
+  customer: { id: 'c1', name: 'Ravi', phone: '98470', email: null, createdAt: '2026-12-01T00:00:00Z', vehicles: [] },
   vehicle: { id: 'v1', customerId: 'c1', registrationNumber: 'KL07AB1234', makeModel: null, lastOdometerKm: 42000 },
   form: { ...EMPTY_INTAKE_FORM, complaint: 'Brake noise', fuelLevel: 3 },
   requestKey: 'key-1',

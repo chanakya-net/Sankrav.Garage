@@ -122,7 +122,13 @@
       "customerName": "ഉപഭോക്താവ്",
       "registrationNumber": "രജിസ്ട്രേഷൻ",
       "note": "കുറിപ്പ്",
-      "jobNumber": "ജോലി നമ്പർ"
+      "jobNumber": "ജോലി നമ്പർ",
+      "recipient": "സ്വീകർത്താവ്",
+      "endsAt": "അവസാനിക്കുന്ന തീയതി",
+      "version": "പതിപ്പ്",
+      "days": "ദിവസങ്ങൾ",
+      "reason": "കാരണം",
+      "method": "രീതി"
     },
     "history": {
       "Opened": "ജോലി തുറന്നു",
@@ -130,7 +136,18 @@
       "StatusChanged": "നില മാറ്റി",
       "DelayReasonChanged": "കാലതാമസത്തിന്റെ കാരണം മാറ്റി",
       "AssignmentChanged": "ചുമതലപ്പെടുത്തൽ മാറ്റി",
-      "NoteAdded": "കുറിപ്പ് ചേർത്തു"
+      "NoteAdded": "കുറിപ്പ് ചേർത്തു",
+      "PhotoAdded": "ഫോട്ടോ ചേർത്തു",
+      "PhotoRemoved": "ഫോട്ടോ നീക്കം ചെയ്തു",
+      "DocumentLinkShared": "ഫോണിൽ നിന്ന് ലിങ്ക് പങ്കിട്ടു",
+      "DocumentCodeEmailed": "ആക്‌സസ് കോഡ് ഇമെയിൽ ചെയ്തു",
+      "DocumentCodeEmailFailed": "ആക്‌സസ് കോഡ് ഇമെയിൽ പരാജയപ്പെട്ടു",
+      "DocumentCodeResent": "പുതിയ ആക്‌സസ് കോഡ് ഇമെയിൽ ചെയ്തു",
+      "DocumentOpenedByCustomer": "ഉപഭോക്താവ് തുറന്നു",
+      "DocumentLinkLocked": "തെറ്റായ ശ്രമങ്ങൾ കാരണം ലോക്കായി",
+      "DocumentLinkExpired": "ലിങ്ക് കാലഹരണപ്പെട്ടു",
+      "DocumentLinkDeletedAfterDelivery": "ഡെലിവറിക്ക് ശേഷം ലിങ്ക് നീക്കം ചെയ്തു",
+      "DocumentLinkRevoked": "ലിങ്ക് റദ്ദാക്കി"
     },
     "detail": {
       "customerAtIntake": "ഇൻടേക്ക് സമയത്തെ ഉപഭോക്താവ്",
@@ -147,7 +164,8 @@
         "notes": "കുറിപ്പുകൾ",
         "history": "ചരിത്രരേഖകൾ",
         "photos": "ഫോട്ടോകൾ",
-        "photosWaiting": "ഫോട്ടോകൾ · {{ count }}"
+        "photosWaiting": "ഫോട്ടോകൾ · {{ count }}",
+        "documents": "രേഖകൾ"
       },
       "editIntake": "ഇൻടേക്ക് തിരുത്തുക",
       "saveIntake": "ഇൻടേക്ക് സംരക്ഷിക്കുക",
@@ -204,7 +222,15 @@
     "ageingLabel": "എത്ര ദിവസത്തിന് ശേഷം തുറന്ന ജോലി അടയാളപ്പെടുത്തണം",
     "ageingHint": "ഇതിലും കൂടുതൽ ദിവസം ജോലി തുറന്നിരുന്നാൽ മാനേജർക്ക് മുന്നറിയിപ്പ് കാണാം.",
     "ageingSaved": "മുന്നറിയിപ്പ് ക്രമീകരണം സേവ് ചെയ്തു",
-    "ageingSave": "സേവ് ചെയ്യുക"
+    "ageingSave": "സേവ് ചെയ്യുക",
+    "docSettingsTitle": "പങ്കിട്ട രേഖാ ലിങ്കുകൾ",
+    "docLinkDefaultDays": "സ്ഥിരസ്ഥിതി ലിങ്ക് കാലാവധി (ദിവസങ്ങൾ)",
+    "docLinkDefaultHint": "1 മുതൽ 60 ദിവസം വരെ. ഓരോ ലിങ്കിനും ജീവനക്കാർക്ക് മാറ്റാം.",
+    "docDeleteAfterDeliveryDefault": "വാഹനം കൈമാറിയ ശേഷം ലിങ്കുകൾ സ്വയം നീക്കം ചെയ്യുക",
+    "docDeleteAfterDeliveryDays": "കൈമാറ്റത്തിന് ശേഷം ലിങ്ക് നീക്കാനുള്ള ദിവസങ്ങൾ",
+    "docDeleteAfterDeliveryHint": "1 മുതൽ 60 ദിവസം വരെ. വാഹനം കൈമാറിയ ശേഷം ലിങ്ക് വേഗം അവസാനിക്കും.",
+    "docSettingsSave": "രേഖാ ക്രമീകരണങ്ങൾ സംരക്ഷിക്കുക",
+    "docSettingsSaved": "രേഖാ ലിങ്ക് ക്രമീകരണങ്ങൾ സംരക്ഷിച്ചു."
   },
   "errors": {
     "generic": "എന്തോ പിശക് സംഭവിച്ചു. വീണ്ടും ശ്രമിക്കുക.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "ഈ ID-യിൽ മറ്റൊരു ഫോട്ടോ ഇതിനകം സേവ് ചെയ്തിട്ടുണ്ട്.",
       "Photo_LimitReached": "ഈ ജോലിയിൽ ഇതിനകം 60 ഫോട്ടോകളുണ്ട്.",
       "Photo_StorageUnavailable": "ഫോട്ടോ സ്റ്റോറേജ് ഇപ്പോൾ ലഭ്യമല്ല. വീണ്ടും അയയ്ക്കും.",
-      "Photo_FileMissing": "ഫോട്ടോ ഫയൽ ഈ ഫോണിൽ ഇല്ല."
+      "Photo_FileMissing": "ഫോട്ടോ ഫയൽ ഈ ഫോണിൽ ഇല്ല.",
+      "Customer_InvalidEmail": "സാധുവായ ഇമെയിൽ വിലാസം നൽകുക.",
+      "Document_NotFound": "രേഖ കണ്ടെത്തിയില്ല.",
+      "Document_InvalidKind": "ഈ രേഖാ തരം ഇതുവരെ പിന്തുണയ്ക്കുന്നില്ല.",
+      "Document_InvalidLanguage": "തിരഞ്ഞെടുത്ത രേഖാ ഭാഷ പിന്തുണയ്ക്കുന്നില്ല.",
+      "Document_PhotoNotFound": "തിരഞ്ഞെടുത്ത ചില ഫോട്ടോകൾ ഈ ജോബിൽ ഇല്ല.",
+      "Document_RequestKeyReused": "ഈ അഭ്യർത്ഥന കീ മറ്റൊരു രേഖയ്ക്കായി ഇതിനകം ഉപയോഗിച്ചു.",
+      "Document_PdfNotReady": "PDF ഇതുവരെ തയ്യാറായിട്ടില്ല. കുറച്ചു കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക.",
+      "Document_StorageUnavailable": "രേഖാ സംഭരണം താൽക്കാലികമായി ലഭ്യമല്ല.",
+      "DocumentLink_NotFound": "ഷെയർ ലിങ്ക് കണ്ടെത്തിയില്ല.",
+      "DocumentLink_EmailRequired": "ഷെയർ ലിങ്ക് ഉണ്ടാക്കാൻ സാധുവായ ഉപഭോക്തൃ ഇമെയിൽ നൽകുക.",
+      "DocumentLink_InvalidLifetime": "ലിങ്ക് കാലാവധി 1 മുതൽ 60 ദിവസം വരെ ആയിരിക്കണം.",
+      "DocumentLink_InvalidDeliveryDays": "കൈമാറ്റത്തിന് ശേഷം നീക്കുന്ന ദിവസങ്ങൾ 1 മുതൽ 60 വരെ ആയിരിക്കണം.",
+      "DocumentLink_NotActive": "ഈ ഷെയർ ലിങ്ക് ഇനി സജീവമല്ല.",
+      "DocumentSettings_InvalidLinkDefaultDays": "സ്ഥിരസ്ഥിതി ലിങ്ക് കാലാവധി 1 മുതൽ 60 ദിവസം വരെ ആയിരിക്കണം.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "കൈമാറ്റത്തിന് ശേഷം നീക്കുന്ന ദിവസങ്ങൾ 1 മുതൽ 60 വരെ ആയിരിക്കണം."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "പുതിയ ഉടമയെ തിരയുക. പഴയ ജോലികൾ {{ name }}-ന്റെ പേരിൽ തന്നെ തുടരും.",
     "moveHere": "ഇവിടേക്ക് മാറ്റുക",
     "vehicleMoved": "{{ registration }} ഇപ്പോൾ {{ name }}-ന്റേതാണ്",
-    "customerSaved": "ഉപഭോക്താവിനെ സേവ് ചെയ്തു"
+    "customerSaved": "ഉപഭോക്താവിനെ സേവ് ചെയ്തു",
+    "customerEmail": "ഉപഭോക്താവിന്റെ ഇമെയിൽ (ഓപ്ഷണൽ)",
+    "customerEmailHint": "പങ്കിട്ട രേഖയുടെ ആക്‌സസ് കോഡ് അയയ്ക്കാൻ ആവശ്യമാണ്"
   },
   "photos": {
     "take": "ഫോട്ടോ എടുക്കുക",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} ഫോട്ടോകളോ കുറിപ്പുകളോ ഇപ്പോഴും ഈ ഫോണിലുണ്ട്. ഇതേ ഫോണിൽ വീണ്ടും സൈൻ ഇൻ ചെയ്യുമ്പോൾ അപ്‌ലോഡ് ചെയ്യും. എന്നിട്ടും സൈൻ ഔട്ട് ചെയ്യണോ?",
     "signOutConfirm": "സൈൻ ഔട്ട്",
     "stay": "സൈൻ ഇൻ ചെയ്‌തുതന്നെ തുടരുക"
+  },
+  "documents": {
+    "intakeReceiptTitle": "വാഹന സ്വീകരണ രസീത്",
+    "notAnInvoice": "ഇത് ബിൽ (ഇൻവോയ്‌സ്) അല്ല",
+    "languageLabel": "രേഖയുടെ ഭാഷ",
+    "choosePhotos": "രസീതിനായി ഫോട്ടോകൾ തിരഞ്ഞെടുക്കുക ({{ count }} / {{ total }})",
+    "noPhotosYet": "അപ്‌ലോഡ് ചെയ്ത ഫോട്ടോകളില്ല. ഫോട്ടോകളില്ലാതെയും രസീത് സംരക്ഷിക്കാം.",
+    "previewButton": "രസീത് പ്രിവ്യൂ",
+    "saveVersionButton": "രസീത് പതിപ്പ് സംരക്ഷിക്കുക",
+    "versionSaved": "രസീത് പതിപ്പ് {{ version }} സംരക്ഷിച്ചു.",
+    "versionBadge": "പതിപ്പ് {{ version }}",
+    "empty": "പങ്കിട്ട രേഖാ പതിപ്പുകളൊന്നുമില്ല.",
+    "downloadPdfPrint": "PDF ഡൗൺലോഡ് (പ്രിന്റ് / സ്ക്രീൻ)",
+    "shareLinkButton": "ലിങ്ക് പങ്കിടുക",
+    "shareVersionTitle": "പതിപ്പ് {{ version }} പങ്കിടുക",
+    "noEmailHint": "ഈ ഉപഭോക്താവിന് ഇമെയിൽ സംരക്ഷിച്ചിട്ടില്ല. ലിങ്ക് ഉണ്ടാക്കാൻ താഴെ നൽകുക അല്ലെങ്കിൽ പ്രിന്റ് ചെയ്യാൻ PDF ഡൗൺലോഡ് ചെയ്യുക.",
+    "recipientEmail": "ആക്‌സസ് കോഡിനുള്ള ഉപഭോക്താവിന്റെ ഇമെയിൽ",
+    "recipientEmailHint": "ഇവിടെ വരുത്തുന്ന മാറ്റം ഉപഭോക്തൃ രേഖയിലും സംരക്ഷിക്കപ്പെടും.",
+    "linkLifetimeDays": "ലിങ്ക് കാലാവധി (1–60 ദിവസം)",
+    "deleteAfterDelivery": "കൈമാറ്റത്തിന് ശേഷം ലിങ്ക് നീക്കം ചെയ്യുക",
+    "deleteAfterDeliveryDays": "കൈമാറ്റത്തിന് ശേഷമുള്ള ദിവസങ്ങൾ",
+    "accessCodeNotice": "ഉപഭോക്താവിന് ആക്‌സസ് കോഡ് ഇമെയിലിൽ ലഭിക്കും. അവർക്ക് രണ്ടും ആവശ്യമാണ്.",
+    "createLinkButton": "ഷെയർ ലിങ്ക് ഉണ്ടാക്കുക",
+    "openShareSheet": "ഫോണിൽ നിന്ന് ലിങ്ക് പങ്കിടുക",
+    "copyLink": "ലിങ്ക് പകർത്തുക",
+    "linkCopied": "ലിങ്ക് പകർത്തി",
+    "copyFailed": "പകർത്താൻ കഴിഞ്ഞില്ല. മുകളിലെ ബോക്സിൽ നിന്ന് പകർത്തുക.",
+    "endsOn": "{{ date }} അവസാനിക്കും",
+    "resendCodeButton": "ആക്‌സസ് കോഡ് വീണ്ടും അയയ്ക്കുക",
+    "codeResent": "{{ email }} വിലാസത്തിലേക്ക് പുതിയ കോഡ് അയച്ചു.",
+    "revokeButton": "ലിങ്ക് റദ്ദാക്കുക",
+    "revokeTitle": "ഈ ഷെയർ ലിങ്ക് റദ്ദാക്കണോ?",
+    "revokeWarning": "പുതിയ സന്ദർശനങ്ങൾ ഉടൻ നിർത്തും. ഇതിനകം ഡൗൺലോഡ് ചെയ്ത പകർപ്പുകൾ തിരിച്ചുവിളിക്കാനാകില്ല.",
+    "revokeConfirm": "ലിങ്ക് റദ്ദാക്കുക",
+    "linkRevoked": "ഷെയർ ലിങ്ക് റദ്ദാക്കി.",
+    "emailStatus": {
+      "Queued": "കോഡ് ഇമെയിൽ ഇതുവരെ അയച്ചിട്ടില്ല",
+      "Sent": "കോഡ് ഇമെയിൽ അയച്ചു",
+      "Failed": "കോഡ് ഇമെയിൽ പരാജയപ്പെട്ടു"
+    },
+    "linkStatus": {
+      "active": "സജീവം",
+      "locked": "ലോക്ക്",
+      "expired": "കാലഹരണപ്പെട്ടു",
+      "deletedAfterDelivery": "ഡെലിവറിക്ക് ശേഷം നീക്കി",
+      "revoked": "റദ്ദാക്കി"
+    },
+    "saveEmailToCustomer": "ഈ ഇമെയിൽ ഉപഭോക്തൃ രേഖയിൽ സേവ് ചെയ്യുക",
+    "pdfPreparing": "PDF തയ്യാറാകുന്നു…",
+    "shareMethod": {
+      "share": "ഫോണിൽ നിന്ന് പങ്കിട്ടു",
+      "copy": "ലിങ്ക് പകർത്തി"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 തെറ്റായ ശ്രമങ്ങൾ (1 മണിക്കൂർ ലോക്ക്)",
+      "dailyLimit": "30 തെറ്റായ ശ്രമങ്ങൾ (വീണ്ടും അയയ്ക്കുന്നതുവരെ ലോക്ക്)"
+    }
   }
 }

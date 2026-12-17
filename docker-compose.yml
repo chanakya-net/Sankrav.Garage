@@ -172,6 +172,7 @@ services:
       Proxy__ForwardLimit: "1"
       Proxy__TrustPrivateNetworks: "true"
       Jwt__SigningKey: ${GARAGE_JWT_SIGNING_KEY:-local-dev-only-signing-key-change-in-production-32chars}
+      Documents__AccessCodeHmacKey: ${GARAGE_DOCUMENT_CODE_HMAC_KEY:-local-dev-only-document-access-code-hmac-key-32chars}
       RateLimiting__BucketKey: ${GARAGE_RATE_LIMIT_KEY:-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}
       Email__Host: mailpit
       Email__Port: "1025"

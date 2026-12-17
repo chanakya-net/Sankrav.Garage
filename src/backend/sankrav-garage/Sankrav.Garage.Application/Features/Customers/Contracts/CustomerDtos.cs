@@ -11,5 +11,6 @@ public sealed record CustomerDto(
     Guid Id,
     string Name,
     string Phone,
+    string? Email,
     DateTimeOffset CreatedAt,
     IReadOnlyList<VehicleDto> Vehicles);

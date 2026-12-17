@@ -14,11 +14,16 @@ import type { CustomerDto } from '../../../core/api/jobs.contracts';
 import { PlateComponent } from '../../../shared/plate.component';
 import { CustomerEditStore } from './customer-edit.store';
 
-/** Matches Customer.NameMaxLength on the server. */
+/** Matches Customer.NameMaxLength and Customer.EmailMaxLength on the server. */
 const NAME_MAX_LENGTH = 160;
+const EMAIL_MAX_LENGTH = 254;
 
 function notBlank(control: AbstractControl<string>): ValidationErrors | null {
   return control.value.trim() ? null : { required: true };
+}
+
+function optionalEmail(control: AbstractControl<string>): ValidationErrors | null {
+  return control.value.trim() ? Validators.email(control) : null;
 }
 
 /** Edit screen for one customer; the work and its state live in {@link CustomerEditStore}. */
@@ -40,12 +45,16 @@ export class CustomerEditComponent {
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(NAME_MAX_LENGTH)] }),
     phone: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(32)] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [optionalEmail, Validators.maxLength(EMAIL_MAX_LENGTH)],
+    }),
   });
 
   constructor() {
     effect(() => {
       const customer = this.customer();
-      untracked(() => this.form.reset({ name: customer.name, phone: customer.phone }));
+      untracked(() => this.form.reset({ name: customer.name, phone: customer.phone, email: customer.email ?? '' }));
     });
   }
 
@@ -54,8 +63,12 @@ export class CustomerEditComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, phone } = this.form.getRawValue();
-    const updated = await this.store.save(this.customer(), { name: name.trim(), phone: phone.trim() });
+    const { name, phone, email } = this.form.getRawValue();
+    const updated = await this.store.save(this.customer(), {
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim() || null,
+    });
     if (updated) {
       this.saved.emit(updated);
     }

@@ -122,7 +122,13 @@
       "customerName": "ગ્રાહક",
       "registrationNumber": "રજિસ્ટ્રેશન",
       "note": "નોંધ",
-      "jobNumber": "જૉબ નંબર"
+      "jobNumber": "જૉબ નંબર",
+      "recipient": "પ્રાપ્તકર્તા",
+      "endsAt": "સમાપ્તિ તારીખ",
+      "version": "આવૃત્તિ",
+      "days": "દિવસો",
+      "reason": "કારણ",
+      "method": "પદ્ધતિ"
     },
     "history": {
       "Opened": "જૉબ ખોલ્યો",
@@ -130,7 +136,18 @@
       "StatusChanged": "સ્થિતિ બદલી",
       "DelayReasonChanged": "વિલંબનું કારણ બદલ્યું",
       "AssignmentChanged": "સોંપણી બદલી",
-      "NoteAdded": "નોંધ ઉમેરી"
+      "NoteAdded": "નોંધ ઉમેરી",
+      "PhotoAdded": "ફોટો ઉમેરાયો",
+      "PhotoRemoved": "ફોટો દૂર કરાયો",
+      "DocumentLinkShared": "ફોન પરથી લિંક શેર કરાઈ",
+      "DocumentCodeEmailed": "ઍક્સેસ કોડ ઇમેઇલ કરાયો",
+      "DocumentCodeEmailFailed": "ઍક્સેસ કોડ ઇમેઇલ નિષ્ફળ",
+      "DocumentCodeResent": "નવો ઍક્સેસ કોડ ઇમેઇલ કરાયો",
+      "DocumentOpenedByCustomer": "ગ્રાહકે ખોલ્યું",
+      "DocumentLinkLocked": "ઘણા ખોટા કોડને કારણે લૉક થયું",
+      "DocumentLinkExpired": "લિંકની અવધિ સમાપ્ત થઈ",
+      "DocumentLinkDeletedAfterDelivery": "સોંપણી પછી લિંક કાઢી નખાઈ",
+      "DocumentLinkRevoked": "લિંક રદ કરાઈ"
     },
     "detail": {
       "customerAtIntake": "ઇનટેક સમયનો ગ્રાહક",
@@ -147,7 +164,8 @@
         "notes": "નોંધો",
         "history": "ઇતિહાસ",
         "photos": "ફોટા",
-        "photosWaiting": "ફોટા · {{ count }}"
+        "photosWaiting": "ફોટા · {{ count }}",
+        "documents": "દસ્તાવેજો"
       },
       "editIntake": "ઇનટેક બદલો",
       "saveIntake": "ઇનટેક સાચવો",
@@ -204,7 +222,15 @@
     "ageingLabel": "કેટલા દિવસ પછી ખુલ્લો જોબ ચિહ્નિત થાય",
     "ageingHint": "જોબ આથી વધુ દિવસ ખુલ્લો રહે તો મેનેજરને ચેતવણી દેખાય છે.",
     "ageingSaved": "ચેતવણી સેટિંગ સાચવ્યું",
-    "ageingSave": "સાચવો"
+    "ageingSave": "સાચવો",
+    "docSettingsTitle": "શેર દસ્તાવેજ લિંક્સ",
+    "docLinkDefaultDays": "ડિફૉલ્ટ લિંક અવધિ (દિવસો)",
+    "docLinkDefaultHint": "1 થી 60 દિવસની વચ્ચે. સ્ટાફ દરેક લિંક માટે બદલી શકે છે.",
+    "docDeleteAfterDeliveryDefault": "વાહન સોંપણી પછી લિંક્સ આપમેળે કાઢી નાખો",
+    "docDeleteAfterDeliveryDays": "સોંપણી પછી લિંક કાઢી નાખવાના દિવસો",
+    "docDeleteAfterDeliveryHint": "1 થી 60 દિવસની વચ્ચે. વાહન સોંપ્યા પછી લિંક વહેલી સમાપ્ત થાય છે.",
+    "docSettingsSave": "દસ્તાવેજ સેટિંગ્સ સાચવો",
+    "docSettingsSaved": "દસ્તાવેજ લિંક સેટિંગ્સ સાચવવામાં આવ્યા."
   },
   "errors": {
     "generic": "કંઈક ખોટું થયું. કૃપા કરીને ફરી પ્રયાસ કરો.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "આ ID સાથે બીજો ફોટો પહેલેથી સેવ થયેલો છે.",
       "Photo_LimitReached": "આ કામમાં પહેલેથી 60 ફોટા છે.",
       "Photo_StorageUnavailable": "ફોટો સ્ટોરેજ અત્યારે ઉપલબ્ધ નથી. તે ફરી મોકલાશે.",
-      "Photo_FileMissing": "ફોટો ફાઇલ આ ફોનમાં નથી."
+      "Photo_FileMissing": "ફોટો ફાઇલ આ ફોનમાં નથી.",
+      "Customer_InvalidEmail": "માન્ય ઇમેઇલ સરનામું દાખલ કરો.",
+      "Document_NotFound": "દસ્તાવેજ મળ્યો નથી.",
+      "Document_InvalidKind": "આ દસ્તાવેજ પ્રકાર હજી સમર્થિત નથી.",
+      "Document_InvalidLanguage": "પસંદ કરેલ દસ્તાવેજ ભાષા સમર્થિત નથી.",
+      "Document_PhotoNotFound": "પસંદ કરેલા કેટલાક ફોટા હવે આ જૉબ પર નથી.",
+      "Document_RequestKeyReused": "આ વિનંતી કી પહેલાં અન્ય દસ્તાવેજ માટે વપરાઈ ચૂકી છે.",
+      "Document_PdfNotReady": "PDF હજી તૈયાર નથી. થોડી વાર પછી ફરી પ્રયાસ કરો.",
+      "Document_StorageUnavailable": "દસ્તાવેજ સંગ્રહ અસ્થાયી રૂપે અનુપલબ્ધ છે.",
+      "DocumentLink_NotFound": "શેર લિંક મળી નથી.",
+      "DocumentLink_EmailRequired": "શેર લિંક બનાવવા માન્ય ગ્રાહક ઇમેઇલ જરૂરી છે.",
+      "DocumentLink_InvalidLifetime": "લિંક અવધિ 1 થી 60 દિવસની વચ્ચે હોવી જોઈએ.",
+      "DocumentLink_InvalidDeliveryDays": "સોંપણી પછી કાઢવાના દિવસો 1 થી 60 ની વચ્ચે હોવા જોઈએ.",
+      "DocumentLink_NotActive": "આ શેર લિંક હવે સક્રિય નથી.",
+      "DocumentSettings_InvalidLinkDefaultDays": "ડિફૉલ્ટ લિંક અવધિ 1 થી 60 દિવસની વચ્ચે હોવી જોઈએ.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "સોંપણી પછી કાઢવાના દિવસો 1 થી 60 ની વચ્ચે હોવા જોઈએ."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "નવા માલિકને શોધો. જૂના જોબ {{ name }} પાસે જ રહેશે.",
     "moveHere": "અહીં ખસેડો",
     "vehicleMoved": "{{ registration }} હવે {{ name }}ની છે",
-    "customerSaved": "ગ્રાહક સાચવ્યો"
+    "customerSaved": "ગ્રાહક સાચવ્યો",
+    "customerEmail": "ગ્રાહક ઇમેઇલ (વૈકલ્પિક)",
+    "customerEmailHint": "શેર કરેલા દસ્તાવેજનો ઍક્સેસ કોડ મોકલવા જરૂરી"
   },
   "photos": {
     "take": "ફોટો લો",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} ફોટા અથવા નોંધો હજી આ ફોનમાં છે. આ જ ફોન પર ફરી સાઇન ઇન કરશો ત્યારે અપલોડ થશે. છતાં સાઇન આઉટ કરવું છે?",
     "signOutConfirm": "સાઇન આઉટ",
     "stay": "સાઇન ઇન રહો"
+  },
+  "documents": {
+    "intakeReceiptTitle": "વાહન પ્રવેશ રસીદ",
+    "notAnInvoice": "આ બિલ (ઇન્વૉઇસ) નથી",
+    "languageLabel": "દસ્તાવેજ ભાષા",
+    "choosePhotos": "રસીદ માટે ફોટા પસંદ કરો ({{ count }} / {{ total }} પસંદ)",
+    "noPhotosYet": "હજી કોઈ અપલોડ ફોટો નથી. તમે ફોટા વિના પણ રસીદ સાચવી શકો છો.",
+    "previewButton": "રસીદ પૂર્વાવલોકન",
+    "saveVersionButton": "રસીદ આવૃત્તિ સાચવો",
+    "versionSaved": "રસીદ આવૃત્તિ {{ version }} સાચવવામાં આવી.",
+    "versionBadge": "આવૃત્તિ {{ version }}",
+    "empty": "હજી કોઈ શેર કરેલ દસ્તાવેજ આવૃત્તિ નથી.",
+    "downloadPdfPrint": "PDF ડાઉનલોડ (પ્રિન્ટ / સ્ક્રીન)",
+    "shareLinkButton": "લિંક શેર કરો",
+    "shareVersionTitle": "આવૃત્તિ {{ version }} શેર કરો",
+    "noEmailHint": "આ ગ્રાહકનો ઇમેઇલ હજી સાચવેલ નથી. શેર લિંક બનાવવા નીચે દાખલ કરો અથવા પ્રિન્ટ માટે PDF ડાઉનલોડ કરો.",
+    "recipientEmail": "ઍક્સેસ કોડ માટે ગ્રાહક ઇમેઇલ",
+    "recipientEmailHint": "અહીં કરેલો ફેરફાર ગ્રાહકના રેકોર્ડમાં પણ સાચવવામાં આવશે.",
+    "linkLifetimeDays": "લિંક અવધિ (1–60 દિવસ)",
+    "deleteAfterDelivery": "સોંપણી પછી લિંક કાઢી નાખો",
+    "deleteAfterDeliveryDays": "સોંપણી પછીના દિવસો",
+    "accessCodeNotice": "ગ્રાહકને ઇમેઇલ દ્વારા ઍક્સેસ કોડ મળશે. તેમને લિંક અને કોડ બંનેની જરૂર પડશે.",
+    "createLinkButton": "શેર લિંક બનાવો",
+    "openShareSheet": "ફોન પરથી લિંક શેર કરો",
+    "copyLink": "લિંક કૉપિ કરો",
+    "linkCopied": "લિંક કૉપિ થઈ ગઈ",
+    "copyFailed": "કૉપિ થઈ શક્યું નહીં. ઉપરના બૉક્સમાંથી કૉપિ કરો.",
+    "endsOn": "{{ date }} ના રોજ સમાપ્ત",
+    "resendCodeButton": "ઍક્સેસ કોડ ફરી મોકલો",
+    "codeResent": "{{ email }} પર નવો કોડ મોકલાયો.",
+    "revokeButton": "લિંક રદ કરો",
+    "revokeTitle": "આ શેર લિંક રદ કરવી છે?",
+    "revokeWarning": "નવી મુલાકાતો તરત જ બંધ થઈ જશે. પહેલાથી ડાઉનલોડ કરેલી નકલો પાછી લઈ શકાતી નથી.",
+    "revokeConfirm": "લિંક રદ કરો",
+    "linkRevoked": "શેર લિંક રદ કરવામાં આવી.",
+    "emailStatus": {
+      "Queued": "કોડ ઇમેઇલ હજી મોકલાયો નથી",
+      "Sent": "કોડ ઇમેઇલ મોકલાયો",
+      "Failed": "કોડ ઇમેઇલ નિષ્ફળ"
+    },
+    "linkStatus": {
+      "active": "સક્રિય",
+      "locked": "લૉક",
+      "expired": "સમાપ્ત",
+      "deletedAfterDelivery": "સોંપણી પછી કાઢી નખાયેલ",
+      "revoked": "રદ"
+    },
+    "saveEmailToCustomer": "આ ઇમેઇલ ગ્રાહક રેકોર્ડમાં સાચવો",
+    "pdfPreparing": "PDF તૈયાર થઈ રહી છે…",
+    "shareMethod": {
+      "share": "ફોન પરથી શેર કરવામાં આવી",
+      "copy": "લિંક કોપી કરવામાં આવી"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 ખોટા પ્રયાસો (1 કલાક માટે લૉક)",
+      "dailyLimit": "30 ખોટા પ્રયાસો (ફરી મોકલવા સુધી લૉક)"
+    }
   }
 }

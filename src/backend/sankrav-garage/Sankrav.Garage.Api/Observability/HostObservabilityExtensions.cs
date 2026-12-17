@@ -77,7 +77,13 @@ public static class WolverineHostExtensions
                 .ToLocalQueue("auth-emails");
             opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchPasswordResetEmailMessage>()
                 .ToLocalQueue("auth-emails");
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.DispatchDocumentAccessCodeEmailMessage>()
+                .ToLocalQueue("auth-emails");
             opts.LocalQueue("auth-emails").MaximumParallelMessages(4);
+
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.RenderDocumentPdfMessage>()
+                .ToLocalQueue("document-pdfs");
+            opts.LocalQueue("document-pdfs").MaximumParallelMessages(2);
 
             if (!environment.IsDevelopment() || useStaticInDevelopment)
             {

@@ -44,6 +44,7 @@ export const CUSTOMER: CustomerDto = {
   id: 'c1',
   name: 'Ravi Kumar',
   phone: '+91 98470 12345',
+  email: 'ravi@example.com',
   createdAt: '2026-12-01T00:00:00Z',
   vehicles: [{ id: 'v1', customerId: 'c1', registrationNumber: 'KL07AB1234', makeModel: 'Swift', lastOdometerKm: 42000 }],
 };
@@ -60,6 +61,7 @@ export function job(overrides: Partial<JobDetailDto> = {}): JobDetailDto {
     vehicleId: 'v1',
     customerName: 'Ravi Kumar',
     customerPhone: '+91 98470 12345',
+    customerEmail: 'ravi@example.com',
     registrationNumber: 'KL07AB1234',
     makeModel: 'Swift',
     openedAt: '2026-12-15T04:30:00Z',

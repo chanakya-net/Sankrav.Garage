@@ -22,6 +22,7 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.Name).HasMaxLength(Customer.NameMaxLength).IsRequired();
         builder.Property(c => c.Phone).HasMaxLength(Customer.PhoneMaxLength).IsRequired();
         builder.Property(c => c.PhoneNormalized).HasMaxLength(Customer.PhoneMaxLength).IsRequired();
+        builder.Property(c => c.Email).HasMaxLength(Customer.EmailMaxLength);
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.UpdatedAt).IsRequired();
 
@@ -203,6 +204,7 @@ internal sealed class JobEventConfiguration : IEntityTypeConfiguration<JobEvent>
             .HasForeignKey(e => new { e.WorkshopId, e.MemberId })
             .HasPrincipalKey(m => new { m.WorkshopId, m.Id })
             .HasConstraintName("fk_job_events_member")
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(e => new { e.WorkshopId, e.JobId, e.At }).HasDatabaseName("ix_job_events_workshop_job_at");

@@ -74,6 +74,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         result = BearerPattern().Replace(result, "$1" + MaskedSentinel);
         result = QuerySecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = KeyValueSecretPattern().Replace(result, "$1" + MaskedSentinel);
+        result = DocumentSharePathPattern().Replace(result, "$1" + MaskedSentinel);
 
         if (_maskPersonalData)
         {
@@ -241,4 +242,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
 
     [GeneratedRegex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
+
+    [GeneratedRegex(@"(?i)(/d/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
+    private static partial Regex DocumentSharePathPattern();
 }

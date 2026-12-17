@@ -1,0 +1,222 @@
+<div class="grid min-w-0 gap-4" data-testid="job-documents">
+  <ib-error-banner [message]="store.errorMessage()" [retryLabel]="'app.retry' | transloco" (retry)="store.reload()" />
+
+  @if (canShare()) {
+    <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="create-receipt-card">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="flex items-center gap-2 text-base font-bold">
+          <svg lucideFileText [size]="18" aria-hidden="true"></svg>
+          <span>{{ 'documents.intakeReceiptTitle' | transloco }}</span>
+        </h2>
+        <div class="w-44">
+          <ib-select
+            size="sm"
+            [options]="languageOptions()"
+            [value]="store.selectedLanguage()"
+            [ariaLabel]="'documents.languageLabel' | transloco"
+            (valueChange)="store.setLanguage($event)" />
+        </div>
+      </div>
+
+      @if (store.photos().length > 0) {
+        <div class="grid gap-2">
+          <p class="text-xs font-semibold text-[var(--ib-ink-2)]">
+            {{ 'documents.choosePhotos' | transloco: { count: store.selectedPhotoIds().length, total: store.photos().length } }}
+          </p>
+          <div class="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            @for (photo of store.photos(); track photo.id) {
+              <button
+                type="button"
+                class="relative overflow-hidden rounded-[var(--ib-radius-sm)] border-2 p-0 text-start"
+                [class.border-[var(--ib-primary)]]="isPhotoSelected(photo.id)"
+                [class.border-[var(--ib-border)]]="!isPhotoSelected(photo.id)"
+                [attr.aria-pressed]="isPhotoSelected(photo.id)"
+                data-testid="pick-receipt-photo"
+                (click)="store.togglePhoto(photo.id)">
+                <img
+                  class="aspect-square w-full object-cover"
+                  [src]="photo.previewUrl"
+                  [alt]="('photos.kind.' + photo.kind) | transloco"
+                  loading="lazy" />
+                <span class="block truncate bg-[var(--ib-surface-1)] px-1.5 py-1 text-[11px] font-medium">
+                  {{ ('photos.kind.' + photo.kind) | transloco }}
+                </span>
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="text-xs text-[var(--ib-muted)]">{{ 'documents.noPhotosYet' | transloco }}</p>
+      }
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          ibButton
+          variant="secondary"
+          size="lg"
+          type="button"
+          data-testid="preview-receipt"
+          [disabled]="store.busy()"
+          [loading]="store.busy()"
+          (click)="previewReceipt()">
+          <svg lucideEye [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.previewButton' | transloco }}</span>
+        </button>
+        <button
+          ibButton
+          variant="primary"
+          size="lg"
+          type="button"
+          data-testid="save-receipt-version"
+          [disabled]="store.busy()"
+          [loading]="store.busy()"
+          (click)="saveReceipt()">
+          <svg lucideFileText [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.saveVersionButton' | transloco }}</span>
+        </button>
+      </div>
+
+      @if (store.preview(); as preview) {
+        <article class="grid gap-2.5 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface-2)] p-3.5 text-sm" data-testid="receipt-preview">
+          <div class="rounded-[var(--ib-radius-sm)] border border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] px-2.5 py-1.5 text-center text-xs font-bold text-[var(--ib-warn-fg)]">
+            {{ 'documents.notAnInvoice' | transloco }}
+          </div>
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <strong>{{ preview.content.workshop.name }}</strong>
+            <span class="text-xs text-[var(--ib-muted)]">
+              {{ 'jobs.jobNumber' | transloco: { number: preview.content.jobNumber } }}
+            </span>
+          </div>
+          <p class="text-xs text-[var(--ib-muted)]">
+            {{ preview.content.customerName }} · {{ preview.content.customerPhone }} · {{ preview.content.vehicleRegistration }}
+          </p>
+          @if (preview.content.complaint) {
+            <p><span class="font-semibold">{{ 'jobs.fields.complaint' | transloco }}:</span> {{ preview.content.complaint }}</p>
+          }
+          @if (preview.content.requestedWork) {
+            <p><span class="font-semibold">{{ 'jobs.fields.requestedWork' | transloco }}:</span> {{ preview.content.requestedWork }}</p>
+          }
+          @if (preview.photos.length > 0) {
+            <div class="grid grid-cols-2 gap-2">
+              @for (photo of preview.photos; track photo.sourcePhotoId) {
+                <img class="h-28 w-full rounded object-cover" [src]="photo.url" [alt]="('photos.kind.' + photo.kind) | transloco" />
+              }
+            </div>
+          }
+        </article>
+      }
+    </section>
+  }
+
+  @if (store.loading() && store.versions().length === 0) {
+    <div class="h-20 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]" aria-busy="true"></div>
+  } @else if (store.versions().length === 0) {
+    <p class="text-sm text-[var(--ib-muted)]" data-testid="documents-empty">{{ 'documents.empty' | transloco }}</p>
+  } @else {
+    <ul class="grid gap-3" data-testid="document-version-list">
+      @for (version of store.versions(); track version.id) {
+        <li class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="document-version">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p class="font-bold">
+                {{ 'documents.intakeReceiptTitle' | transloco }} · {{ 'documents.versionBadge' | transloco: { version: version.version } }}
+              </p>
+              <p class="text-xs text-[var(--ib-muted)]">
+                {{ timeLabel(version.createdAt) }} · {{ version.createdByName }} · {{ version.language }}
+              </p>
+              @if (!version.pdfReady) {
+                <div class="pt-1">
+                  <ib-tag tone="warn" data-testid="pdf-preparing">{{ 'documents.pdfPreparing' | transloco }}</ib-tag>
+                </div>
+              }
+            </div>
+            @if (canShare()) {
+              <div class="flex flex-wrap gap-2">
+                <button
+                  ibButton
+                  variant="secondary"
+                  size="sm"
+                  type="button"
+                  data-testid="download-document-pdf"
+                  [disabled]="store.busy()"
+                  (click)="store.downloadPdf(version)">
+                  <svg lucideDownload [size]="15" aria-hidden="true"></svg>
+                  <span>{{ 'documents.downloadPdfPrint' | transloco }}</span>
+                </button>
+                <button
+                  ibButton
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  data-testid="open-share-panel"
+                  [disabled]="store.busy()"
+                  (click)="store.openSharePanel(version)">
+                  <svg lucideShare2 [size]="15" aria-hidden="true"></svg>
+                  <span>{{ 'documents.shareLinkButton' | transloco }}</span>
+                </button>
+              </div>
+            }
+          </div>
+
+          @if (store.shareTarget()?.id === version.id) {
+            <app-job-document-share-panel
+              [version]="version"
+              [customerEmail]="job().customerEmail"
+              [defaults]="store.linkDefaults()"
+              [busy]="store.busy()"
+              [createdLink]="store.createdLink()"
+              (createRequested)="createLink(version, $event)"
+              (shared)="store.recordLinkShared($event)"
+              (closed)="store.closeSharePanel()" />
+          }
+
+          @if (version.links.length > 0) {
+            <ul class="grid gap-2 border-t border-[var(--ib-border)] pt-2.5" data-testid="version-links">
+              @for (link of version.links; track link.id) {
+                <li class="grid gap-1.5 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5 text-xs" data-testid="document-link-row">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-semibold">{{ link.recipientEmailMasked }}</span>
+                    <ib-tag [tone]="linkStatusTone(link)">{{ linkStatusKey(link) | transloco }}</ib-tag>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[var(--ib-muted)]">
+                    <span>{{ 'documents.endsOn' | transloco: { date: shortDateLabel(link.endsAt) } }}</span>
+                    <span class="inline-flex items-center gap-1" data-testid="code-email-status">
+                      <svg lucideMail [size]="13" aria-hidden="true"></svg>
+                      <span>{{ ('documents.emailStatus.' + link.codeEmailStatus) | transloco }}</span>
+                    </span>
+                  </div>
+                  @if (canShare() && isLinkLive(link)) {
+                    <div class="flex flex-wrap gap-2 pt-1">
+                      <button
+                        ibButton
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="resend-access-code"
+                        [disabled]="store.busy()"
+                        (click)="store.resendCode(link.id)">
+                        <svg lucideRefreshCw [size]="14" aria-hidden="true"></svg>
+                        <span>{{ 'documents.resendCodeButton' | transloco }}</span>
+                      </button>
+                      <button
+                        ibButton
+                        variant="danger-soft"
+                        size="sm"
+                        type="button"
+                        data-testid="revoke-link"
+                        [disabled]="store.busy()"
+                        (click)="confirmRevoke(link)">
+                        <svg lucideTrash2 [size]="14" aria-hidden="true"></svg>
+                        <span>{{ 'documents.revokeButton' | transloco }}</span>
+                      </button>
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

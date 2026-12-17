@@ -136,6 +136,11 @@
             (guidedDone)="endPhotoGuide()" />
         </div>
       }
+      @case ('documents') {
+        <div class="garage-list min-w-0 p-3 sm:p-4">
+          <app-job-documents [job]="job" [canShare]="store.isDesk()" />
+        </div>
+      }
       @case ('notes') {
         <div class="garage-list min-w-0 p-3 sm:p-4">
           <app-job-notes [timeZone]="job.timeZone" [notes]="job.notes" />

@@ -159,6 +159,12 @@ const SAMPLE_WORKSHOP: WorkshopDto = {
   createdAt: '2026-12-16T00:00:00Z',
 };
 
+const SAMPLE_DOC_SETTINGS = {
+  linkDefaultDays: 30,
+  deleteAfterDeliveryDefault: true,
+  deleteAfterDeliveryDays: 7,
+};
+
 describe('AgeingSettingComponent', () => {
   it('sends the whole profile with the new number of days', async () => {
     const { http } = setup([StaffStore]);
@@ -167,6 +173,7 @@ describe('AgeingSettingComponent', () => {
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush([SAMPLE_MEMBER]);
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1/invitations'))).flush([]);
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1'))).flush(SAMPLE_WORKSHOP);
+    (await vi.waitFor(() => http.expectOne('/api/workshop/document-settings'))).flush(SAMPLE_DOC_SETTINGS);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
 
@@ -217,6 +224,7 @@ describe('StaffListComponent', () => {
       },
     ]);
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1'))).flush(SAMPLE_WORKSHOP);
+    (await vi.waitFor(() => http.expectOne('/api/workshop/document-settings'))).flush(SAMPLE_DOC_SETTINGS);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ravi');

@@ -6,7 +6,14 @@ namespace Sankrav.Garage.Application.Features.Customers.Abstractions;
 
 public sealed record CustomerSearch(Guid WorkshopId, string Term, int Limit);
 
-public sealed record CustomerUpdateInput(Guid WorkshopId, Guid CustomerId, string Name, string Phone, DateTimeOffset Now);
+public sealed record CustomerUpdateInput(
+    Guid WorkshopId,
+    Guid CustomerId,
+    string Name,
+    string Phone,
+    string? Email,
+    DateTimeOffset Now,
+    bool UpdateEmail = true);
 
 public sealed record VehicleInput(Guid CustomerId, string RegistrationNumber, string? MakeModel);
 

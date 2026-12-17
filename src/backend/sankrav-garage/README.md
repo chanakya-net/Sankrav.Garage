@@ -53,7 +53,9 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
 
 ## Migrations
 
-The API never runs migrations at startup. Apply migrations using the migrator identity (`garage_migrator`), then grant DML-only rights to `garage_app` via `scripts/db/local-garage-role.sql`.
+The API never runs migrations at startup. Apply migrations using the migrator identity (`garage_migrator`), then grant DML-only rights to the restricted runtime role (`garage_app`, `NOBYPASSRLS`) via `scripts/db/local-garage-role.sql`.
+
+**Deployment invariant for shared documents**: In every environment (including managed PostgreSQL / Azure), ensure the runtime role has `REVOKE UPDATE, DELETE ON TABLE document_versions, document_photos` (as in `scripts/db/local-garage-role.sql`). Even if grants differ, PostgreSQL `FORCE ROW LEVEL SECURITY` in the migration defines only `SELECT` and `INSERT` policies on both tables so no non-`BYPASSRLS` role can update or delete frozen document versions.
 
 ```bash
 dotnet ef migrations add <Name> \

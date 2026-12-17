@@ -122,7 +122,13 @@
       "customerName": "కస్టమర్",
       "registrationNumber": "రిజిస్ట్రేషన్",
       "note": "నోట్",
-      "jobNumber": "జాబ్ నంబర్"
+      "jobNumber": "జాబ్ నంబర్",
+      "recipient": "స్వీకర్త",
+      "endsAt": "ముగింపు తేదీ",
+      "version": "వెర్షన్",
+      "days": "రోజులు",
+      "reason": "కారణం",
+      "method": "విధానం"
     },
     "history": {
       "Opened": "జాబ్ తెరిచారు",
@@ -130,7 +136,18 @@
       "StatusChanged": "స్థితి మార్చారు",
       "DelayReasonChanged": "ఆలస్యానికి కారణం మార్చారు",
       "AssignmentChanged": "కేటాయింపు మార్చారు",
-      "NoteAdded": "నోట్ జోడించారు"
+      "NoteAdded": "నోట్ జోడించారు",
+      "PhotoAdded": "ఫోటో జోడించబడింది",
+      "PhotoRemoved": "ఫోటో తొలగించబడింది",
+      "DocumentLinkShared": "ఫోన్ నుండి లింక్ షేర్ చేయబడింది",
+      "DocumentCodeEmailed": "యాక్సెస్ కోడ్ ఇమెయిల్ చేయబడింది",
+      "DocumentCodeEmailFailed": "యాక్సెస్ కోడ్ ఇమెయిల్ విఫలమైంది",
+      "DocumentCodeResent": "కొత్త యాక్సెస్ కోడ్ ఇమెయిల్ చేయబడింది",
+      "DocumentOpenedByCustomer": "కస్టమర్ తెరిచారు",
+      "DocumentLinkLocked": "చాలా తప్పు కోడ్‌ల వల్ల లాక్ అయింది",
+      "DocumentLinkExpired": "లింక్ గడువు ముగిసింది",
+      "DocumentLinkDeletedAfterDelivery": "డెలివరీ తర్వాత లింక్ తొలగించబడింది",
+      "DocumentLinkRevoked": "లింక్ రద్దు చేయబడింది"
     },
     "detail": {
       "customerAtIntake": "ఇన్‌టేక్ సమయంలో కస్టమర్",
@@ -147,7 +164,8 @@
         "notes": "నోట్స్",
         "history": "చరిత్ర",
         "photos": "ఫోటోలు",
-        "photosWaiting": "ఫోటోలు · {{ count }}"
+        "photosWaiting": "ఫోటోలు · {{ count }}",
+        "documents": "పత్రాలు"
       },
       "editIntake": "ఇన్‌టేక్ సవరించండి",
       "saveIntake": "ఇన్‌టేక్ సేవ్ చేయండి",
@@ -204,7 +222,15 @@
     "ageingLabel": "ఎన్ని రోజుల తర్వాత తెరిచిన పనిని గుర్తించాలి",
     "ageingHint": "పని ఇంతకంటే ఎక్కువ రోజులు తెరిచి ఉంటే మేనేజర్‌కు హెచ్చరిక కనిపిస్తుంది.",
     "ageingSaved": "హెచ్చరిక సెట్టింగ్ సేవ్ అయింది",
-    "ageingSave": "సేవ్ చేయండి"
+    "ageingSave": "సేవ్ చేయండి",
+    "docSettingsTitle": "షేర్ చేసిన డాక్యుమెంట్ లింక్‌లు",
+    "docLinkDefaultDays": "డిఫాల్ట్ లింక్ వ్యవధి (రోజులు)",
+    "docLinkDefaultHint": "1 నుండి 60 రోజుల మధ్య. సిబ్బంది ప్రతి లింక్‌కు మార్చవచ్చు.",
+    "docDeleteAfterDeliveryDefault": "వాహనం డెలివరీ తర్వాత లింక్‌లను స్వయంగా తొలగించు",
+    "docDeleteAfterDeliveryDays": "డెలివరీ తర్వాత లింక్ తొలగించే రోజులు",
+    "docDeleteAfterDeliveryHint": "1 నుండి 60 రోజుల మధ్య. డెలివరీ తర్వాత లింక్ త్వరగా ముగుస్తుంది.",
+    "docSettingsSave": "డాక్యుమెంట్ సెట్టింగ్‌లను సేవ్ చేయి",
+    "docSettingsSaved": "డాక్యుమెంట్ లింక్ సెట్టింగ్‌లు సేవ్ చేయబడ్డాయి."
   },
   "errors": {
     "generic": "ఏదో తప్పు జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "ఈ ID తో వేరే ఫోటో ఇప్పటికే సేవ్ అయింది.",
       "Photo_LimitReached": "ఈ జాబ్‌లో ఇప్పటికే 60 ఫోటోలు ఉన్నాయి.",
       "Photo_StorageUnavailable": "ఫోటో స్టోరేజ్ ఇప్పుడు అందుబాటులో లేదు. మళ్లీ పంపబడుతుంది.",
-      "Photo_FileMissing": "ఫోటో ఫైల్ ఈ ఫోన్‌లో లేదు."
+      "Photo_FileMissing": "ఫోటో ఫైల్ ఈ ఫోన్‌లో లేదు.",
+      "Customer_InvalidEmail": "సరైన ఇమెయిల్ చిరునామాను నమోదు చేయండి.",
+      "Document_NotFound": "పత్రం కనుగొనబడలేదు.",
+      "Document_InvalidKind": "ఈ పత్రం రకం ఇంకా మద్దతు లేదు.",
+      "Document_InvalidLanguage": "ఎంచుకున్న పత్రం భాషకు మద్దతు లేదు.",
+      "Document_PhotoNotFound": "ఎంచుకున్న ఫోటోలలో కొన్ని ఈ జాబ్‌లో లేవు.",
+      "Document_RequestKeyReused": "ఈ అభ్యర్థన కీ ఇప్పటికే వేరే పత్రం కోసం ఉపయోగించబడింది.",
+      "Document_PdfNotReady": "PDF ఇంకా సిద్ధంగా లేదు. కొద్దిసేపటి తర్వాత ప్రయత్నించండి.",
+      "Document_StorageUnavailable": "పత్రాల నిల్వ తాత్కాలికంగా అందుబాటులో లేదు.",
+      "DocumentLink_NotFound": "షేర్ లింక్ కనుగొనబడలేదు.",
+      "DocumentLink_EmailRequired": "షేర్ లింక్ చేయడానికి సరైన కస్టమర్ ఇమెయిల్ అవసరం.",
+      "DocumentLink_InvalidLifetime": "లింక్ వ్యవధి 1 నుండి 60 రోజుల మధ్య ఉండాలి.",
+      "DocumentLink_InvalidDeliveryDays": "డెలివరీ తర్వాత తొలగించే రోజులు 1 నుండి 60 మధ్య ఉండాలి.",
+      "DocumentLink_NotActive": "ఈ షేర్ లింక్ ఇకపై సక్రియంగా లేదు.",
+      "DocumentSettings_InvalidLinkDefaultDays": "డిఫాల్ట్ లింక్ వ్యవధి 1 నుండి 60 రోజుల మధ్య ఉండాలి.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "డెలివరీ తర్వాత తొలగించే రోజులు 1 నుండి 60 మధ్య ఉండాలి."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "కొత్త యజమానిని వెతకండి. పాత పనులు {{ name }} పేరుతోనే ఉంటాయి.",
     "moveHere": "ఇక్కడికి మార్చండి",
     "vehicleMoved": "{{ registration }} ఇప్పుడు {{ name }}ది",
-    "customerSaved": "కస్టమర్ సేవ్ అయ్యారు"
+    "customerSaved": "కస్టమర్ సేవ్ అయ్యారు",
+    "customerEmail": "కస్టమర్ ఇమెయిల్ (ఐచ్ఛికం)",
+    "customerEmailHint": "షేర్ చేసిన డాక్యుమెంట్ యాక్సెస్ కోడ్ పంపడానికి అవసరం"
   },
   "photos": {
     "take": "ఫోటో తీయండి",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} ఫోటోలు లేదా నోట్స్ ఇంకా ఈ ఫోన్‌లో ఉన్నాయి. ఇదే ఫోన్‌లో మళ్లీ సైన్ ఇన్ చేసినప్పుడు అప్‌లోడ్ అవుతాయి. అయినా సైన్ అవుట్ చేయాలా?",
     "signOutConfirm": "సైన్ అవుట్",
     "stay": "సైన్ ఇన్‌లోనే ఉండు"
+  },
+  "documents": {
+    "intakeReceiptTitle": "వాహన స్వీకరణ రసీదు",
+    "notAnInvoice": "ఇది బిల్లు (ఇన్‌వాయిస్) కాదు",
+    "languageLabel": "పత్రం భాష",
+    "choosePhotos": "రసీదు కోసం ఫోటోలను ఎంచుకోండి ({{ count }} / {{ total }})",
+    "noPhotosYet": "అప్‌లోడ్ చేసిన ఫోటోలు లేవు. ఫోటోలు లేకుండానే రసీదు సేవ్ చేయవచ్చు.",
+    "previewButton": "రసీదు ప్రివ్యూ",
+    "saveVersionButton": "రసీదు వెర్షన్ సేవ్ చేయి",
+    "versionSaved": "రసీదు వెర్షన్ {{ version }} సేవ్ చేయబడింది.",
+    "versionBadge": "వె. {{ version }}",
+    "empty": "షేర్ చేసిన పత్రం వెర్షన్‌లు ఇంకా లేవు.",
+    "downloadPdfPrint": "PDF డౌన్‌లోడ్ (ప్రింట్ / స్క్రీన్)",
+    "shareLinkButton": "లింక్ షేర్ చేయి",
+    "shareVersionTitle": "వెర్షన్ {{ version }} షేర్ చేయి",
+    "noEmailHint": "ఈ కస్టమర్ ఇమెయిల్ ఇంకా సేవ్ చేయలేదు. షేర్ లింక్ చేయడానికి కింద నమోదు చేయండి లేదా ప్రింట్ కోసం PDF డౌన్‌లోడ్ చేయండి.",
+    "recipientEmail": "యాక్సెస్ కోడ్ కోసం కస్టమర్ ఇమెయిల్",
+    "recipientEmailHint": "ఇక్కడ చేసిన మార్పు కస్టమర్ రికార్డ్‌లో కూడా సేవ్ అవుతుంది.",
+    "linkLifetimeDays": "లింక్ వ్యవధి (1–60 రోజులు)",
+    "deleteAfterDelivery": "డెలివరీ తర్వాత లింక్ తొలగించు",
+    "deleteAfterDeliveryDays": "డెలివరీ తర్వాత రోజులు",
+    "accessCodeNotice": "కస్టమర్‌కు యాక్సెస్ కోడ్ ఇమెయిల్‌లో వస్తుంది. వారికి రెండూ అవసరం.",
+    "createLinkButton": "షేర్ లింక్ సృష్టించు",
+    "openShareSheet": "ఫోన్ నుండి లింక్ షేర్ చేయి",
+    "copyLink": "లింక్ కాపీ చేయి",
+    "linkCopied": "లింక్ కాపీ అయింది",
+    "copyFailed": "లింక్ కాపీ చేయలేకపోయాము. పై బాక్స్ నుండి కాపీ చేయండి.",
+    "endsOn": "{{ date }} నాడు ముగుస్తుంది",
+    "resendCodeButton": "యాక్సెస్ కోడ్ మళ్లీ పంపు",
+    "codeResent": "{{ email }} కు కొత్త కోడ్ పంపబడింది.",
+    "revokeButton": "లింక్ రద్దు చేయి",
+    "revokeTitle": "ఈ షేర్ లింక్ రద్దు చేయాలా?",
+    "revokeWarning": "కొత్త సందర్శనలు వెంటనే ఆగిపోతాయి. ఇప్పటికే డౌన్‌లోడ్ చేసిన కాపీలను వెనక్కి తీసుకోలేము.",
+    "revokeConfirm": "లింక్ రద్దు చేయి",
+    "linkRevoked": "షేర్ లింక్ రద్దు చేయబడింది.",
+    "emailStatus": {
+      "Queued": "కోడ్ ఇమెయిల్ ఇంకా పంపలేదు",
+      "Sent": "కోడ్ ఇమెయిల్ పంపబడింది",
+      "Failed": "కోడ్ ఇమెయిల్ విఫలమైంది"
+    },
+    "linkStatus": {
+      "active": "సక్రియం",
+      "locked": "లాక్",
+      "expired": "గడువు ముగిసింది",
+      "deletedAfterDelivery": "డెలివరీ తర్వాత తొలగించబడింది",
+      "revoked": "రద్దు"
+    },
+    "saveEmailToCustomer": "ఈ ఇమెయిల్‌ను కస్టమర్ రికార్డులో సేవ్ చేయండి",
+    "pdfPreparing": "PDF సిద్ధమవుతోంది…",
+    "shareMethod": {
+      "share": "ఫోన్ నుండి షేర్ చేయబడింది",
+      "copy": "లింక్ కాపీ చేయబడింది"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 తప్పు ప్రయత్నాలు (1 గంట లాక్)",
+      "dailyLimit": "30 తప్పు ప్రయత్నాలు (మళ్లీ పంపే వరకు లాక్)"
+    }
   }
 }

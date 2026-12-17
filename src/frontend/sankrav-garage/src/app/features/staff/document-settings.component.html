@@ -1,0 +1,63 @@
+<ib-card [title]="'staff.docSettingsTitle' | transloco">
+  <ib-error-banner [message]="store.docSettingsError()" />
+  <form class="grid gap-3" [formGroup]="form" (ngSubmit)="save()">
+    <div class="grid gap-1">
+      <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="doc-link-default-days">
+        {{ 'staff.docLinkDefaultDays' | transloco }}
+      </label>
+      <input
+        id="doc-link-default-days"
+        class="ib-input w-28 text-base"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        step="1"
+        [max]="maxDays"
+        data-testid="doc-link-default-days"
+        formControlName="linkDefaultDays"
+        [attr.aria-invalid]="form.controls.linkDefaultDays.touched && form.controls.linkDefaultDays.invalid" />
+      <p class="text-xs text-[var(--ib-muted)]">{{ 'staff.docLinkDefaultHint' | transloco }}</p>
+    </div>
+
+    <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-[var(--ib-ink-2)]">
+      <input
+        type="checkbox"
+        class="h-5 w-5 rounded border-[var(--ib-border)]"
+        data-testid="doc-delete-after-delivery-default"
+        formControlName="deleteAfterDeliveryDefault" />
+      <span>{{ 'staff.docDeleteAfterDeliveryDefault' | transloco }}</span>
+    </label>
+
+    <div class="grid gap-1">
+      <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="doc-delete-after-delivery-days">
+        {{ 'staff.docDeleteAfterDeliveryDays' | transloco }}
+      </label>
+      <input
+        id="doc-delete-after-delivery-days"
+        class="ib-input w-28 text-base"
+        type="number"
+        inputmode="numeric"
+        min="1"
+        step="1"
+        [max]="maxDays"
+        data-testid="doc-delete-after-delivery-days"
+        formControlName="deleteAfterDeliveryDays"
+        [attr.aria-invalid]="
+          form.controls.deleteAfterDeliveryDays.touched && form.controls.deleteAfterDeliveryDays.invalid
+        " />
+      <p class="text-xs text-[var(--ib-muted)]">{{ 'staff.docDeleteAfterDeliveryHint' | transloco }}</p>
+    </div>
+
+    <div>
+      <button
+        ibButton
+        variant="primary"
+        type="submit"
+        data-testid="save-doc-settings"
+        [disabled]="store.docSettingsSaving() || !store.documentSettings() || form.pristine || form.invalid"
+        [loading]="store.docSettingsSaving()">
+        {{ 'staff.docSettingsSave' | transloco }}
+      </button>
+    </div>
+  </form>
+</ib-card>

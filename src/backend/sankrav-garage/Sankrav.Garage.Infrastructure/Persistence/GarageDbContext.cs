@@ -25,6 +25,11 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<JobEvent> JobEvents => Set<JobEvent>();
     public DbSet<JobNumberCounterRecord> JobNumberCounters => Set<JobNumberCounterRecord>();
     public DbSet<RequestKeyRecord> RequestKeys => Set<RequestKeyRecord>();
+    public DbSet<WorkshopDocumentSettings> WorkshopDocumentSettings => Set<WorkshopDocumentSettings>();
+    public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
+    public DbSet<DocumentPhoto> DocumentPhotos => Set<DocumentPhoto>();
+    public DbSet<DocumentLink> DocumentLinks => Set<DocumentLink>();
+    public DbSet<DocumentViewSession> DocumentViewSessions => Set<DocumentViewSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -38,4 +43,8 @@ internal static class GarageValueConverters
     public static readonly ValueConverter<string, byte[]> HexToBytea = new(
         hex => Convert.FromHexString(hex),
         bytes => Convert.ToHexString(bytes));
+
+    public static readonly ValueConverter<string?, byte[]?> NullableHexToBytea = new(
+        hex => hex == null ? null : Convert.FromHexString(hex),
+        bytes => bytes == null ? null : Convert.ToHexString(bytes));
 }

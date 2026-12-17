@@ -25,4 +25,5 @@ public static class RequestFingerprint
 public static class RequestKeyScopes
 {
     public const string OpenJob = "jobs.open";
+    public const string CreateDocument = "documents.create";
 }

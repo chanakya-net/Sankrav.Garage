@@ -21,8 +21,18 @@ export interface PickedCustomerVehicle {
   readonly vehicle: VehicleDto;
 }
 
-/** Matches Customer.NameMaxLength on the server. */
+/** Matches Customer.NameMaxLength and Customer.EmailMaxLength on the server. */
 const NAME_MAX_LENGTH = 160;
+const EMAIL_MAX_LENGTH = 254;
+
+/** Optional email validator: empty is valid, non-empty must look like an email. */
+function optionalEmail(control: AbstractControl<string>): ValidationErrors | null {
+  const value = control.value.trim();
+  if (!value) {
+    return null;
+  }
+  return Validators.email(control);
+}
 
 /** Required, and spaces alone do not count. */
 function notBlank(control: AbstractControl<string>): ValidationErrors | null {
@@ -57,6 +67,10 @@ export class CustomerPickerComponent {
   protected readonly customerForm = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(NAME_MAX_LENGTH)] }),
     phone: new FormControl('', { nonNullable: true, validators: [notBlank, Validators.maxLength(32)] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [optionalEmail, Validators.maxLength(EMAIL_MAX_LENGTH)],
+    }),
   });
 
   protected readonly vehicleForm = new FormGroup({
@@ -78,7 +92,7 @@ export class CustomerPickerComponent {
   protected startNewCustomer(): void {
     const typed = this.store.query().trim();
     const looksLikePhone = /^[+\d][\d\s-]{5,}$/.test(typed);
-    this.customerForm.reset({ name: looksLikePhone ? '' : typed, phone: looksLikePhone ? typed : '' });
+    this.customerForm.reset({ name: looksLikePhone ? '' : typed, phone: looksLikePhone ? typed : '', email: '' });
     this.store.showNewCustomer();
   }
 
@@ -97,15 +111,15 @@ export class CustomerPickerComponent {
       this.customerForm.markAllAsTouched();
       return;
     }
-    const { name, phone } = this.customerForm.getRawValue();
+    const { name, phone, email } = this.customerForm.getRawValue();
     this.vehicleForm.reset({ registrationNumber: '', makeModel: '' });
-    await this.store.submitCustomer(name.trim(), phone.trim());
+    await this.store.submitCustomer(name.trim(), phone.trim(), email.trim() || null);
   }
 
   protected async createAnyway(): Promise<void> {
-    const { name, phone } = this.customerForm.getRawValue();
+    const { name, phone, email } = this.customerForm.getRawValue();
     this.vehicleForm.reset({ registrationNumber: '', makeModel: '' });
-    await this.store.createAnyway(name.trim(), phone.trim());
+    await this.store.createAnyway(name.trim(), phone.trim(), email.trim() || null);
   }
 
   protected async submitVehicle(): Promise<void> {

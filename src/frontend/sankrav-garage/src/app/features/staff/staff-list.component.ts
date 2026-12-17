@@ -14,6 +14,7 @@ import {
 } from '@sankrav.garage/ui';
 import type { WorkshopMemberDto, WorkshopRole } from '../../core/api/garage.contracts';
 import { AgeingSettingComponent } from './ageing-setting.component';
+import { DocumentSettingsComponent } from './document-settings.component';
 import { StaffStore } from './staff.store';
 
 const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Mechanic'];
@@ -32,6 +33,7 @@ const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Me
     IbTagComponent,
     LucideUserPlus,
     AgeingSettingComponent,
+    DocumentSettingsComponent,
   ],
   templateUrl: './staff-list.component.html',
   providers: [StaffStore],

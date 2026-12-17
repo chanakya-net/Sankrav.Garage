@@ -36,6 +36,9 @@
               <div class="min-w-0">
                 <p class="break-words font-semibold text-[var(--ib-ink)]">{{ customer.name }}</p>
                 <p class="break-words text-sm text-[var(--ib-muted)]">{{ customer.phone }}</p>
+                @if (customer.email) {
+                  <p class="break-words text-xs text-[var(--ib-muted)]">{{ customer.email }}</p>
+                }
               </div>
               <button
                 ibButton
@@ -110,6 +113,21 @@
             data-testid="new-customer-phone"
             formControlName="phone"
             [attr.aria-invalid]="customerForm.controls.phone.touched && customerForm.controls.phone.invalid" />
+        </div>
+        <div class="grid gap-1.5">
+          <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-customer-email">
+            {{ 'intake.customerEmail' | transloco }}
+          </label>
+          <input
+            id="new-customer-email"
+            class="ib-input text-base"
+            type="email"
+            inputmode="email"
+            autocomplete="off"
+            data-testid="new-customer-email"
+            [placeholder]="'intake.customerEmailHint' | transloco"
+            formControlName="email"
+            [attr.aria-invalid]="customerForm.controls.email.touched && customerForm.controls.email.invalid" />
         </div>
         <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer" [disabled]="store.busy()" [loading]="store.busy()">
           {{ 'intake.saveCustomer' | transloco }}

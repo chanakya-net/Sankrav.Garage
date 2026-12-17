@@ -6,9 +6,11 @@ import { entityConfig, removeAllEntities, setAllEntities, withEntities } from '@
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { IbToastService } from '@sankrav.garage/ui';
 import { EMPTY, type Observable, concatMap, exhaustMap, firstValueFrom, forkJoin, pipe, switchMap, tap } from 'rxjs';
+import type { WorkshopDocumentSettingsDto } from '../../core/api/documents.contracts';
 import type { StaffInvitationDto, WorkshopDto, WorkshopMemberDto, WorkshopRole } from '../../core/api/garage.contracts';
 import { extractProblemMessage } from '../../core/api/problem-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { DocumentService } from '../../core/documents/document.service';
 import { WorkshopService } from '../../core/workshops/workshop.service';
 import {
   clearRequestStatus,
@@ -24,9 +26,20 @@ interface StaffState {
   readonly workshop: WorkshopDto | null;
   readonly ageingSaving: boolean;
   readonly ageingError: string | null;
+  readonly documentSettings: WorkshopDocumentSettingsDto | null;
+  readonly docSettingsSaving: boolean;
+  readonly docSettingsError: string | null;
 }
 
-const initialState: StaffState = { loading: false, workshop: null, ageingSaving: false, ageingError: null };
+const initialState: StaffState = {
+  loading: false,
+  workshop: null,
+  ageingSaving: false,
+  ageingError: null,
+  documentSettings: null,
+  docSettingsSaving: false,
+  docSettingsError: null,
+};
 
 const memberConfig = entityConfig({
   entity: type<WorkshopMemberDto>(),
@@ -43,6 +56,7 @@ export const StaffStore = signalStore(
   withRequestStatus(),
   withProps(() => ({
     _workshops: inject(WorkshopService),
+    _documents: inject(DocumentService),
     _auth: inject(AuthService),
     _transloco: inject(TranslocoService),
     _toast: inject(IbToastService),
@@ -68,9 +82,11 @@ export const StaffStore = signalStore(
           return forkJoin({
             staff: fetchStaff(store._workshops, workshopId),
             workshop: store._workshops.getWorkshop(workshopId),
+            documentSettings: store._documents.getSettings(),
           }).pipe(
             tapResponse({
-              next: ({ staff, workshop }) => patchState(store, ...staffUpdaters(staff), { workshop, loading: false }),
+              next: ({ staff, workshop, documentSettings }) =>
+                patchState(store, ...staffUpdaters(staff), { workshop, documentSettings, loading: false }),
               error: (err: unknown) =>
                 patchState(store, { loading: false }, setError(extractProblemMessage(err, store._transloco))),
             }),
@@ -166,6 +182,24 @@ export const StaffStore = signalStore(
             },
             error: (err: unknown) =>
               patchState(store, { ageingSaving: false, ageingError: extractProblemMessage(err, store._transloco) }),
+          }),
+        );
+      }),
+    ),
+    saveDocumentSettings: rxMethod<WorkshopDocumentSettingsDto>(
+      exhaustMap((settings) => {
+        patchState(store, { docSettingsSaving: true, docSettingsError: null });
+        return store._documents.updateSettings(settings).pipe(
+          tapResponse({
+            next: (saved) => {
+              patchState(store, { documentSettings: saved, docSettingsSaving: false });
+              store._toast.show('success', store._transloco.translate('staff.docSettingsSaved'));
+            },
+            error: (err: unknown) =>
+              patchState(store, {
+                docSettingsSaving: false,
+                docSettingsError: extractProblemMessage(err, store._transloco),
+              }),
           }),
         );
       }),

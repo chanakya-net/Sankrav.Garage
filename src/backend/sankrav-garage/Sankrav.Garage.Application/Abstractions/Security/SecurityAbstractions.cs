@@ -16,6 +16,7 @@ public interface IPasswordHashing
 public interface IOpaqueTokenPrimitives
 {
     OpaqueToken CreateToken();
+    OpaqueToken CreateToken(int secretBytes);
     string HashToken(string plaintext);
     string CreateNumericCode(int digits = 6);
     string HashVerificationCode(Guid staffUserId, VerificationPurpose purpose, string code);

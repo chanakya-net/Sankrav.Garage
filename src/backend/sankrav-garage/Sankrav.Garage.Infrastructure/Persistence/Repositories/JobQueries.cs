@@ -95,12 +95,15 @@ internal sealed class JobQueries(GarageDbContext dbContext)
 
         var events = await (
             from e in dbContext.JobEvents.AsNoTracking()
-            join m in dbContext.WorkshopMembers.AsNoTracking() on new { e.WorkshopId, Id = e.MemberId }
-                equals new { m.WorkshopId, m.Id }
-            join u in dbContext.StaffUsers.AsNoTracking() on m.StaffUserId equals u.Id
+            join m in dbContext.WorkshopMembers.AsNoTracking()
+                on new { e.WorkshopId, Id = e.MemberId } equals new { m.WorkshopId, Id = (Guid?)m.Id } into members
+            from m in members.DefaultIfEmpty()
+            join u in dbContext.StaffUsers.AsNoTracking()
+                on (m != null ? (Guid?)m.StaffUserId : null) equals (Guid?)u.Id into users
+            from u in users.DefaultIfEmpty()
             where e.WorkshopId == scope.WorkshopId && e.JobId == jobId
             orderby e.At, e.Kind
-            select new { Event = e, u.DisplayName })
+            select new { Event = e, DisplayName = u != null ? u.DisplayName : null })
             .ToListAsync(cancellationToken);
         var assigneeIds = events
             .SelectMany(x => x.Event.Changes)
@@ -210,6 +213,13 @@ internal sealed class JobQueries(GarageDbContext dbContext)
             job.AssignedMemberId is { } assigned ? [assigned] : [],
             cancellationToken);
 
+        var customerEmail = scope.SeesAllJobs
+            ? await dbContext.Customers
+                .AsNoTracking()
+                .Where(c => c.WorkshopId == job.WorkshopId && c.Id == job.CustomerId)
+                .Select(c => c.Email)
+                .SingleOrDefaultAsync(cancellationToken)
+            : null;
         var allowed = job.IsClosed ? [] : JobStatusRules.AllowedTargets(job.WorkStatus, scope.Role);
         return new JobDetailDto(
             job.Id,
@@ -222,6 +232,7 @@ internal sealed class JobQueries(GarageDbContext dbContext)
             job.VehicleId,
             job.CustomerNameAtIntake,
             job.CustomerPhoneAtIntake,
+            customerEmail,
             job.RegistrationAtIntake,
             job.MakeModelAtIntake,
             job.OpenedAt,

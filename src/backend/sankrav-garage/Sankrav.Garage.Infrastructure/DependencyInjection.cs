@@ -3,15 +3,18 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Sankrav.Garage.Application.Abstractions.Documents;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
+using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
 using Sankrav.Garage.Application.Features.Photos.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
+using Sankrav.Garage.Infrastructure.Documents;
 using Sankrav.Garage.Infrastructure.Notifications;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Garage.Infrastructure.Persistence.Repositories;
@@ -83,6 +86,11 @@ public static class DependencyInjection
             .Bind(configuration.GetSection(PhotoStorageOptions.SectionName))
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<PhotoStorageOptions>, PhotoStorageOptionsValidator>();
+
+        services.AddOptions<DocumentOptions>()
+            .Bind(configuration.GetSection(DocumentOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
     }
 
     private static void AddServices(IServiceCollection services)
@@ -90,6 +98,8 @@ public static class DependencyInjection
         services.AddSingleton<DatabaseLockTimeouts>();
         services.AddSingleton<IPasswordHashing>(_ => new BcryptPasswordHashing(12));
         services.AddSingleton<IOpaqueTokenPrimitives, OpaqueTokenPrimitives>();
+        services.AddSingleton<IDocumentAccessCodePrimitives, DocumentAccessCodePrimitives>();
+        services.AddSingleton<IDocumentRenderer, QuestPdfDocumentRenderer>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IAuthEmailSender, MailKitAuthEmailSender>();
         services.AddSingleton<IAtomicRateLimitStore, PostgresRateLimitStore>();
@@ -100,7 +110,10 @@ public static class DependencyInjection
         services.AddScoped<ICustomerPersistence, CustomerPersistence>();
         services.AddScoped<IJobPersistence, JobPersistence>();
         services.AddScoped<IPhotoPersistence, PhotoPersistence>();
+        services.AddScoped<IDocumentPersistence, DocumentPersistence>();
 
+        services.AddSingleton<DocumentLinkCleanup>();
+        services.AddHostedService<DocumentLinkCleanupWorker>();
         services.AddHostedService<RuntimeRoleGuard>();
     }
 
@@ -113,14 +126,18 @@ public static class DependencyInjection
         if (string.Equals(provider, PhotoStorageOptions.AzureBlobProvider, StringComparison.Ordinal))
         {
             services.AddSingleton<IPhotoBlobStore, AzureBlobPhotoStore>();
+            services.AddSingleton<IDocumentBlobStore, AzureBlobDocumentStore>();
             services.AddSingleton<OrphanPhotoCleanup>();
             services.AddHostedService<OrphanPhotoCleanupWorker>();
+            services.AddSingleton<OrphanDocumentBlobCleanup>();
+            services.AddHostedService<OrphanDocumentBlobCleanupWorker>();
             services.AddSingleton<PhotoRetention>();
             services.AddHostedService<PhotoRetentionWorker>();
         }
         else
         {
             services.AddSingleton<IPhotoBlobStore, DisabledPhotoBlobStore>();
+            services.AddSingleton<IDocumentBlobStore, DisabledDocumentBlobStore>();
         }
     }
 

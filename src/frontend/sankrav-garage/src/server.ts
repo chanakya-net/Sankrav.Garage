@@ -41,7 +41,12 @@ const CONTENT_SECURITY_POLICY = [
 const app = express();
 app.disable('x-powered-by');
 
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
+  // Public document routes under /d/ set their own strict no-JS CSP, Referrer-Policy and X-Robots-Tag in the API.
+  if (req.path === '/d' || req.path.startsWith('/d/')) {
+    next();
+    return;
+  }
   res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -54,11 +59,16 @@ app.use((_req, res, next) => {
 const PHOTO_UPLOAD_PATH = /^\/api\/jobs\/[^/]+\/photos\/[^/]+$/;
 /** Longer than the phone's own 90 s photo timeout, so the phone, not this proxy, decides when to give up. */
 const PHOTO_UPLOAD_TIMEOUT_MS = 120_000;
+const DOCUMENT_TIMEOUT_MS = 30_000;
 const API_TIMEOUT_MS = 15_000;
 
 if (apiOrigin) {
   const isPhotoUpload = (pathname: string, req: { method?: string }) =>
     req.method === 'PUT' && PHOTO_UPLOAD_PATH.test(pathname);
+  const isDocumentRoute = (pathname: string) =>
+    pathname === '/d' ||
+    pathname.startsWith('/d/') ||
+    (pathname.startsWith('/api/') && (pathname.includes('/documents') || pathname.endsWith('/pdf')));
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
@@ -74,9 +84,22 @@ if (apiOrigin) {
       target: apiOrigin,
       changeOrigin: true,
       xfwd: true,
+      proxyTimeout: DOCUMENT_TIMEOUT_MS,
+      timeout: DOCUMENT_TIMEOUT_MS,
+      pathFilter: (pathname, req) => !isPhotoUpload(pathname, req) && isDocumentRoute(pathname),
+    }),
+  );
+  app.use(
+    createProxyMiddleware({
+      target: apiOrigin,
+      changeOrigin: true,
+      xfwd: true,
       proxyTimeout: API_TIMEOUT_MS,
       timeout: API_TIMEOUT_MS,
-      pathFilter: (pathname, req) => (pathname.startsWith('/api/') || pathname === '/health') && !isPhotoUpload(pathname, req),
+      pathFilter: (pathname, req) =>
+        (pathname.startsWith('/api/') || pathname === '/health') &&
+        !isPhotoUpload(pathname, req) &&
+        !isDocumentRoute(pathname),
     }),
   );
 }

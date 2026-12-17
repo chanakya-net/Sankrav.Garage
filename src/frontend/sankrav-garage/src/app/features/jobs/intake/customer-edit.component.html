@@ -75,6 +75,21 @@
           formControlName="phone"
           [attr.aria-invalid]="form.controls.phone.touched && form.controls.phone.invalid" />
       </div>
+      <div class="grid gap-1.5">
+        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="edit-customer-email">
+          {{ 'intake.customerEmail' | transloco }}
+        </label>
+        <input
+          id="edit-customer-email"
+          class="ib-input text-base"
+          type="email"
+          inputmode="email"
+          autocomplete="off"
+          data-testid="edit-customer-email"
+          [placeholder]="'intake.customerEmailHint' | transloco"
+          formControlName="email"
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
+      </div>
       <div class="grid grid-cols-2 gap-2">
         <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer-edit" [disabled]="store.busy()" [loading]="store.busy()">
           {{ 'intake.saveChanges' | transloco }}

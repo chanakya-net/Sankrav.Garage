@@ -113,6 +113,48 @@ public static class TenantPolicyManifest
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
+            "workshop_document_settings",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["workshop_document_settings_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "document_versions",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["document_versions_select", "document_versions_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "document_photos",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["document_photos_select", "document_photos_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "document_links",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "document_links_select",
+                "document_links_insert",
+                "document_links_update",
+                "document_links_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "document_view_sessions",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "document_view_sessions_select",
+                "document_view_sessions_insert",
+                "document_view_sessions_update",
+                "document_view_sessions_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
             "staff_users",
             TableTenantCategory.GlobalIdentityData,
             ExemptionReason: "A staff user can belong to zero, one, or multiple workshops and signs in before workshop scoping."),

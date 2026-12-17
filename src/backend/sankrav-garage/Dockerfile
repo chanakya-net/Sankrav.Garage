@@ -28,6 +28,7 @@ ENV RunAnalyzers=false
 # only in the discarded build stage.
 ENV ConnectionStrings__GarageDatabase="Host=localhost;Database=codegen;Username=codegen;Password=codegen" \
     Jwt__SigningKey="build-time-codegen-only-signing-key-not-for-runtime-use" \
+    Documents__AccessCodeHmacKey="build-time-codegen-only-document-hmac-key-32chars" \
     ASPNETCORE_ENVIRONMENT="Development"
 
 WORKDIR /src/src/backend/sankrav-garage/Sankrav.Garage.Api
