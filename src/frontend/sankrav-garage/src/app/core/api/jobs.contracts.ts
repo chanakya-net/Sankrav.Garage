@@ -20,7 +20,64 @@ export type JobEventKind =
   | 'DocumentLinkLocked'
   | 'DocumentLinkExpired'
   | 'DocumentLinkDeletedAfterDelivery'
-  | 'DocumentLinkRevoked';
+  | 'DocumentLinkRevoked'
+  | 'LineAdded'
+  | 'LineChanged'
+  | 'LineRemoved'
+  | 'EstimateCreated'
+  | 'ApprovalRequestSent'
+  | 'ApprovalRequestResent'
+  | 'ApprovalRequestCancelled'
+  | 'ApprovalRequestReplaced'
+  | 'ApprovalRequestOpened'
+  | 'ApprovalRequestLocked'
+  | 'ApprovalRequestExpired'
+  | 'ApprovalEmailFailed'
+  | 'ApprovalRecorded'
+  | 'WorkRecorded'
+  | 'WorkCorrected'
+  | 'JobCompleted'
+  | 'JobDelivered'
+  | 'CustomerChanged';
+
+/** Every JobEventKind the server sends, in its own order (Domain/Enums/JobEnums.cs). */
+export const JOB_EVENT_KINDS: readonly JobEventKind[] = [
+  'Opened',
+  'IntakeChanged',
+  'StatusChanged',
+  'DelayReasonChanged',
+  'AssignmentChanged',
+  'NoteAdded',
+  'PhotoAdded',
+  'PhotoRemoved',
+  'DocumentLinkShared',
+  'DocumentCodeEmailed',
+  'DocumentCodeEmailFailed',
+  'DocumentCodeResent',
+  'DocumentOpenedByCustomer',
+  'DocumentLinkLocked',
+  'DocumentLinkExpired',
+  'DocumentLinkDeletedAfterDelivery',
+  'DocumentLinkRevoked',
+  'LineAdded',
+  'LineChanged',
+  'LineRemoved',
+  'EstimateCreated',
+  'ApprovalRequestSent',
+  'ApprovalRequestResent',
+  'ApprovalRequestCancelled',
+  'ApprovalRequestReplaced',
+  'ApprovalRequestOpened',
+  'ApprovalRequestLocked',
+  'ApprovalRequestExpired',
+  'ApprovalEmailFailed',
+  'ApprovalRecorded',
+  'WorkRecorded',
+  'WorkCorrected',
+  'JobCompleted',
+  'JobDelivered',
+  'CustomerChanged',
+];
 
 export const JOB_WORK_STATUSES: readonly JobWorkStatus[] = [
   'Draft',

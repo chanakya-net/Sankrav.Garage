@@ -1,4 +1,5 @@
 using Sankrav.Garage.Domain.Documents;
+using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Application.Features.Documents.Contracts;
@@ -42,6 +43,9 @@ public sealed record DocumentLinkDto(
     DateTimeOffset CreatedAt,
     string CreatedByName);
 
+/// <summary>
+/// A frozen document version. Exactly one of Content (intake receipt), Estimate or Completion is set, matching Kind.
+/// </summary>
 public sealed record DocumentVersionDto(
     Guid Id,
     Guid JobId,
@@ -49,12 +53,42 @@ public sealed record DocumentVersionDto(
     int Version,
     int SchemaVersion,
     string Language,
-    IntakeReceiptContentV1 Content,
+    IntakeReceiptContentV1? Content,
+    EstimateContentV1? Estimate,
+    CompletionContentV1? Completion,
     int PhotoCount,
     bool PdfReady,
     DateTimeOffset CreatedAt,
     string CreatedByName,
-    IReadOnlyList<DocumentLinkDto> Links);
+    IReadOnlyList<DocumentLinkDto> Links)
+{
+    public static DocumentVersionDto From(
+        DocumentVersion version,
+        FrozenDocumentContent content,
+        int photoCount,
+        bool pdfReady,
+        string createdByName,
+        IReadOnlyList<DocumentLinkDto> links)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(content);
+        return new DocumentVersionDto(
+            version.Id,
+            version.JobId,
+            version.Kind,
+            version.Version,
+            version.SchemaVersion,
+            version.Language,
+            content.Intake,
+            content.Estimate,
+            content.Completion,
+            photoCount,
+            pdfReady,
+            version.CreatedAt,
+            createdByName,
+            links);
+    }
+}
 
 public sealed record JobDocumentsDto(
     Guid JobId,

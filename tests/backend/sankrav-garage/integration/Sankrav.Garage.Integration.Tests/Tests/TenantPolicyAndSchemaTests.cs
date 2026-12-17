@@ -56,6 +56,35 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         }
     }
 
+    [Theory]
+    [InlineData("estimate_lines")]
+    [InlineData("approvals")]
+    [InlineData("approval_lines")]
+    [InlineData("work_entries")]
+    [InlineData("customer_changes")]
+    public async Task FrozenWorkRecords_RuntimeRoleCannotUpdateOrDelete(string table)
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var runtime = new NpgsqlConnection(db.RuntimeConnectionString);
+        await runtime.OpenAsync();
+
+        // Privileges are checked before any row is looked at, so the refusal does not depend on data.
+        foreach (var sql in new[] { $"UPDATE {table} SET workshop_id = workshop_id", $"DELETE FROM {table}" })
+        {
+            await using var tx = await runtime.BeginTransactionAsync();
+            await ExecAsync(runtime, $"SELECT set_config('app.workshop_id', '{Guid.NewGuid()}', true);", tx);
+            var refused = await Assert.ThrowsAsync<PostgresException>(() => ExecAsync(runtime, sql, tx));
+            Assert.Equal("42501", refused.SqlState);
+            await tx.RollbackAsync();
+        }
+
+        // The table policies alone also refuse changes: only SELECT and INSERT policies exist.
+        await using var migrator = new NpgsqlConnection(db.MigratorConnectionString);
+        await migrator.OpenAsync();
+        var commands = await ReadPolicyCommandsAsync(migrator, table);
+        Assert.Equal(["a", "r"], commands);
+    }
+
     [Fact]
     public async Task SqlLogicPolicy_HasZeroUserDefinedTriggersOrFunctions()
     {
@@ -136,7 +165,51 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_photos"));
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_links"));
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_view_sessions"));
+        foreach (var table in Stage5Tables)
+        {
+            Assert.Equal(0L, await ScalarLongAsync(runtime, tx, $"SELECT count(*) FROM {table}"));
+        }
+
         await tx.RollbackAsync();
+    }
+
+    /// <summary>The ten workshop-scoped tables Stage 5 added.</summary>
+    internal static readonly string[] Stage5Tables =
+    [
+        "job_lines",
+        "favourites",
+        "estimate_lines",
+        "approval_requests",
+        "approval_view_sessions",
+        "approvals",
+        "approval_lines",
+        "work_entries",
+        "staff_alerts",
+        "customer_changes",
+    ];
+
+    /// <summary>Stage 5 tables whose rows the app may change or remove (the rest are insert-only).</summary>
+    internal static readonly string[] Stage5MutableTables =
+        ["job_lines", "favourites", "approval_requests", "approval_view_sessions", "staff_alerts"];
+
+    /// <summary>
+    /// Scoped to one workshop, the runtime role sees none of another workshop's Stage 5 rows and changes none of them.
+    /// Used with seeded rows here and with rows made through the API in the cross-workshop HTTP test.
+    /// </summary>
+    internal static async Task AssertStage5RowsHiddenAsync(NpgsqlConnection runtime, NpgsqlTransaction tx, Guid otherWorkshop)
+    {
+        foreach (var table in Stage5Tables)
+        {
+            var other = $"SELECT count(*) FROM {table} WHERE workshop_id = '{otherWorkshop}'";
+            Assert.True(0L == await ScalarLongAsync(runtime, tx, other), $"{table} shows another workshop's rows");
+        }
+
+        foreach (var table in Stage5MutableTables)
+        {
+            var update = $"UPDATE {table} SET workshop_id = workshop_id WHERE workshop_id = '{otherWorkshop}'";
+            Assert.Equal(0, await ExecCountAsync(runtime, update, tx));
+            Assert.Equal(0, await ExecCountAsync(runtime, $"DELETE FROM {table} WHERE workshop_id = '{otherWorkshop}'", tx));
+        }
     }
 
     private static async Task AssertCrossWorkshopCrudBlockedAsync(NpgsqlConnection runtime, SeedIds ids)
@@ -167,7 +240,24 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
                 tx));
         Assert.Equal("42501", insertMember.SqlState);
         await tx.RollbackAsync();
+
+        // Stage 5: each workshop has a favourite. Workshop A sees its own only, and cannot add one for workshop B.
+        await using var stage5 = await runtime.BeginTransactionAsync();
+        await ExecAsync(runtime, $"SELECT set_config('app.workshop_id', '{ids.WorkshopA}', true);", stage5);
+        Assert.Equal(1L, await ScalarLongAsync(runtime, stage5, "SELECT count(*) FROM favourites"));
+        await AssertStage5RowsHiddenAsync(runtime, stage5, ids.WorkshopB);
+        var insertFavourite = await Assert.ThrowsAsync<PostgresException>(() =>
+            ExecAsync(runtime, FavouriteInsert(ids.WorkshopB, ids.MemberB), stage5));
+        Assert.Equal("42501", insertFavourite.SqlState);
+        await stage5.RollbackAsync();
     }
+
+    private static string FavouriteInsert(Guid workshopId, Guid memberId) =>
+        $"""
+        INSERT INTO favourites (
+            id, workshop_id, kind, description, unit, unit_price_paise, created_by, created_at, updated_at)
+        VALUES ('{Guid.NewGuid()}', '{workshopId}', 'Part', 'Air filter', 'pc', 50000, '{memberId}', now(), now());
+        """;
 
     private static async Task AssertSessionInsertWithoutWorkshopScopeBlockedAsync(NpgsqlConnection runtime, SeedIds ids)
     {
@@ -242,6 +332,7 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
                 1, decode('{hash}', 'hex'), now() + interval '14 days', now());
             """,
             tx);
+        await ExecAsync(conn, FavouriteInsert(workshopId, memberId), tx);
         await tx.CommitAsync();
     }
 
@@ -304,6 +395,30 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         }
 
         return list;
+    }
+
+    /// <summary>The commands the table's policies cover: r = SELECT, a = INSERT, w = UPDATE, d = DELETE, * = ALL.</summary>
+    private static async Task<string[]> ReadPolicyCommandsAsync(NpgsqlConnection conn, string tableName)
+    {
+        await using var cmd = new NpgsqlCommand(
+            """
+            SELECT p.polcmd::text
+            FROM pg_policy p
+            JOIN pg_class t ON t.oid = p.polrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE n.nspname = 'public' AND t.relname = @table
+            ORDER BY 1
+            """,
+            conn);
+        cmd.Parameters.AddWithValue("table", tableName);
+        var list = new List<string>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            list.Add(reader.GetString(0));
+        }
+
+        return [.. list];
     }
 
     private static async Task<bool> HasLeadingIndexAsync(NpgsqlConnection conn, string tableName, string columnName)

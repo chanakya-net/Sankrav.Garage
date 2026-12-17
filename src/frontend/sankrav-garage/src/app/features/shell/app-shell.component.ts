@@ -18,6 +18,7 @@ import {
 import { AuthService } from '../../core/auth/auth.service';
 import { OutboxService } from '../../core/outbox/outbox.service';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher.component';
+import { AlertsBellComponent } from './alerts-bell.component';
 import { OutboxBarComponent } from './outbox-bar.component';
 
 @Component({
@@ -38,6 +39,7 @@ import { OutboxBarComponent } from './outbox-bar.component';
     LucideX,
     LanguageSwitcherComponent,
     OutboxBarComponent,
+    AlertsBellComponent,
   ],
   templateUrl: './app-shell.component.html',
 })

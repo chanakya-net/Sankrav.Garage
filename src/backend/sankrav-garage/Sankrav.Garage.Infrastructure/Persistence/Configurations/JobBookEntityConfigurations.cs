@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Jobs;
+using Sankrav.Garage.Domain.Work;
 using Sankrav.Garage.Infrastructure.Persistence.JobBook;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Configurations;
@@ -80,6 +81,9 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(j => j.RegistrationAtIntake).HasMaxLength(Vehicle.RegistrationMaxLength).IsRequired();
         builder.Property(j => j.RegistrationNormalizedAtIntake).HasMaxLength(Vehicle.RegistrationMaxLength).IsRequired();
         builder.Property(j => j.MakeModelAtIntake).HasMaxLength(Vehicle.MakeModelMaxLength);
+        builder.Property(j => j.ApprovalState).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(j => j.ExternalBillNumber).HasMaxLength(CompletionBuilder.BillNumberMaxLength);
+        builder.Property(j => j.DifferenceReason).HasMaxLength(CompletionBuilder.DifferenceReasonMaxLength);
         builder.Ignore(j => j.IsClosed);
 
         builder.HasOne<Customer>()

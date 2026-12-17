@@ -1,0 +1,57 @@
+@if (store.work(); as work) {
+  <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="work-handover">
+    <h2 class="text-base font-bold">{{ 'work.handoverTitle' | transloco }}</h2>
+
+    @if (work.handover.deliveredAt) {
+      <p class="text-sm" data-testid="delivered-note">
+        {{ 'work.deliveredNote' | transloco }}
+        @if (work.handover.externalBillNumber) {
+          · {{ 'work.billNumberShown' | transloco: { number: work.handover.externalBillNumber } }}
+        }
+      </p>
+    } @else {
+      @if (work.handover.latestCompletionVersion !== null) {
+        <p class="text-sm" data-testid="completion-note">
+          {{ 'work.completionSaved' | transloco: { version: work.handover.latestCompletionVersion } }}
+          @if (work.handover.completionTotalPaise !== null) {
+            · {{ formatRupees(work.handover.completionTotalPaise) }}
+          }
+        </p>
+      }
+      @if (work.approvalState === 'WaitingForApproval') {
+        <p class="text-xs text-[var(--ib-muted)]">{{ 'work.waitBeforeCompleting' | transloco }}</p>
+      }
+
+      @if (canComplete()) {
+        <div class="grid gap-2">
+          @if (differs()) {
+            <label class="grid gap-1 text-xs font-semibold text-[var(--ib-ink-2)]">
+              {{ 'work.differenceReason' | transloco }}
+              <textarea class="ib-input" rows="2" [attr.maxlength]="differenceReasonMax" data-testid="difference-reason" [ngModel]="differenceReason()" (ngModelChange)="differenceReason.set($event)"></textarea>
+            </label>
+          }
+          <label class="grid gap-1 text-xs font-semibold text-[var(--ib-ink-2)]">
+            {{ 'work.billNumber' | transloco }}
+            <input class="ib-input" type="text" maxlength="40" data-testid="bill-number" [ngModel]="billNumber()" (ngModelChange)="billNumber.set($event)" />
+          </label>
+          <div class="flex flex-wrap gap-2">
+            <button
+              ibButton
+              variant="secondary"
+              type="button"
+              data-testid="complete-job"
+              [disabled]="store.busy() || reasonMissing()"
+              (click)="complete()">
+              {{ 'work.completeJob' | transloco }}
+            </button>
+            @if (work.handover.latestCompletionVersion !== null) {
+              <button ibButton variant="primary" type="button" data-testid="deliver-job" [disabled]="store.busy()" (click)="deliver()">
+                {{ 'work.deliverJob' | transloco }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    }
+  </section>
+}

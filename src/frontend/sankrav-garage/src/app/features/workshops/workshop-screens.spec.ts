@@ -144,6 +144,8 @@ describe('WorkshopSetup, AppShell, JobBook, and LanguageSwitcher', () => {
     await Promise.resolve();
     (await vi.waitFor(() => http.expectOne('/api/auth/sign-out'))).flush(null);
     await pOut;
+    // The shell's alerts bell asks once on start.
+    http.match('/api/alerts').forEach((req) => req.flush({ unreadCount: 0, alerts: [] }));
     http.verify();
   });
 });
@@ -225,6 +227,8 @@ describe('StaffListComponent', () => {
     ]);
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1'))).flush(SAMPLE_WORKSHOP);
     (await vi.waitFor(() => http.expectOne('/api/workshop/document-settings'))).flush(SAMPLE_DOC_SETTINGS);
+    (await vi.waitFor(() => http.expectOne('/api/workshop/work-settings'))).flush({ approvalLinkDays: 7, hidePricesFromMechanics: false });
+    (await vi.waitFor(() => http.expectOne('/api/favourites'))).flush([]);
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ravi');

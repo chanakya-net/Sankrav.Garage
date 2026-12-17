@@ -66,6 +66,7 @@ public sealed partial class SafeSpanProcessor : BaseProcessor<Activity>
         }
     }
 
-    [GeneratedRegex(@"(?i)(/d/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
+    // /d/{token} share links and /a/{token} approval links.
+    [GeneratedRegex(@"(?i)(/[da]/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
     private static partial Regex DocumentSharePathPattern();
 }

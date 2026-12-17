@@ -123,7 +123,8 @@ public sealed class UpdateCustomerCommandHandler(
                 command.Phone,
                 command.Email,
                 timeProvider.GetUtcNow(),
-                command.UpdateEmail),
+                command.UpdateEmail,
+                scope.Value.MemberId),
             cancellationToken);
     }
 }
@@ -194,7 +195,8 @@ public sealed class UpdateVehicleCommandHandler(
                 scope.Value.WorkshopId,
                 command.VehicleId,
                 new VehicleInput(command.CustomerId, command.RegistrationNumber, command.MakeModel),
-                timeProvider.GetUtcNow()),
+                timeProvider.GetUtcNow(),
+                scope.Value.MemberId),
             cancellationToken);
     }
 }

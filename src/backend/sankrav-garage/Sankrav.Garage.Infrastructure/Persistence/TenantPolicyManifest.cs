@@ -155,6 +155,78 @@ public static class TenantPolicyManifest
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
+            "job_lines",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["job_lines_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "favourites",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["favourites_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "estimate_lines",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["estimate_lines_select", "estimate_lines_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "approval_requests",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "approval_requests_select",
+                "approval_requests_insert",
+                "approval_requests_update",
+                "approval_requests_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "approval_view_sessions",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "approval_view_sessions_select",
+                "approval_view_sessions_insert",
+                "approval_view_sessions_update",
+                "approval_view_sessions_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "approvals",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["approvals_select", "approvals_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "approval_lines",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["approval_lines_select", "approval_lines_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "work_entries",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["work_entries_select", "work_entries_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "staff_alerts",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["staff_alerts_workshop_isolation"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "customer_changes",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["customer_changes_select", "customer_changes_insert"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
             "staff_users",
             TableTenantCategory.GlobalIdentityData,
             ExemptionReason: "A staff user can belong to zero, one, or multiple workshops and signs in before workshop scoping."),

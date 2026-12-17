@@ -57,6 +57,8 @@ The API never runs migrations at startup. Apply migrations using the migrator id
 
 **Deployment invariant for shared documents**: In every environment (including managed PostgreSQL / Azure), ensure the runtime role has `REVOKE UPDATE, DELETE ON TABLE document_versions, document_photos` (as in `scripts/db/local-garage-role.sql`). Even if grants differ, PostgreSQL `FORCE ROW LEVEL SECURITY` in the migration defines only `SELECT` and `INSERT` policies on both tables so no non-`BYPASSRLS` role can update or delete frozen document versions.
 
+**Deployment invariant for work records (Stage 5)**: likewise run `REVOKE UPDATE, DELETE ON TABLE estimate_lines, approvals, approval_lines, work_entries` for the runtime role. The migration gives these tables only `SELECT` and `INSERT` policies under `FORCE ROW LEVEL SECURITY`. Approval identity checks use the existing `Documents:AccessCodeHmacKey`, so no new secret is needed.
+
 ```bash
 dotnet ef migrations add <Name> \
   --project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \

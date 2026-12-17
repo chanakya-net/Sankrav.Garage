@@ -81,7 +81,7 @@ public sealed class DocumentSecurityAndRenderingTests
             IntakeReceiptContentV1.CurrentSchemaVersion,
             language,
             Now,
-            intake);
+            FrozenDocumentContent.ForIntake(intake));
 
         var pdf = renderer.RenderPdf(model, []);
         Assert.True(pdf.Length > 1000, $"Expected valid PDF bytes for {language}");
@@ -102,6 +102,94 @@ public sealed class DocumentSecurityAndRenderingTests
         Assert.Contains(strings.NotAnInvoice, html, StringComparison.Ordinal);
         Assert.Contains(strings.ReceiptTitle, html, StringComparison.Ordinal);
         Assert.Contains("KL 07 AB 1234", html, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("en-IN")]
+    [InlineData("hi-IN")]
+    [InlineData("ta-IN")]
+    [InlineData("te-IN")]
+    [InlineData("bn-IN")]
+    [InlineData("ml-IN")]
+    [InlineData("kn-IN")]
+    [InlineData("mr-IN")]
+    [InlineData("gu-IN")]
+    public void QuestPdfRenderer_RendersEstimateAndCompletionAsPdfAndHtml(string language)
+    {
+        var renderer = new QuestPdfDocumentRenderer();
+        var work = WorkLocalizer.For(language);
+        foreach (var (kind, content, expected) in new[]
+        {
+            (DocumentKind.Estimate, FrozenDocumentContent.ForEstimate(Estimate()), work.EstimateTitle),
+            (DocumentKind.Completion, FrozenDocumentContent.ForCompletion(Completion("0.5 L of oil was not needed")), work.CompletionTitle),
+        })
+        {
+            var model = new DocumentRenderModel(Guid.NewGuid(), kind, 2, 1, language, Now, content);
+            var pdf = renderer.RenderPdf(model, []);
+            Assert.True(pdf.Length > 1000, $"Expected PDF bytes for {kind} in {language}");
+            Assert.Equal("%PDF"u8.ToArray(), pdf[..4]);
+
+            var html = renderer.RenderPublicDocumentHtml("raw-token-value", model, [], pdfReady: true);
+            Assert.Contains(expected, html, StringComparison.Ordinal);
+            Assert.Contains("Engine oil", html, StringComparison.Ordinal);
+            Assert.Contains(WorkLocalizer.Money(295_000), html, StringComparison.Ordinal);
+            Assert.Contains(DocumentLocalizer.For(language).NotAnInvoice, html, StringComparison.Ordinal);
+            if (kind == DocumentKind.Completion)
+            {
+                // The reason for the difference from the approved estimate is shown, under its localised label.
+                Assert.Contains(work.DifferenceReasonLabel, html, StringComparison.Ordinal);
+                Assert.Contains("0.5 L of oil was not needed", html, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void CompletionHtml_WithNoReasonBillOrLeftOutWork_HasNoEmptyCard()
+    {
+        var renderer = new QuestPdfDocumentRenderer();
+        var model = new DocumentRenderModel(
+            Guid.NewGuid(),
+            DocumentKind.Completion,
+            1,
+            1,
+            "en-IN",
+            Now,
+            FrozenDocumentContent.ForCompletion(Completion(null)));
+        var html = renderer.RenderPublicDocumentHtml("raw-token-value", model, [], pdfReady: true);
+        Assert.DoesNotContain("<section class=\"card\"></section>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RedactorAndSpanProcessor_MaskApprovalLinksIdentityAnswersAndCustomerText()
+    {
+        var redactor = new LogEventRedactor(maskPersonalData: true);
+        var template = new MessageTemplateParser().Parse("HTTP POST /a/ApprovalToken1234567890ABCDEF/decision {Comment}");
+        string[] names = ["PhoneDigits", "JobNumber", "Comment", "CustomerComment", "Note", "CustomerNote", "EvidenceNote"];
+        var evt = new LogEvent(
+            Now,
+            LogEventLevel.Information,
+            null,
+            template,
+            names.Select(n => new LogEventProperty(n, new ScalarValue("SECRET-" + n))));
+
+        var redacted = redactor.Redact(evt);
+        var rendered = redacted.RenderMessage(System.Globalization.CultureInfo.InvariantCulture);
+        Assert.DoesNotContain("ApprovalToken1234567890ABCDEF", rendered, StringComparison.Ordinal);
+        foreach (var name in names)
+        {
+            Assert.Equal($"\"{LogEventRedactor.MaskedSentinel}\"", redacted.Properties[name].ToString());
+        }
+
+        // The identity answers are masked even where personal data is otherwise allowed through.
+        var lenient = new LogEventRedactor(maskPersonalData: false).Redact(evt);
+        Assert.DoesNotContain("SECRET-PhoneDigits", lenient.Properties["PhoneDigits"].ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("SECRET-JobNumber", lenient.Properties["JobNumber"].ToString(), StringComparison.Ordinal);
+
+        using var activity = new Activity("POST /a/{token}/decision");
+        activity.SetTag("url.path", "/a/ApprovalToken1234567890ABCDEF/decision");
+        using var processor = new SafeSpanProcessor();
+        processor.OnEnd(activity);
+        Assert.DoesNotContain("ApprovalToken1234567890ABCDEF", activity.GetTagItem("url.path")?.ToString() ?? string.Empty);
     }
 
     [Fact]
@@ -136,4 +224,59 @@ public sealed class DocumentSecurityAndRenderingTests
         Assert.DoesNotContain("SecretToken1234567890ABCDEF", activity.GetTagItem("url.path")?.ToString() ?? string.Empty);
         Assert.DoesNotContain("SecretToken1234567890ABCDEF", activity.GetTagItem("url.full")?.ToString() ?? string.Empty);
     }
+
+    private static WorkshopReceiptSnapshot Workshop() => new("Apex Motors", "+91 98470 00001", "12 MG Road, Kochi", "Asia/Kolkata");
+
+    private static EstimateContentV1 Estimate()
+    {
+        EstimateLineSnapshot Line(string description, string quantity, long rate, long total, LineApprovalStatus status) =>
+            new(
+                Guid.NewGuid(),
+                JobLineKind.Part,
+                description,
+                "L",
+                quantity,
+                rate,
+                total,
+                "Due",
+                "Engine wear",
+                true,
+                status,
+                EstimateLineChange.New);
+        return new EstimateContentV1(
+            Workshop(),
+            "1042",
+            Now,
+            "Ravi Kumar",
+            "KL 07 AB 1234",
+            "Maruti Swift",
+            1,
+            290_000,
+            [
+                Line("Engine oil", "4", 60_000, 240_000, LineApprovalStatus.Covered),
+                Line("Oil filter", "1", 55_000, 55_000, LineApprovalStatus.NeedsApproval),
+            ],
+            [],
+            295_000,
+            240_000,
+            55_000);
+    }
+
+    private static CompletionContentV1 Completion(string? reason) =>
+        new(
+            Workshop(),
+            "1042",
+            Now,
+            "Ravi Kumar",
+            "KL 07 AB 1234",
+            "Maruti Swift",
+            [new CompletionLineSnapshot(Guid.NewGuid(), JobLineKind.Part, "Engine oil", "L", "4", "3.5", 60_000, 210_000)],
+            [],
+            [],
+            295_000,
+            325_000,
+            -30_000,
+            reason,
+            null,
+            Now);
 }

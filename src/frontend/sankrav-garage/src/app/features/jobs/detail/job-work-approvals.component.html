@@ -1,0 +1,187 @@
+@if (store.work(); as work) {
+  <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="work-approvals">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-base font-bold">{{ 'work.estimatesTitle' | transloco }}</h2>
+      @if (work.permissions.canSendForApproval && store.estimateOutOfDate()) {
+        <button ibButton variant="primary" type="button" data-testid="create-estimate" [disabled]="store.busy()" [loading]="store.busy()" (click)="store.createEstimate()">
+          {{ 'work.createEstimate' | transloco }}
+        </button>
+      }
+    </div>
+
+    @if (work.estimates.length === 0) {
+      <p class="text-sm text-[var(--ib-muted)]">{{ 'work.noEstimates' | transloco }}</p>
+    }
+
+    @if (answerable(); as estimate) {
+      <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-3" data-testid="answerable-estimate">
+        <p class="text-sm font-semibold">
+          {{ 'work.estimateWaiting' | transloco: { version: estimate.version, count: estimate.needsApprovalCount } }}
+          @if (estimate.needsApprovalPaise !== null) {
+            · {{ formatRupees(estimate.needsApprovalPaise) }}
+          }
+        </p>
+        <p class="text-xs text-[var(--ib-muted)]">
+          {{ 'work.estimateMadeAt' | transloco: { time: store.time(estimate.createdAt), name: estimate.createdByName } }}
+        </p>
+        @if (sendBlockedReason(); as reason) {
+          <p class="text-xs text-[var(--ib-warn-fg)]" data-testid="send-blocked-reason">{{ reason | transloco }}</p>
+        }
+        @if (askedLines().length === 0) {
+          <p class="text-xs text-[var(--ib-warn-fg)]" data-testid="estimate-changed">{{ 'work.estimateChangedHint' | transloco }}</p>
+        }
+        <div class="flex flex-wrap gap-2">
+          @if (canSendNow()) {
+            <button ibButton variant="primary" type="button" data-testid="send-approval" [disabled]="store.busy()" (click)="store.sendForApproval(estimate.documentId)">
+              {{ 'work.sendForApproval' | transloco }}
+            </button>
+          }
+          @if (work.permissions.canRecordApproval && !recording() && askedLines().length > 0) {
+            <button ibButton variant="secondary" type="button" data-testid="record-approval" (click)="startRecording()">
+              {{ 'work.recordApproval' | transloco }}
+            </button>
+          }
+        </div>
+
+        @if (recording() && askedLines().length > 0) {
+          <div class="grid gap-2" data-testid="record-approval-form">
+            <input
+              class="ib-input"
+              type="text"
+              maxlength="120"
+              data-testid="approved-by"
+              [attr.placeholder]="'work.approvedBy' | transloco"
+              [attr.aria-label]="'work.approvedBy' | transloco"
+              [ngModel]="approvedBy()"
+              (ngModelChange)="approvedBy.set($event)" />
+            <select class="ib-input" data-testid="approval-method" [attr.aria-label]="'work.methodLabel' | transloco" [ngModel]="method()" (ngModelChange)="method.set($event)">
+              @for (m of methods; track m) {
+                <option [value]="m">{{ ('work.method.' + m) | transloco }}</option>
+              }
+            </select>
+            @for (line of askedLines(); track line.id) {
+              <div class="grid gap-1.5 border-t border-[var(--ib-border)] pt-2" data-testid="record-approval-line">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-sm">{{ line.description }}</span>
+                <span class="flex gap-1">
+                  <button ibButton size="sm" type="button" data-testid="approve-line" [variant]="choices()[line.id] === 'Approved' ? 'primary' : 'secondary'" (click)="choose(line.id, 'Approved')">
+                    {{ 'work.approve' | transloco }}
+                  </button>
+                  <button ibButton size="sm" type="button" data-testid="decline-line" [variant]="choices()[line.id] === 'Declined' ? 'danger' : 'secondary'" (click)="choose(line.id, 'Declined')">
+                    {{ 'work.decline' | transloco }}
+                  </button>
+                </span>
+                </div>
+                <input
+                  class="ib-input text-sm"
+                  type="text"
+                  data-testid="approval-item-note"
+                  [attr.maxlength]="noteMax"
+                  [attr.placeholder]="'work.itemNote' | transloco"
+                  [attr.aria-label]="'work.itemNote' | transloco"
+                  [ngModel]="notes()[line.id] ?? ''"
+                  (ngModelChange)="setNote(line.id, $event)" />
+              </div>
+            }
+            <textarea class="ib-input" rows="2" [attr.maxlength]="noteMax" data-testid="approval-evidence" [attr.placeholder]="'work.evidenceNote' | transloco" [attr.aria-label]="'work.evidenceNote' | transloco" [ngModel]="evidence()" (ngModelChange)="evidence.set($event)"></textarea>
+            <div class="flex gap-2">
+              <button ibButton variant="primary" type="button" data-testid="save-approval" [disabled]="!canSaveRecord() || store.busy()" (click)="saveRecord(estimate)">
+                {{ 'work.saveApproval' | transloco }}
+              </button>
+              <button ibButton variant="ghost" type="button" (click)="recording.set(false)">{{ 'work.cancel' | transloco }}</button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (requestHistory().length > 0) {
+      <div class="grid gap-2" data-testid="approval-requests">
+        <h3 class="text-sm font-semibold">{{ 'work.requestsTitle' | transloco }}</h3>
+        @for (request of requestHistory(); track request.id) {
+          <div
+            class="grid gap-1 rounded-[var(--ib-radius-sm)] border border-[var(--ib-border)] p-3 text-sm"
+            [attr.data-testid]="request.id === work.openRequest?.id ? 'open-request' : 'past-request'"
+            [attr.data-status]="request.status">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="font-semibold">{{ request.recipientEmailMasked }}</p>
+              <ib-tag [tone]="requestTone(request.status)" data-testid="request-status">{{ ('work.requestStatus.' + request.status) | transloco }}</ib-tag>
+            </div>
+            <p class="text-xs text-[var(--ib-muted)]">
+              {{ 'work.requestSentBy' | transloco: { name: request.sentByName, version: request.estimateVersion } }} ·
+              {{ ('work.emailStatus.' + request.emailStatus) | transloco }}
+            </p>
+            <p class="text-xs text-[var(--ib-muted)]" data-testid="request-times">
+              {{ 'work.requestSentAt' | transloco: { time: store.time(request.sentAt) } }}
+              @if (request.firstOpenedAt) {
+                · {{ 'work.requestOpenedAt' | transloco: { time: store.time(request.firstOpenedAt) } }}
+              }
+              · {{ 'work.requestExpiresAt' | transloco: { time: store.time(request.expiresAt) } }}
+            </p>
+            @if (request.senderChangedContact) {
+              <p class="text-xs text-[var(--ib-warn-fg)]">{{ 'work.senderChangedContact' | transloco }}</p>
+            }
+            @if (canResendRequest(request) || request.canCancel) {
+              <div class="flex flex-wrap gap-2">
+                @if (canResendRequest(request)) {
+                  <button ibButton variant="secondary" size="sm" type="button" data-testid="resend-approval" [disabled]="store.busy()" (click)="store.resendRequest(request.id)">
+                    {{ 'work.resend' | transloco }}
+                  </button>
+                }
+                @if (request.canCancel) {
+                  <button ibButton variant="ghost" size="sm" type="button" data-testid="cancel-approval" [disabled]="store.busy()" (click)="store.cancelRequest(request.id)">
+                    {{ 'work.cancelRequest' | transloco }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @for (estimate of work.estimates; track estimate.documentId) {
+      <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ib-border)] pt-2 text-sm" data-testid="estimate-row">
+        <span>
+          {{ 'documents.versionBadge' | transloco: { version: estimate.version } }} · {{ estimate.createdByName }}
+          @if (estimate.totalPaise !== null) {
+            · {{ formatRupees(estimate.totalPaise) }}
+          }
+        </span>
+        @if (estimate.decision) {
+          <ib-tag [tone]="estimate.decision === 'Declined' ? 'danger' : estimate.decision === 'Approved' ? 'success' : 'warn'">
+            {{ ('work.decision.' + estimate.decision) | transloco }}
+          </ib-tag>
+        }
+      </div>
+    }
+
+    @for (approval of work.approvals; track approval.id) {
+      <div class="grid gap-0.5 border-t border-[var(--ib-border)] pt-2 text-xs" data-testid="approval-row">
+        <p class="font-semibold">
+          {{ ('work.decision.' + approval.decision) | transloco }} · {{ approval.approvedByName }} · {{ ('work.method.' + approval.method) | transloco }}
+        </p>
+        <p class="text-[var(--ib-muted)]" data-testid="approval-time">
+          {{ 'work.answeredAt' | transloco: { time: store.time(approval.at), version: approval.estimateVersion } }}
+          @if (approval.recordedByName) {
+            · {{ 'work.recordedBy' | transloco: { name: approval.recordedByName } }}
+          }
+        </p>
+        @if (approval.evidenceNote) {
+          <p>{{ approval.evidenceNote }}</p>
+        }
+        @for (item of approval.lines; track item.jobLineId) {
+          @if (item.customerNote) {
+            <p class="italic" data-testid="approval-item-note-shown">{{ item.description }}: {{ item.customerNote }}</p>
+          }
+        }
+        @if (approval.customerComment) {
+          <p class="italic">{{ approval.customerComment }}</p>
+        }
+        @if (approval.concern !== 'None') {
+          <p class="text-[var(--ib-warn-fg)]">{{ ('work.concern.' + approval.concern) | transloco }}</p>
+        }
+      </div>
+    }
+  </section>
+}

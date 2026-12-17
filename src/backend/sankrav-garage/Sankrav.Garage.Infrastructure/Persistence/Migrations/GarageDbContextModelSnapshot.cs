@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217091849_SharedDocumentsHardening";
+    public override string LastMigrationId => "20261217101319_EstimatesWorkAndHandover";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,329 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Approval", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ApprovedByName")
+                    .IsRequired()
+                    .HasMaxLength(160)
+                    .HasColumnType("character varying(160)")
+                    .HasColumnName("approved_by_name");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<string>("ClientAddress")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("client_address");
+
+                b.Property<string>("ClientAgent")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("client_agent");
+
+                b.Property<string>("Concern")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("concern");
+
+                b.Property<string>("CustomerComment")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("customer_comment");
+
+                b.Property<string>("Decision")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("decision");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("EvidenceNote")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("evidence_note");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Method")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("method");
+
+                b.Property<string>("RecipientEmail")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("recipient_email");
+
+                b.Property<Guid?>("RecordedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("recorded_by");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_approvals");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_approvals_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "DocumentId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_approvals_workshop_document");
+
+                b.HasIndex("WorkshopId", "RecordedBy")
+                    .HasDatabaseName("ix_approvals_workshop_recorded_by");
+
+                b.HasIndex("WorkshopId", "RequestId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_approvals_workshop_request")
+                    .HasFilter("request_id IS NOT NULL");
+
+                b.HasIndex("WorkshopId", "JobId", "At")
+                    .HasDatabaseName("ix_approvals_workshop_job_at");
+
+                b.ToTable("approvals");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalLine", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<Guid>("ApprovalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approval_id");
+
+                b.Property<Guid>("JobLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_line_id");
+
+                b.Property<string>("CustomerNote")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("customer_note");
+
+                b.Property<string>("Decision")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("decision");
+
+                b.Property<decimal>("Quantity")
+                    .HasColumnType("numeric(8,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<long>("UnitPricePaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_price_paise");
+
+                b.Property<string>("WordingHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("wording_hash");
+
+                b.HasKey("WorkshopId", "ApprovalId", "JobLineId")
+                    .HasName("pk_approval_lines");
+
+                b.HasIndex("WorkshopId", "JobLineId")
+                    .HasDatabaseName("ix_approval_lines_workshop_job_line");
+
+                b.ToTable("approval_lines");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalRequest", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset>("EmailQueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("email_queued_at");
+
+                b.Property<string>("EmailStatus")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("email_status");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<long>("EstimatedTotalPaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("estimated_total_paise");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("FailedIdentityChecks")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_identity_checks");
+
+                b.Property<DateTimeOffset?>("FirstOpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_opened_at");
+
+                b.Property<byte[]>("IdentityCheckHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("identity_check_hash");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("language");
+
+                b.Property<DateTimeOffset?>("LockedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("locked_at");
+
+                b.Property<string>("RecipientEmail")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("recipient_email");
+
+                b.Property<string>("RecipientEmailMasked")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("recipient_email_masked");
+
+                b.Property<bool>("SenderChangedContact")
+                    .HasColumnType("boolean")
+                    .HasColumnName("sender_changed_contact");
+
+                b.Property<DateTimeOffset>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<Guid>("SentBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("sent_by");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<byte[]>("TokenHash")
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_approval_requests");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_approval_requests_workshop_id_id");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_approval_requests_expires_at_open")
+                    .HasFilter("status IN ('Sent', 'Opened')");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_approval_requests_token_hash")
+                    .HasFilter("token_hash IS NOT NULL");
+
+                b.HasIndex("WorkshopId", "DocumentId")
+                    .HasDatabaseName("ix_approval_requests_workshop_document");
+
+                b.HasIndex("WorkshopId", "JobId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_approval_requests_one_open_per_job")
+                    .HasFilter("status IN ('Sent', 'Opened')");
+
+                b.HasIndex("WorkshopId", "SentBy")
+                    .HasDatabaseName("ix_approval_requests_workshop_sent_by");
+
+                b.HasIndex("WorkshopId", "JobId", "SentAt")
+                    .HasDatabaseName("ix_approval_requests_workshop_job_sent");
+
+                b.ToTable("approval_requests");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalViewSession", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<byte[]>("SessionHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("session_hash");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_approval_view_sessions");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_approval_view_sessions_expires_at");
+
+                b.HasIndex("SessionHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_approval_view_sessions_session_hash");
+
+                b.HasIndex("WorkshopId", "RequestId")
+                    .HasDatabaseName("ix_approval_view_sessions_workshop_request");
+
+                b.ToTable("approval_view_sessions");
+            });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.AuthVerificationCode", b =>
             {
@@ -139,6 +462,56 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_customers_workshop_phone");
 
                 b.ToTable("customers");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.CustomerChange", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("At")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("at");
+
+                b.Property<Guid>("CustomerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("customer_id");
+
+                b.Property<string>("Field")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("field");
+
+                b.Property<string>("FromMasked")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("from_masked");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<string>("ToMasked")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("to_masked");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_customer_changes");
+
+                b.HasIndex("WorkshopId", "MemberId")
+                    .HasDatabaseName("ix_customer_changes_workshop_member");
+
+                b.HasIndex("WorkshopId", "CustomerId", "At")
+                    .HasDatabaseName("ix_customer_changes_workshop_customer_at");
+
+                b.ToTable("customer_changes");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
@@ -438,12 +811,181 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("document_view_sessions");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.EstimateLine", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<Guid>("JobLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_line_id");
+
+                b.Property<string>("Change")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("change");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ImpactIfNotDone")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("impact_if_not_done");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<bool>("NeedsApproval")
+                    .HasColumnType("boolean")
+                    .HasColumnName("needs_approval");
+
+                b.Property<decimal>("Quantity")
+                    .HasColumnType("numeric(8,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<string>("ReasonNeeded")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason_needed");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("status");
+
+                b.Property<long>("TotalPaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("total_paise");
+
+                b.Property<string>("Unit")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("unit");
+
+                b.Property<long>("UnitPricePaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_price_paise");
+
+                b.Property<string>("WordingHash")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("wording_hash");
+
+                b.HasKey("WorkshopId", "DocumentId", "JobLineId")
+                    .HasName("pk_estimate_lines");
+
+                b.HasIndex("WorkshopId", "JobLineId")
+                    .HasDatabaseName("ix_estimate_lines_workshop_job_line");
+
+                b.ToTable("estimate_lines");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Favourite", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<string>("ImpactIfNotDone")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("impact_if_not_done");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("ReasonNeeded")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason_needed");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<string>("Unit")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("unit");
+
+                b.Property<long>("UnitPricePaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_price_paise");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_favourites");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_favourites_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "CreatedBy")
+                    .HasDatabaseName("ix_favourites_workshop_created_by");
+
+                b.HasIndex("WorkshopId", "Description")
+                    .HasDatabaseName("ix_favourites_workshop_description_live")
+                    .HasFilter("removed_at IS NULL");
+
+                b.ToTable("favourites");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Job", b =>
             {
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<string>("ApprovalState")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("approval_state");
 
                 b.Property<Guid?>("AssignedMemberId")
                     .HasColumnType("uuid")
@@ -452,6 +994,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("ClosedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
 
                 b.Property<Guid>("CustomerId")
                     .HasColumnType("uuid")
@@ -481,9 +1027,23 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("delay_reason");
 
+                b.Property<DateTimeOffset?>("DeliveredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("delivered_at");
+
+                b.Property<string>("DifferenceReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("difference_reason");
+
                 b.Property<DateOnly?>("ExpectedHandover")
                     .HasColumnType("date")
                     .HasColumnName("expected_handover");
+
+                b.Property<string>("ExternalBillNumber")
+                    .HasMaxLength(40)
+                    .HasColumnType("character varying(40)")
+                    .HasColumnName("external_bill_number");
 
                 b.Property<string>("JobNumber")
                     .IsRequired()
@@ -659,6 +1219,109 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("job_intakes");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobLine", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Attention")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("attention");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("description");
+
+                b.Property<Guid?>("FavouriteId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("favourite_id");
+
+                b.Property<string>("ImpactIfNotDone")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("impact_if_not_done");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<decimal>("PlannedQuantity")
+                    .HasColumnType("numeric(8,3)")
+                    .HasColumnName("planned_quantity");
+
+                b.Property<Guid>("ProposedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("proposed_by");
+
+                b.Property<string>("ReasonNeeded")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("reason_needed");
+
+                b.Property<DateTimeOffset?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("removed_at");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("Unit")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("unit");
+
+                b.Property<long?>("UnitPricePaise")
+                    .HasColumnType("bigint")
+                    .HasColumnName("unit_price_paise");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_job_lines");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_job_lines_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "FavouriteId")
+                    .HasDatabaseName("ix_job_lines_workshop_favourite");
+
+                b.HasIndex("WorkshopId", "ProposedBy")
+                    .HasDatabaseName("ix_job_lines_workshop_proposed_by");
+
+                b.HasIndex("WorkshopId", "JobId", "SortOrder")
+                    .HasDatabaseName("ix_job_lines_workshop_job_order");
+
+                b.ToTable("job_lines", t =>
+                    {
+                        t.HasCheckConstraint("ck_job_lines_price", "unit_price_paise IS NULL OR unit_price_paise >= 0");
+
+                        t.HasCheckConstraint("ck_job_lines_quantity", "planned_quantity > 0");
+                    });
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobNote", b =>
             {
                 b.Property<Guid>("WorkshopId")
@@ -800,6 +1463,75 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_job_photos_workshop_job_uploaded");
 
                 b.ToTable("job_photos");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffAlert", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("ApprovalId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("approval_id");
+
+                b.Property<int?>("ApprovedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("approved_count");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("CustomerComment")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("customer_comment");
+
+                b.Property<int?>("DeclinedCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("declined_count");
+
+                b.Property<int?>("EstimateVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("estimate_version");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<DateTimeOffset?>("ReadAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("read_at");
+
+                b.Property<Guid?>("RequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_id");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_staff_alerts");
+
+                b.HasIndex("WorkshopId", "JobId")
+                    .HasDatabaseName("ix_staff_alerts_workshop_job");
+
+                b.HasIndex("WorkshopId", "MemberId", "CreatedAt")
+                    .HasDatabaseName("ix_staff_alerts_workshop_member_created");
+
+                b.ToTable("staff_alerts");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffInvitation", b =>
@@ -1080,6 +1812,66 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("vehicles");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<Guid>("JobLineId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_line_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("kind");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<bool>("OnDeclinedLine")
+                    .HasColumnType("boolean")
+                    .HasColumnName("on_declined_line");
+
+                b.Property<decimal>("Quantity")
+                    .HasColumnType("numeric(8,3)")
+                    .HasColumnName("quantity");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("WorkshopId", "Id")
+                    .HasName("pk_work_entries");
+
+                b.HasIndex("WorkshopId", "JobLineId")
+                    .HasDatabaseName("ix_work_entries_workshop_job_line");
+
+                b.HasIndex("WorkshopId", "MemberId")
+                    .HasDatabaseName("ix_work_entries_workshop_member");
+
+                b.HasIndex("WorkshopId", "JobId", "CreatedAt")
+                    .HasDatabaseName("ix_work_entries_workshop_job_created");
+
+                b.ToTable("work_entries");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Workshop", b =>
             {
                 b.Property<Guid>("Id")
@@ -1141,6 +1933,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("workshop_id");
 
+                b.Property<int>("ApprovalLinkDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("approval_link_days");
+
                 b.Property<int>("DeleteAfterDeliveryDays")
                     .HasColumnType("integer")
                     .HasColumnName("delete_after_delivery_days");
@@ -1148,6 +1944,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("DeleteAfterDeliveryDefault")
                     .HasColumnType("boolean")
                     .HasColumnName("delete_after_delivery_default");
+
+                b.Property<bool>("HidePricesFromMechanics")
+                    .HasColumnType("boolean")
+                    .HasColumnName("hide_prices_from_mechanics");
 
                 b.Property<int>("LinkDefaultDays")
                     .HasColumnType("integer")
@@ -1345,6 +2145,96 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("rate_limit_buckets");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Approval", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "DocumentId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approvals_document_versions");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approvals_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "RecordedBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_approvals_recorded_by");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.ApprovalRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "RequestId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_approvals_requests");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalLine", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Approval", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "ApprovalId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_lines_approvals");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.JobLine", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobLineId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_lines_job_lines");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalRequest", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "DocumentId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_requests_document_versions");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_requests_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "SentBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_requests_sent_by");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.ApprovalViewSession", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.ApprovalRequest", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "RequestId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_approval_view_sessions_requests");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.AuthVerificationCode", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.StaffUser", null)
@@ -1363,6 +2253,25 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_customers_workshops_workshop_id");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.CustomerChange", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Customer", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "CustomerId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_customer_changes_customers");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_customer_changes_member");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
@@ -1433,6 +2342,43 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_document_view_sessions_links");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.EstimateLine", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "DocumentId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_estimate_lines_document_versions");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.JobLine", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobLineId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_estimate_lines_job_lines");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Favourite", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Workshop", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_favourites_workshop");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "CreatedBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_favourites_created_by");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Job", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
@@ -1488,6 +2434,32 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_job_intakes_jobs");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobLine", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Favourite", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "FavouriteId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_job_lines_favourites");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_job_lines_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "ProposedBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_job_lines_proposed_by");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.JobNote", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
@@ -1533,6 +2505,25 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_job_photos_removed_by");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffAlert", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_alerts_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_alerts_member");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffInvitation", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
@@ -1575,6 +2566,33 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_vehicles_customers");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkEntry", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_work_entries_jobs");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.JobLine", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobLineId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_work_entries_job_lines");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_work_entries_member");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopDocumentSettings", b =>

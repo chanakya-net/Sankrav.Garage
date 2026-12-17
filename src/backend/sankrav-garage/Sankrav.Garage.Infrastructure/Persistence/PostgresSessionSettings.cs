@@ -11,6 +11,9 @@ public static class PostgresSessionSettings
     public const string SessionFamilyIdSetting = "app.session_family_id";
     public const string DocumentLinkTokenHashSetting = "app.document_link_token_hash";
     public const string DocumentCleanupCutoffSetting = "app.document_cleanup_cutoff";
+    public const string ApprovalTokenHashSetting = "app.approval_token_hash";
+    public const string ApprovalExpiryCutoffSetting = "app.approval_expiry_cutoff";
+    public const string ApprovalEmailStaleCutoffSetting = "app.approval_email_stale_cutoff";
 
     public static async Task SetLocalConfigAsync(
         this DbContext dbContext,

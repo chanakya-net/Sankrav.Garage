@@ -1,6 +1,7 @@
 import type { TranslocoService } from '@jsverse/transloco';
 import type { JobDetailDto } from '../../../core/api/jobs.contracts';
 import { formatCalendarDate } from '../../../core/jobs/job-presentation';
+import { formatRupees } from '../../../core/money/money';
 
 /** Fields compared in the conflict dialog, in screen order. */
 export const COMPARED_FIELDS = [
@@ -38,7 +39,65 @@ const FIELD_ALIASES: Readonly<Record<string, string>> = {
   registrationnumber: 'registrationNumber',
   notebody: 'note',
   body: 'note',
+  unitprice: 'unitPricePaise',
+  unitpricepaise: 'unitPricePaise',
+  reasonneeded: 'reasonNeeded',
+  impactifnotdone: 'impactIfNotDone',
+  pricechanged: 'priceChanged',
+  approvalrequest: 'approvalRequest',
+  differencereason: 'differenceReason',
+  externalbillnumber: 'externalBillNumber',
+  completedat: 'completedAt',
+  vehiclemovedin: 'vehicleMovedIn',
+  vehiclemovedout: 'vehicleMovedOut',
 };
+
+/**
+ * Field names the server writes into job history, each with a jobs.fields.* label. Stage 5 adds the line, estimate,
+ * approval, completion and customer-change fields.
+ */
+export const HISTORY_FIELDS = [
+  'odometerKm',
+  'fuelLevel',
+  'complaint',
+  'requestedWork',
+  'belongings',
+  'existingDamage',
+  'expectedHandover',
+  'workStatus',
+  'delayReason',
+  'assignee',
+  'customerName',
+  'registrationNumber',
+  'note',
+  'jobNumber',
+  'recipient',
+  'endsAt',
+  'version',
+  'days',
+  'reason',
+  'method',
+  'line',
+  'quantity',
+  'kind',
+  'description',
+  'reasonNeeded',
+  'impactIfNotDone',
+  'unit',
+  'unitPricePaise',
+  'priceChanged',
+  'estimate',
+  'approvalRequest',
+  'approval',
+  'differenceReason',
+  'externalBillNumber',
+  'completedAt',
+  'name',
+  'phone',
+  'email',
+  'vehicleMovedIn',
+  'vehicleMovedOut',
+] as const;
 
 /** Server field names may arrive as camelCase, PascalCase or dotted paths (intake.complaint). */
 export function normalizeField(field: string): string {
@@ -97,11 +156,32 @@ export class JobFieldFormatter {
       case 'expectedHandover':
         return formatCalendarDate(raw, this.locale);
       case 'endsAt':
+      case 'completedAt':
         return formatCalendarDate(raw.slice(0, 10), this.locale);
-      case 'method':
-        return this.translateOr(`documents.shareMethod.${raw}`, raw);
       case 'reason':
         return this.translateOr(`documents.lockReason.${raw}`, raw);
+      default:
+        return this.workValue(normalizeField(field), raw);
+    }
+  }
+
+  /** Stage 5 values: line type, approval answer and method, line price, and the hidden-price marker. */
+  private workValue(field: string, raw: string): string {
+    switch (field) {
+      case 'method':
+        // A document share method (share, copy) or, from Stage 5, how an approval was given (Phone, InPerson, ...).
+        return this.translateOr(`documents.shareMethod.${raw}`, this.translateOr(`work.method.${raw}`, raw));
+      case 'kind':
+        return this.translateOr(`work.kind.${raw}`, raw);
+      case 'approval':
+        return this.translateOr(`work.decision.${raw}`, raw);
+      case 'unitPricePaise': {
+        const paise = Number(raw);
+        return Number.isSafeInteger(paise) ? formatRupees(paise) : raw;
+      }
+      case 'priceChanged':
+        // Prices hidden from mechanics: history says the price changed without the amounts.
+        return this.translateOr('jobs.history.priceChangedHidden', raw);
       default:
         return raw;
     }

@@ -26,4 +26,6 @@ public static class RequestKeyScopes
 {
     public const string OpenJob = "jobs.open";
     public const string CreateDocument = "documents.create";
+    public const string CreateEstimate = "estimates.create";
+    public const string CompleteJob = "jobs.complete";
 }

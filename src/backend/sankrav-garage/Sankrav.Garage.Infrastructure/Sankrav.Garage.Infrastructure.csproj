@@ -39,6 +39,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Documents\Fonts\*.ttf" />
+    <EmbeddedResource Include="Documents\PublicPageStyles.css" />
   </ItemGroup>
 
   <ItemGroup>

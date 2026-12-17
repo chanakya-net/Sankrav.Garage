@@ -17,6 +17,7 @@ internal sealed class JobQueries(GarageDbContext dbContext)
 {
     private const int JobBookLimit = 200;
     private const string AssigneeField = "assignee";
+    private const string PriceChangedField = "priceChanged";
 
     public async Task<JobBookDto> ListJobsAsync(
         WorkshopScope scope,
@@ -114,13 +115,17 @@ internal sealed class JobQueries(GarageDbContext dbContext)
             .Distinct()
             .ToArray();
         var assignees = await LoadAssigneesAsync(scope.WorkshopId, assigneeIds, cancellationToken);
+        var hidePrices = scope.Role == WorkshopRole.Mechanic
+            && await dbContext.WorkshopDocumentSettings
+                .AsNoTracking()
+                .AnyAsync(s => s.WorkshopId == scope.WorkshopId && s.HidePricesFromMechanics, cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
         return events
             .Select(x => new JobEventDto(
                 x.Event.Id,
                 x.Event.Kind,
-                x.Event.Changes.Select(c => ToChangeDto(c, assignees)).ToArray(),
+                x.Event.Changes.Select(c => ToChangeDto(c, assignees, hidePrices)).ToArray(),
                 x.Event.MemberId,
                 x.DisplayName,
                 x.Event.At))
@@ -279,8 +284,20 @@ internal sealed class JobQueries(GarageDbContext dbContext)
     public static bool CanSee(WorkshopScope scope, Job job) => scope.SeesAllJobs || job.IsAssignedTo(scope.MemberId);
 
     /// <summary>Assignment changes are stored as member IDs and shown with the member's name.</summary>
-    private static JobFieldChangeDto ToChangeDto(JobFieldChange change, Dictionary<Guid, JobAssigneeDto> assignees)
+    /// <summary>
+    /// One recorded change as shown. History keeps amounts; a mechanic who cannot see prices reads a price change as
+    /// "priceChanged" without the amounts, worked out when read so the owner's setting always applies.
+    /// </summary>
+    private static JobFieldChangeDto ToChangeDto(
+        JobFieldChange change,
+        Dictionary<Guid, JobAssigneeDto> assignees,
+        bool hidePrices)
     {
+        if (hidePrices && change.Field.EndsWith("Paise", StringComparison.Ordinal))
+        {
+            return new JobFieldChangeDto(PriceChangedField, null, "true");
+        }
+
         if (change.Field != AssigneeField)
         {
             return new JobFieldChangeDto(change.Field, change.From, change.To);

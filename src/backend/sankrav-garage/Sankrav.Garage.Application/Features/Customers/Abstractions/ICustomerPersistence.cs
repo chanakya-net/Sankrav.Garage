@@ -13,11 +13,17 @@ public sealed record CustomerUpdateInput(
     string Phone,
     string? Email,
     DateTimeOffset Now,
-    bool UpdateEmail = true);
+    bool UpdateEmail = true,
+    Guid? MemberId = null);
 
 public sealed record VehicleInput(Guid CustomerId, string RegistrationNumber, string? MakeModel);
 
-public sealed record VehicleUpdateInput(Guid WorkshopId, Guid VehicleId, VehicleInput Vehicle, DateTimeOffset Now);
+public sealed record VehicleUpdateInput(
+    Guid WorkshopId,
+    Guid VehicleId,
+    VehicleInput Vehicle,
+    DateTimeOffset Now,
+    Guid? MemberId = null);
 
 public interface ICustomerPersistence
 {

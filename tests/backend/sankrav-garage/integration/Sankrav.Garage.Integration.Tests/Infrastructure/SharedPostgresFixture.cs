@@ -194,11 +194,15 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
     private readonly SemaphoreSlim _verificationSignal = new(0);
     private readonly SemaphoreSlim _resetSignal = new(0);
     private readonly SemaphoreSlim _documentCodeSignal = new(0);
+    private readonly SemaphoreSlim _approvalRequestSignal = new(0);
+    private readonly SemaphoreSlim _approvalDecisionSignal = new(0);
 
     public ConcurrentQueue<VerificationEmailMessage> Verifications { get; } = new();
     public ConcurrentQueue<PasswordResetEmailMessage> PasswordResets { get; } = new();
     public ConcurrentQueue<StaffInvitationEmailMessage> Invitations { get; } = new();
     public ConcurrentQueue<DocumentAccessCodeEmailMessage> DocumentAccessCodes { get; } = new();
+    public ConcurrentQueue<ApprovalRequestEmailMessage> ApprovalRequests { get; } = new();
+    public ConcurrentQueue<ApprovalDecisionEmailMessage> ApprovalDecisions { get; } = new();
     public bool SimulateOutage { get; set; }
 
     public async Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000)
@@ -265,6 +269,50 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
         Invitations.Enqueue(message);
         return Task.CompletedTask;
     }
+    public async Task<ApprovalRequestEmailMessage> WaitForApprovalRequestAsync(int timeoutMs = 5000)
+    {
+        if (await _approvalRequestSignal.WaitAsync(timeoutMs) && ApprovalRequests.TryDequeue(out var message))
+        {
+            return message;
+        }
+
+        throw new TimeoutException("Timed out waiting for async approval request email delivery.");
+    }
+
+    public Task SendApprovalRequestAsync(ApprovalRequestEmailMessage message, CancellationToken cancellationToken)
+    {
+        if (SimulateOutage)
+        {
+            throw new InvalidOperationException("Simulated SMTP outage");
+        }
+
+        ApprovalRequests.Enqueue(message);
+        _approvalRequestSignal.Release();
+        return Task.CompletedTask;
+    }
+
+    public Task SendApprovalDecisionAsync(ApprovalDecisionEmailMessage message, CancellationToken cancellationToken)
+    {
+        if (SimulateOutage)
+        {
+            throw new InvalidOperationException("Simulated SMTP outage");
+        }
+
+        ApprovalDecisions.Enqueue(message);
+        _approvalDecisionSignal.Release();
+        return Task.CompletedTask;
+    }
+
+    public async Task<ApprovalDecisionEmailMessage> WaitForApprovalDecisionAsync(int timeoutMs = 5000)
+    {
+        if (await _approvalDecisionSignal.WaitAsync(timeoutMs) && ApprovalDecisions.TryDequeue(out var message))
+        {
+            return message;
+        }
+
+        throw new TimeoutException("Timed out waiting for async approval decision email delivery.");
+    }
+
     public async Task<DocumentAccessCodeEmailMessage> WaitForDocumentAccessCodeAsync(int timeoutMs = 5000)
     {
         if (await _documentCodeSignal.WaitAsync(timeoutMs) && DocumentAccessCodes.TryDequeue(out var message))
@@ -292,6 +340,8 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
         _verificationSignal.Dispose();
         _resetSignal.Dispose();
         _documentCodeSignal.Dispose();
+        _approvalRequestSignal.Dispose();
+        _approvalDecisionSignal.Dispose();
     }
 }
 

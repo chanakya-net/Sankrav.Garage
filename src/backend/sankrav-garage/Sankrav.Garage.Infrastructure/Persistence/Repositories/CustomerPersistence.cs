@@ -6,6 +6,7 @@ using Sankrav.Garage.Domain.Common;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
+using Sankrav.Garage.Domain.Jobs;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
@@ -71,10 +72,19 @@ public sealed class CustomerPersistence(
             return GarageErrors.Customer.NotFound;
         }
 
+        var before = (customer.Name, customer.Phone, customer.Email);
         var updated = customer.Update(input.Name, input.Phone, input.Now, input.Email, input.UpdateEmail);
         if (updated.IsError)
         {
             return updated.Errors;
+        }
+
+        if (input.MemberId is { } memberId)
+        {
+            await CustomerChangeLog.RecordAsync(
+                dbContext,
+                CustomerChange.Diff(customer, before, memberId, input.Now),
+                cancellationToken);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -129,6 +139,7 @@ public sealed class CustomerPersistence(
             return GarageErrors.Customer.NotFound;
         }
 
+        var (fromCustomerId, fromRegistration) = (vehicle.CustomerId, vehicle.RegistrationNumber);
         var updated = vehicle.Update(
             input.Vehicle.CustomerId,
             input.Vehicle.RegistrationNumber,
@@ -139,10 +150,52 @@ public sealed class CustomerPersistence(
             return updated.Errors;
         }
 
+        if (input.MemberId is { } memberId && fromCustomerId != vehicle.CustomerId)
+        {
+            await RecordVehicleMoveAsync(vehicle, fromCustomerId, fromRegistration, memberId, input.Now, cancellationToken);
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
         var vehicles = await LoadVehiclesAsync(input.WorkshopId, [vehicle.CustomerId], cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return vehicles.Single(v => v.Id == vehicle.Id);
+    }
+
+    /// <summary>
+    /// A vehicle moved to another customer is recorded on both: "moved out" on the old owner and "moved in" on the new,
+    /// with the registration, and on each one's open jobs.
+    /// </summary>
+    private async Task RecordVehicleMoveAsync(
+        Vehicle vehicle,
+        Guid fromCustomerId,
+        string fromRegistration,
+        Guid memberId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var customers = await dbContext.Customers
+            .AsNoTracking()
+            .Where(c => c.WorkshopId == vehicle.WorkshopId && (c.Id == fromCustomerId || c.Id == vehicle.CustomerId))
+            .ToDictionaryAsync(c => c.Id, cancellationToken);
+        await CustomerChangeLog.RecordAsync(
+            dbContext,
+            [
+                CustomerChange.Record(
+                    customers[fromCustomerId],
+                    CustomerChange.VehicleMovedOutField,
+                    fromRegistration,
+                    null,
+                    memberId,
+                    now),
+                CustomerChange.Record(
+                    customers[vehicle.CustomerId],
+                    CustomerChange.VehicleMovedInField,
+                    null,
+                    vehicle.RegistrationNumber,
+                    memberId,
+                    now),
+            ],
+            cancellationToken);
     }
 
     private Task<bool> CustomerExistsAsync(Guid workshopId, Guid customerId, CancellationToken cancellationToken) =>

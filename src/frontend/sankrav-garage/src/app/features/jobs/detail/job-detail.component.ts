@@ -36,9 +36,10 @@ import { JobHistoryComponent } from './job-history.component';
 import { JobIntakeSummaryComponent } from './job-intake-summary.component';
 import { JobNotesComponent } from './job-notes.component';
 import { JobPhotosComponent } from './job-photos.component';
+import { JobWorkComponent } from './job-work.component';
 import { OutboxService } from '../../../core/outbox/outbox.service';
 
-type JobTab = 'intake' | 'photos' | 'documents' | 'notes' | 'history';
+type JobTab = 'intake' | 'work' | 'photos' | 'documents' | 'notes' | 'history';
 
 @Component({
   selector: 'app-job-detail',
@@ -58,6 +59,7 @@ type JobTab = 'intake' | 'photos' | 'documents' | 'notes' | 'history';
     JobIntakeSummaryComponent,
     JobNotesComponent,
     JobPhotosComponent,
+    JobWorkComponent,
     LucideArrowLeft,
     LucideCalendarClock,
     LucidePackage,
@@ -100,7 +102,7 @@ export class JobDetailComponent {
   protected readonly tabOptions = computed<readonly IbSegmentedOption<JobTab>[]>(() => {
     this.localization.currentLanguage();
     const waiting = this.waitingHere();
-    return (['intake', 'photos', 'documents', 'notes', 'history'] as const).map((value) => ({
+    return (['intake', 'work', 'photos', 'documents', 'notes', 'history'] as const).map((value) => ({
       value,
       label:
         value === 'photos' && waiting > 0

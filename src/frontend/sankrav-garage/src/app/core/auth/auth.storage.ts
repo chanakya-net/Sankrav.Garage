@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { AuthSessionResponse } from '../api/garage.contracts';
+import { clearStaffBrowserMarker, markStaffBrowser } from './staff-browser-marker';
 import { deleteRememberedSession, readRememberedSession, writeRememberedSession } from './remembered-session.store';
 import { type StoredAuthSession, parseStoredSession, toStoredSession } from './session-record';
 
@@ -20,7 +21,7 @@ const LAST_EMAIL_KEY = 'garage.auth.last-email';
 export class AuthStorage {
   /** Synchronous part: the tab-only session. The remembered one needs `loadRememberedSession`. */
   loadSession(): StoredAuthSession | null {
-    return this.tryRead(() => this.readWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY, false));
+    return this.marked(this.tryRead(() => this.readWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY, false)));
   }
 
   async loadRememberedSession(): Promise<StoredAuthSession | null> {
@@ -28,20 +29,21 @@ export class AuthStorage {
     try {
       const stored = await readRememberedSession();
       if (stored) {
-        return stored;
+        return this.marked(stored);
       }
       if (legacy) {
         await writeRememberedSession(legacy);
         this.removeLegacy();
       }
-      return legacy;
+      return this.marked(legacy);
     } catch {
-      return legacy;
+      return this.marked(legacy);
     }
   }
 
   /** Resolves once the session is safely written, so a refresh can release its lock afterwards. */
   async saveSession(session: StoredAuthSession): Promise<void> {
+    markStaffBrowser(session.rememberMe);
     this.removeWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY);
     if (!session.rememberMe) {
       this.removeLegacy();
@@ -62,6 +64,7 @@ export class AuthStorage {
    * the same tick. Callers also broadcast SESSION_CLEARED so a running service worker stops.
    */
   clearSession(): Promise<void> {
+    clearStaffBrowserMarker();
     this.removeWebStorage(globalThis.sessionStorage, TEMP_SESSION_KEY);
     this.removeLegacy();
     return deleteRememberedSession().catch(() => undefined);
@@ -85,6 +88,19 @@ export class AuthStorage {
 
   toStoredSession(response: AuthSessionResponse, rememberMe: boolean): StoredAuthSession {
     return toStoredSession(response, rememberMe);
+  }
+
+  /** A session found on this phone keeps the staff-browser marker in place, for as long as that session lasts. */
+  private marked(session: StoredAuthSession | null): StoredAuthSession | null {
+    if (session) {
+      markStaffBrowser(session.rememberMe);
+    }
+    return session;
+  }
+
+  /** No session was found at start-up: a marker left from an earlier sign-in no longer belongs to anyone. */
+  forgetStaffBrowser(): void {
+    clearStaffBrowserMarker();
   }
 
   private removeLegacy(): void {

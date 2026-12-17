@@ -22,7 +22,7 @@ public sealed record DocumentRenderModel(
     int SchemaVersion,
     string Language,
     DateTimeOffset CreatedAt,
-    IntakeReceiptContentV1 Intake);
+    FrozenDocumentContent Content);
 
 public interface IDocumentRenderer
 {

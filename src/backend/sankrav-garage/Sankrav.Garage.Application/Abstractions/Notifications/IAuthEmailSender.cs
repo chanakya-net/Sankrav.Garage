@@ -42,10 +42,39 @@ public sealed record DocumentAccessCodeEmailMessage(
     public override string ToString() => nameof(DocumentAccessCodeEmailMessage);
 }
 
+/// <summary>The approval request email. It names the garage, vehicle, estimated total and link end, never the job card number.</summary>
+public sealed record ApprovalRequestEmailMessage(
+    string RecipientEmail,
+    string WorkshopName,
+    string VehicleRegistration,
+    long EstimatedTotalPaise,
+    string ApprovalUrl,
+    DateTimeOffset LinkEndsAt,
+    string TimeZone,
+    string Language)
+{
+    public override string ToString() => nameof(ApprovalRequestEmailMessage);
+}
+
+/// <summary>Tells the staff member who sent a request how the customer answered. No customer email or phone.</summary>
+public sealed record ApprovalDecisionEmailMessage(
+    string RecipientEmail,
+    string WorkshopName,
+    string JobNumber,
+    int EstimateVersion,
+    int ApprovedCount,
+    int ItemCount,
+    string CustomerComment)
+{
+    public override string ToString() => nameof(ApprovalDecisionEmailMessage);
+}
+
 public interface IAuthEmailSender
 {
     Task SendEmailVerificationAsync(VerificationEmailMessage message, CancellationToken cancellationToken);
     Task SendPasswordResetAsync(PasswordResetEmailMessage message, CancellationToken cancellationToken);
     Task SendStaffInvitationAsync(StaffInvitationEmailMessage message, CancellationToken cancellationToken);
     Task SendDocumentAccessCodeAsync(DocumentAccessCodeEmailMessage message, CancellationToken cancellationToken);
+    Task SendApprovalRequestAsync(ApprovalRequestEmailMessage message, CancellationToken cancellationToken);
+    Task SendApprovalDecisionAsync(ApprovalDecisionEmailMessage message, CancellationToken cancellationToken);
 }

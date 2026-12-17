@@ -142,7 +142,7 @@ public sealed class DocumentAccessCodePrimitives : IDocumentAccessCodePrimitives
         return HMACSHA256.HashData(_hmacKey, Encoding.UTF8.GetBytes(payload));
     }
 
-    private static byte[] DecodeKey(string configured)
+    internal static byte[] DecodeKey(string configured)
     {
         if (string.IsNullOrWhiteSpace(configured))
         {

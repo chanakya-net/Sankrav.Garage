@@ -15,6 +15,7 @@ import {
 import type { WorkshopMemberDto, WorkshopRole } from '../../core/api/garage.contracts';
 import { AgeingSettingComponent } from './ageing-setting.component';
 import { DocumentSettingsComponent } from './document-settings.component';
+import { WorkSettingsComponent } from './work-settings.component';
 import { StaffStore } from './staff.store';
 
 const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Mechanic'];
@@ -34,6 +35,7 @@ const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Me
     LucideUserPlus,
     AgeingSettingComponent,
     DocumentSettingsComponent,
+    WorkSettingsComponent,
   ],
   templateUrl: './staff-list.component.html',
   providers: [StaffStore],

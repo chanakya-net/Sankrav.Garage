@@ -130,6 +130,14 @@ public sealed class JobPersistence(
         if (applied.Value.Event is { } jobEvent)
         {
             dbContext.JobEvents.Add(jobEvent);
+
+            // A cancelled job ends its approval request in the same transaction (Stage 5 rule 6), so the customer's
+            // link stops working and no answer can arrive for a job that is closed.
+            if (job.WorkStatus == JobWorkStatus.Cancelled)
+            {
+                await WorkApprovalStore.CancelWaitingRequestsAsync(dbContext, job, scope.MemberId, now, cancellationToken);
+            }
+
             await dbContext.SaveChangesAsync(cancellationToken);
         }
 

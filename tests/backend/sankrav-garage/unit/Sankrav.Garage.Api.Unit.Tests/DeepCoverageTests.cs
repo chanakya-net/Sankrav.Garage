@@ -5,9 +5,13 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Sankrav.Garage.Api.Controllers;
 using Sankrav.Garage.Api.RateLimiting;
+using Sankrav.Garage.Application.Abstractions.Documents;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
+using Sankrav.Garage.Application.Features.Approvals.Abstractions;
+using Sankrav.Garage.Application.Features.Approvals.Handlers;
+using Sankrav.Garage.Application.Features.Approvals.Messages;
 using Sankrav.Garage.Application.Features.Auth.Handlers;
 using Sankrav.Garage.Application.Features.Workshops.Handlers;
 using Sankrav.Garage.Domain.Enums;
@@ -15,6 +19,7 @@ using Sankrav.Garage.Infrastructure.Observability;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Serilog.Events;
 using Serilog.Parsing;
+using Wolverine;
 
 namespace Sankrav.Garage.Api.Unit.Tests;
 
@@ -130,6 +135,70 @@ public sealed class DeepCoverageTests
             "SEC",
             new AuthSessionResponse("SEC", "SEC", now, now.AddDays(14), Guid.NewGuid(), userDto, null, []).ToString(),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Stage5SecretCarryingRecords_NeverPrintTheLinkTokenIdentityAnswersOrComments()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var request = new ApprovalRequestEmailMessage("SEC@b.in", "W", "KL07", 1, "https://g.in/a/SEC", now, "Asia/Kolkata", "en-IN");
+        var decision = new ApprovalDecisionEmailMessage("SEC@b.in", "W", "1042", 2, 1, 2, "SEC comment");
+        var caller = new PublicApprovalCaller("SEC", "SEC", false);
+        object[] records =
+        [
+            request,
+            decision,
+            caller,
+            new DispatchApprovalRequestEmailMessage(Guid.NewGuid(), Guid.NewGuid(), "SEC", request),
+            new DispatchApprovalDecisionEmailMessage(decision),
+            new VerifyApprovalIdentityCommand(caller, "SEC", "SEC"),
+            new SubmitApprovalDecisionCommand(caller, [], "SEC", "SEC", "SEC"),
+            new ReviewApprovalDecisionCommand(caller, [], "SEC"),
+            new ApprovalEmailContext(Guid.NewGuid(), Guid.NewGuid(), "SEC", "SEC@b.in", "W", "KL07", 1, now, "Asia/Kolkata", "en-IN"),
+            new DecisionEmailContext("SEC@b.in", "W", "1042", 2, 1, 2, "SEC"),
+            new PublicDecisionInput("SEC", "SEC", [], "SEC", "SEC", "SEC", now),
+        ];
+        Assert.All(records, r => Assert.DoesNotContain("SEC", r.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ApprovalDispatch_RecordsSentOrFailed_ForTheLinkItWasQueuedWith()
+    {
+        var sender = Substitute.For<IAuthEmailSender>();
+        var persistence = Substitute.For<IApprovalPersistence>();
+        var retry = Substitute.For<IDocumentAccessCodePrimitives>();
+        retry.EmailRetryDelays.Returns([]);
+        var handler = new ApprovalDispatchHandler(
+            sender,
+            persistence,
+            retry,
+            Substitute.For<IMessageBus>(),
+            TimeProvider.System,
+            NullLogger<ApprovalDispatchHandler>.Instance);
+        var (workshopId, requestId) = (Guid.NewGuid(), Guid.NewGuid());
+        var email = new ApprovalRequestEmailMessage("c@b.in", "W", "KL07", 1, "https://g.in/a/t", DateTimeOffset.UtcNow, "Asia/Kolkata", "en-IN");
+        var message = new DispatchApprovalRequestEmailMessage(workshopId, requestId, "hash-1", email);
+
+        await handler.Handle(message, CancellationToken.None);
+        await persistence.Received(1).RecordEmailResultAsync(
+            workshopId, requestId, "hash-1", true, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+
+        // With no retries left a failure is recorded, and a failure to record it is logged, never thrown.
+        sender.SendApprovalRequestAsync(Arg.Any<ApprovalRequestEmailMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+        persistence.RecordEmailResultAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), false, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("db down"));
+        await handler.Handle(message, CancellationToken.None);
+        await persistence.Received(1).RecordEmailResultAsync(
+            workshopId, requestId, "hash-1", false, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+
+        // A decision email that cannot be sent is only logged (it is a courtesy copy for staff).
+        sender.SendApprovalDecisionAsync(Arg.Any<ApprovalDecisionEmailMessage>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("smtp down"));
+        await handler.Handle(
+            new DispatchApprovalDecisionEmailMessage(new ApprovalDecisionEmailMessage("s@b.in", "W", "1042", 2, 1, 2, "ok")),
+            CancellationToken.None);
     }
 
     [Fact]

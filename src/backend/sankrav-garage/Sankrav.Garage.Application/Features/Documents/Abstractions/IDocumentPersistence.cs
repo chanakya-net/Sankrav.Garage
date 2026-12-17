@@ -28,14 +28,14 @@ public sealed record CreateDocumentVersionInput(
 
 public sealed record CreatedDocumentVersionRecord(
     DocumentVersion Version,
-    IntakeReceiptContentV1 Content,
+    FrozenDocumentContent Content,
     IReadOnlyList<DocumentPhoto> Photos,
     string CreatedByName,
     bool Replayed);
 
 public sealed record LoadedDocumentForPdf(
     DocumentVersion Version,
-    IntakeReceiptContentV1 Content,
+    FrozenDocumentContent Content,
     IReadOnlyList<DocumentPhoto> Photos);
 
 public sealed record CreateDocumentLinkPersistenceInput(
@@ -72,7 +72,7 @@ public sealed record PublicLinkInspection(
     string DocumentLanguage,
     bool HasValidSession,
     DocumentVersion? Version,
-    IntakeReceiptContentV1? Content,
+    FrozenDocumentContent? Content,
     IReadOnlyList<DocumentPhoto>? Photos);
 
 public enum PublicOpenOutcomeKind
@@ -91,7 +91,7 @@ public sealed record PublicOpenLinkResult(
     string? SessionTokenPlaintext = null,
     DateTimeOffset? SessionExpiresAt = null,
     DocumentVersion? Version = null,
-    IntakeReceiptContentV1? Content = null,
+    FrozenDocumentContent? Content = null,
     IReadOnlyList<DocumentPhoto>? Photos = null)
 {
     public override string ToString() => nameof(PublicOpenLinkResult);
