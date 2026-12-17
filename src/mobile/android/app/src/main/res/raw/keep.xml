@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verified in all nine languages by CompiledStringsTest; first shown by the stage 2 and 3 screens. Remove with them. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/work_estimate_waiting,@string/documents_version_badge,@string/alerts_kind_approval_answered" />

@@ -1,0 +1,323 @@
+package com.sankrav.garage.features.workshop
+
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.sankrav.garage.R
+import com.sankrav.garage.core.api.ApiFailure
+import com.sankrav.garage.core.api.GarageFailure
+import com.sankrav.garage.core.api.NetworkFailure
+import com.sankrav.garage.core.api.ProtocolFailure
+import com.sankrav.garage.core.api.WorkshopProfileRequest
+import com.sankrav.garage.core.api.WorkshopRepository
+import com.sankrav.garage.core.api.WorkshopSummary
+import com.sankrav.garage.core.auth.SessionCoordinator
+import com.sankrav.garage.core.auth.SessionState
+import com.sankrav.garage.core.storage.StorageFailure
+import com.sankrav.garage.core.text.ErrorText
+import com.sankrav.garage.core.text.TextValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+internal enum class SetupField {
+    Name,
+    Phone,
+    Address,
+}
+
+/** Where workshop creation stands. Only [Editing] and [NotFound] allow a create. */
+internal enum class SetupOutcome {
+    Editing,
+
+    /** A create may have reached the server; the account's memberships are being reloaded. The form is frozen. */
+    Checking,
+
+    /** The outcome is still unknown and the reload failed: only Check again is offered. */
+    Unconfirmed,
+
+    /** No membership yet. A pending request can only be retried with its saved details. */
+    NotFound,
+}
+
+/** [selecting] is the workshop being activated; every other row is disabled until the session settles. */
+internal data class WorkshopUiState(
+    val busy: Boolean = false,
+    val selecting: String? = null,
+    val error: TextValue? = null,
+    val switchError: TextValue? = null,
+    val fieldErrors: Map<SetupField, TextValue> = emptyMap(),
+    val outcome: SetupOutcome = SetupOutcome.Editing,
+    val cooldownUntil: Instant? = null,
+    val retry: Boolean = false,
+) {
+    val frozen: Boolean
+        get() = outcome == SetupOutcome.Checking || outcome == SetupOutcome.Unconfirmed
+}
+
+/** Typed workshop details, as snapshot state so fields update synchronously. */
+@Stable
+internal class SetupForm {
+    var name by mutableStateOf("")
+    var phone by mutableStateOf("")
+    var address by mutableStateOf("")
+
+    fun restore(request: WorkshopProfileRequest) {
+        name = request.name
+        phone = request.phone
+        address = request.address
+    }
+
+    fun clear() {
+        name = ""
+        phone = ""
+        address = ""
+    }
+}
+
+/**
+ * Workshop setup (screen 5) and selection or switching (screen 6). A successful create installs its nested session.
+ * An existing membership is activated through the session coordinator's serialized refresh.
+ *
+ * Check memberships after an uncertain create before offering a retry. [saved] keeps the UI frozen across recreation.
+ * The repository keeps the account's key independently, even if Android discards this task's saved state.
+ */
+internal class WorkshopModel(
+    private val workshops: WorkshopRepository,
+    private val session: SessionCoordinator,
+    private val saved: SavedStateHandle,
+    private val clock: Clock = Clock.systemUTC(),
+) : ViewModel() {
+    val form = SetupForm()
+    private val mutable = MutableStateFlow(WorkshopUiState(outcome = resumedOutcome()))
+    val state: StateFlow<WorkshopUiState> = mutable.asStateFlow()
+    private var attempt = 0L
+
+    /** Creates the first workshop for the setup state at [epoch]; the nested session activates it. */
+    fun create(epoch: Long) {
+        val current = mutable.value
+        if (current.busy || current.frozen || current.cooldownUntil?.isAfter(clock.instant()) == true) return
+        val errors =
+            listOfNotNull(
+                required(SetupField.Name, form.name, NAME_MAX),
+                required(SetupField.Phone, form.phone, PHONE_MAX),
+                required(SetupField.Address, form.address, ADDRESS_MAX),
+            ).toMap()
+        mutable.update { it.copy(fieldErrors = errors, error = null) }
+        if (errors.isNotEmpty()) return
+        val userId = setupUser() ?: return
+        val ticket = ++attempt
+        // Marked before sending: if the process dies mid-request, the restart must not offer a blind repeat.
+        saved[UNRESOLVED] = userId
+        mutable.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val failure =
+                try {
+                    workshops.create(epoch, form.name, form.phone, form.address)
+                    null
+                } catch (failure: GarageFailure) {
+                    failure
+                }
+            if (ticket != attempt || failure == null) return@launch
+            if (failure is ApiFailure && failure.status == CONFLICT && failure.code == WorkshopRepository.KEY_CONFLICT) {
+                return@launch check(epoch, keyConflict = true)
+            }
+            if (ambiguous(failure)) return@launch check(epoch)
+            saved.remove<String>(UNRESOLVED)
+            mutable.update {
+                it.copy(
+                    busy = false,
+                    outcome = SetupOutcome.Editing,
+                    error = failureText(failure),
+                    cooldownUntil = cooldown(failure),
+                )
+            }
+        }
+    }
+
+    /** Reloads the account's memberships after an unknown outcome; the only action while [SetupOutcome.Unconfirmed]. */
+    fun checkAgain(epoch: Long) {
+        val current = mutable.value
+        if (current.busy || current.outcome != SetupOutcome.Unconfirmed) return
+        check(epoch)
+    }
+
+    /** Activates [workshopId]. Choosing the workshop already active does nothing. Duplicate taps are ignored. */
+    fun select(
+        workshopId: String,
+        activeId: String?,
+    ) {
+        if (mutable.value.busy || workshopId == activeId) return
+        val ticket = ++attempt
+        mutable.update { it.copy(busy = true, selecting = workshopId, error = null) }
+        viewModelScope.launch {
+            try {
+                session.selectWorkshop(workshopId)
+                if (ticket == attempt) mutable.update { it.copy(busy = false, selecting = null) }
+            } catch (failure: GarageFailure) {
+                // The previous workspace resumed under a new epoch, so this message outlives the reset.
+                mutable.update { it.copy(busy = false, selecting = null, switchError = failureText(failure)) }
+            }
+        }
+    }
+
+    fun switchErrorShown() {
+        mutable.update { it.copy(switchError = null) }
+    }
+
+    /**
+     * The account or workspace changed: drop typed details and any late result. An unresolved create survives for the
+     * same person still in setup (a failed switch republishes it); a workshop now active or a new sign-in, whose
+     * session lists the server's memberships afresh, resolves it.
+     */
+    fun reset(signedOut: Boolean = false) {
+        attempt++
+        val unresolved = saved.get<String>(UNRESOLVED)
+        val keep =
+            !signedOut && unresolved != null &&
+                when (val next = session.state.value) {
+                    is SessionState.NeedsWorkshopSetup -> next.account.user.id == unresolved
+                    is SessionState.Locked, SessionState.Restoring -> true
+                    else -> false
+                }
+        if (!keep) saved.remove<String>(UNRESOLVED)
+        if (!keep) form.clear()
+        mutable.value = WorkshopUiState(outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing)
+        val setup = session.state.value as? SessionState.NeedsWorkshopSetup
+        if (!signedOut && setup != null) restorePending(setup.epoch)
+    }
+
+    private fun restorePending(epoch: Long) {
+        val ticket = ++attempt
+        mutable.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val request =
+                try {
+                    workshops.pending(epoch)
+                } catch (_: GarageFailure) {
+                    if (ticket == attempt) mutable.value = WorkshopUiState(outcome = SetupOutcome.Unconfirmed)
+                    return@launch
+                }
+            if (ticket != attempt) return@launch
+            if (request != null) {
+                form.restore(request)
+                mutable.value = WorkshopUiState(outcome = SetupOutcome.Unconfirmed, retry = true)
+            } else {
+                mutable.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    private fun check(
+        epoch: Long,
+        keyConflict: Boolean = false,
+    ) {
+        val ticket = ++attempt
+        mutable.update { it.copy(busy = true, outcome = SetupOutcome.Checking, error = null) }
+        viewModelScope.launch {
+            val found =
+                try {
+                    workshops.reconcile(epoch, keyConflict)
+                } catch (_: GarageFailure) {
+                    null
+                }
+            if (ticket != attempt) return@launch
+            when {
+                found == null -> {
+                    mutable.update { it.copy(busy = false, outcome = SetupOutcome.Unconfirmed) }
+                }
+
+                found.workshops.isEmpty() -> {
+                    found.pending?.let(form::restore)
+                    mutable.update { it.copy(busy = false, outcome = SetupOutcome.NotFound, retry = found.pending != null) }
+                }
+
+                else -> {
+                    activate(pick(found.workshops), ticket)
+                }
+            }
+        }
+    }
+
+    /** The workshop exists after all: open it through the normal serialized switch, never by creating another. */
+    private suspend fun activate(
+        workshop: WorkshopSummary,
+        ticket: Long,
+    ) {
+        try {
+            session.selectWorkshop(workshop.workshopId)
+        } catch (_: GarageFailure) {
+            if (ticket == attempt) mutable.update { it.copy(busy = false, outcome = SetupOutcome.Unconfirmed) }
+        }
+    }
+
+    private fun pick(found: List<WorkshopSummary>): WorkshopSummary {
+        val name = form.name.trim()
+        return found.firstOrNull { it.name.trim().equals(name, ignoreCase = true) } ?: found.first()
+    }
+
+    private fun setupUser(): String? = (session.state.value as? SessionState.NeedsWorkshopSetup)?.account?.user?.id
+
+    private fun resumedOutcome() = if (saved.get<String>(UNRESOLVED) != null) SetupOutcome.Unconfirmed else SetupOutcome.Editing
+
+    /**
+     * True when the server may have created the workshop: the connection was made but no answer arrived, the reply was
+     * malformed, a gateway or server error other than an explicit rate-limit refusal, or the workshop was created but
+     * the session it returned could not be kept.
+     */
+    private fun ambiguous(failure: Exception): Boolean =
+        when (failure) {
+            is NetworkFailure -> failure.mayHaveReachedServer
+            is ApiFailure -> failure.status in UNCERTAIN_STATUSES || (failure.status >= SERVER_ERROR && failure.code != UNAVAILABLE_CODE)
+            is ProtocolFailure, is StorageFailure -> true
+            else -> false
+        }
+
+    private fun cooldown(failure: Exception): Instant? {
+        val api = failure as? ApiFailure ?: return null
+        if (api.status != TOO_MANY && api.code != UNAVAILABLE_CODE) return null
+        return api.retryAt ?: clock.instant().plus(DEFAULT_COOLDOWN)
+    }
+
+    private fun required(
+        field: SetupField,
+        value: String,
+        max: Int,
+    ): Pair<SetupField, TextValue>? =
+        when {
+            value.isBlank() -> field to TextValue.Resource(R.string.error_field_required)
+            value.trim().length > max -> field to TextValue.Resource(R.string.validation_too_long, listOf(max.toString()))
+            else -> null
+        }
+
+    private fun failureText(failure: Exception): TextValue =
+        TextValue.Resource(
+            when (failure) {
+                is ApiFailure -> ErrorText.forFailure(failure.code, failure.status)
+                is NetworkFailure -> R.string.error_network_unreachable
+                else -> R.string.error_generic
+            },
+        )
+
+    private companion object {
+        const val NAME_MAX = 200
+        const val PHONE_MAX = 32
+        const val ADDRESS_MAX = 500
+        val UNCERTAIN_STATUSES = setOf(408, 425)
+        const val CONFLICT = 409
+        const val TOO_MANY = 429
+        const val SERVER_ERROR = 500
+        const val UNAVAILABLE_CODE = "RateLimit.Unavailable"
+        const val UNRESOLVED = "workshop.create.unresolved"
+        val DEFAULT_COOLDOWN: Duration = Duration.ofSeconds(30)
+    }
+}

@@ -10,7 +10,11 @@
     "lint:frontend": "bun x eslint src/frontend && bun x stylelint \"src/frontend/**/*.{css,scss}\"",
     "build:frontend": "bun run --cwd src/frontend/sankrav-garage build",
     "test:frontend": "bun run --cwd src/frontend/sankrav-garage test --watch=false",
-    "test:e2e": "bun x playwright test --config tests/frontend/e2e/playwright.config.ts"
+    "test:e2e": "bun x playwright test --config tests/frontend/e2e/playwright.config.ts",
+    "check:mobile": "node --test scripts/quality/mobile/*.test.mjs && bun run check:mobile-assets",
+    "check:mobile-assets": "node --test scripts/quality/mobile-assets.test.mjs && bun scripts/quality/mobile-assets.mjs --check",
+    "check:android": "node scripts/quality/mobile/check.mjs android",
+    "android:local": "node scripts/mobile/android-local.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

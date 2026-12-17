@@ -1,0 +1,61 @@
+package com.sankrav.garage
+
+import android.content.Context
+import com.sankrav.garage.core.api.CustomerRepository
+import com.sankrav.garage.core.api.GarageApi
+import com.sankrav.garage.core.api.JobRepository
+import com.sankrav.garage.core.api.WorkshopRepository
+import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.SessionCoordinator
+import com.sankrav.garage.core.db.GarageDatabase
+import com.sankrav.garage.core.db.IntakeDraftStore
+import com.sankrav.garage.core.db.IntakeSubmitter
+import com.sankrav.garage.core.db.LocalDataCleanup
+import com.sankrav.garage.core.db.OperationJournal
+import com.sankrav.garage.core.db.RoomTransactor
+import com.sankrav.garage.core.storage.AndroidSecretStore
+import com.sankrav.garage.core.storage.KeystoreAead
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
+
+/**
+ * The process-wide service container. Plain constructor injection, no framework. Construction does no I/O:
+ * the database, Keystore and HTTP clients are created on first use, and [start] runs on a background thread.
+ */
+internal class GarageServices(
+    context: Context,
+) {
+    private val app = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val secrets by lazy { AndroidSecretStore(app) }
+    private val database by lazy { GarageDatabase.open(app) }
+    private val startup = ServiceStartup(scope, recover = { journal.recoverInterrupted() }, restore = { session.restore() })
+
+    val api by lazy { GarageApi(BuildConfig.GARAGE_API, "SankravGarageAndroid/" + BuildConfig.VERSION_NAME) }
+    val session by lazy {
+        SessionCoordinator(api, secrets, scope).apply {
+            register(LocalDataCleanup(database.drafts(), database.operations()))
+        }
+    }
+    val auth by lazy { AuthRepository(api, session) }
+    val workshops by lazy { WorkshopRepository(api, session, secrets) }
+    val customers by lazy { CustomerRepository(api, session) }
+    val jobs by lazy { JobRepository(api, session) }
+    val drafts by lazy { IntakeDraftStore(database.drafts(), database.operations()) }
+    val journal by lazy {
+        OperationJournal(database.operations(), database.drafts(), KeystoreAead(JOURNAL_KEY), RoomTransactor(database))
+    }
+    val intake by lazy { IntakeSubmitter(jobs, journal) }
+
+    /**
+     * Recovers interrupted operations, then restores a remembered session. Runs once per process in the services' scope;
+     * a failed start runs again on the next call, and a cancelled caller never stops it.
+     */
+    suspend fun start() = withContext(Dispatchers.IO) { startup.start() }
+
+    private companion object {
+        const val JOURNAL_KEY = "garage-journal-v1"
+    }
+}

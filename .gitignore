@@ -149,6 +149,34 @@ StyleCopReport.xml
 src/backend/sankrav-garage/Sankrav.Garage.Api/Internal/Generated/
 
 # ------------------------------------------------------------
+# Mobile (Android) build artifacts and credentials
+# ------------------------------------------------------------
+*.jks
+*.keystore
+local.properties
+*.apk
+*.aab
+google-services.json
+
+# Keep the mobile source trees visible even under the .NET directory rules.
+!/src/mobile/android/*/src/*/java/**/[Ll]og/
+!/src/mobile/android/*/src/*/java/**/[Bb]in/
+!/src/mobile/android/*/src/*/kotlin/**/[Ll]og/
+!/src/mobile/android/*/src/*/kotlin/**/[Bb]in/
+/src/mobile/**/.gradle/
+/src/mobile/**/.kotlin/
+/src/mobile/**/build/
+/src/mobile/**/*.hprof
+/src/mobile/**/*.pem
+/src/mobile/**/*.key
+/src/mobile/**/key.properties
+/src/mobile/**/signing.properties
+/src/mobile/android/**/.cxx/
+/src/mobile/android/**/.externalNativeBuild/
+/src/mobile/android/**/captures/
+/src/mobile/android/app/release/
+
+# ------------------------------------------------------------
 # Test output
 # ------------------------------------------------------------
 coverage/
