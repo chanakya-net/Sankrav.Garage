@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.sankrav.garage.R
+import com.sankrav.garage.core.api.CustomerRepository
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.api.JobDelayReason
 import com.sankrav.garage.core.api.JobDetailDto
@@ -27,10 +28,20 @@ import kotlinx.coroutines.launch
  */
 internal class JobsModel(
     private val jobs: JobRepository,
+    customers: CustomerRepository,
+    private val clearTabs: () -> Unit = {},
+    private val blockItems: (Workspace, String) -> Unit = { _, _ -> },
+    reloadWork: () -> Unit = {},
 ) : ViewModel() {
     private val mutable = MutableStateFlow(JobsState())
     val state: StateFlow<JobsState> = mutable.asStateFlow()
     private val commands = JobCommands(jobs)
+    val customer =
+        JobCustomer(customers, viewModelScope) {
+            mutable.update { it.copy(notice = notice(R.string.intake_customer_saved)) }
+            refreshJob()
+            reloadWork()
+        }
     private var workspace: Workspace? = null
     private val book =
         JobBookLoader(
@@ -44,6 +55,7 @@ internal class JobsModel(
                 override fun recheck(jobId: String) = loadDetail(jobId)
 
                 override fun dropOpenJob() {
+                    state.value.selectedId?.let { id -> workspace?.let { blockItems(it, id) } }
                     cancelDetail()
                     mutable.update { it.copy(detail = null, sheet = null) }
                 }
@@ -115,6 +127,15 @@ internal class JobsModel(
         state.value.selectedId?.let(::loadJob)
     }
 
+    fun lockCompleted(job: JobDetailDto) = record(job) { it.copy(job = job) }
+
+    fun applyCurrent(job: JobDetailDto) {
+        if (state.value.selectedId != job.id) return
+        detailWork?.cancel()
+        record(job) { it.copy(job = job, loading = false, problem = null) }
+        loadHistory(job.id)
+    }
+
     fun retryHistory() {
         state.value.selectedId?.let(::loadHistory)
     }
@@ -133,7 +154,7 @@ internal class JobsModel(
     /** A status move from allowedStatuses. Cancelling asks first. Delivery is never a status move. */
     fun moveStatus(target: JobWorkStatus) {
         val job = state.value.detail?.job ?: return
-        if (target == JobWorkStatus.Delivered || target !in job.allowedStatuses) return
+        if (target !in statusMoves(job, state.value.canReopen)) return
         if (target == JobWorkStatus.Cancelled) return mutable.update { it.copy(sheet = Sheet.ConfirmCancel) }
         submit(JobChange.Status(target))
     }
@@ -173,10 +194,26 @@ internal class JobsModel(
             }
     }
 
+    fun customerPermission(
+        jobId: String,
+        allowed: Boolean,
+    ) {
+        if (!allowed && state.value.selectedId == jobId) customer.clear()
+        updateDetail(jobId) { it.copy(canEditCustomer = allowed) }
+    }
+
+    fun editCustomer() {
+        val ws = workspace ?: return
+        val job = state.value.detail?.job ?: return
+        if (!state.value.mayEditCustomer) return
+        updateDetail(job.id) { it.copy(problem = null) }
+        customer.open(ws, job) { error -> updateDetail(job.id) { it.copy(problem = error) } }
+    }
+
     fun startEdit() {
         val detail = state.value.detail ?: return
         val job = detail.job ?: return
-        if (!state.value.desk || job.workStatus.closed || detail.edit != null) return
+        if (!state.value.desk || job.workStatus.workLocked || detail.edit != null) return
         updateDetail(detail.jobId) { it.copy(edit = IntakeForm.of(IntakeValues.of(job)), problem = null) }
     }
 
@@ -225,7 +262,7 @@ internal class JobsModel(
         val detail = state.value.detail ?: return
         val conflict = detail.conflict ?: return
         val change = conflict.change
-        if (change !is JobChange.Intake || conflict.current.workStatus.closed) return keepTheirs()
+        if (change !is JobChange.Intake || conflict.current.workStatus.workLocked) return keepTheirs()
         val latest = IntakeValues.of(conflict.current)
         val form = IntakeForm.of(change.onto(conflict.current), original = latest)
         updateDetail(detail.jobId) { it.copy(job = conflict.current, conflict = null, edit = form) }
@@ -256,6 +293,7 @@ internal class JobsModel(
         base: JobDetailDto,
         original: JobDetailDto,
     ) {
+        if (base.workStatus.workLocked && !state.value.mayReopen(base, change)) return
         // Inside the server's Retry-After nothing is sent; the actions show the countdown instead.
         if (state.value.detail?.sending != false || coolingDown(state.value.jobRetryAt)) return
         val jobId = base.id
@@ -277,7 +315,7 @@ internal class JobsModel(
         change: JobChange,
     ) {
         record(job) {
-            val keepEdit = change !is JobChange.Intake && !job.workStatus.closed
+            val keepEdit = change !is JobChange.Intake && !job.workStatus.workLocked
             it.copy(job = job, sending = false, conflict = null, edit = it.edit.takeIf { keepEdit })
         }
         mutable.update { it.copy(notice = notice(R.string.jobs_detail_saved)) }
@@ -380,7 +418,11 @@ internal class JobsModel(
      * The job is gone or no longer visible to this member. Its row and any open detail go at once, before any reload,
      * and no reply to a list requested before now may bring it back. Then the list is refreshed.
      */
-    private fun loseAccess(jobId: String) {
+    fun loseAccess(
+        jobId: String,
+        fromQueue: Boolean = false,
+    ) {
+        if (!fromQueue) workspace?.let { blockItems(it, jobId) }
         book.revoke(jobId)
         val open = state.value.selectedId == jobId
         if (open) cancelDetail()
@@ -406,8 +448,12 @@ internal class JobsModel(
         job: JobDetailDto,
         block: (DetailState) -> DetailState,
     ) = mutable.update { s ->
+        val active = s.detail?.jobId == job.id
+        val locked = active && job.workStatus.workLocked
+        if (active && (s.detail.job?.revision ?: 0) > job.revision) return@update s
         s.copy(
-            detail = s.detail?.let { if (it.jobId == job.id) block(it) else it },
+            sheet = if (locked) listSheet(s.sheet) else s.sheet,
+            detail = s.detail?.let { if (active) block(it).forStatus(job) else it },
             book = s.book.copy(book = s.book.book?.patched(job)),
         )
     }
@@ -434,6 +480,8 @@ internal class JobsModel(
     private fun listSheet(sheet: Sheet?) = sheet.takeIf { it == Sheet.StatusFilter }
 
     private fun cancelDetail() {
+        customer.clear()
+        clearTabs()
         detailWork?.cancel()
         historyWork?.cancel()
         commandWork?.cancel()

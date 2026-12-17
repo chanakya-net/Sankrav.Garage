@@ -56,7 +56,7 @@ export class JobWorkApprovalsComponent {
   /** The latest estimate can be answered only while it has lines waiting and no answer yet. */
   protected readonly answerable = computed(() => {
     const latest = this.store.latestEstimate();
-    return latest !== null && latest.decision === null && latest.needsApprovalCount > 0 ? latest : null;
+    return !this.store.workComplete() && latest !== null && latest.decision === null && latest.needsApprovalCount > 0 ? latest : null;
   });
   /**
    * The lines the latest estimate asked about, by the IDs frozen with it, so a recorded answer covers exactly what the

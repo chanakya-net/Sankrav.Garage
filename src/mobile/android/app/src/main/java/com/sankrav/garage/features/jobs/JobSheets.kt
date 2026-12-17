@@ -37,7 +37,7 @@ internal fun JobSheets(
     state: JobsState,
     model: JobsModel,
 ) {
-    val job = state.detail?.job
+    val job = state.detail?.job?.takeUnless { it.workStatus.workLocked }
     when (state.sheet) {
         Sheet.StatusFilter -> StatusFilterSheet(state.book.filter, model)
         Sheet.Delay -> job?.let { DelaySheet(it, model) }

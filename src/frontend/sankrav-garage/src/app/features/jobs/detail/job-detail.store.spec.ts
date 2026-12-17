@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { OutboxService } from '../../../core/outbox/outbox.service';
 import { openDetail, job } from '../jobs.testing';
+import { work } from './job-work.testing';
 
 describe('JobDetailStore when the person moves on', () => {
   it('keeps the job and the open edit on screen when retrying after a failed save', () => {
@@ -17,6 +18,40 @@ describe('JobDetailStore when the person moves on', () => {
     http.expectOne('/api/jobs/assignees').flush([]);
     expect(store.job()?.revision).toBe(6);
     expect(store.errorMessage()).toBeNull();
+  });
+
+  it('closes the open intake form when a status change cancels the job', () => {
+    const { http, comp, store } = openDetail();
+    comp.startEdit();
+    expect(store.editing()).toBe(true);
+
+    store.submit({ kind: 'status', status: 'Cancelled' });
+    http.expectOne('/api/jobs/j1/status').flush(job({ revision: 6, workStatus: 'Cancelled', allowedStatuses: [] }));
+
+    expect(store.editing()).toBe(false);
+    store.startEditing();
+    expect(store.editing()).toBe(false);
+  });
+
+  it('keeps the open intake form when a status change leaves the job editable', () => {
+    const { http, comp, store } = openDetail();
+    comp.startEdit();
+
+    store.submit({ kind: 'status', status: 'InProgress' });
+    http.expectOne('/api/jobs/j1/status').flush(job({ revision: 6, workStatus: 'InProgress' }));
+
+    expect(store.editing()).toBe(true);
+  });
+
+  it('closes the open intake form when a reload finds the job delivered', () => {
+    const { http, comp, store } = openDetail();
+    comp.startEdit();
+
+    store.reload();
+    http.expectOne('/api/jobs/j1').flush(job({ revision: 6, workStatus: 'Delivered', allowedStatuses: [] }));
+    http.expectOne('/api/jobs/assignees').flush([]);
+
+    expect(store.editing()).toBe(false);
   });
 
   it('does not put a note saved for one job onto the next job opened', async () => {
@@ -49,3 +84,23 @@ describe('JobDetailStore when the person moves on', () => {
   });
 });
 
+describe('JobDetailStore when Work locks the job', () => {
+  for (const workStatus of ['Delivered', 'Cancelled'] as const) {
+    it(`closes the open intake form at once when Work reports the job ${workStatus}`, () => {
+      const { http, comp, store } = openDetail();
+      comp.startEdit();
+      expect(store.editing()).toBe(true);
+
+      store.workChanged(work({ workStatus, revision: 7 }));
+
+      expect(store.editing()).toBe(false);
+      expect(store.isClosed()).toBe(true);
+      expect(store.canReopen()).toBe(false);
+      expect(store.canEditIntake()).toBe(false);
+      expect(store.job()?.allowedStatuses).toEqual([]);
+      http.expectOne('/api/jobs/j1').flush(job({ revision: 7, workStatus, allowedStatuses: [] }));
+      http.expectOne('/api/jobs/assignees').flush([]);
+      expect(store.editing()).toBe(false);
+    });
+  }
+});

@@ -59,6 +59,64 @@
     "version",
     "count"
   ],
+  "work_attention_used_on_declined": [
+    "item"
+  ],
+  "work_attention_used_without_approval": [
+    "item"
+  ],
+  "work_used_so_far": [
+    "quantity",
+    "unit"
+  ],
+  "work_entry_kind_used": [
+    "quantity",
+    "unit"
+  ],
+  "work_entry_kind_correction": [
+    "quantity",
+    "unit"
+  ],
+  "work_request_sent_by": [
+    "name",
+    "version"
+  ],
+  "work_bill_number_shown": [
+    "number"
+  ],
+  "work_completion_saved": [
+    "version"
+  ],
+  "work_estimate_made_at": [
+    "time",
+    "name"
+  ],
+  "work_request_sent_at": [
+    "time"
+  ],
+  "work_request_opened_at": [
+    "time"
+  ],
+  "work_request_expires_at": [
+    "time"
+  ],
+  "work_answered_at": [
+    "time",
+    "version"
+  ],
+  "work_recorded_by": [
+    "name"
+  ],
+  "photos_guide_step": [
+    "step",
+    "total"
+  ],
+  "photos_details_accuracy": [
+    "meters"
+  ],
+  "photos_ask_kind_title_many": [
+    "count"
+  ],
   "shell_user_role": [
     "name",
     "role"
@@ -95,5 +153,11 @@
   ],
   "sign_out_unconfirmed_jobs": [
     "count"
+  ],
+  "sign_out_unconfirmed_work": [
+    "count"
+  ],
+  "photos_category_empty": [
+    "category"
   ]
 }

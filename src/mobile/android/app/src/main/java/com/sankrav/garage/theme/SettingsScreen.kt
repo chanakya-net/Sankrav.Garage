@@ -57,6 +57,7 @@ private enum class PreferencePage(
     Appearance(R.string.theme_appearance),
     Language(R.string.language_label),
     License(R.string.font_licenses),
+    Libraries(R.string.library_licenses),
 }
 
 @Composable
@@ -94,7 +95,8 @@ internal fun SettingsScreen(
                 when (page) {
                     PreferencePage.Appearance -> AppearanceOptions(appearance, update) { page = it }
                     PreferencePage.Language -> Languages()
-                    PreferencePage.License -> FontLicense()
+                    PreferencePage.License -> LicenseText()
+                    PreferencePage.Libraries -> LicenseText("camera-licenses.txt", "checker-qual-license.txt")
                 }
             }
         }
@@ -129,6 +131,8 @@ private fun AppearanceOptions(
     }
     Divider()
     PreferenceLink(PreferencePage.License, "${WebTokens.fontDisplay} · ${WebTokens.fontBody} · SIL OFL", open)
+    Divider()
+    PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework", open)
 }
 
 @Composable
@@ -193,12 +197,21 @@ private fun Languages() {
 }
 
 @Composable
-private fun FontLicense() {
+private fun LicenseText(vararg assets: String) {
     val resources = LocalResources.current
     val license by produceState("", resources) {
         value =
             withContext(Dispatchers.IO) {
-                resources.openRawResource(R.raw.font_license).bufferedReader().use { it.readText() }
+                if (assets.isEmpty()) {
+                    resources.openRawResource(R.raw.font_license).bufferedReader().use { it.readText() }
+                } else {
+                    assets.joinToString("\n\n") {
+                        resources.assets
+                            .open(it)
+                            .bufferedReader()
+                            .use { reader -> reader.readText() }
+                    }
+                }
             }
     }
     Text(license, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

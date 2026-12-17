@@ -5,8 +5,32 @@ import java.math.RoundingMode
 import kotlin.math.abs
 
 internal object MoneyMath {
-    private val quantityPattern = Regex("^-?\\d+(?:\\.\\d{1,3})?$")
+    private val quantityPattern = Regex("^-?\\d{1,5}(?:\\.\\d{1,3})?$")
     private val maxQuantity = BigDecimal("99999.999")
+
+    private val rupees = Regex("""(?:\d{1,8}|100000000)(?:\.\d{1,2})?""")
+    private val grouped = Regex("""(?:\d{1,2}(?:,\d{2})*|\d{1,3}(?:,\d{3})*),\d{3}(?:\.\d{1,2})?""")
+    private const val MAX_PAISE = 10_000_000_000L
+
+    /** Accept Indian and western grouping. Nine whole digits are reserved for the exact API ceiling. */
+    fun parseRupees(text: String): Long? {
+        val trimmed = text.trim()
+        if (',' in trimmed && !grouped.matches(trimmed)) return null
+        val raw = trimmed.replace(",", "")
+        if (!rupees.matches(raw)) return null
+        return raw
+            .toBigDecimal()
+            .movePointRight(2)
+            .longValueExact()
+            .takeIf { it <= MAX_PAISE }
+    }
+
+    fun rupeesInput(paise: Long?): String =
+        when {
+            paise == null -> ""
+            paise % 100L == 0L -> (paise / 100L).toString()
+            else -> BigDecimal.valueOf(paise, 2).toPlainString()
+        }
 
     fun parseQuantity(text: String): BigDecimal? {
         val trimmed = text.trim()

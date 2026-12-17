@@ -98,7 +98,7 @@ test('error code allowlist rejects malformed codes and missing resources and emi
   }
 });
 
-test('every stage 1 server error code in the C# source is in the allowlist', () => {
+test('every stage 1 and 2 server error code in the C# source is in the allowlist', () => {
   const sources = [];
   const walk = (directory) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -109,7 +109,7 @@ test('every stage 1 server error code in the C# source is in the allowlist', () 
   walk('src/backend/sankrav-garage');
   const found = new Set();
   for (const file of sources) {
-    for (const match of readFileSync(file, 'utf8').matchAll(/"((?:Auth|Invitation|Workshop|Customer|Vehicle|Job|RateLimit)\.[A-Z][A-Za-z]+)"/g)) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/"((?:Auth|Invitation|Workshop|Customer|Vehicle|Job|RateLimit|Photo|Approval|Completion|Estimate|Favourite|Line|Work|Document)\.[A-Z][A-Za-z]+)"/g)) {
       found.add(match[1]);
     }
   }

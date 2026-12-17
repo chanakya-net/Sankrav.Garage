@@ -23,22 +23,30 @@ import androidx.compose.ui.unit.constrainWidth
 import kotlin.math.roundToInt
 
 /** How far the header has scrolled away, in pixels from 0 (fully shown) to minus its height. */
-private class HeaderOffset {
+internal class HeaderOffset {
     var height by mutableIntStateOf(0)
+        private set
     var offset by mutableFloatStateOf(0f)
+
+    /** Records the measured header. A shorter header pulls a stale offset back, so a drag never lands in a dead zone. */
+    fun measured(height: Int) {
+        this.height = height
+        if (offset < -height) offset = -height.toFloat()
+    }
 
     /** Moves the header by [delta] and returns how much of it was used. */
     fun consume(delta: Float): Float {
-        val next = (offset + delta).coerceIn(-height.toFloat(), 0f)
-        val used = next - offset
+        val current = offset.coerceIn(-height.toFloat(), 0f)
+        val next = (current + delta).coerceIn(-height.toFloat(), 0f)
+        val used = next - current
         offset = next
         return used
     }
 }
 
 /**
- * A header that scrolls away before the [body] does and comes back when the body is pulled down at its top, so the
- * job's plate and actions stay one swipe away while the tab content gets the whole height. At large text sizes the
+ * The summary and actions scroll away before the [body] and return on a downward drag at its top.
+ * The pinned identity sits outside this clipped scroll region. At large text sizes the
  * header itself can be dragged, so a header taller than the window never hides the tabs. [collapsed] scrolls the header
  * away, for example while the intake is edited in place.
  */
@@ -48,10 +56,12 @@ internal fun CollapsingHeader(
     body: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     collapsed: Boolean = false,
+    owner: Any? = null,
 ) {
-    val state = remember { HeaderOffset() }
+    // A different [owner], such as another job in the same two-pane slot, starts with the header shown.
+    val state = remember(owner) { HeaderOffset() }
     // An in-place editor gets the whole height, so the focused field and its save bar stay above the keyboard.
-    LaunchedEffect(collapsed, state.height) { if (collapsed) state.offset = -state.height.toFloat() }
+    LaunchedEffect(state, collapsed, state.height) { if (collapsed) state.offset = -state.height.toFloat() }
     val connection =
         remember(state) {
             object : NestedScrollConnection {
@@ -77,7 +87,7 @@ internal fun CollapsingHeader(
     ) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0)
         val top = measurables[0].measure(loose.copy(maxHeight = Constraints.Infinity))
-        state.height = top.height
+        state.measured(top.height)
         val shown = (top.height + state.offset.roundToInt()).coerceIn(0, top.height)
         val rest = if (constraints.hasBoundedHeight) (constraints.maxHeight - shown).coerceAtLeast(0) else null
         val bottom = measurables[1].measure(if (rest != null) loose.copy(minHeight = rest, maxHeight = rest) else loose)

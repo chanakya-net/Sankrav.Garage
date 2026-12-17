@@ -32,11 +32,13 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class GarageModelTest {
     private class Hooks : ShellHooks {
+        var beforeReset: () -> Unit = {}
         var resets = 0
         val signedOut = mutableListOf<Boolean>()
         val opened = mutableListOf<String>()
 
         override fun resetWorkspace(signedOut: Boolean) {
+            beforeReset()
             resets++
             this.signedOut += signedOut
         }
@@ -135,6 +137,7 @@ internal class GarageModelTest {
         assertEquals(2, (model.state.value.signOut as SignOutPrompt.Ready).work?.drafts)
         val before = hooks.resets
         assertTrue("signing in keeps per-person state such as an invitation", hooks.signedOut.none { it })
+        hooks.beforeReset = { assertTrue(session.state.value is SessionState.Locked) }
         model.dispatch(ShellAction.ConfirmSignOut)
         assertTrue(hooks.resets > before)
         assertTrue("an explicit sign-out drops per-person state", hooks.signedOut.last())

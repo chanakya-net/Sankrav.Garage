@@ -57,6 +57,8 @@ export class JobDocumentsComponent {
   readonly job = input.required<JobDetailDto>();
   readonly canShare = input<boolean>(false);
 
+  protected readonly canCreate = computed(() => this.canShare() && this.job().workStatus !== 'WorkComplete');
+  protected readonly canSaveEmailToCustomer = computed(() => this.jobDetail.canEditCustomer());
   protected readonly languageOptions = computed<readonly IbSelectOption<string>[]>(() =>
     SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: NATIVE_LANGUAGE_NAMES[code] })),
   );
@@ -118,10 +120,12 @@ export class JobDocumentsComponent {
   }
 
   protected async previewReceipt(): Promise<void> {
+    if (!this.canCreate()) return;
     await this.store.requestPreview(this.job().revision);
   }
 
   protected async saveReceipt(): Promise<void> {
+    if (!this.canCreate()) return;
     await this.store.createVersion(this.job().revision, () => this.jobDetail.reload());
   }
 

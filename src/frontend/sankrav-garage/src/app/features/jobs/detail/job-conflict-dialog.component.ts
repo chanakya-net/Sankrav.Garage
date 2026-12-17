@@ -36,7 +36,7 @@ export class JobConflictDialogComponent {
   /** A job someone closed meanwhile cannot take the edit, so only "keep theirs" is offered. */
   protected readonly canApplyMine = computed(() => {
     const theirs = this.theirs();
-    return theirs !== null && !isClosedStatus(theirs.workStatus);
+    return theirs !== null && theirs.workStatus !== 'WorkComplete' && !isClosedStatus(theirs.workStatus);
   });
   readonly applyMine = output<void>();
 

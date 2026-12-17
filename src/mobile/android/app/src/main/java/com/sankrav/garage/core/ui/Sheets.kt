@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
@@ -55,14 +56,25 @@ internal fun GarageSheet(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val region = LocalAdaptiveLayout.current?.takeIf { it.mode != PaneMode.Single }?.primary
+    val layout = LocalAdaptiveLayout.current?.takeIf { it.mode != PaneMode.Single }
+    val region = layout?.primary
     val insets = WindowInsets.safeDrawing.asPaddingValues()
-    val start = region?.left?.plus(insets.calculateLeftPadding(LocalLayoutDirection.current))
+    val rail = layout?.navigation?.left?.let { maxOf(Scale.none, -it) } ?: Scale.none
+    val start = region?.left?.plus(rail)?.plus(insets.calculateLeftPadding(LocalLayoutDirection.current))
     val top = region?.top?.plus(insets.calculateTopPadding())
     val maxWidth: Dp = region?.width?.let { minOf(it, Scale.sheetMaxWidth) } ?: Scale.sheetMaxWidth
     val placed =
         if (region != null && start != null && top != null) {
-            modifier.padding(start = start, top = top).heightIn(max = region.height)
+            // A modal owns a separate window. During a fold its constraints can be narrower than
+            // the parent layout. Reserve the sheet width first so an old pane offset cannot consume it.
+            modifier.layout { measurable, constraints ->
+                val width = minOf(maxWidth.roundToPx(), constraints.maxWidth)
+                val left = minOf(start.roundToPx(), constraints.maxWidth - width)
+                val height = minOf(region.height.roundToPx(), constraints.maxHeight)
+                val above = minOf(top.roundToPx(), constraints.maxHeight - height)
+                val child = measurable.measure(constraints.copy(minWidth = 0, maxWidth = width, minHeight = 0, maxHeight = height))
+                layout(constraints.maxWidth, above + child.height) { child.placeRelative(left, above) }
+            }
         } else {
             modifier
         }

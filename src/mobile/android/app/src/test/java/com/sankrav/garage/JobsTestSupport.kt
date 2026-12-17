@@ -2,6 +2,7 @@ package com.sankrav.garage
 
 import androidx.lifecycle.viewModelScope
 import com.sankrav.garage.core.api.AuthSessionResponse
+import com.sankrav.garage.core.api.CustomerRepository
 import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.JobRepository
 import com.sankrav.garage.core.api.garageJson
@@ -59,7 +60,7 @@ internal class JobsHarness(
         session = SessionCoordinator(api, FakeSecretStore(), background)
         Dispatchers.setMain(main)
         install("a1", "r1", "s1", role)
-        model = JobsModel(JobRepository(api, session))
+        model = JobsModel(JobRepository(api, session), CustomerRepository(api, session))
     }
 
     val workspace: Workspace

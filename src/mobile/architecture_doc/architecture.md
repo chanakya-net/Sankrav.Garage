@@ -22,7 +22,7 @@ losing in-progress state:
   submit a form or mint a new idempotency key. Views render state and dispatch events; services own I/O, storage, and
   retry decisions.
 
-## Root, session and features (Stage 1)
+## Root, session and features
 
 - **One activity, one router.** `MainActivity` is `singleTop`, edge to edge and secure. The launch intent is routed
   once per `AuthModel` (again after process death until the invitation is settled, tracked by a saved flag, never the
@@ -30,17 +30,89 @@ losing in-progress state:
   path with exactly one well-formed token; repeated taps on the same invitation change nothing.
 - **State owners.** `GarageModel` renders `SessionState` (restoring, signed out, setup, selection, active, locked)
   and owns the destination, the intake task, the switcher, sign-out counts and lock retry. Each flow has one model in
-  the activity's `ViewModelStore`: `AuthModel`, `WorkshopModel`, `JobsModel` and `IntakeModel`. Typed text is
+  the activity's `ViewModelStore`, including `PhotosModel`, `NotesModel` and `WorkModel`. Typed text is
   snapshot state in the model; passwords, codes and invitation tokens never reach saved state.
 - **Epoch resets.** Whenever the workspace epoch changes (sign-in, switch, role change, sign-out) the root calls
   `reset()` on every feature model through `ShellHooks`, so no result from the previous workspace can repaint the new
-  one. Sign-out clears features before any I/O, then the coordinator locks, cleans up and revokes.
+  one. Sign-out locks the session and advances the epoch before resetting features, cleaning up and revoking credentials.
 - **Cross-feature events.** Features never import each other. The root opens the job a finished intake created and
   raises `GarageState.capture` once per confirmed intake that asked for guided capture; Stage 2 consumes it and
   dispatches `CaptureHandled`. New destinations are added to `Destination` with the roles that may see them.
 - **Layout.** Pre-shell screens use `resolveLayout(navigation = false)` with the brand companion beside sign-in; the
   shell resolves the area below its top bar with navigation and hands destinations the layout in their own coordinates.
   The keyboard pads panes, never the whole window, so it cannot collapse a two-pane layout.
+
+## Job detail and offline evidence
+
+The pinned identity is a sibling of the clipped scrolling region. The summary, actions and tab contents scroll
+beneath it. Work complete disables all job edits. The active job filter still includes it. Owner and Manager
+reopening requires the server to allow In progress. The returned revision restores normal role permissions. After delivery or cancellation,
+authorized users may view existing photos and add notes. New uploads and removal stay disabled. The outbox
+checks for an existing ID before asking the server to confirm a matching replay on a completed, delivered or cancelled job.
+
+The activity registers the system picker independently of the Photos tab. The saved ticket contains a random
+request identifier, membership fingerprint, role, target job and category or guide step. Result URIs stay in
+memory. Restoration checks the returning member and role, then reads the job again before applying the result.
+A locked, inaccessible or different job cannot consume it. Selecting the restored job keeps the claimed result
+until that job's Photos task applies it. Sign-out, a closed or revoked job, or binding another job drops it at once.
+
+`JobFeatures` supplies Photos, Work and Notes to `JobsRoute`. Changing or closing a job clears the feature
+models. Outbox events carry the workspace epoch and job ID. A revoked job leaves the list and detail immediately,
+and a successful send refreshes the matching open job. Only the selected supplied tab activates its content.
+
+Room version 2 adds `outbox_items`. Version 3 separates automatic retry timing from server Retry-After deadlines.
+The migration preserves existing combined deadlines because version 2 did not record their source. New local
+network delays allow immediate manual retry. Rows belong to the account, workshop and membership together.
+Notes, Photos and the workshop-wide queue share one action rule: an item never tried yet offers neither Retry nor
+Discard. Queue Retry follows the item's own job, not the job on screen. The last lock seen for that job decides,
+and an item that failed with `Job.Closed` stays locked until its job is seen open again.
+
+A note enters WAITING after trimming. At shutter or picker return the app starts one bounded location lookup
+for that capture. A gallery image needs a recent, trustworthy capture time to use device coordinates. Embedded
+coordinates take precedence. Choosing a category does not restart the lookup. A PREPARING reservation owns
+the staged input while `PhotoProcessor` serializes decoding and JPEG encoding. Both final files must be in place
+before a single conditional update makes the photo eligible. Invalid input, oversize output and cancelled
+captures release their reservations. Sign-out locks the session before cancelling capture. A failed output write
+is a storage failure, not unreadable input: recovery keeps the staged input PREPARING and the next foreground
+wake encodes it again. Blocking a revoked job leaves PREPARING rows to their writer, so a cancelled capture never
+leaves a blocked row without input.
+
+One process startup sweep runs before session restore. It reclaims all prior process claims and removes orphan
+files. Activation recovers usable staged input for that member only. Missing input requires recapture. Within
+a live process, cancellation releases only the specific claim IDs still owned by that batch.
+
+`OutboxScheduler` maintains connected WorkManager jobs for draining and delayed wake-up. Room determines which
+rows are due. After process death a due row can replace a delayed idle drain. A server cooldown still applies.
+No request ever replaces a name with a RUNNING worker; it follows the run instead. Lock contention
+(`409 Concurrency.Conflict`) retries with the normal backoff.
+A sender verifies access before sending and checks ownership of the claim before retiring it. A 401 can repeat
+one keyed evidence send after refresh, including fresh authorization, claim and reconciliation checks.
+The local ID stays fixed through throttling, lost replies and restarts. A matching note ID must also match its
+author and body. The queue never switches workshops. Sign-out counts exclude other users and include all workshops
+of the outgoing user. Pending evidence remains private to the original membership.
+
+## Online work changes
+
+`WorkModel` owns form input, review state and pending requests. `WorkRules` combines role ceilings with the current
+work projection. The server provides approval coverage, totals, completion freshness and request permissions.
+When a newer detail arrives during a request, queue a follow-up Work read unless the response already
+covers the revision. Resume preserves command feedback. Explicit refresh clears it.
+On a revision conflict, the returned job detail updates the job book. Work reloads separately before staff can
+review and reapply edits. Only edited fields are reapplied to a line.
+
+Confirmed writes supply the current Work projection. Temporary rate-limit rejections retain the input and
+disable submission until the deadline. A timer can trigger a read to resolve stale data, never a write.
+An unreadable frozen request is shown for manual removal with replay disabled.
+
+`core/favourites` supplies the workshop editor, its state and the shared line fields. The editor binds to a
+workspace without a job ID. The line picker loads on demand, and a failed favourites read leaves the Work
+projection usable. Staff can reuse the editor without importing a Work feature. The job header applies
+the desk role and the latest customer-edit permission. Contact changes preserve the historical intake snapshot.
+
+Estimate, completion and usage requests use the encrypted operation journal. Associated data binds their
+operation type and target as well as the original scope and ID. Intake records retain the Stage 1 encoding.
+Explicit retries reuse the exact JSON, including the original language and revision. Unkeyed actions such as
+delivery reload after an uncertain response. The evidence worker has no path to these commands.
 
 ## Security and shared-phone safety
 

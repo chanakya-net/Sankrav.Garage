@@ -14,6 +14,9 @@ internal enum class CommandType(
     val retiresDraft: Boolean,
 ) {
     OpenJob(retiresDraft = true),
+    Estimate(retiresDraft = false),
+    Completion(retiresDraft = false),
+    WorkEntry(retiresDraft = false),
 }
 
 internal enum class OperationState {
@@ -37,6 +40,8 @@ internal data class PendingOperation(
     val state: OperationState,
     /** Display-only; sealed with the body and never sent. Null for records written before summaries. */
     val summary: OperationSummary? = null,
+    /** An unreadable record can be explicitly forgotten, never retried or treated as a blank submission. */
+    val readable: Boolean = true,
 ) {
     override fun toString() = "PendingOperation($type, $state)"
 }
@@ -82,7 +87,7 @@ internal class OperationJournal(
             operations.list(scope.ownerKey, scope.memberId).map { row ->
                 val payload =
                     try {
-                        JournalPayload.decode(cipher.open(row.payload, associated(scope, row.operationId)).decodeToString())
+                        JournalPayload.decode(cipher.open(row.payload, row.associated(scope)).decodeToString())
                     } catch (_: StorageFailure) {
                         null
                     }
@@ -97,6 +102,18 @@ internal class OperationJournal(
 
     suspend fun unresolved(scope: MemberScope): List<PendingOperation> =
         stored { operations.list(scope.ownerKey, scope.memberId).map { it.toOperation(scope) } }
+
+    /** An unrelated damaged record must never block a different job's work screen. */
+    suspend fun pendingWork(
+        scope: MemberScope,
+        jobId: String,
+    ): List<PendingOperation> =
+        stored {
+            operations
+                .list(scope.ownerKey, scope.memberId)
+                .filter { it.commandType in WORK_TYPES && it.targetId?.substringBefore('/') == jobId }
+                .map { it.forReview(scope) }
+        }
 
     suspend fun find(
         scope: MemberScope,
@@ -225,7 +242,17 @@ internal class OperationJournal(
         fresh: Boolean,
     ): Submission<Nothing> {
         val collision = failure.status == CONFLICT && failure.code in KEY_COLLISIONS
-        val neverClaimed = failure.code in NEVER_CLAIMED
+        val neverClaimed =
+            when (operation.type) {
+                CommandType.OpenJob -> failure.code in NEVER_CLAIMED
+
+                // The ledger is checked before locking the editable job, or before validating a new usage entry.
+                CommandType.Estimate -> failure.code in ESTIMATE_REJECTIONS
+
+                CommandType.Completion -> failure.code in COMPLETION_REJECTIONS
+
+                CommandType.WorkEntry -> failure.code in ENTRY_REJECTIONS
+            }
         val unserved =
             (failure.status in CLIENT_ERRORS && failure.status !in MAY_COMMIT) ||
                 (failure.status == UNAVAILABLE && failure.code == RATE_LIMIT_UNAVAILABLE)
@@ -281,13 +308,29 @@ internal class OperationJournal(
             id,
             type.name,
             targetId,
-            cipher.seal(JournalPayload.encode(body, summary).encodeToByteArray(), associated(scope, id)),
+            cipher.seal(JournalPayload.encode(body, summary).encodeToByteArray(), associated(scope, id, type.name, targetId)),
             submittedAt.toEpochMilli(),
             state.name,
         )
 
+    private fun PendingOperationEntity.forReview(scope: MemberScope): PendingOperation =
+        try {
+            toOperation(scope)
+        } catch (_: StorageFailure) {
+            PendingOperation(
+                scope,
+                operationId,
+                CommandType.valueOf(commandType),
+                targetId,
+                body = "",
+                submittedAt = Instant.ofEpochMilli(submittedAtEpochMs),
+                state = OperationState.Rejected,
+                readable = false,
+            )
+        }
+
     private fun PendingOperationEntity.toOperation(scope: MemberScope): PendingOperation {
-        val (body, summary) = JournalPayload.decode(cipher.open(payload, associated(scope, operationId)).decodeToString())
+        val (body, summary) = JournalPayload.decode(cipher.open(payload, associated(scope)).decodeToString())
         return PendingOperation(
             scope,
             operationId,
@@ -295,15 +338,23 @@ internal class OperationJournal(
             targetId,
             body,
             Instant.ofEpochMilli(submittedAtEpochMs),
-            OperationState.valueOf(state),
+            OperationState.entries.firstOrNull { it.name == state } ?: OperationState.Uncertain,
             summary,
         )
     }
 
+    private fun PendingOperationEntity.associated(scope: MemberScope) = associated(scope, operationId, commandType, targetId)
+
+    /** Preserve Stage 1 ciphertext. New work records also authenticate the endpoint and job/line target. */
     private fun associated(
         scope: MemberScope,
         id: String,
-    ) = "${scope.ownerKey}|${scope.memberId}|$id".encodeToByteArray()
+        type: String,
+        target: String?,
+    ): ByteArray {
+        val original = "${scope.ownerKey}|${scope.memberId}|$id"
+        return (if (type in WORK_TYPES) "$original|$type|$target" else original).encodeToByteArray()
+    }
 
     private companion object {
         const val CONFLICT = 409
@@ -311,7 +362,27 @@ internal class OperationJournal(
         const val RATE_LIMIT_UNAVAILABLE = "RateLimit.Unavailable"
         val CLIENT_ERRORS = 400..499
         val MAY_COMMIT = setOf(408, 425)
-        val KEY_COLLISIONS = setOf("Job.RequestKeyReused", "Job.NoteIdTaken", "Photo.IdTaken")
+        val KEY_COLLISIONS = setOf("Job.RequestKeyReused", "Job.NoteIdTaken", "Photo.IdTaken", "Work.EntryIdTaken")
+        val WORK_TYPES = setOf(CommandType.Estimate.name, CommandType.Completion.name, CommandType.WorkEntry.name)
+
+        // WorkDocumentStore claims before locking the job and building a version. These outcomes roll back that claim.
+        val ESTIMATE_REJECTIONS =
+            setOf("Job.RevisionConflict", "Job.NotFound", "Job.Closed", "Estimate.NoPricedLines", "Estimate.ReasonsMissing")
+        val COMPLETION_REJECTIONS =
+            setOf(
+                "Job.RevisionConflict",
+                "Job.NotFound",
+                "Job.Closed",
+                "Completion.LinesNeedApproval",
+                "Completion.NothingCharged",
+                "Completion.DifferenceReasonRequired",
+                "Completion.InvalidBillNumber",
+            )
+
+        // WorkLineStore checks for a saved ID before WorkEntry.Create. The earlier quantity parser also emits
+        // Work.InvalidEntry, but it cannot accept a previous attempt at the identical frozen decimal and reject this one.
+        val ENTRY_REJECTIONS =
+            setOf("Work.NegativeTotal", "Work.DeclinedNeedsConfirmation", "Line.NotFound", "Job.Closed", "Work.InvalidEntry")
         val NEVER_CLAIMED = setOf("Customer.NotFound", "Vehicle.NotFound", "Job.AssigneeNotFound", "Job.VehicleNotOwnedByCustomer")
     }
 }

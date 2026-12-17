@@ -152,6 +152,7 @@ describe('Phone queue: what happens to an item', () => {
     expect(classify({ status: 413, body: null })).toEqual({ kind: 'failed', code: 'http-413' });
     expect(classify({ status: 400, body: { code: 'Photo.BodyIncomplete' } }).kind).toBe('retry');
     expect(classify({ status: 503, body: { code: 'Photo.StorageUnavailable' } }).kind).toBe('retry');
+    expect(classify({ status: 409, body: { code: 'Concurrency.Conflict' } })).toEqual({ kind: 'retry', timedOut: false });
     expect(classify({ status: 0, reason: 'network' })).toEqual({ kind: 'retry', timedOut: false });
     expect([1, 2, 3, 4, 9].map(backoffMs)).toEqual([10_000, 30_000, 120_000, 600_000, 600_000]);
 

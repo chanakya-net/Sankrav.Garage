@@ -72,14 +72,22 @@ public sealed class EstimatesWorkAndHandoverIntegrationTests(SharedPostgresFixtu
 
         var completed = await client.PostAsJsonAsync(
             $"/api/jobs/{job.Id}/completion",
-            new CompleteJobRequest(work.Revision, Guid.NewGuid(), DifferenceReason: "0.5 L of oil was not needed"),
+            new CompleteJobRequest(work.Revision, Guid.NewGuid(), DifferenceReason: "Less oil needed", ExternalBillNumber: "INV-77"),
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.Created, completed.StatusCode);
         var completion = await GarageActors.ReadAsync<WorkDocumentResult>(completed);
         Assert.Equal(295_000, completion.Document.Completion!.TotalPaise);
         Assert.Equal(JobWorkStatus.WorkComplete, completion.Work.WorkStatus);
 
-        // Delivery with a bill number freezes a new summary carrying it, and closes the job.
+        // Handover uses the frozen summary. A changed bill requires reopening and completing again first.
+        var changed = await client.PostAsJsonAsync(
+            $"/api/jobs/{job.Id}/delivery",
+            new DeliverJobRequest(completion.Work.Revision, "INV-78"),
+            GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.Conflict, changed.StatusCode);
+        Assert.False(completion.Work.Permissions.CanEditLines);
+        Assert.True(completion.Work.Permissions.CanCompleteAndDeliver);
+
         var delivered = await client.PostAsJsonAsync(
             $"/api/jobs/{job.Id}/delivery",
             new DeliverJobRequest(completion.Work.Revision, "INV-77"),
@@ -88,7 +96,7 @@ public sealed class EstimatesWorkAndHandoverIntegrationTests(SharedPostgresFixtu
         var handedOver = await GarageActors.ReadAsync<JobWorkDto>(delivered);
         Assert.Equal(JobWorkStatus.Delivered, handedOver.WorkStatus);
         Assert.Equal("INV-77", handedOver.Handover.ExternalBillNumber);
-        Assert.Equal(2, handedOver.Handover.LatestCompletionVersion);
+        Assert.Equal(1, handedOver.Handover.LatestCompletionVersion);
         Assert.False(handedOver.Permissions.CanEditLines);
     }
 

@@ -34,6 +34,14 @@
           <svg lucidePhone [size]="14" aria-hidden="true"></svg>
           <span>{{ job.customerPhone }}</span>
         </a>
+        @if (store.canEditCustomer()) {
+          <button ibButton variant="ghost" type="button" data-testid="job-edit-customer"
+            class="min-h-[44px] min-w-[44px] px-2" [disabled]="store.busy()"
+            [attr.aria-label]="'intake.editCustomer' | transloco" [title]="'intake.editCustomer' | transloco"
+            (click)="editingCustomer.set(true)">
+            <svg lucidePencil [size]="18" aria-hidden="true"></svg>
+          </button>
+        }
         @if (job.makeModel) {
           <span aria-hidden="true">·</span>
           <span class="break-words">{{ job.makeModel }}</span>
@@ -66,7 +74,12 @@
       </div>
     </dl>
 
-    @if (!store.isClosed()) {
+    @if (store.canReopen()) {
+      <button ibButton variant="primary" type="button" data-testid="move-InProgress" [disabled]="store.busy()"
+        (click)="store.submit({ kind: 'status', status: 'InProgress' })">
+        {{ 'jobs.detail.moveTo' | transloco: { status: ('jobs.status.InProgress' | transloco) } }}
+      </button>
+    } @else if (!store.isClosed() && !store.workComplete()) {
       <section class="min-w-0" [attr.aria-label]="'jobs.detail.actions' | transloco">
         <app-job-actions
           [job]="job"
@@ -87,7 +100,7 @@
     @switch (tab()) {
       @case ('intake') {
         <div class="garage-list grid min-w-0 gap-3 p-3 sm:p-4">
-          @if (store.editing()) {
+          @if (store.editing() && store.canEditIntake()) {
             <div class="grid min-w-0 gap-4">
               <app-intake-fields idPrefix="edit-intake" [form]="editForm" [lastOdometerKm]="job.previousOdometerKm" />
               <div class="grid gap-2 sm:grid-cols-2">
@@ -131,14 +144,15 @@
           <app-job-photos
             [jobId]="job.id"
             [timeZone]="job.timeZone"
-            [canRemove]="store.isDesk()"
-            [guided]="guidedPhotos()"
+            [readOnly]="store.photosReadOnly()"
+            [canRemove]="store.isDesk() && !store.photosReadOnly()"
+            [guided]="guidedPhotos() && !store.photosReadOnly()"
             (guidedDone)="endPhotoGuide()" />
         </div>
       }
       @case ('work') {
         <div class="garage-list min-w-0 p-3 sm:p-4">
-          <app-job-work [jobId]="job.id" [jobRevision]="job.revision" (changed)="store.reload()" />
+          <app-job-work [jobId]="job.id" [jobRevision]="job.revision" (changed)="store.workChanged($event)" />
         </div>
       }
       @case ('documents') {
@@ -156,6 +170,24 @@
           <app-job-history [jobId]="job.id" [timeZone]="job.timeZone" [version]="store.historyVersion()" />
         </div>
       }
+    }
+
+    @if (editingCustomer() && store.canEditCustomer()) {
+      <ib-dialog
+        [open]="true"
+        [title]="'intake.editCustomer' | transloco"
+        [closeLabel]="'app.close' | transloco"
+        [showFooter]="false"
+        (closed)="editingCustomer.set(false)">
+        @if (contactError(); as problem) {
+          <ib-error-banner [message]="problem" [retryLabel]="'app.retry' | transloco" (retry)="contact.reload()" />
+        } @else if (contact.hasValue()) {
+          <app-customer-edit [customer]="contact.value()" [contactOnly]="true"
+            (saved)="customerSaved()" (closed)="editingCustomer.set(false)" />
+        } @else {
+          <p role="status">{{ 'app.loading' | transloco }}</p>
+        }
+      </ib-dialog>
     }
 
     <app-job-conflict-dialog

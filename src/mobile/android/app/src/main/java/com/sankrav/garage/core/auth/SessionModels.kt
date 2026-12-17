@@ -95,6 +95,9 @@ internal data class PendingWork(
     val queued: Int = 0,
     val failed: Int = 0,
     val blocked: Int = 0,
+    val preparing: Int = 0,
+    val uploading: Int = 0,
+    val unresolvedWork: Int = 0,
 ) {
     operator fun plus(other: PendingWork) =
         PendingWork(
@@ -103,6 +106,9 @@ internal data class PendingWork(
             queued + other.queued,
             failed + other.failed,
             blocked + other.blocked,
+            preparing + other.preparing,
+            uploading + other.uploading,
+            unresolvedWork + other.unresolvedWork,
         )
 }
 

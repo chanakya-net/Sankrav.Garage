@@ -91,7 +91,7 @@ All permissions are enforced by the server and mirrored in UI visibility via `ac
 
 These are role ceilings. Apply `canEditLines`, `canSeePrices`, `canSetPrices`, `canSendForApproval`, `canRecordApproval`, `canCompleteAndDeliver` and `canEditCustomer` from the latest work response. Disable line changes, new approvals and handover on closed jobs. Honour redaction in favourites, documents and history. Delivery is a dedicated command, never a status move. Mechanics see only assigned jobs across lists, searches and deep links. On lost access or `Job.NotFound`, clear stale detail, signed images and related UI, block affected local items and refresh the list.
 
-**Closed jobs.** On Delivered and Cancelled jobs, authorized members may still add photos and notes and finish queued uploads. Keep these controls outside the hidden status and assignment bar. Closure alone does not fail an upload. A later loss of visibility still blocks it.
+**Closed jobs.** Delivered and Cancelled jobs still accept notes from authorized members. Keep photos viewable, but block new uploads and removal for every role. An exact replay of a photo already saved may reconcile a lost response. A queued photo that was never saved stays local with an error and may be discarded. Loss of visibility still blocks access.
 
 ### 3.2 Shared-Phone Security Invariants
 Workshops frequently share a single Android phone across shifts:
@@ -211,7 +211,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
      4. `Outside` (*"Photograph the back"*)
      5. `Outside` (*"Photograph the left side"*)
      6. `Damage` (*"Photograph any damage"*)
-   - **Free Capture Mode** (from Job Photos tab): Uses currently selected category (`Outside`, `Damage`, `FuelGauge`, `Other`). If `All` is selected, opens a category picker bottom sheet before saving; dismissing discards the capture.
+   - **Free Capture Mode** (from Job Photos tab): Uses currently selected category (`Outside`, `Damage`, `FuelGauge`, `Other`). Keep the camera open until Done or Back. Each shot uses the category selected at shutter time. Switching categories while a shot saves affects the next shot. With `All` selected, ask for the category after capture and remember it for the following shots. Dismissing the category sheet discards just that shot.
    - **Gallery Multi-Pick**: Opens `PickMultipleVisualMedia`; processes selected URIs sequentially.
    - Request camera permission at capture time. If denied, unavailable or interrupted, preserve the step and offer retry, gallery or skip. Request optional foreground location separately, accept approximate fixes, and stop location and camera listeners on exit. Never require background location.
 2. **Evidence extraction and validation**
@@ -376,7 +376,8 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 
 ### Screen 10: Job Detail — Overview, Actions & Intake Tab
 - **API**: `GET /api/jobs/{jobId}`, `GET /api/jobs/assignees`, `POST /api/jobs/{jobId}/status`, `PUT /api/jobs/{jobId}/assignment`, `PATCH /api/jobs/{jobId}/intake`.
-- **Header**: Registration plate, `Job #`, status indicator, delay indicator (if set), customer name + tappable phone (`Intent.ACTION_DIAL`), make/model, compact 3-item summary strip (Assignee, Expected handover with overdue highlight, Opened time in workshop `timeZone`).
+- **Pinned header**. Keep Back, plate, job number, status, delay badge, customer, vehicle, contact edit and dial actions above the scrolling content. The assignee, handover and opened summary, job actions and tabs scroll below it.
+- **Work complete**. The job stays in the active list. All roles have read-only access to job details, evidence, work and approvals. Only an Owner or Manager may move the job back to In progress. Reopening invalidates the current completion for delivery. A saved completion may be delivered under existing delivery permissions. An earlier status-only move to Work complete requires reopening before staff can prepare the summary.
 - **Quick Actions Bar** (hidden when Delivered/Cancelled):
   - Status move button(s) strictly from `job.allowedStatuses` (moving to `Cancelled` requires confirmation dialog; status moves omit `delayReason` so they never clobber another user's delay reason).
   - Delay reason selector (`None`, `WaitingForApproval`, `WaitingForParts`).
@@ -392,15 +393,15 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
   - Steps 1–6 (`FuelGauge → Front → Right → Back → Left → Damage`) with **Take photo**, **Flash**, **Skip**, and **Done**.
   - Tabletop foldables show CameraX preview in the upper pane and prompt/shutter/skip in the lower pane.
 - **Photos Grid**:
-  - Horizontal filter chips with live counts (saved + local outbox): `All`, `Outside`, `Damage`, `Fuel gauge`, `Other`.
-  - Dual primary actions: **Take photo** (CameraX) and **From gallery** (Photo Picker).
+  - Show all categories first, wrapping with the available width. Count saved photos and visible queued photos in `All`, `Outside`, `Damage`, `Fuel gauge`, `Other`.
+  - Place matching photos or a category-specific empty message before **Take photo**, **From gallery** and **Guided intake photos**. A category applies to camera and picker. All prompts for a category afterwards. Free capture shows the same category choices.
   - Location rationale note (or *"Location is off"* when denied).
   - Grid tiles render the following states cleanly: `Preparing` (spinner), `Waiting/Uploading` (local thumbnail + progress badge), `Failed` (danger badge + error reason + Retry / Discard), `Blocked` (no preview or upload until authorized), `Saved` (Coil thumbnail + "No location" badge if `locationSource == None`).
 - **Photo Viewer (Full-Screen)**:
   - Pinch-to-zoom full image (`viewUrl`, auto-followed by photo ID on link renewal).
   - Clock-mismatch warning banner if `phoneClockLooksWrong == true`.
   - Metadata sheet: Taken time + source (`camera time` / `phone clock`), Uploaded time, GPS coordinates + accuracy + source + **Open in Maps** (`geo:` intent), Taken by.
-  - Desk roles: **Remove photo** with confirmation dialog.
+  - Owners, Managers and Advisers can remove photos after confirmation on editable jobs only. Work complete, Delivered and Cancelled jobs have a read-only gallery. Hide camera, import, guided capture, upload retry and server removal actions.
 
 ### Screen 12: Job Detail — Work, Estimates, Approvals & Handover Tab
 - **API**: `GET /api/jobs/{jobId}/work`, `GET /api/favourites`, `POST /api/jobs/{jobId}/lines`, `PATCH/DELETE /api/jobs/{jobId}/lines/{lineId}`, `POST /api/jobs/{jobId}/lines/{lineId}/entries`, `POST /api/jobs/{jobId}/estimates`, `POST /api/estimates/{docId}/approval-requests`, `POST /api/approval-requests/{id}/resend`, `DELETE /api/approval-requests/{id}`, `POST /api/estimates/{docId}/approval`, `POST /api/jobs/{jobId}/completion`, `POST /api/jobs/{jobId}/delivery`.
@@ -430,7 +431,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
   - Required `differenceReason` (3–500 chars) if final actual total differs from approved total; optional `externalBillNumber` (max 40 chars).
   - **Save completion summary.** Highlight `lineIds` on `Completion.LinesNeedApproval`. Declined use and quantities above coverage require resolution. Explain `Completion.NothingCharged` if nothing qualifies. Removed approved lines still contribute to the approved total when calculating a difference.
   - **Deliver and close job.** Require canCompleteAndDeliver, WorkComplete and a current completion with completedAt. Revalidate after edits. Only a successful delivery response closes the job.
-  - On successful completion refresh job status to WorkComplete and clear the delay indicator from server state. Delivery cancels waiting approval requests. A supplied nonblank external bill number differing from the latest completion creates a new completion version. Live links with delete-after-delivery enabled end at the earlier of the existing end and the policy date. Refresh work, documents, links, alerts, history, detail and list after delivery.
+  - On successful completion refresh job status to WorkComplete and clear the delay indicator from server state. Delivery cancels waiting approval requests. While work is complete, waiting customer approval links are unavailable. Reopening restores access only if the request remains valid. Delivery uses the existing bill number. Changing the bill requires reopening and saving a new completion. Live links with delete-after-delivery enabled end at the earlier of the existing end and the policy date. Refresh work, documents, links, alerts, history, detail and list after delivery.
 
 ### Screen 13: Job Detail — Documents & Share Sheet
 - **API**: `GET /api/jobs/{jobId}/documents`, `POST /api/jobs/{jobId}/documents/preview`, `POST /api/jobs/{jobId}/documents`, `GET /api/documents/{docId}/pdf`, `POST /api/documents/{docId}/links`, `POST /api/document-links/{linkId}/shared`, `POST /api/document-links/{linkId}/resend-code`, `DELETE /api/document-links/{linkId}`.
@@ -582,8 +583,8 @@ Run connected UI tests and measured benchmarks separately from build and JVM che
 6. Kill the process at each file, Room, claim, scheduling and cleanup boundary. Restore with and without a remembered session. Verify no stuck claims, leaked files, duplicate uploads or skipped server cooldowns.
 7. Fold, rotate, resize, change locale and apply 2× text during intake, capture, approval and sharing. Verify focus, visible controls, state and zero duplicate submissions. Check localized errors in all nine languages.
 8. Exercise invitation verification, denied camera and location permissions, PDF pending, uncertain link creation, canceled sharing and failed code email. Verify recipient isolation, revocation and deduplication in backend tests and alert refresh without push.
-9. Verify unverified-email recovery, cold and warm invites, workshop selection without an active membership, ageing-only full profile updates, post-closure note and photo uploads, and conflicting note IDs. Confirm a work conflict reloads the work DTO even when current is present.
-10. Test missing estimate reasons, negative corrections, removal with recorded use, resend and cancellation permissions, a changed bill number at delivery and links with and without deletion policies. Confirm expected document versions and filenames.
+9. Verify unverified-email recovery, cold and warm invites, workshop selection without an active membership, ageing-only full profile updates, post-closure notes, rejection of new photo uploads and removal, continued access to saved photos, and conflicting note IDs. Confirm a work conflict reloads the work DTO even when current is present.
+10. Test missing estimate reasons, negative corrections, removal with recorded use, resend and cancellation permissions, rejection of a changed bill number at delivery and links with and without deletion policies. Confirm expected document versions and filenames.
 11. Run the release checks in both Firebase modes. Confirm polling fallback, job reassignment before dispatch, role changes, tenant isolation, deterministic locks, expected test discovery, localized interpolation and minified startup.
 
 ---

@@ -149,6 +149,27 @@ async function goOffline(context: BrowserContext, page: Page, offline: boolean):
 }
 
 test.describe('Stage 3 photos and the phone queue at 360x800', () => {
+  for (const status of ['Delivered', 'Cancelled'] as const) {
+    test(`${status} jobs show saved photos without upload or removal controls`, async ({ page }) => {
+      const uploads = await photoServer(page);
+      await page.goto('/app/jobs/j1?photos=intake');
+      await page.getByTestId('photo-camera-input').setInputFiles(await cameraJpeg(page));
+      await expect(page.getByTestId('photo-tile-saved')).toBeVisible();
+      await page.route('**/api/jobs/j1', (route) =>
+        route.fulfill({ json: { ...JOB, workStatus: status, allowedStatuses: [] } }),
+      );
+      await page.reload();
+      await expect(page.getByTestId('photo-folders')).toBeVisible();
+      for (const action of ['photo-camera-input', 'photo-gallery-input', 'photo-guide', 'photo-take', 'photo-gallery']) {
+        await expect(page.getByTestId(action)).toHaveCount(0);
+      }
+      await page.getByTestId('photo-tile-saved').click();
+      await expect(page.getByTestId('photo-viewer')).toBeVisible();
+      await expect(page.getByTestId('photo-remove')).toHaveCount(0);
+      expect(uploads).toHaveLength(1);
+    });
+  }
+
   test('flow 1: intake photos are prompted after the job opens and upload as each one is taken', async ({ page }) => {
     const uploads = await photoServer(page);
     await page.goto('/app/jobs/j1?photos=intake');

@@ -69,6 +69,7 @@ internal fun JobsRoute(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     JobSheets(state, model)
+    JobCustomerSheet(model.customer)
 }
 
 private class PaneContent(
@@ -168,6 +169,10 @@ private fun detailActions(
         object : DetailActions {
             override val back: (() -> Unit)? = if (twoPane) null else model::closeJob
             override val intake = IntakeActions(model::startEdit, model::editIntake, model::cancelEdit, model::saveIntake)
+
+            override val customerLoading get() = model.customer.loading
+
+            override fun editCustomer() = model.editCustomer()
 
             override fun retry() = model.refreshJob()
 

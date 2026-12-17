@@ -206,6 +206,9 @@ internal class FakeOperationDao : PendingOperationDao {
         operationId: String,
     ) = disk(failing) { if (rows.remove(Triple(ownerKey, memberId, operationId)) != null) 1 else 0 }
 
+    override suspend fun countWork(prefix: String) =
+        disk(failing) { rows.values.count { it.ownerKey.startsWith(prefix) && it.commandType != "OpenJob" } }
+
     override suspend fun countAccount(prefix: String) = disk(failing) { rows.keys.count { it.first.startsWith(prefix) } }
 
     private fun PendingOperationEntity.with(state: String) =

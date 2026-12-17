@@ -10,11 +10,11 @@ using Sankrav.Garage.Domain.Jobs;
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Photo rows. Photos never lock the job row and never touch its revision, like notes.
+/// Photo writes share a lock on the job with other evidence writes and never change its revision.
 /// The per-job limit is checked without a lock, so parallel uploads can pass it by at most the
 /// phone's upload concurrency (3).
 /// </summary>
-public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersistence
+public sealed class PhotoPersistence(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts) : IPhotoPersistence
 {
     public async Task<ErrorOr<PhotoUploadCheck>> CheckUploadAsync(PhotoUploadInput input, CancellationToken cancellationToken)
     {
@@ -41,6 +41,11 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
                 : GarageErrors.Photo.IdTaken;
         }
 
+        if (job.IsWorkLocked)
+        {
+            return GarageErrors.Job.Closed;
+        }
+
         var count = await dbContext.JobPhotos.CountAsync(
             p => p.WorkshopId == scope.WorkshopId && p.JobId == input.JobId && p.RemovedAt == null,
             cancellationToken);
@@ -58,10 +63,16 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(candidate);
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
-        var job = await FindVisibleJobAsync(scope, candidate.JobId, cancellationToken);
+        var job = await LockForEvidenceAsync(scope, candidate.JobId, cancellationToken);
         if (job is null)
         {
             return GarageErrors.Job.NotFound;
+        }
+
+        if (job.IsWorkLocked)
+        {
+            var prior = await LoadAsync(scope.WorkshopId, candidate.Id, cancellationToken);
+            return prior is not null && prior.Photo.HasSameContent(candidate) ? (prior, true) : GarageErrors.Job.Closed;
         }
 
         var p = candidate;
@@ -130,7 +141,7 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
     {
         ArgumentNullException.ThrowIfNull(scope);
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
-        var job = await FindVisibleJobAsync(scope, jobId, cancellationToken);
+        var job = await LockForEvidenceAsync(scope, jobId, cancellationToken);
         var photo = job is null
             ? null
             : await dbContext.JobPhotos.SingleOrDefaultAsync(
@@ -139,6 +150,11 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
         if (job is null || photo is null)
         {
             return GarageErrors.Photo.NotFound;
+        }
+
+        if (job.IsWorkLocked)
+        {
+            return GarageErrors.Job.Closed;
         }
 
         var removed = photo.Remove(scope.MemberId, now);
@@ -256,6 +272,16 @@ public sealed class PhotoPersistence(GarageDbContext dbContext) : IPhotoPersiste
                 bytes_deleted = workshop_storage_days.bytes_deleted + excluded.bytes_deleted
             """,
             cancellationToken);
+    }
+
+    private async Task<Job?> LockForEvidenceAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
+    {
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
+        var job = await dbContext.Jobs
+            .Where(j => j.WorkshopId == scope.WorkshopId && j.Id == jobId)
+            .ForShare()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+        return job is not null && JobQueries.CanSee(scope, job) ? job : null;
     }
 
     private async Task<Job?> FindVisibleJobAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)

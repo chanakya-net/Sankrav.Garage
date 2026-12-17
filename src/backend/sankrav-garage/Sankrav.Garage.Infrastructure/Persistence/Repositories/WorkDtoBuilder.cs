@@ -106,7 +106,7 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
 
     internal static WorkPermissionsDto Permissions(WorkshopScope scope, Job job, bool seesPrices)
     {
-        var open = !job.IsClosed;
+        var open = !job.IsWorkLocked;
         var adviser = RolePermissions.HasPermission(scope.Role, GarageAction.JobCreateShareDeliver);
         return new WorkPermissionsDto(
             CanEditLines: open,
@@ -115,8 +115,8 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
             // A mechanic who cannot see prices leaves sending to an adviser (the send endpoint refuses it too).
             CanSendForApproval: open && seesPrices,
             CanRecordApproval: open && adviser,
-            CanCompleteAndDeliver: open && adviser,
-            CanEditCustomer: adviser);
+            CanCompleteAndDeliver: adviser && (open || (job.IsWorkComplete && job.CompletedAt.HasValue)),
+            CanEditCustomer: adviser && !job.IsWorkComplete);
     }
 
     private static JobLineDto ToLineDto(
@@ -311,13 +311,13 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
             // The same checks the resend endpoint makes: the newest request, still resendable, for the newest estimate
             // version, not answered yet, by someone who may send (prices visible) to a customer with email and phone.
             CanResend: canSendAtAll
-                && !job.IsClosed
+                && !job.IsWorkLocked
                 && r.Id == latestId
                 && r.CanResend
                 && r.DocumentId == latestEstimateId
                 && !answeredDocuments.Contains(r.DocumentId),
             // Same rule as the cancel endpoint: a mechanic can cancel only a request they sent.
-            CanCancel: !job.IsClosed && r.IsWaiting && (scope.Role != WorkshopRole.Mechanic || r.SentBy == scope.MemberId)))
+            CanCancel: !job.IsWorkLocked && r.IsWaiting && (scope.Role != WorkshopRole.Mechanic || r.SentBy == scope.MemberId)))
             .ToList();
     }
 

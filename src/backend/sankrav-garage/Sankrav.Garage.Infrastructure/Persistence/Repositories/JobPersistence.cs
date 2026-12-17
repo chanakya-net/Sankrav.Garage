@@ -14,7 +14,7 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Job writes. Lock order: request_keys → job_number_counters → jobs. Revisioned changes lock the job row
-/// with FOR NO KEY UPDATE (so note inserts, which only take a key-share lock through their foreign key, never wait),
+/// with FOR NO KEY UPDATE,
 /// then check the revision, then write the change and its history event in the same transaction.
 /// </summary>
 public sealed class JobPersistence(
@@ -152,13 +152,24 @@ public sealed class JobPersistence(
         var scope = input.Scope;
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
 
-        // Notes never lock the job row and never touch its revision.
+        // Concurrent notes may share the lock, but completion cannot race the status check.
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
         var job = await dbContext.Jobs
-            .AsNoTracking()
-            .SingleOrDefaultAsync(j => j.WorkshopId == scope.WorkshopId && j.Id == input.JobId, cancellationToken);
+            .Where(j => j.WorkshopId == scope.WorkshopId && j.Id == input.JobId)
+            .ForShare()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
         if (job is null || !JobQueries.CanSee(scope, job))
         {
             return GarageErrors.Job.NotFound;
+        }
+
+        if (job.IsWorkComplete)
+        {
+            var saved = await dbContext.JobNotes.AsNoTracking()
+                .SingleOrDefaultAsync(n => n.WorkshopId == scope.WorkshopId && n.Id == input.NoteId, cancellationToken);
+            return saved is not null && saved.HasSameContent(input.JobId, input.Body, scope.MemberId)
+                ? await _queries.ToNoteDtoAsync(saved, cancellationToken)
+                : GarageErrors.Job.Closed;
         }
 
         var note = JobNote.Create(input.NoteId, job, input.Body, scope.MemberId, input.Now);

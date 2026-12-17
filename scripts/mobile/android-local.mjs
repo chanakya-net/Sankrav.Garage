@@ -19,7 +19,8 @@ const devices = execFileSync(adb, ['devices'], { encoding: 'utf8' })
   .split('\n').slice(1).filter((line) => line.endsWith('\tdevice')).map((line) => line.split('\t')[0]);
 if (devices.length === 0) throw new Error('Start an emulator or connect a device first.');
 
-execFileSync('./gradlew', [':app:assembleDevelopmentDebug', '-q', '-Pdevelopment.garageHost=127.0.0.1', '-Pdevelopment.garagePort=' + api],
+execFileSync('./gradlew', [':app:assembleDevelopmentDebug', '-q', '-Pdevelopment.garageHost=127.0.0.1', '-Pdevelopment.garagePort=' + api,
+  '-Pdevelopment.photoPort=' + photos],
   { cwd: android, stdio: 'inherit' });
 const apk = join(android, 'app/build/outputs/apk/development/debug/app-development-debug.apk');
 for (const device of devices) {

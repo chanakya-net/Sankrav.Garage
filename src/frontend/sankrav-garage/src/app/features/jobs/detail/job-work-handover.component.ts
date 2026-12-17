@@ -11,7 +11,7 @@ export const DIFFERENCE_REASON_MAX = 500;
 
 /**
  * Completion and delivery. The completion summary is frozen from what was used; when it differs from what the
- * customer approved, a reason is required. Delivery may add the bill number from the outside billing system.
+ * customer approved, a reason is required. Delivery preserves the bill number on the saved summary.
  */
 @Component({
   selector: 'app-job-work-handover',
@@ -30,6 +30,7 @@ export class JobWorkHandoverComponent {
     // What was typed for one job never carries over to the next one opened in the same tab.
     effect(() => {
       this.store.jobId();
+      this.store.workComplete();
       untracked(() => {
         this.differenceReason.set('');
         this.billNumber.set('');
@@ -45,6 +46,7 @@ export class JobWorkHandoverComponent {
     const work = this.store.work();
     return (
       work !== null &&
+      !this.store.workComplete() &&
       work.permissions.canCompleteAndDeliver &&
       work.workStatus !== 'Delivered' &&
       work.workStatus !== 'Cancelled' &&
@@ -63,6 +65,6 @@ export class JobWorkHandoverComponent {
   }
 
   protected deliver(): void {
-    void this.store.deliver(this.billNumber().trim() || null);
+    void this.store.deliver();
   }
 }

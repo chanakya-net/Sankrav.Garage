@@ -113,8 +113,12 @@ internal fun retryAfter(
     value.toLongOrNull()?.let { seconds ->
         return if (seconds in 0..MAX_RETRY_SECONDS) clock.instant().plusSeconds(seconds) else null
     }
+    val now = clock.instant()
     return try {
-        ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()
+        ZonedDateTime
+            .parse(value, DateTimeFormatter.RFC_1123_DATE_TIME)
+            .toInstant()
+            .takeIf { it.isAfter(now) && !it.isAfter(now.plusSeconds(MAX_RETRY_SECONDS)) }
     } catch (_: DateTimeParseException) {
         null
     }

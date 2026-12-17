@@ -103,6 +103,9 @@ public enum PublicApprovalStage
     Ready = 4,
     Answered = 5,
     Locked = 6,
+
+    /// <summary>A waiting link while the job's work is complete: the neutral page, but a verified session is kept.</summary>
+    Paused = 7,
 }
 
 public sealed record PublicApprovalItem(

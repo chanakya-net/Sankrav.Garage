@@ -22,6 +22,10 @@ export class CustomerService {
     return this.http.get<readonly CustomerDto[]>('/api/customers', { params });
   }
 
+  get(customerId: string): Observable<CustomerDto> {
+    return this.http.get<CustomerDto>(`/api/customers/${customerId}`);
+  }
+
   /** Never merges: two customers may share a phone. Callers show phone matches before creating. */
   create(request: CreateCustomerRequest): Observable<CustomerDto> {
     return this.http.post<CustomerDto>('/api/customers', request);

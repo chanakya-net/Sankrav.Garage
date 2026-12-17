@@ -90,6 +90,35 @@ internal class MoneyMathContractTest {
         }
     }
 
+    @Test
+    fun rupeesInputPreservesPaiseIncludingBackendCeiling() {
+        assertEquals("", MoneyMath.rupeesInput(null))
+        assertEquals("350.50", MoneyMath.rupeesInput(35050))
+        assertEquals("600", MoneyMath.rupeesInput(60000))
+        assertEquals(12345678L, MoneyMath.parseRupees(" 1,23,456.78 "))
+        assertEquals(9999999999L, MoneyMath.parseRupees("99,999,999.99"))
+        assertEquals(10000000000L, MoneyMath.parseRupees("10,00,00,000.0"))
+        for (paise in listOf(0L, 1L, 9L, 10L, 99L, 100L, 101L, 9999999999L, 10000000000L)) {
+            assertEquals(paise, MoneyMath.parseRupees(MoneyMath.rupeesInput(paise)))
+        }
+    }
+
+    @Test
+    fun rejectsBadRupeeInput() {
+        val invalid = listOf("", "   ", "+1", "-0", ".50", "1.", "1.234", "2e3", "1,2", "1,,000", "100000000.01", "000000001", "100000001")
+        invalid.forEach { assertNull(it, MoneyMath.parseRupees(it)) }
+    }
+
+    @Test
+    fun rejectsQuantityWithMoreThanFiveWholeDigitsLikeApiAndWeb() {
+        // The API and PWA both use ^-?\d{1,5}(\.\d{1,3})?$, so leading zeros never widen the whole part.
+        assertEquals("1", MoneyMath.normalizeQuantity("00001"))
+        assertEquals("99999.999", MoneyMath.normalizeQuantity("99999.999"))
+        for (text in listOf("000001", "-000001", "000001.5", "0000000000.25", "100000")) {
+            assertNull(text, MoneyMath.parseQuantity(text))
+        }
+    }
+
     private fun sumLines(lines: List<WorkedLine>): Long =
         lines.sumOf { line ->
             MoneyMath.lineTotalPaise(checkNotNull(MoneyMath.parseQuantity(line.quantity)), line.unitPricePaise)

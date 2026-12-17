@@ -19,7 +19,11 @@ internal class LocalDataCleanup(
                 drafts.listAccount(prefix).count {
                     it.edited && operations.find(it.ownerKey, it.memberId, it.requestKey) == null
                 }
-            PendingWork(drafts = editable, unresolvedOperations = operations.countAccount(prefix))
+            PendingWork(
+                drafts = editable,
+                unresolvedOperations = operations.countAccount(prefix),
+                unresolvedWork = operations.countWork(prefix),
+            )
         }
 
     override suspend fun clearAccount(userId: String) {

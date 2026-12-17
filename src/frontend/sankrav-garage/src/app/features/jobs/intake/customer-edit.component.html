@@ -48,7 +48,9 @@
     </section>
   } @else {
     <form class="grid gap-3" [formGroup]="form" (ngSubmit)="save()">
-      <h2 class="text-base font-bold">{{ 'intake.editCustomer' | transloco }}</h2>
+      @if (!contactOnly()) {
+        <h2 class="text-base font-bold">{{ 'intake.editCustomer' | transloco }}</h2>
+      }
       <div class="grid gap-1.5">
         <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="edit-customer-name">
           {{ 'intake.customerName' | transloco }}
@@ -98,7 +100,7 @@
       </div>
     </form>
 
-    @if (customer().vehicles.length > 0) {
+    @if (!contactOnly() && customer().vehicles.length > 0) {
       <ul class="garage-list">
         @for (vehicle of customer().vehicles; track vehicle.id) {
           <li class="flex min-w-0 flex-wrap items-center justify-between gap-2 p-3">

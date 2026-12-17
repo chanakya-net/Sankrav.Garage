@@ -71,6 +71,7 @@ internal class FeatureModels(
     val workshop: WorkshopModel,
     val jobs: JobsModel,
     val intake: IntakeModel,
+    val tabs: JobFeatures,
 )
 
 /** System bars and cutouts. The keyboard is handled inside each pane so it never collapses the adaptive layout. */
@@ -99,7 +100,7 @@ internal fun GarageScreen(
 }
 
 @Composable
-private fun currentFold(): Fold? {
+internal fun currentFold(): Fold? {
     val posture = currentWindowAdaptiveInfoV2().windowPosture
     val hinge = posture.hingeList.firstOrNull { it.isSeparating || it.isOccluding || !it.isFlat } ?: return null
     val padding = chrome().asPaddingValues()

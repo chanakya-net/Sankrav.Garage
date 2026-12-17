@@ -13,6 +13,9 @@
       @if (work.handover.latestCompletionVersion !== null) {
         <p class="text-sm" data-testid="completion-note">
           {{ 'work.completionSaved' | transloco: { version: work.handover.latestCompletionVersion } }}
+          @if (work.handover.externalBillNumber) {
+            · {{ 'work.billNumberShown' | transloco: { number: work.handover.externalBillNumber } }}
+          }
           @if (work.handover.completionTotalPaise !== null) {
             · {{ formatRupees(work.handover.completionTotalPaise) }}
           }
@@ -44,13 +47,12 @@
               (click)="complete()">
               {{ 'work.completeJob' | transloco }}
             </button>
-            @if (work.handover.latestCompletionVersion !== null) {
-              <button ibButton variant="primary" type="button" data-testid="deliver-job" [disabled]="store.busy()" (click)="deliver()">
-                {{ 'work.deliverJob' | transloco }}
-              </button>
-            }
           </div>
         </div>
+      } @else if (store.canDeliver()) {
+        <button ibButton variant="primary" type="button" data-testid="deliver-job" [disabled]="store.busy()" (click)="deliver()">
+          {{ 'work.deliverJob' | transloco }}
+        </button>
       }
     }
   </section>

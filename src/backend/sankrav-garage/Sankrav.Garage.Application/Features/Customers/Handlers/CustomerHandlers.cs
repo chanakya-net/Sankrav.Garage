@@ -42,6 +42,23 @@ public sealed class SearchCustomersQueryValidator : AbstractValidator<SearchCust
     public SearchCustomersQueryValidator() => RuleFor(x => x.Search).MaximumLength(100);
 }
 
+public sealed record GetCustomerQuery(Guid CustomerId);
+
+public sealed class GetCustomerQueryHandler(ICustomerPersistence persistence, ICurrentStaffContext currentStaff)
+{
+    public async Task<ErrorOr<CustomerDto>> Handle(GetCustomerQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var scope = currentStaff.ResolveWorkshopScope();
+        if (scope.IsError)
+        {
+            return scope.Errors;
+        }
+
+        return await persistence.GetCustomerAsync(scope.Value.WorkshopId, query.CustomerId, cancellationToken);
+    }
+}
+
 public sealed record CreateCustomerCommand(string Name, string Phone, string? Email = null);
 
 public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>

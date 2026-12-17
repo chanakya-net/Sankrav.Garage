@@ -1,0 +1,367 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "67e9484afa0fcce634823f30d24f5cfb",
+    "entities": [
+      {
+        "tableName": "intake_drafts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`owner_key` TEXT NOT NULL, `member_id` TEXT NOT NULL, `request_key` TEXT NOT NULL, `customer_id` TEXT, `customer_name` TEXT, `customer_phone` TEXT, `vehicle_id` TEXT, `registration_number` TEXT, `make_model` TEXT, `last_odometer_km` INTEGER, `odometer_km` INTEGER, `fuel_level` INTEGER, `complaint` TEXT, `requested_work` TEXT, `belongings` TEXT, `existing_damage` TEXT, `expected_handover` TEXT, `updated_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`owner_key`, `member_id`))",
+        "fields": [
+          {
+            "fieldPath": "ownerKey",
+            "columnName": "owner_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "member_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requestKey",
+            "columnName": "request_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customerId",
+            "columnName": "customer_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "customerName",
+            "columnName": "customer_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "customerPhone",
+            "columnName": "customer_phone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vehicleId",
+            "columnName": "vehicle_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "registrationNumber",
+            "columnName": "registration_number",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "makeModel",
+            "columnName": "make_model",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastOdometerKm",
+            "columnName": "last_odometer_km",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "odometerKm",
+            "columnName": "odometer_km",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fuelLevel",
+            "columnName": "fuel_level",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "complaint",
+            "columnName": "complaint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "requestedWork",
+            "columnName": "requested_work",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "belongings",
+            "columnName": "belongings",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "existingDamage",
+            "columnName": "existing_damage",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expectedHandover",
+            "columnName": "expected_handover",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updated_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "owner_key",
+            "member_id"
+          ]
+        }
+      },
+      {
+        "tableName": "pending_operations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`owner_key` TEXT NOT NULL, `member_id` TEXT NOT NULL, `operation_id` TEXT NOT NULL, `command_type` TEXT NOT NULL, `target_id` TEXT, `payload` BLOB NOT NULL, `submitted_at_epoch_ms` INTEGER NOT NULL, `state` TEXT NOT NULL, PRIMARY KEY(`owner_key`, `member_id`, `operation_id`))",
+        "fields": [
+          {
+            "fieldPath": "ownerKey",
+            "columnName": "owner_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "member_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operationId",
+            "columnName": "operation_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "commandType",
+            "columnName": "command_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetId",
+            "columnName": "target_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "submittedAtEpochMs",
+            "columnName": "submitted_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "owner_key",
+            "member_id",
+            "operation_id"
+          ]
+        }
+      },
+      {
+        "tableName": "outbox_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `owner_key` TEXT NOT NULL, `member_id` TEXT NOT NULL, `job_id` TEXT NOT NULL, `item_type` TEXT NOT NULL, `state` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `claim_id` TEXT, `lease_until_epoch_ms` INTEGER, `attempt_count` INTEGER NOT NULL, `next_retry_at_epoch_ms` INTEGER, `server_retry_at_epoch_ms` INTEGER, `error_code` TEXT, `note_body` TEXT, `photo_kind` TEXT, `photo_file_path` TEXT, `preview_file_path` TEXT, `sha256_hex` TEXT, `width` INTEGER, `height` INTEGER, `bytes` INTEGER, `taken_at_iso` TEXT, `taken_at_source` TEXT, `latitude` REAL, `longitude` REAL, `accuracy_m` REAL, `location_source` TEXT, `gallery` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ownerKey",
+            "columnName": "owner_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "memberId",
+            "columnName": "member_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "jobId",
+            "columnName": "job_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemType",
+            "columnName": "item_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "state",
+            "columnName": "state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "claimId",
+            "columnName": "claim_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leaseUntilEpochMs",
+            "columnName": "lease_until_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attemptCount",
+            "columnName": "attempt_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextRetryAtEpochMs",
+            "columnName": "next_retry_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "serverRetryAtEpochMs",
+            "columnName": "server_retry_at_epoch_ms",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "errorCode",
+            "columnName": "error_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "noteBody",
+            "columnName": "note_body",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "photoKind",
+            "columnName": "photo_kind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "photoFilePath",
+            "columnName": "photo_file_path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "previewFilePath",
+            "columnName": "preview_file_path",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sha256Hex",
+            "columnName": "sha256_hex",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "takenAtIso",
+            "columnName": "taken_at_iso",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "takenAtSource",
+            "columnName": "taken_at_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "accuracyM",
+            "columnName": "accuracy_m",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "locationSource",
+            "columnName": "location_source",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "gallery",
+            "columnName": "gallery",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_outbox_items_owner_key_member_id_job_id",
+            "unique": false,
+            "columnNames": [
+              "owner_key",
+              "member_id",
+              "job_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outbox_items_owner_key_member_id_job_id` ON `${TABLE_NAME}` (`owner_key`, `member_id`, `job_id`)"
+          },
+          {
+            "name": "index_outbox_items_owner_key_member_id_state_created_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "owner_key",
+              "member_id",
+              "state",
+              "created_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_outbox_items_owner_key_member_id_state_created_at_epoch_ms` ON `${TABLE_NAME}` (`owner_key`, `member_id`, `state`, `created_at_epoch_ms`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '67e9484afa0fcce634823f30d24f5cfb')"
+    ]
+  }
+}

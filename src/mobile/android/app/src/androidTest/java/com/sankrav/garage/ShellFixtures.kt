@@ -11,6 +11,9 @@ import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.InvitationLinks
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.jobs.JobsModel
+import com.sankrav.garage.features.notes.NotesModel
+import com.sankrav.garage.features.photos.PhotosModel
+import com.sankrav.garage.features.work.WorkModel
 import com.sankrav.garage.features.workshop.WorkshopModel
 
 /** Real feature models over the app's services. Screens under test render without calling the network. */
@@ -20,7 +23,14 @@ internal fun testFeatures(): FeatureModels {
     return FeatureModels(
         auth = AuthModel(services.auth, InvitationLinks("garage.example.in", ""), SavedStateHandle()),
         workshop = WorkshopModel(services.workshops, services.session, SavedStateHandle()),
-        jobs = JobsModel(services.jobs),
+        jobs = JobsModel(services.jobs, services.customers),
+        tabs =
+            JobFeatures(
+                PhotosModel(services, SavedStateHandle()),
+                NotesModel(services.outbox),
+                WorkModel(services.api, services.session, services.journal),
+                services.outbox,
+            ),
         intake = IntakeModel(services.customers, services.drafts, services.intake),
     )
 }

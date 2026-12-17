@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -84,14 +85,22 @@ internal class JobsScreenTest {
     private fun open(
         role: String = "Adviser",
         rows: List<String> = sampleBook(),
+        detailJson: String = shownDetail(),
     ): JobsFixture {
         val job = "/api/jobs/" + SHOWN_JOB
+        val id = "f0000000-0000-0000-0000-00000000000f"
+        val contact =
+            """
+            {"id":"$id","name":"Current contact","phone":"9123456789","createdAt":"2026-12-01T00:00:00Z","vehicles":[]}
+            """.trimIndent()
         val server =
             FakeGarage { method, path ->
                 when ("$method $path") {
                     "GET /api/jobs" -> 200 to bookOf(rows)
                     "GET /api/jobs/assignees" -> 200 to assigneesJson()
-                    "GET $job" -> 200 to shownDetail()
+                    "GET $job" -> 200 to detailJson
+                    "GET /api/customers/$id" -> 200 to contact
+                    "PATCH /api/customers/$id" -> 200 to contact.replace("}", ""","email":"owner@example.test"}""")
                     "GET $job/history" -> 200 to shownHistory()
                     else -> null
                 }
@@ -145,6 +154,72 @@ internal class JobsScreenTest {
             fold = hinge
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun identityRemainsPinnedWhileDetailsScrollOnPhoneAndFold() {
+        open()
+        openShownJob()
+        compose.onNodeWithTag("tab-History").performClick()
+        waitFor("history")
+        val fixed = listOf("job-identity", "job-back", "job-edit-customer", "dial")
+        val bounds = fixed.map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val start =
+            compose
+                .onNodeWithTag("tab-History")
+                .fetchSemanticsNode()
+                .boundsInRoot.top
+        compose.onNodeWithTag("job-scroll").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertTrue(
+            compose
+                .onNodeWithTag("tab-History")
+                .fetchSemanticsNode()
+                .boundsInRoot.top < start,
+        )
+        assertEquals(
+            bounds,
+            fixed.map {
+                compose
+                    .onNodeWithTag(it)
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            },
+        )
+        compose.onNodeWithText("Maruti Swift").assertIsDisplayed()
+        resize(unfolded)
+        val pinned = compose.onNodeWithTag("job-identity").fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("job-scroll").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertEquals(pinned, compose.onNodeWithTag("job-identity").fetchSemanticsNode().boundsInRoot)
+        compose.onNodeWithTag("dial").assertIsDisplayed()
+        compose.onNodeWithTag("tab-Intake").performClick()
+        compose.onNodeWithTag("edit-intake").performScrollTo().performClick()
+        waitFor("save-intake")
+        compose.onNodeWithTag("job-identity").assertIsDisplayed()
+    }
+
+    @Test
+    fun completedJobOffersOnlyReopenForManager() {
+        open(role = "Manager", detailJson = shownDetail("WorkComplete", "\"InProgress\""))
+        openShownJob()
+        compose.onNodeWithTag("move-InProgress").assertIsDisplayed()
+        compose.onNodeWithTag("assign").assertDoesNotExist()
+        compose.onNodeWithTag("delay").assertDoesNotExist()
+        compose.onNodeWithTag("job-edit-customer").assertDoesNotExist()
+        compose.onNodeWithTag("edit-intake").assertDoesNotExist()
+        compose.onNodeWithTag("dial").assertIsDisplayed()
+    }
+
+    @Test
+    fun staleServerMoveCannotLetAdviserReopenCompletedJob() {
+        val fixture = open(role = "Adviser", detailJson = shownDetail("WorkComplete", "\"InProgress\""))
+        openShownJob()
+        compose.onNodeWithTag("move-InProgress").assertDoesNotExist()
+        compose.onNodeWithTag("assign").assertDoesNotExist()
+        compose.runOnIdle { fixture.model.moveStatus(com.sankrav.garage.core.api.JobWorkStatus.InProgress) }
+        assertTrue(fixture.server.requests.none { it.startsWith("POST") })
     }
 
     @Test
@@ -230,6 +305,40 @@ internal class JobsScreenTest {
         compose.onNodeWithTag("status-filter").assertIsDisplayed()
         compose.onNodeWithTag("new-job").assertDoesNotExist()
         compose.onNodeWithTag("mine-filter").assertDoesNotExist()
+        openShownJob()
+        compose.onNodeWithTag("job-edit-customer").assertDoesNotExist()
+    }
+
+    @Test
+    fun latestPermissionCanHideTheCustomerPencilForDeskStaff() {
+        val fixture = open()
+        openShownJob()
+        compose.onNodeWithTag("job-edit-customer").assertIsDisplayed()
+        compose.runOnIdle {
+            fixture.model.customerPermission(SHOWN_JOB, false)
+            fixture.model.editCustomer()
+        }
+        compose.onNodeWithTag("job-edit-customer").assertDoesNotExist()
+        assertTrue(fixture.server.requests.none { it.startsWith("GET /api/customers/") })
+    }
+
+    @Test
+    fun jobPencilEditsCurrentCustomerAndReturnsToTheSameJobAfterFolding() {
+        val fixture = open()
+        openShownJob()
+        compose.onNodeWithTag("job-edit-customer").assertIsDisplayed().performClick()
+        waitFor("customer-name")
+        compose.onNodeWithTag("customer-name").assertTextContains("Current contact")
+        compose.onNodeWithTag("customer-phone").assertTextContains("9123456789")
+        compose.onNodeWithTag("customer-email").performTextReplacement("owner@example.test")
+        resize(unfolded)
+        compose.onNodeWithTag("customer-email").assertTextContains("owner@example.test")
+        compose.onNodeWithTag("save-customer-edit").assertIsDisplayed().performClick()
+        compose.waitUntil(TIMEOUT_MS) { fixture.server.requests.count { it == "GET /api/jobs/$SHOWN_JOB" } == 2 }
+        assertEquals(1, fixture.server.requests.count { it.startsWith("PATCH /api/customers/") })
+        compose.onNodeWithTag("customer-email").assertDoesNotExist()
+        compose.onNodeWithTag("job-detail").assertIsDisplayed()
+        assertEquals(SHOWN_JOB, fixture.model.state.value.selectedId)
     }
 
     @Test

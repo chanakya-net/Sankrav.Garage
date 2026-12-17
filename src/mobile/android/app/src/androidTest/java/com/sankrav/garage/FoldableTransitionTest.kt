@@ -8,8 +8,11 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
@@ -120,5 +123,16 @@ internal class FoldableTransitionTest {
         compose.onNodeWithTag("settings-Language").assertIsDisplayed()
         compose.runOnIdle { dispatch(ShellAction.ClosePreferences) }
         compose.onNodeWithTag("email").assertIsDisplayed()
+    }
+
+    @Test
+    fun libraryLicencesShowBothBundledNotices() {
+        setup(GarageState(appearance = Appearance(), session = SessionState.SignedOut()))
+        compose.onNodeWithTag("preferences").performClick()
+        compose.onNodeWithTag("settings-Libraries").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("CameraX — libyuv", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Checker Framework qualifiers", substring = true).assertExists()
     }
 }

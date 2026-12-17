@@ -1,4 +1,8 @@
 using System.Net;
+using System.Net.Http.Json;
+using Sankrav.Garage.Api.Controllers;
+using Sankrav.Garage.Application.Features.Work.Contracts;
+using Sankrav.Garage.Application.Features.Work.Handlers;
 using System.Text.Json;
 using Sankrav.Garage.Application.Features.Jobs.Contracts;
 using Sankrav.Garage.Application.Features.Photos.Contracts;
@@ -10,6 +14,84 @@ namespace Sankrav.Garage.Integration.Tests.Tests;
 [Collection("Garage Integration")]
 public sealed class PhotoUploadIntegrationTests(SharedPostgresFixture postgres, SharedAzuriteFixture azurite)
 {
+    [Theory]
+    [InlineData(JobWorkStatus.Delivered)]
+    [InlineData(JobWorkStatus.Cancelled)]
+    public async Task ClosedJobRetainsItsPhotosButRefusesNewUploadsAndRemoval(JobWorkStatus status)
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
+        var (owner, job) = await EstimatesWorkAndHandoverIntegrationTests.SetupJobAsync(
+            factory, "archived@g.in", "KA01AR1011", "archived@gmail.com");
+        var client = owner.Client;
+        var photo = PhotoUploads.Jpeg(640, 480, seed: 1);
+        var path = $"/api/jobs/{job.Id}/photos";
+        var id = Guid.NewGuid();
+        var url = $"{path}/{id}";
+        Assert.Equal(HttpStatusCode.Created, (await PhotoUploads.PutAsync(client, url, photo)).StatusCode);
+        if (status == JobWorkStatus.Cancelled)
+        {
+            var cancel = await JobBookIntegrationTests.PostStatusAsync(client, job.Id, job.Revision, status);
+            Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+        }
+        else
+        {
+            await DeliverWithPhotoAsync(factory, client, job.Id);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await PhotoUploads.PutAsync(client, url, photo)).StatusCode);
+        var late = await PhotoUploads.PutAsync(client, $"{path}/{Guid.NewGuid()}", photo);
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+        Assert.Equal("Job.Closed", await JobBookIntegrationTests.ReadCodeAsync(late));
+        var removal = await client.DeleteAsync(url);
+        Assert.Equal(HttpStatusCode.Conflict, removal.StatusCode);
+        Assert.Equal("Job.Closed", await JobBookIntegrationTests.ReadCodeAsync(removal));
+        var gallery = await GarageActors.ReadAsync<JobPhotoDto[]>(await client.GetAsync(path));
+        Assert.Equal(id, Assert.Single(gallery).Id);
+        var note = await JobBookIntegrationTests.PostNoteAsync(client, job.Id, Guid.NewGuid(), "Follow-up note");
+        Assert.Equal(HttpStatusCode.Created, note.StatusCode);
+    }
+
+    private static async Task DeliverWithPhotoAsync(GarageApiFactory factory, HttpClient client, Guid id)
+    {
+        var (_, work, estimate) = await ApprovalPage.EstimateAndSendAsync(factory, client, id, ("Brake pads", 10_000));
+        var line = work.Lines.Single().Id;
+        var approval = await WorkCalls.RecordApprovalAsync(client, estimate, (line, true));
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+        var use = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/lines/{line}/entries", new WorkEntryRequest(Guid.NewGuid(), "1"), GarageApiFactory.JsonOptions);
+        var used = await GarageActors.ReadAsync<JobWorkDto>(use);
+        var completion = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/completion", new CompleteJobRequest(used.Revision, Guid.NewGuid()), GarageApiFactory.JsonOptions);
+        var done = await GarageActors.ReadAsync<WorkDocumentResult>(completion);
+        var delivered = await client.PostAsJsonAsync(
+            $"/api/jobs/{id}/delivery", new DeliverJobRequest(done.Work.Revision), GarageApiFactory.JsonOptions);
+        Assert.Equal(JobWorkStatus.Delivered, (await GarageActors.ReadAsync<JobWorkDto>(delivered)).WorkStatus);
+    }
+
+    [Fact]
+    public async Task WorkCompleteFreezesPhotosButAnIdenticalUploadCanStillReconcile()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
+        var owner = await new GarageActors(factory).CreateOwnerWithWorkshopAsync("Asha", "photo@locked.in", "Lock Motors");
+        var client = owner.Client;
+        var job = await GarageActors.OpenJobAsync(client, "Kiran", "MH 12 PH 0171");
+        var photo = PhotoUploads.Jpeg(640, 480, seed: 1);
+        var url = $"/api/jobs/{job.Id}/photos/{Guid.NewGuid()}";
+        var other = $"/api/jobs/{job.Id}/photos/{Guid.NewGuid()}";
+        Assert.Equal(HttpStatusCode.Created, (await PhotoUploads.PutAsync(client, url, photo)).StatusCode);
+        await JobBookIntegrationTests.PostStatusAsync(client, job.Id, 1, JobWorkStatus.InProgress);
+        var result = await JobBookIntegrationTests.PostStatusAsync(client, job.Id, 2, JobWorkStatus.WorkComplete);
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await PhotoUploads.PutAsync(client, url, photo)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await PhotoUploads.PutAsync(client, other, photo)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.DeleteAsync(url)).StatusCode);
+        await JobBookIntegrationTests.PostStatusAsync(client, job.Id, 3, JobWorkStatus.InProgress);
+        Assert.Equal(HttpStatusCode.Created, (await PhotoUploads.PutAsync(client, other, photo)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync(url)).StatusCode);
+    }
+
     [Fact]
     public async Task Upload_SavesOnce_ARetryReplays_AndTheSameIdWithOtherContentIsRefused()
     {

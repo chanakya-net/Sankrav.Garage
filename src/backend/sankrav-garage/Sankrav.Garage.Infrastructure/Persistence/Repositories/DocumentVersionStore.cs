@@ -259,6 +259,11 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             return JobConflicts.RevisionConflict(await _jobQueries.BuildDetailAsync(scope, job, cancellationToken));
         }
 
+        if (job.IsWorkComplete)
+        {
+            return GarageErrors.Job.Closed;
+        }
+
         var sourceResult = await LoadSnapshotForJobAsync(scope.WorkshopId, job, input.PhotoIds, cancellationToken);
         if (sourceResult.IsError)
         {

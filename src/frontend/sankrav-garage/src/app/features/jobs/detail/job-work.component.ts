@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { IbButtonDirective, IbConfirmService, IbErrorBannerComponent, IbTagComponent, type IbTagTone } from '@sankrav.garage/ui';
-import type { JobLineDto, LineApprovalStatus } from '../../../core/api/work.contracts';
+import type { JobLineDto, JobWorkDto, LineApprovalStatus } from '../../../core/api/work.contracts';
 import { formatRupees, isValidCorrection, isValidQuantity } from '../../../core/money/money';
 import { JobLineFormComponent } from './job-line-form.component';
 import { JobWorkApprovalsComponent } from './job-work-approvals.component';
@@ -49,7 +49,7 @@ export class JobWorkComponent {
   /** The job revision the page shows; when it moves past the tab's copy, the tab reloads. */
   readonly jobRevision = input<number>(0);
   /** A write here moved the job on; the page reloads so its own edits use the new revision. */
-  readonly changed = output<void>();
+  readonly changed = output<JobWorkDto>();
 
   /** 'new', a line id being edited, or null. */
   protected readonly editing = signal<string | null>(null);
@@ -68,13 +68,14 @@ export class JobWorkComponent {
   protected readonly usedReasonMax = USED_REASON_MAX;
 
   protected readonly editingLine = computed(() => this.store.lines().find((l) => l.id === this.editing()) ?? null);
-  protected readonly canEdit = computed(() => this.store.permissions()?.canEditLines ?? false);
+  protected readonly canEdit = computed(() => !this.store.workComplete() && !!this.store.permissions()?.canEditLines);
   protected readonly formatRupees = formatRupees;
 
   constructor() {
     // Nothing being edited or recorded for one job carries over to the next one opened in the same tab.
     effect(() => {
       this.jobId();
+      this.store.workComplete();
       untracked(() => {
         this.editing.set(null);
         this.usingLine.set(null);
@@ -96,9 +97,14 @@ export class JobWorkComponent {
     effect(() => {
       const work = this.store.work();
       if (work && work.revision > untracked(() => this.jobRevision())) {
-        this.changed.emit();
+        this.changed.emit(work);
       }
     });
+  }
+
+  /** A contact edit affects approval eligibility without changing the job revision. */
+  refreshCustomer(): void {
+    void this.store.reload();
   }
 
   private ask(title: string, messageKey: string, confirmKey: string): Promise<boolean> {

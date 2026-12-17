@@ -146,12 +146,20 @@ internal class GarageApiTest {
     fun retryAfterAcceptsSecondsAndHttpDate() =
         runTest {
             withServer { server, api ->
-                val headers = listOf("120", "Thu, 17 Dec 2026 10:05:00 GMT", "soon", "-4")
+                val headers =
+                    listOf(
+                        "120",
+                        "Thu, 17 Dec 2026 10:05:00 GMT",
+                        "soon",
+                        "-4",
+                        "Thu, 17 Dec 2026 09:59:00 GMT",
+                        "Fri, 18 Dec 2026 10:00:01 GMT",
+                    )
                 for (value in headers) {
                     server.enqueue(json(429, """{"code":"RateLimit.Exceeded"}""").newBuilder().addHeader("Retry-After", value).build())
                 }
                 val seen = headers.map { (failureOf { api.get<JsonObject>("jobs", "t") } as ApiFailure).retryAt }
-                assertEquals(listOf(now.plusSeconds(120), Instant.parse("2026-12-17T10:05:00Z"), null, null), seen)
+                assertEquals(listOf(now.plusSeconds(120), Instant.parse("2026-12-17T10:05:00Z"), null, null, null, null), seen)
             }
         }
 

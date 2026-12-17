@@ -1,0 +1,203 @@
+package com.sankrav.garage.features.photos
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
+import androidx.core.net.toUri
+import coil3.compose.AsyncImage
+import com.sankrav.garage.R
+import com.sankrav.garage.core.photos.JobPhotoDto
+import com.sankrav.garage.core.photos.imageUrl
+import com.sankrav.garage.core.text.WorkshopDates
+import com.sankrav.garage.core.ui.Action
+import com.sankrav.garage.core.ui.ConfirmDialog
+import com.sankrav.garage.core.ui.ConfirmText
+import com.sankrav.garage.core.ui.GarageSheet
+import com.sankrav.garage.core.ui.Style
+import com.sankrav.garage.core.ui.secondsUntil
+import com.sankrav.garage.theme.Scale
+
+@Composable
+internal fun PhotoViewer(
+    task: PhotoTask,
+    photo: JobPhotoDto,
+    zone: String,
+    refreshJob: () -> Unit,
+) {
+    val close = task::closeViewer
+    PhotoStage(
+        close = close,
+        media = { Zoomable(task, photo) },
+        actions = {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap),
+                verticalArrangement = Arrangement.spacedBy(Scale.sm),
+            ) {
+                if (photo.phoneClockLooksWrong) {
+                    Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
+                }
+                Action(R.string.photos_information, Style.Secondary) { task.details = true }
+                Action(R.string.photos_guide_done, Style.Link, onClick = close)
+                if (task.canRemove) {
+                    val enabled = !task.deleting && secondsUntil(task.retryAt) == 0L
+                    Action(R.string.photos_details_remove, Style.Link, enabled) { task.removing = true }
+                }
+            }
+        },
+    )
+    if (task.details) {
+        GarageSheet(onDismiss = { task.details = false }, title = stringResource(R.string.photos_information)) {
+            Metadata(photo, zone)
+        }
+    }
+    if (task.canRemove && task.removing) {
+        ConfirmDialog(
+            ConfirmText(
+                stringResource(R.string.photos_confirm_remove_title),
+                stringResource(R.string.photos_confirm_remove_message),
+                stringResource(R.string.photos_confirm_remove),
+                stringResource(R.string.photos_keep),
+            ),
+            onConfirm = { task.remove(refreshJob) },
+            onDismiss = { task.removing = false },
+        )
+    }
+}
+
+@Composable
+private fun Zoomable(
+    task: PhotoTask,
+    photo: JobPhotoDto,
+) {
+    var scale by remember(photo.id) { mutableFloatStateOf(1f) }
+    var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val gestures =
+        rememberTransformableState { _, zoom, pan, _ ->
+            scale = (scale * zoom).coerceIn(1f, 6f)
+            offset = clampPan(offset + pan, scale, bounds)
+        }
+    var failed by remember(photo.viewUrl) { mutableStateOf(false) }
+    if (failed) {
+        Action(R.string.photos_retry, Style.Link) {
+            failed = false
+            task.retryRead()
+        }
+    } else {
+        AsyncImage(
+            model = imageUrl(photo.viewUrl),
+            imageLoader = task.processor.images,
+            contentDescription = kindLabel(photo.kind),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .onSizeChanged {
+                        bounds = it
+                        offset = clampPan(offset, scale, it)
+                    }.transformable(gestures)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            onError = {
+                failed = true
+                task.broken()
+            },
+        )
+    }
+}
+
+@Composable
+private fun Metadata(
+    photo: JobPhotoDto,
+    zone: String,
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val timeSource =
+        when (photo.takenAtSource) {
+            "File" -> R.string.photos_details_time_source_file
+            else -> R.string.photos_details_time_source_device
+        }
+    val taken = WorkshopDates.formatInstant(photo.takenAt.toString(), zone, locale)
+    val uploaded = WorkshopDates.formatInstant(photo.uploadedAt.toString(), zone, locale)
+    Text(kindLabel(photo.kind), style = MaterialTheme.typography.titleLarge)
+    if (photo.phoneClockLooksWrong) Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
+    Text(stringResource(R.string.photos_details_taken) + " · " + taken + " (" + stringResource(timeSource) + ")")
+    Text(stringResource(R.string.photos_details_uploaded) + " · " + uploaded)
+    Text(stringResource(R.string.photos_details_taken_by) + " · " + photo.takenByName)
+    if (photo.locationSource == "None" || photo.latitude == null || photo.longitude == null) {
+        Text(stringResource(R.string.photos_location_off))
+    } else {
+        PhotoMap(photo)
+    }
+}
+
+@Composable
+private fun PhotoMap(photo: JobPhotoDto) {
+    val source =
+        if (photo.locationSource == "Device") {
+            R.string.photos_details_location_source_device
+        } else {
+            R.string.photos_details_location_source_file
+        }
+    val coordinates = mapCoordinates(photo.latitude ?: return, photo.longitude ?: return)
+    val label = Uri.encode(kindLabel(photo.kind))
+    val context = LocalContext.current
+    var failed by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.photos_details_location) + " · " + coordinates + " (" + stringResource(source) + ")")
+    photo.locationAccuracyM?.let { Text(stringResource(R.string.photos_details_accuracy, it.toBigDecimal().toPlainString())) }
+    Action(R.string.photos_details_open_map, Style.Secondary) {
+        val target = "geo:$coordinates?q=$coordinates($label)".toUri()
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, target))
+        } catch (_: ActivityNotFoundException) {
+            failed = true
+        }
+    }
+    if (failed) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+}
+
+internal fun mapCoordinates(
+    latitude: Double,
+    longitude: Double,
+) = latitude.toBigDecimal().stripTrailingZeros().toPlainString() + "," + longitude.toBigDecimal().stripTrailingZeros().toPlainString()
+
+internal fun clampPan(
+    offset: Offset,
+    scale: Float,
+    bounds: IntSize,
+): Offset {
+    if (scale <= 1f) return Offset.Zero
+    val dx = (scale - 1f) * bounds.width / 2f
+    val dy = (scale - 1f) * bounds.height / 2f
+    return Offset(offset.x.coerceIn(-dx, dx), offset.y.coerceIn(-dy, dy))
+}

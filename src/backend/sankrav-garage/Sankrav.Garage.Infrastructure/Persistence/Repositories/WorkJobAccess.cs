@@ -29,7 +29,8 @@ internal sealed class WorkJobAccess(GarageDbContext dbContext)
         WorkshopScope scope,
         Guid jobId,
         int expectedRevision,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool delivery = false)
     {
         var job = await LockJobAsync(scope, jobId, cancellationToken);
         if (job is null)
@@ -42,7 +43,7 @@ internal sealed class WorkJobAccess(GarageDbContext dbContext)
             return JobConflicts.RevisionConflict(await _jobQueries.BuildDetailAsync(scope, job, cancellationToken));
         }
 
-        return job.IsClosed ? GarageErrors.Job.Closed : job;
+        return job.IsClosed || (job.IsWorkComplete && !delivery) ? GarageErrors.Job.Closed : job;
     }
 
     public async Task<JobWorkDto> BuildWorkAsync(WorkshopScope scope, Job job, CancellationToken cancellationToken)

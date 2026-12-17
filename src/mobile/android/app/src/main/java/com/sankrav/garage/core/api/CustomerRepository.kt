@@ -19,6 +19,16 @@ internal class CustomerRepository(
             api.get<List<CustomerDto>>("customers", token, searchQuery(query))
         }
 
+    suspend fun get(
+        workspace: Workspace,
+        customerId: String,
+    ): CustomerDto =
+        session.read(workspace.epoch) { token ->
+            val customer = api.get<CustomerDto>("customers/$customerId", token)
+            if (customer.id != customerId) throw ProtocolFailure()
+            customer
+        }
+
     suspend fun create(
         workspace: Workspace,
         name: String,

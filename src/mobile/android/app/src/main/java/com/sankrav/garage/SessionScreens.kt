@@ -31,6 +31,7 @@ import com.sankrav.garage.core.text.IndianNumber
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.core.ui.ConfirmDialog
 import com.sankrav.garage.core.ui.ConfirmText
+import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.core.ui.textOf
 import com.sankrav.garage.theme.Scale
@@ -101,7 +102,7 @@ private fun RetryPanel(
     )
     if (seconds > 0L) {
         Text(
-            text = stringResource(R.string.error_retry_after_seconds, seconds.toString()),
+            text = stringResource(R.string.error_retry_after_seconds, localizedCount(seconds)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -143,7 +144,7 @@ internal fun SignOutDialog(
 }
 
 private val PendingWork.hasUploads: Boolean
-    get() = queued > 0 || failed > 0 || blocked > 0
+    get() = preparing > 0 || uploading > 0 || queued > 0 || failed > 0 || blocked > 0
 
 internal fun signOutText(
     work: PendingWork?,
@@ -154,11 +155,14 @@ internal fun signOutText(
 
         fun count(value: Int) = if (locale.country == "IN") IndianNumber.group(value.toLong()) else numbers.format(value)
         add(TextValue.Resource(R.string.sign_out_confirm_body))
-        if (work != null && work.unresolvedOperations > 0) {
-            add(TextValue.Resource(R.string.sign_out_unconfirmed_jobs, listOf(count(work.unresolvedOperations))))
+        if (work != null && work.unresolvedOperations > work.unresolvedWork) {
+            add(TextValue.Resource(R.string.sign_out_unconfirmed_jobs, listOf(count(work.unresolvedOperations - work.unresolvedWork))))
+        }
+        if (work != null && work.unresolvedWork > 0) {
+            add(TextValue.Resource(R.string.sign_out_unconfirmed_work, listOf(count(work.unresolvedWork))))
         }
         if (work != null && work.hasUploads) {
-            val counts = listOf(0, work.queued, 0, work.failed, work.blocked).map(::count)
+            val counts = listOf(work.preparing, work.queued, work.uploading, work.failed, work.blocked).map(::count)
             add(TextValue.Resource(R.string.sign_out_queue_summary, counts))
             add(TextValue.Resource(R.string.sign_out_resume_note))
         }

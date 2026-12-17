@@ -60,11 +60,31 @@ internal fun blockedReason(
     desk: Boolean,
 ): Int? =
     when {
-        current.workStatus.closed -> R.string.error_job_closed
-        change is JobChange.Intake && !desk -> R.string.error_auth_forbidden
-        change is JobChange.Assignment && !desk -> R.string.error_auth_forbidden
-        change is JobChange.Status && change.target !in current.allowedStatuses -> R.string.error_job_invalid_status_move
-        else -> null
+        // Reopening is the only change to completed work, and only for those the server lets move it back.
+        current.workStatus == JobWorkStatus.WorkComplete &&
+            (change != JobChange.Status(JobWorkStatus.InProgress) || JobWorkStatus.InProgress !in current.allowedStatuses) -> {
+            R.string.job_completed_locked
+        }
+
+        current.workStatus.closed -> {
+            R.string.error_job_closed
+        }
+
+        change is JobChange.Intake && !desk -> {
+            R.string.error_auth_forbidden
+        }
+
+        change is JobChange.Assignment && !desk -> {
+            R.string.error_auth_forbidden
+        }
+
+        change is JobChange.Status && change.target !in current.allowedStatuses -> {
+            R.string.error_job_invalid_status_move
+        }
+
+        else -> {
+            null
+        }
     }
 
 /** The edit already matches [current], so there is nothing left to send. */

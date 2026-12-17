@@ -45,9 +45,12 @@ internal class SessionCleanup(
 
     /** Ends the session locally: memory, then the durable record, then Sign In. */
     suspend fun end(reason: SignedOutReason) {
+        val leaving = ledger.workspace
         ledger.credentials = null
         ledger.unverified = false
         ledger.generation++
+        // Scheduled background work belongs to the ended session. Signing in again reschedules pending items.
+        leaving?.let { leave(it) }
         clearDurableQuietly()
         ledger.signedOut(reason)
     }

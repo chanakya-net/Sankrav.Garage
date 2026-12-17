@@ -27,6 +27,10 @@ import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.InvitationLinks
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.jobs.JobsModel
+import com.sankrav.garage.features.notes.NotesModel
+import com.sankrav.garage.features.photos.PhotoPickerHost
+import com.sankrav.garage.features.photos.PhotosModel
+import com.sankrav.garage.features.work.WorkModel
 import com.sankrav.garage.features.workshop.WorkshopModel
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.AppearanceStore
@@ -53,7 +57,13 @@ internal class MainActivity : ComponentActivity() {
     private val workshop: WorkshopModel by viewModels {
         factory { WorkshopModel(services.workshops, services.session, createSavedStateHandle()) }
     }
-    private val jobs: JobsModel by viewModels { factory { JobsModel(services.jobs) } }
+    private val notes: NotesModel by viewModels { factory { NotesModel(services.outbox) } }
+    private val photos: PhotosModel by viewModels { factory { PhotosModel(services, createSavedStateHandle()) } }
+    private val work: WorkModel by viewModels { factory { WorkModel(services.api, services.session, services.journal) } }
+    private val tabs by lazy { JobFeatures(photos, notes, work, services.outbox) }
+    private val jobs: JobsModel by viewModels {
+        factory { JobsModel(services.jobs, services.customers, tabs::reset, notes::block, work::reload) }
+    }
     private val intake: IntakeModel by viewModels { factory { IntakeModel(services.customers, services.drafts, services.intake) } }
     private val garage: GarageModel by viewModels {
         factory {
@@ -92,7 +102,7 @@ internal class MainActivity : ComponentActivity() {
     private fun Root() {
         val model = garage
         val state by model.state.collectAsStateWithLifecycle()
-        val features = remember { FeatureModels(auth, workshop, jobs, intake) }
+        val features = remember { FeatureModels(auth, workshop, jobs, intake, tabs) }
         val light =
             when (state.appearance?.mode) {
                 Brightness.Dark -> false
@@ -104,6 +114,7 @@ internal class MainActivity : ComponentActivity() {
             bars.isAppearanceLightStatusBars = light
             bars.isAppearanceLightNavigationBars = light
         }
+        PhotoPickerHost(photos, state.session)
         GarageScreen(state, model::dispatch, features)
         ReportDrawnWhen { state.ready && !state.retrying }
         LaunchedEffect(model) {

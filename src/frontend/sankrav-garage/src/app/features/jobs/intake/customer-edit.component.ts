@@ -38,6 +38,8 @@ export class CustomerEditComponent {
   protected readonly store = inject(CustomerEditStore);
 
   readonly customer = input.required<CustomerDto>();
+  /** The job card supplies a dialog title and only edits the contact. */
+  readonly contactOnly = input(false);
   readonly saved = output<CustomerDto>();
   readonly moved = output<void>();
   readonly closed = output<void>();

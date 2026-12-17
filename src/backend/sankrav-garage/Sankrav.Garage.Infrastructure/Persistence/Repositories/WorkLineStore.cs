@@ -109,7 +109,7 @@ internal sealed class WorkLineStore(GarageDbContext dbContext, DatabaseLockTimeo
             return repeat.Value;
         }
 
-        if (job.IsClosed)
+        if (job.IsWorkLocked)
         {
             return GarageErrors.Job.Closed;
         }

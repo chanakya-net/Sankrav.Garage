@@ -13,6 +13,7 @@ import com.sankrav.garage.core.auth.SessionParticipant
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.auth.SignedOutReason
 import com.sankrav.garage.core.auth.StaleScope
+import com.sankrav.garage.core.auth.Workspace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ internal class SessionCoordinatorTest {
         val store = FakeSecretStore()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val cleared = mutableListOf<String>()
+        val left = mutableListOf<Workspace>()
         lateinit var api: GarageApi
 
         fun start(): Harness {
@@ -58,6 +60,10 @@ internal class SessionCoordinatorTest {
                     object : SessionParticipant {
                         override suspend fun clearAccount(userId: String) {
                             cleared += userId
+                        }
+
+                        override suspend fun leaveWorkspace(workspace: Workspace) {
+                            left += workspace
                         }
                     },
                 )
@@ -125,6 +131,30 @@ internal class SessionCoordinatorTest {
                         .getValue(RememberedSession.CREDENTIAL)
                         .contains("r2"),
                 )
+            } finally {
+                harness.close()
+            }
+        }
+
+    @Test
+    fun expiredSessionLeavesItsWorkspaceSoScheduledWorkIsCancelled() =
+        runTest {
+            val harness =
+                harness { request ->
+                    when (route(request)) {
+                        "GET /api/jobs/assignees" -> json(401, "{}")
+                        "POST /api/auth/refresh" -> json(401, """{"code":"Auth.RefreshTokenInvalid"}""")
+                        else -> null
+                    }
+                }
+            try {
+                val coordinator = harness.coordinator()
+                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                val workspace = active(coordinator)
+                val failure = runCatching { assignees(harness, coordinator, workspace.epoch) }.exceptionOrNull()
+                assertTrue(failure != null)
+                assertTrue(coordinator.state.value is SessionState.SignedOut)
+                assertEquals(listOf(workspace), harness.left)
             } finally {
                 harness.close()
             }

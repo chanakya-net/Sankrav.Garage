@@ -265,7 +265,12 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
 
         var first = await GarageActors.ReadAsync<WorkDocumentResult>(await CompleteAsync(client, job.Id, work.Revision, null, "INV-9"));
         Assert.Equal("INV-9", first.Document.Completion!.ExternalBillNumber);
-        var againResponse = await CompleteAsync(client, job.Id, first.Work.Revision, null, null);
+        var locked = await CompleteAsync(client, job.Id, first.Work.Revision, null, null);
+        Assert.Equal(HttpStatusCode.Conflict, locked.StatusCode);
+        var reopen = await JobBookIntegrationTests.PostStatusAsync(client, job.Id, first.Work.Revision, JobWorkStatus.InProgress);
+        var current = await GarageActors.ReadAsync<JobDetailDto>(reopen);
+        Assert.Null((await GetWorkAsync(client, job.Id)).Handover.CompletedAt);
+        var againResponse = await CompleteAsync(client, job.Id, current.Revision, null, null);
         Assert.Equal(HttpStatusCode.Created, againResponse.StatusCode);
         var again = await GarageActors.ReadAsync<WorkDocumentResult>(againResponse);
         Assert.Equal("INV-9", again.Document.Completion!.ExternalBillNumber);

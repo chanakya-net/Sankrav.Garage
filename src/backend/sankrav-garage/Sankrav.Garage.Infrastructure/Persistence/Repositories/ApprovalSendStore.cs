@@ -138,7 +138,7 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.Estimate.NotFound;
         }
 
-        if (job.IsClosed)
+        if (job.IsWorkLocked)
         {
             return GarageErrors.Job.Closed;
         }
@@ -279,7 +279,7 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.Approval.RequestNotFound;
         }
 
-        if (job.IsClosed)
+        if (job.IsWorkLocked)
         {
             return GarageErrors.Job.Closed;
         }

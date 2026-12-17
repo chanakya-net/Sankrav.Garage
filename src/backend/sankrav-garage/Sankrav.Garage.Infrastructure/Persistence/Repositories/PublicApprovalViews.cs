@@ -17,6 +17,36 @@ internal sealed class PublicApprovalViews(GarageDbContext dbContext)
     /// <summary>The neutral page: the same for an unknown, expired, cancelled or locked link. No workshop, default language.</summary>
     public static PublicApprovalState Neutral { get; } = new(PublicApprovalStage.Unavailable, DocumentLanguages.Default);
 
+    /// <summary>
+    /// A waiting link on a job whose work is complete. It shows the neutral page, but the request and a verified
+    /// customer's session stay, so the link works again if the job is reopened.
+    /// </summary>
+    public static PublicApprovalState Paused { get; } = new(PublicApprovalStage.Paused, DocumentLanguages.Default);
+
+    /// <summary>Paused for a verified customer (whose session is kept); the neutral page for anyone else.</summary>
+    public static PublicApprovalState PausedState(bool hasSession) => hasSession ? Paused : Neutral;
+
+    /// <summary>
+    /// A waiting request on a job whose work is complete. An ended link (expired, cancelled or locked, even before the
+    /// sweep records it) is never paused: it reads as the neutral page on every endpoint, like <see cref="StateAsync"/>.
+    /// </summary>
+    public static bool IsPaused(Job job, ApprovalRequest request, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.IsWaiting
+            && job.IsWorkComplete
+            && StageOf(request, hasSession: false, now) != PublicApprovalStage.Unavailable;
+    }
+
+    // A completed job cannot accept decisions. Keep the request intact in case the job is reopened.
+    public Task<bool> IsPausedAsync(ApprovalRequest request, CancellationToken cancellationToken) =>
+        request.IsWaiting
+            ? dbContext.Jobs.AsNoTracking().AnyAsync(
+                j => j.WorkshopId == request.WorkshopId && j.Id == request.JobId && j.WorkStatus == JobWorkStatus.WorkComplete,
+                cancellationToken)
+            : Task.FromResult(false);
+
     public async Task<PublicApprovalState> StateAsync(
         ApprovalRequest request,
         bool hasSession,
@@ -24,6 +54,15 @@ internal sealed class PublicApprovalViews(GarageDbContext dbContext)
         CancellationToken cancellationToken)
     {
         var stage = StageOf(request, hasSession, now);
+        if (stage == PublicApprovalStage.Unavailable)
+        {
+            return Neutral;
+        }
+
+        if (await IsPausedAsync(request, cancellationToken))
+        {
+            return PausedState(hasSession);
+        }
 
         // A newer estimate version has been made since this one was sent. It can no longer be answered (only the
         // latest version can), so after the identity check the page says "replaced", even before staff send the
@@ -37,11 +76,6 @@ internal sealed class PublicApprovalViews(GarageDbContext dbContext)
                 cancellationToken))
         {
             stage = PublicApprovalStage.Replaced;
-        }
-
-        if (stage == PublicApprovalStage.Unavailable)
-        {
-            return Neutral;
         }
 
         var workshopName = await WorkshopNameAsync(request, cancellationToken);

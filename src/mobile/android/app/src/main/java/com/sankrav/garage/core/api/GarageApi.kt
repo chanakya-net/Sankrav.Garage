@@ -13,6 +13,7 @@ import retrofit2.Retrofit
 import java.io.IOException
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /** Overall deadlines per SPEC 7.1. */
@@ -49,6 +50,7 @@ internal class ApiCall(
 internal class ApiResponse(
     val status: Int,
     val body: String,
+    val date: Instant? = null,
 )
 
 /** A decoded success that keeps the status where 201 (first save) and 200 (replay) differ. */
@@ -168,7 +170,7 @@ internal class GarageApi(
                 } catch (error: IOException) {
                     throw NetworkFailure(error)
                 }
-            ApiResponse(response.code(), body)
+            ApiResponse(response.code(), body, response.headers().getInstant("Date"))
         }
 
     private suspend fun dispatch(call: ApiCall): Response<ResponseBody> {

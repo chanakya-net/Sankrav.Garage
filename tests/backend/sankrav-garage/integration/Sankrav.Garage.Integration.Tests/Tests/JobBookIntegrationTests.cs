@@ -58,6 +58,38 @@ public sealed class JobBookIntegrationTests(SharedPostgresFixture postgres)
     }
 
     [Fact]
+    public async Task JobCustomer_LooksUpCurrentContactById_AndPreservesTheIntakeSnapshot()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db);
+        var actors = new GarageActors(factory);
+        var owner = await actors.CreateOwnerWithWorkshopAsync("Asha", "edit@cust-a.in", "Apex Motors");
+        var other = await actors.CreateOwnerWithWorkshopAsync("Vikram", "edit@cust-b.in", "Metro Auto");
+        var mechanic = await actors.AddStaffAsync(owner, "Mohan", "edit@mech.in", WorkshopRole.Mechanic);
+        var job = await GarageActors.OpenJobAsync(owner.Client, "Original Name", "KA01XY1212", mechanic.MemberId);
+        var path = $"/api/customers/{job.CustomerId}";
+        await GarageActors.CreateCustomerAsync(owner.Client, "Duplicate phone", job.CustomerPhone);
+        var update = await owner.Client.PatchAsJsonAsync(
+            path,
+            new CustomerRequest("Current Name", "9123456789", "contact@example.test"),
+            GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var current = await owner.Client.GetFromJsonAsync<CustomerDto>(path, GarageApiFactory.JsonOptions);
+        Assert.Equal(job.CustomerId, current!.Id);
+        Assert.Equal("Current Name", current.Name);
+        Assert.Equal("9123456789", current.Phone);
+        Assert.Equal("contact@example.test", current.Email);
+        Assert.Equal(job.VehicleId, Assert.Single(current.Vehicles).Id);
+        var detail = await owner.Client.GetFromJsonAsync<JobDetailDto>($"/api/jobs/{job.Id}", GarageApiFactory.JsonOptions);
+        Assert.Equal(job.CustomerName, detail!.CustomerName);
+        Assert.Equal(job.CustomerPhone, detail.CustomerPhone);
+        Assert.Equal(current.Email, detail.CustomerEmail);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Client.GetAsync(path)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await mechanic.Client.GetAsync(path)).StatusCode);
+    }
+
+    [Fact]
     public async Task OpenJob_FiveParallelRetriesWithOneKeyGiveOneJobAndOneNumber()
     {
         await using var db = await postgres.CloneDatabaseAsync();

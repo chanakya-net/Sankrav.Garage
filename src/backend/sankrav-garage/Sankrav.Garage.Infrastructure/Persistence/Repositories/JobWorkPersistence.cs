@@ -39,7 +39,7 @@ public sealed class JobWorkPersistence(
     public Task<ErrorOr<CreatedWorkDocumentRecord>> CompleteAsync(CompleteJobInput input, CancellationToken cancellationToken) =>
         _documents.CompleteAsync(input, cancellationToken);
 
-    public Task<ErrorOr<DeliveredJobRecord>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken) =>
+    public Task<ErrorOr<JobWorkDto>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken) =>
         _documents.DeliverAsync(input, cancellationToken);
 
     public Task<ErrorOr<JobWorkDto>> RecordStaffApprovalAsync(
