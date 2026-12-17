@@ -17,6 +17,9 @@ public sealed record CreateWorkshopResponse(
     WorkshopDto Workshop,
     AuthSessionResponse Session);
 
+/// <summary>The response plus whether it replays an earlier request with the same key (200) or is new (201).</summary>
+public sealed record CreateWorkshopResult(CreateWorkshopResponse Response, bool Replayed);
+
 public sealed record WorkshopMemberDto(
     Guid MemberId,
     Guid StaffUserId,

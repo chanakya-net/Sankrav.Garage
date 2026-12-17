@@ -14,53 +14,6 @@ public sealed partial class WorkshopPersistence(
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts) : IWorkshopPersistence
 {
-    public async Task<ErrorOr<CreateWorkshopPersistenceResult>> CreateWorkshopWithOwnerAsync(
-        CreateWorkshopPersistenceInput input,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.SetLocalConfigsAsync(
-            [
-                (PostgresSessionSettings.StaffUserIdSetting, input.CreatorStaffUserId.ToString("D")),
-                (PostgresSessionSettings.WorkshopIdSetting, input.Workshop.Id.ToString("D")),
-            ],
-            cancellationToken);
-
-        var user = await dbContext.StaffUsers
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Id == input.CreatorStaffUserId, cancellationToken);
-
-        if (user is null || !user.IsActive || !user.EmailVerified)
-        {
-            return GarageErrors.Auth.Unauthorized;
-        }
-
-        var owner = WorkshopMember.Create(input.Workshop.Id, user.Id, WorkshopRole.Owner, input.Now);
-        var session = StaffSession.Create(
-            new SessionCreateInput(
-                user.Id,
-                input.Workshop.Id,
-                user.SecurityVersion,
-                input.RefreshTokenHash,
-                input.RefreshExpiresAt),
-            input.Now);
-
-        dbContext.Workshops.Add(input.Workshop);
-        dbContext.WorkshopMembers.Add(owner);
-        dbContext.StaffSessions.Add(session);
-        await dbContext.SaveChangesAsync(cancellationToken);
-
-        await dbContext.SetLocalConfigAsync(PostgresSessionSettings.WorkshopIdSetting, string.Empty, cancellationToken);
-        var workshops = await QueryActiveWorkshopsAsync(user.Id, cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-
-        var active = new WorkshopSummaryDto(input.Workshop.Id, input.Workshop.Name, owner.Role, owner.Id);
-        return new CreateWorkshopPersistenceResult(
-            input.Workshop,
-            new SessionIssueResult(user, session, active, workshops));
-    }
-
     public async Task<Workshop?> GetWorkshopAsync(Guid workshopId, CancellationToken cancellationToken)
     {
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);

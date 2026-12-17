@@ -59,6 +59,8 @@ The API never runs migrations at startup. Apply migrations using the migrator id
 
 **Deployment invariant for work records (Stage 5)**: likewise run `REVOKE UPDATE, DELETE ON TABLE estimate_lines, approvals, approval_lines, work_entries` for the runtime role. The migration gives these tables only `SELECT` and `INSERT` policies under `FORCE ROW LEVEL SECURITY`. Approval identity checks use the existing `Documents:AccessCodeHmacKey`, so no new secret is needed.
 
+**Deployment invariant for workshop creation keys**: migration `WorkshopCreationKeys` adds one empty table (no existing rows change). Re-run the grants stage of `scripts/db/local-garage-role.sql` (or its equivalent) so the runtime role can `SELECT, INSERT` it, and `REVOKE UPDATE, DELETE ON TABLE workshop_creation_keys`; the table has only `SELECT` and `INSERT` policies under `FORCE ROW LEVEL SECURITY`.
+
 ```bash
 dotnet ef migrations add <Name> \
   --project src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj \

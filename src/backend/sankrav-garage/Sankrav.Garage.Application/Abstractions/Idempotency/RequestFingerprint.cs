@@ -28,4 +28,5 @@ public static class RequestKeyScopes
     public const string CreateDocument = "documents.create";
     public const string CreateEstimate = "estimates.create";
     public const string CompleteJob = "jobs.complete";
+    public const string CreateWorkshop = "workshops.create";
 }
