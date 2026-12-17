@@ -45,23 +45,35 @@ internal static class PublicWorkHtml
         IReadOnlyList<EstimateLineSnapshot> lines,
         bool showStatus)
     {
-        sb.Append("<section class=\"card\">");
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        sb.Append("<section class=\"sheet\">");
         foreach (var line in lines)
         {
+            var rowModifier = line.Status switch
+            {
+                LineApprovalStatus.Declined => " line-item--declined",
+                LineApprovalStatus.Covered => " line-item--approved",
+                _ => string.Empty,
+            };
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"line-item{rowModifier}\">");
             AppendLineHead(sb, work, PricedLine.From(line));
             if (showStatus)
             {
-                var status = line.Status switch
+                var (status, statusClass) = line.Status switch
                 {
-                    LineApprovalStatus.Declined => work.StatusDeclined,
-                    LineApprovalStatus.Covered => work.StatusApproved,
-                    _ => work.StatusNeedsApproval,
+                    LineApprovalStatus.Declined => (work.StatusDeclined, "status-text--declined"),
+                    LineApprovalStatus.Covered => (work.StatusApproved, "status-text--approved"),
+                    _ => (work.StatusNeedsApproval, "status-text--pending"),
                 };
-                sb.Append(CultureInfo.InvariantCulture, $"<div class=\"muted\">{Enc(status)}</div>");
+                sb.Append(CultureInfo.InvariantCulture, $"<div class=\"status-text {statusClass}\">{Enc(status)}</div>");
             }
 
             AppendReasons(sb, work, line.ReasonNeeded, line.ImpactIfNotDone);
-            sb.Append("<hr style=\"border:0;border-top:1px solid #e2e8f0;margin:10px 0\" />");
+            sb.Append("</div>");
         }
 
         sb.Append("</section>");
@@ -72,38 +84,59 @@ internal static class PublicWorkHtml
         ArgumentNullException.ThrowIfNull(line);
         var kind = WorkLocalizer.Kind(work, line.Kind);
         var rate = WorkLocalizer.Money(line.RatePaise);
-        sb.Append("<div style=\"display:flex;justify-content:space-between;gap:12px\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<div><strong>{Enc(line.Description)}</strong>");
+        sb.Append("<div class=\"line-head\"><div class=\"line-head__main\">");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"line-title\">{Enc(line.Description)}</span>");
         sb.Append(
             CultureInfo.InvariantCulture,
-            $"<div class=\"muted\">{Enc(kind)} · {Enc(line.Quantity)} {Enc(line.Unit)} × {Enc(rate)}</div></div>");
-        sb.Append(CultureInfo.InvariantCulture, $"<div><strong>{Enc(WorkLocalizer.Money(line.TotalPaise))}</strong></div></div>");
+            $"<div class=\"line-meta\">{Enc(kind)} · {Enc(line.Quantity)} {Enc(line.Unit)} × {Enc(rate)}</div></div>");
+        sb.Append(CultureInfo.InvariantCulture, $"<div class=\"line-amount\">{Enc(WorkLocalizer.Money(line.TotalPaise))}</div></div>");
     }
 
     public static void AppendReasons(StringBuilder sb, WorkStrings work, string? reason, string? impact)
     {
-        if (!string.IsNullOrWhiteSpace(reason))
+        var hasReason = !string.IsNullOrWhiteSpace(reason);
+        var hasImpact = !string.IsNullOrWhiteSpace(impact);
+        if (!hasReason && !hasImpact)
         {
-            PublicDocumentHtmlRenderer.AppendKv(sb, work.ReasonLabel, reason);
+            return;
         }
 
-        if (!string.IsNullOrWhiteSpace(impact))
+        var pairClass = hasReason && hasImpact ? " reasons--pair" : string.Empty;
+        sb.Append(CultureInfo.InvariantCulture, $"<div class=\"reasons{pairClass}\">");
+        if (hasReason)
         {
-            PublicDocumentHtmlRenderer.AppendKv(sb, work.ImpactLabel, impact);
+            sb.Append("<div class=\"reason-block\">");
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"reason-label\">{Enc(work.ReasonLabel)}</div>");
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"reason-val\">{Enc(reason!)}</div></div>");
         }
+
+        if (hasImpact)
+        {
+            sb.Append("<div class=\"reason-block reason-block--impact\">");
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"reason-label\">{Enc(work.ImpactLabel)}</div>");
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"reason-val\">{Enc(impact!)}</div></div>");
+        }
+
+        sb.Append("</div>");
     }
 
-    public static void AppendTotals(StringBuilder sb, IReadOnlyList<(string Label, long Paise)> rows)
+    public static void AppendTotals(StringBuilder sb, IReadOnlyList<(string Label, long Paise)> rows, string? promise = null)
     {
-        sb.Append("<section class=\"card\">");
+        sb.Append("<section class=\"sheet\"><div class=\"totals-list\">");
         for (var i = 0; i < rows.Count; i++)
         {
             var (label, paise) = rows[i];
-            var weight = i == rows.Count - 1 ? "700" : "400";
+            var rowClass = i == rows.Count - 1 ? "total-row total-row--final" : "total-row";
+            // Keep the two <span> elements adjacent: tests match "<span>Label</span><span>Amount</span>".
             sb.Append(
                 CultureInfo.InvariantCulture,
-                $"<div style=\"display:flex;justify-content:space-between;font-weight:{weight}\"><span>{Enc(label)}</span>");
-            sb.Append(CultureInfo.InvariantCulture, $"<span>{Enc(WorkLocalizer.Money(paise))}</span></div>");
+                $"<div class=\"{rowClass}\"><span>{Enc(label)}</span><span>{Enc(WorkLocalizer.Money(paise))}</span></div>");
+        }
+
+        sb.Append("</div>");
+        if (!string.IsNullOrWhiteSpace(promise))
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"<div class=\"promise-bar\">{Enc(promise)}</div>");
         }
 
         sb.Append("</section>");
@@ -111,10 +144,17 @@ internal static class PublicWorkHtml
 
     private static void AppendParties(StringBuilder sb, DocumentStrings doc, string customer, string registration, string? makeModel)
     {
-        sb.Append("<section class=\"card\"><div class=\"grid\">");
+        sb.Append("<section class=\"sheet\"><div class=\"sheet-pad\"><div class=\"grid\">");
         PublicDocumentHtmlRenderer.AppendKv(sb, doc.CustomerNameLabel, customer);
-        PublicDocumentHtmlRenderer.AppendKv(sb, doc.RegistrationLabel, makeModel is null ? registration : $"{registration} · {makeModel}");
-        sb.Append("</div></section>");
+        sb.Append(CultureInfo.InvariantCulture, $"<div class=\"kv\"><div class=\"kv-label\">{Enc(doc.RegistrationLabel)}</div>");
+        sb.Append("<div class=\"vehicle-main\">");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"plate\">{Enc(registration)}</span>");
+        if (!string.IsNullOrWhiteSpace(makeModel))
+        {
+            sb.Append(CultureInfo.InvariantCulture, $"<span class=\"vehicle-model\">{Enc(makeModel)}</span>");
+        }
+
+        sb.Append("</div></div></div></div></section>");
     }
 
     private static void AppendChanges(StringBuilder sb, WorkStrings work, EstimateContentV1 estimate)
@@ -124,35 +164,39 @@ internal static class PublicWorkHtml
             return;
         }
 
-        sb.Append("<section class=\"card\">");
-        sb.Append(
-            CultureInfo.InvariantCulture,
-            $"<h2>{Enc(string.Format(CultureInfo.InvariantCulture, work.ChangesSectionFormat, previous))}</h2><ul>");
+        var heading = string.Format(CultureInfo.InvariantCulture, work.ChangesSectionFormat, previous);
+        sb.Append(CultureInfo.InvariantCulture, $"<section class=\"sheet\"><div class=\"sheet-head\"><h2>{Enc(heading)}</h2></div>");
+        sb.Append("<div class=\"sheet-pad\"><ul class=\"detail-list\">");
         foreach (var change in estimate.Changes)
         {
             var label = WorkLocalizer.Change(work, change.Change);
-            sb.Append(CultureInfo.InvariantCulture, $"<li>{Enc(label)}: {Enc(change.Description)}</li>");
+            sb.Append(CultureInfo.InvariantCulture, $"<li><strong>{Enc(label)}</strong>: {Enc(change.Description)}</li>");
         }
 
-        sb.Append("</ul></section>");
+        sb.Append("</ul></div></section>");
     }
 
     private static void AppendCompletion(StringBuilder sb, WorkStrings work, CompletionContentV1 completion)
     {
-        sb.Append("<section class=\"card\">");
-        foreach (var line in completion.Lines)
+        if (completion.Lines.Count > 0)
         {
-            AppendLineHead(
-                sb,
-                work,
-                new PricedLine(line.Kind, line.Description, line.ActualQuantity, line.Unit, line.UnitPricePaise, line.TotalPaise));
-            sb.Append(
-                CultureInfo.InvariantCulture,
-                $"<div class=\"muted\">{Enc(work.ApprovedQuantityLabel)}: {Enc(line.ApprovedQuantity)} {Enc(line.Unit)}</div>");
-            sb.Append("<hr style=\"border:0;border-top:1px solid #e2e8f0;margin:10px 0\" />");
+            sb.Append("<section class=\"sheet\">");
+            foreach (var line in completion.Lines)
+            {
+                sb.Append("<div class=\"line-item\">");
+                AppendLineHead(
+                    sb,
+                    work,
+                    new PricedLine(line.Kind, line.Description, line.ActualQuantity, line.Unit, line.UnitPricePaise, line.TotalPaise));
+                sb.Append(
+                    CultureInfo.InvariantCulture,
+                    $"<div class=\"line-meta\">{Enc(work.ApprovedQuantityLabel)}: {Enc(line.ApprovedQuantity)} {Enc(line.Unit)}</div>");
+                sb.Append("</div>");
+            }
+
+            sb.Append("</section>");
         }
 
-        sb.Append("</section>");
         AppendTotals(
             sb,
             [
@@ -168,7 +212,7 @@ internal static class PublicWorkHtml
             return;
         }
 
-        sb.Append("<section class=\"card\">");
+        sb.Append("<section class=\"sheet\"><div class=\"sheet-pad\">");
         if (completion.DifferenceReason is { } reason)
         {
             PublicDocumentHtmlRenderer.AppendKv(sb, work.DifferenceReasonLabel, reason);
@@ -181,7 +225,7 @@ internal static class PublicWorkHtml
 
         AppendOther(sb, work.DeclinedSection, completion.Declined);
         AppendOther(sb, work.NotDoneSection, completion.NotDone);
-        sb.Append("</section>");
+        sb.Append("</div></section>");
     }
 
     private static void AppendOther(StringBuilder sb, string title, IReadOnlyList<CompletionOtherLine> lines)
@@ -191,7 +235,7 @@ internal static class PublicWorkHtml
             return;
         }
 
-        sb.Append(CultureInfo.InvariantCulture, $"<h2>{Enc(title)}</h2><ul>");
+        sb.Append(CultureInfo.InvariantCulture, $"<h2 class=\"form-gap\">{Enc(title)}</h2><ul class=\"detail-list\">");
         foreach (var line in lines)
         {
             sb.Append(CultureInfo.InvariantCulture, $"<li>{Enc(line.Description)}</li>");

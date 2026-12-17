@@ -11,58 +11,13 @@ namespace Sankrav.Garage.Infrastructure.Documents;
 /// </summary>
 internal static class PublicDocumentHtmlRenderer
 {
-    private const string SharedStyles = """
-        :root { color-scheme: light; }
-        * { box-sizing: border-box; }
-        body {
-          margin: 0; padding: 16px; background: #f8fafc; color: #0f172a;
-          font-family: system-ui, -apple-system, 'Noto Sans', sans-serif; line-height: 1.5;
-        }
-        .wrap { max-width: 680px; margin: 0 auto; }
-        .card {
-          background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px;
-          padding: 20px; margin-bottom: 16px;
-        }
-        .banner {
-          background: #fef3c7; border: 1px solid #f59e0b; color: #92400e;
-          border-radius: 8px; padding: 10px 14px; font-weight: 600; text-align: center;
-          margin-bottom: 16px;
-        }
-        .error {
-          background: #fee2e2; border: 1px solid #ef4444; color: #991b1b;
-          border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.95rem;
-        }
-        h1 { font-size: 1.35rem; margin: 0 0 8px; }
-        h2 { font-size: 1.05rem; margin: 0 0 10px; color: #1e293b; }
-        .muted { color: #475569; font-size: 0.92rem; }
-        label { display: block; font-weight: 600; margin-bottom: 6px; }
-        input[type="text"] {
-          width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.15rem;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          border: 1px solid #94a3b8; border-radius: 8px; margin-bottom: 14px;
-        }
-        input[type="tel"], input:not([type]), textarea {
-          width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; font-family: inherit;
-          border: 1px solid #94a3b8; border-radius: 8px; margin-bottom: 14px;
-        }
-        input[type="tel"] { letter-spacing: 0.08em; }
-        textarea { min-height: 96px; resize: vertical; }
-        .btn {
-          display: inline-block; width: 100%; min-height: 48px; padding: 12px 16px;
-          background: #0f172a; color: #ffffff; border: 0; border-radius: 8px;
-          font-size: 1rem; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
-        }
-        .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
-        @media (min-width: 560px) { .grid { grid-template-columns: 1fr 1fr; } }
-        .kv { margin-bottom: 8px; }
-        .kv-label { font-size: 0.85rem; font-weight: 600; color: #475569; }
-        .kv-val { white-space: pre-wrap; word-break: break-word; }
-        .photo-card {
-          border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #f8fafc;
-        }
-        .photo-card img { display: block; width: 100%; height: auto; max-height: 280px; object-fit: contain; }
-        .photo-cap { padding: 8px 10px; font-size: 0.85rem; }
-        """;
+    private const string StylesResourceName = "Sankrav.Garage.Infrastructure.Documents.PublicPageStyles.css";
+    private const string InfoIconSvg =
+        "<svg class=\"notice-icon\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" "
+        + "stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\">"
+        + "<circle cx=\"10\" cy=\"10\" r=\"8\"/><path d=\"M10 9v5\"/><path d=\"M10 6.5h.01\"/></svg>";
+
+    private static readonly string SharedStyles = LoadSharedStyles();
 
     public static string RenderUnavailable(string language)
     {
@@ -70,11 +25,11 @@ internal static class PublicDocumentHtmlRenderer
         var body = string.Create(
             CultureInfo.InvariantCulture,
             $"""
-            <main class="wrap">
-              <section class="card">
+            <main class="wrap wrap--narrow">
+              <section class="sheet sheet--accent"><div class="sheet-pad">
                 <h1>{Enc(s.LinkUnavailableTitle)}</h1>
-                <p class="muted">{Enc(s.LinkUnavailableBody)}</p>
-              </section>
+                <p class="muted form-gap">{Enc(s.LinkUnavailableBody)}</p>
+              </div></section>
             </main>
             """);
         return WrapPage(s.Language, s.LinkUnavailableTitle, body);
@@ -94,20 +49,24 @@ internal static class PublicDocumentHtmlRenderer
         var body = string.Create(
             CultureInfo.InvariantCulture,
             $"""
-            <main class="wrap">
-              <section class="card">
+            <main class="wrap wrap--narrow">
+              <section class="sheet sheet--accent"><div class="sheet-pad">
                 <h1>{Enc(s.CodePromptTitle)}</h1>
-                <p class="muted">{Enc(s.CodePromptSubtitle)}: <strong>{Enc(maskedEmail)}</strong></p>
+                <p class="muted form-gap">{Enc(s.CodePromptSubtitle)}: <strong>{Enc(maskedEmail)}</strong></p>
                 {errorHtml}
-                <form method="post" action="{Enc(action)}" autocomplete="off">
-                  <label for="access-code">{Enc(s.CodeInputLabel)}</label>
-                  <input id="access-code" name="code" type="text" inputmode="text"
-                         placeholder="{Enc(s.CodeInputPlaceholder)}" maxlength="16" required />
-                  <button class="btn" type="submit">{Enc(s.CodeSubmitButton)}</button>
+                <form class="form-gap" method="post" action="{Enc(action)}" autocomplete="off">
+                  <div class="field">
+                    <label for="access-code">{Enc(s.CodeInputLabel)}</label>
+                    <input class="code-input" id="access-code" name="code" type="text" inputmode="text"
+                           placeholder="{Enc(s.CodeInputPlaceholder)}" maxlength="16" required />
+                  </div>
+                  <div class="btn-stack">
+                    <button class="btn" type="submit">{Enc(s.CodeSubmitButton)}</button>
+                  </div>
                 </form>
-                <p class="muted" style="margin-top:14px">{Enc(s.CheckSpamHint)}</p>
+                <p class="muted form-gap">{Enc(s.CheckSpamHint)}</p>
                 <p class="muted">{Enc(s.LostCodeHint)}</p>
-              </section>
+              </div></section>
             </main>
             """);
         return WrapPage(s.Language, s.CodePromptTitle, body);
@@ -120,12 +79,14 @@ internal static class PublicDocumentHtmlRenderer
         var body = string.Create(
             CultureInfo.InvariantCulture,
             $"""
-            <main class="wrap">
-              <section class="card">
+            <main class="wrap wrap--narrow">
+              <section class="sheet sheet--accent"><div class="sheet-pad">
                 <h1>{Enc(s.ReceiptTitle)}</h1>
-                <p class="muted">{Enc(s.PdfNotReady)}</p>
-                <a class="btn" href="{Enc(backUrl)}">{Enc(s.CodeSubmitButton)}</a>
-              </section>
+                <p class="muted form-gap">{Enc(s.PdfNotReady)}</p>
+                <div class="btn-stack">
+                  <a class="btn" href="{Enc(backUrl)}">{Enc(s.CodeSubmitButton)}</a>
+                </div>
+              </div></section>
             </main>
             """);
         return WrapPage(s.Language, s.ReceiptTitle, body);
@@ -145,31 +106,31 @@ internal static class PublicDocumentHtmlRenderer
 
         var sb = new StringBuilder(2048);
         sb.Append("<main class=\"wrap\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<div class=\"banner\">{Enc(s.NotAnInvoice)}</div>");
-        sb.Append("<section class=\"card\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<h1>{Enc(workshop.Name)}</h1>");
+        sb.Append("<section class=\"sheet sheet--accent\"><div class=\"sheet-pad\">");
+        sb.Append("<div class=\"masthead-top\">");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"workshop-name\">{Enc(workshop.Name)}</span>");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"meta-date\">{Enc(createdDisplay)}</span></div>");
+        sb.Append(CultureInfo.InvariantCulture, $"<h1>{Enc(title)}</h1>");
         sb.Append(
             CultureInfo.InvariantCulture,
-            $"<div class=\"muted\">{Enc(workshop.Address)} · {Enc(workshop.Phone)}</div>");
-        sb.Append("<hr style=\"border:0;border-top:1px solid #e2e8f0;margin:12px 0\" />");
+            $"<p class=\"muted\">{Enc(workshop.Address)} · {Enc(workshop.Phone)}</p>");
+        sb.Append("<hr class=\"doc-divider\" />");
         sb.Append(
             CultureInfo.InvariantCulture,
-            $"<div><strong>{Enc(title)}</strong> · {Enc(s.JobNumberLabel)} #{Enc(model.Content.JobNumber)}</div>");
-        sb.Append(
-            CultureInfo.InvariantCulture,
-            $"<div class=\"muted\">{Enc(s.VersionLabel)} {model.Version} · {Enc(createdDisplay)}</div>");
+            $"<div class=\"masthead-top\"><span><strong>{Enc(s.JobNumberLabel)} #{Enc(model.Content.JobNumber)}</strong></span>");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"meta-date\">{Enc(s.VersionLabel)} {model.Version}</span></div>");
         if (pdfReady)
         {
             sb.Append(
                 CultureInfo.InvariantCulture,
-                $"<div style=\"margin-top:14px\"><a class=\"btn\" href=\"{Enc(pdfHref)}\">{Enc(s.DownloadPdf)}</a></div>");
+                $"<div class=\"btn-stack\"><a class=\"btn\" href=\"{Enc(pdfHref)}\">{Enc(s.DownloadPdf)}</a></div>");
         }
         else
         {
-            sb.Append(CultureInfo.InvariantCulture, $"<p class=\"muted\" style=\"margin-top:12px\">{Enc(s.PdfNotReady)}</p>");
+            sb.Append(CultureInfo.InvariantCulture, $"<p class=\"muted form-gap\">{Enc(s.PdfNotReady)}</p>");
         }
 
-        sb.Append("</section>");
+        sb.Append("</div></section>");
         if (model.Content.Intake is { } intake)
         {
             AppendIntake(sb, s, intake, photos);
@@ -179,9 +140,9 @@ internal static class PublicDocumentHtmlRenderer
             PublicWorkHtml.AppendWorkDocument(sb, s, WorkLocalizer.For(model.Language), model.Content);
         }
 
-        sb.Append(CultureInfo.InvariantCulture, $"<p class=\"muted\" style=\"text-align:center\">{Enc(s.NotAnInvoice)}</p>");
+        sb.Append(CultureInfo.InvariantCulture, $"<p class=\"garage-footer\">{Enc(s.NotAnInvoice)}</p>");
         sb.Append("</main>");
-        return WrapPage(s.Language, $"{title} #{model.Content.JobNumber}", sb.ToString());
+        return WrapPage(s.Language, $"{title} #{model.Content.JobNumber}", sb.ToString(), RenderNoticeBar(s.NotAnInvoice));
     }
 
     private static void AppendIntake(
@@ -208,17 +169,20 @@ internal static class PublicDocumentHtmlRenderer
         string openedDisplay,
         string handover)
     {
-        sb.Append("<div class=\"grid\"><section class=\"card\">");
+        sb.Append("<section class=\"sheet\"><div class=\"sheet-pad\"><div class=\"grid\"><div>");
         sb.Append(CultureInfo.InvariantCulture, $"<h2>{Enc(s.CustomerSection)}</h2>");
         AppendKv(sb, s.CustomerNameLabel, intake.CustomerName);
         AppendKv(sb, s.CustomerPhoneLabel, intake.CustomerPhone);
         AppendKv(sb, s.DateLabel, openedDisplay);
-        sb.Append("</section><section class=\"card\">");
+        sb.Append("</div><div>");
         sb.Append(CultureInfo.InvariantCulture, $"<h2>{Enc(s.VehicleSection)}</h2>");
-        AppendKv(sb, s.RegistrationLabel, intake.VehicleRegistration);
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"<div class=\"kv\"><div class=\"kv-label\">{Enc(s.RegistrationLabel)}</div>");
+        sb.Append(CultureInfo.InvariantCulture, $"<span class=\"plate\">{Enc(intake.VehicleRegistration)}</span></div>");
         AppendKv(sb, s.MakeModelLabel, intake.VehicleMakeModel ?? s.NotRecorded);
         AppendKv(sb, s.ExpectedHandoverLabel, handover);
-        sb.Append("</section></div>");
+        sb.Append("</div></div></div></section>");
     }
 
     private static void AppendIntakeDetails(
@@ -228,17 +192,18 @@ internal static class PublicDocumentHtmlRenderer
         string odometer,
         string fuel)
     {
-        sb.Append("<section class=\"card\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<h2>{Enc(s.IntakeSection)}</h2>");
-        sb.Append("<div class=\"grid\">");
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"<section class=\"sheet\"><div class=\"sheet-head\"><h2>{Enc(s.IntakeSection)}</h2></div>");
+        sb.Append("<div class=\"sheet-pad\"><div class=\"grid\">");
         AppendKv(sb, s.OdometerLabel, odometer);
         AppendKv(sb, s.FuelLevelLabel, fuel);
-        sb.Append("</div>");
+        sb.Append("</div><hr class=\"doc-divider\" />");
         AppendKv(sb, s.ComplaintLabel, intake.Complaint ?? s.NotRecorded);
         AppendKv(sb, s.RequestedWorkLabel, intake.RequestedWork ?? s.NotRecorded);
         AppendKv(sb, s.BelongingsLabel, intake.Belongings ?? s.NotRecorded);
         AppendKv(sb, s.ExistingDamageLabel, intake.ExistingDamage ?? s.NotRecorded);
-        sb.Append("</section>");
+        sb.Append("</div></section>");
     }
 
     private static void AppendPhotos(
@@ -252,13 +217,15 @@ internal static class PublicDocumentHtmlRenderer
             return;
         }
 
-        sb.Append("<section class=\"card\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<h2>{Enc(s.PhotosSection)}</h2><div class=\"grid\">");
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"<section class=\"sheet\"><div class=\"sheet-head\"><h2>{Enc(s.PhotosSection)}</h2></div>");
+        sb.Append("<div class=\"sheet-pad\"><div class=\"grid\">");
         foreach (var photo in photos)
         {
             var kind = DocumentLocalizer.PhotoKindLabel(s, photo.Kind);
             var taken = DocumentLocalizer.FormatWorkshopDateTime(photo.TakenAt, timeZone);
-            sb.Append("<figure class=\"photo-card\" style=\"margin:0\">");
+            sb.Append("<figure class=\"photo-card\">");
             sb.Append(CultureInfo.InvariantCulture, $"<img src=\"{Enc(photo.Url.ToString())}\" alt=\"{Enc(kind)}\" loading=\"lazy\" />");
             sb.Append(
                 CultureInfo.InvariantCulture,
@@ -266,7 +233,7 @@ internal static class PublicDocumentHtmlRenderer
             sb.Append("</figure>");
         }
 
-        sb.Append("</div></section>");
+        sb.Append("</div></div></section>");
     }
 
     internal static void AppendKv(StringBuilder sb, string label, string value)
@@ -277,7 +244,15 @@ internal static class PublicDocumentHtmlRenderer
         sb.Append("</div>");
     }
 
-    internal static string WrapPage(string language, string title, string bodyHtml) =>
+    internal static string RenderNoticeBar(string text, string? secondary = null)
+    {
+        var label = secondary is null ? Enc(text) : $"{Enc(text)} · {Enc(secondary)}";
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"<div class=\"notice-bar\" role=\"note\"><div class=\"notice-bar__inner\">{InfoIconSvg}<span>{label}</span></div></div>");
+    }
+
+    internal static string WrapPage(string language, string title, string bodyHtml, string? topNoticeHtml = null) =>
         string.Create(
             CultureInfo.InvariantCulture,
             $"""
@@ -291,9 +266,17 @@ internal static class PublicDocumentHtmlRenderer
               <title>{Enc(title)}</title>
               <style>{SharedStyles}</style>
             </head>
-            <body>{bodyHtml}</body>
+            <body>{topNoticeHtml ?? string.Empty}{bodyHtml}</body>
             </html>
             """);
 
     internal static string Enc(string value) => WebUtility.HtmlEncode(value);
+
+    private static string LoadSharedStyles()
+    {
+        using var stream = typeof(PublicDocumentHtmlRenderer).Assembly.GetManifestResourceStream(StylesResourceName)
+            ?? throw new InvalidOperationException($"Missing embedded stylesheet '{StylesResourceName}'.");
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
 }
