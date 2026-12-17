@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216212117_PhotoStorageMeasure";
+    public override string LastMigrationId => "20261217091849_SharedDocumentsHardening";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -95,6 +95,11 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
 
+                b.Property<string>("Email")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("email");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(160)
@@ -134,6 +139,303 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_customers_workshop_phone");
 
                 b.ToTable("customers");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("AccessCodeHash")
+                    .HasColumnType("bytea")
+                    .HasColumnName("access_code_hash");
+
+                b.Property<string>("CodeEmailStatus")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("code_email_status");
+
+                b.Property<DateTimeOffset>("CodeQueuedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_queued_at");
+
+                b.Property<DateTimeOffset?>("CodeSentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("code_sent_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<int>("DailyFailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("daily_failed_attempts");
+
+                b.Property<DateTimeOffset?>("DailyFailedWindowStart")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("daily_failed_window_start");
+
+                b.Property<int?>("DeleteAfterDeliveryDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("delete_after_delivery_days");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("EndReason")
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("end_reason");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<int>("FailedAttempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("failed_attempts");
+
+                b.Property<DateTimeOffset?>("FirstOpenedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("first_opened_at");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<DateTimeOffset?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("locked_until");
+
+                b.Property<bool>("LockedUntilResend")
+                    .HasColumnType("boolean")
+                    .HasColumnName("locked_until_resend");
+
+                b.Property<string>("RecipientEmail")
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("recipient_email");
+
+                b.Property<string>("RecipientEmailMasked")
+                    .IsRequired()
+                    .HasMaxLength(254)
+                    .HasColumnType("character varying(254)")
+                    .HasColumnName("recipient_email_masked");
+
+                b.Property<DateTimeOffset?>("RevokedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("revoked_at");
+
+                b.Property<byte[]>("TokenHash")
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_links");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_document_links_workshop_id_id");
+
+                b.HasIndex("CodeQueuedAt")
+                    .HasDatabaseName("ix_document_links_queued_active")
+                    .HasFilter("ended_at IS NULL AND code_email_status = 'Queued'");
+
+                b.HasIndex("EndsAt")
+                    .HasDatabaseName("ix_document_links_ends_at_active")
+                    .HasFilter("ended_at IS NULL");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_document_links_token_hash")
+                    .HasFilter("token_hash IS NOT NULL");
+
+                b.HasIndex("WorkshopId", "CreatedBy")
+                    .HasDatabaseName("ix_document_links_workshop_created_by");
+
+                b.HasIndex("WorkshopId", "JobId")
+                    .HasDatabaseName("ix_document_links_workshop_job");
+
+                b.HasIndex("WorkshopId", "DocumentId", "CreatedAt")
+                    .HasDatabaseName("ix_document_links_workshop_document_created");
+
+                b.ToTable("document_links");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentPhoto", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<Guid>("SourcePhotoId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("source_photo_id");
+
+                b.Property<string>("BlobPath")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("blob_path");
+
+                b.Property<int>("Bytes")
+                    .HasColumnType("integer")
+                    .HasColumnName("bytes");
+
+                b.Property<string>("ContentHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character(64)")
+                    .HasColumnName("content_hash")
+                    .IsFixedLength();
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("integer")
+                    .HasColumnName("sort_order");
+
+                b.HasKey("WorkshopId", "DocumentId", "SourcePhotoId")
+                    .HasName("pk_document_photos");
+
+                b.HasIndex("WorkshopId", "DocumentId", "SortOrder")
+                    .HasDatabaseName("ix_document_photos_workshop_document_order");
+
+                b.ToTable("document_photos");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentVersion", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<byte[]>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("content_hash");
+
+                b.Property<string>("ContentJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("content");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by");
+
+                b.Property<Guid>("JobId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("job_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("language");
+
+                b.Property<int>("SchemaVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("schema_version");
+
+                b.Property<int>("Version")
+                    .HasColumnType("integer")
+                    .HasColumnName("version");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_versions");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_document_versions_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "CreatedBy")
+                    .HasDatabaseName("ix_document_versions_workshop_created_by");
+
+                b.HasIndex("WorkshopId", "JobId", "CreatedAt")
+                    .HasDatabaseName("ix_document_versions_workshop_job_created");
+
+                b.HasIndex("WorkshopId", "JobId", "Kind", "Version")
+                    .IsUnique()
+                    .HasDatabaseName("ux_document_versions_workshop_job_kind_version");
+
+                b.ToTable("document_versions");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentViewSession", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<Guid>("LinkId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("link_id");
+
+                b.Property<byte[]>("SessionHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("session_hash");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_document_view_sessions");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_document_view_sessions_expires_at");
+
+                b.HasIndex("SessionHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_document_view_sessions_session_hash");
+
+                b.HasIndex("WorkshopId", "LinkId")
+                    .HasDatabaseName("ix_document_view_sessions_workshop_link");
+
+                b.ToTable("document_view_sessions");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Job", b =>
@@ -289,7 +591,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("kind");
 
-                b.Property<Guid>("MemberId")
+                b.Property<Guid?>("MemberId")
                     .HasColumnType("uuid")
                     .HasColumnName("member_id");
 
@@ -833,6 +1135,34 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("workshops");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopDocumentSettings", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<int>("DeleteAfterDeliveryDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("delete_after_delivery_days");
+
+                b.Property<bool>("DeleteAfterDeliveryDefault")
+                    .HasColumnType("boolean")
+                    .HasColumnName("delete_after_delivery_default");
+
+                b.Property<int>("LinkDefaultDays")
+                    .HasColumnType("integer")
+                    .HasColumnName("link_default_days");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("WorkshopId")
+                    .HasName("pk_workshop_document_settings");
+
+                b.ToTable("workshop_document_settings");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopMember", b =>
             {
                 b.Property<Guid>("Id")
@@ -1035,6 +1365,74 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_customers_workshops_workshop_id");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "CreatedBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_links_created_by");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "DocumentId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_links_document_versions");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_links_jobs");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentPhoto", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentVersion", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "DocumentId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_photos_document_versions");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentVersion", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "CreatedBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_versions_created_by");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Job", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "JobId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_versions_jobs");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentViewSession", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.DocumentLink", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "LinkId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_document_view_sessions_links");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Job", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
@@ -1076,7 +1474,6 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("WorkshopId", "MemberId")
                     .HasPrincipalKey("WorkshopId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
                     .HasConstraintName("fk_job_events_member");
             });
 
@@ -1178,6 +1575,16 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_vehicles_customers");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopDocumentSettings", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.Workshop", null)
+                    .WithOne()
+                    .HasForeignKey("Sankrav.Garage.Domain.Entities.WorkshopDocumentSettings", "WorkshopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_workshop_document_settings_workshop");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkshopMember", b =>

@@ -11,9 +11,13 @@ public sealed class OpaqueTokenPrimitives : IOpaqueTokenPrimitives
 {
     public const int SecretBytes = 64;
 
-    public OpaqueToken CreateToken()
+    public OpaqueToken CreateToken() => CreateToken(SecretBytes);
+
+    public OpaqueToken CreateToken(int secretBytes)
     {
-        Span<byte> randomBytes = stackalloc byte[SecretBytes];
+        ArgumentOutOfRangeException.ThrowIfLessThan(secretBytes, 16);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(secretBytes, 128);
+        Span<byte> randomBytes = stackalloc byte[secretBytes];
         RandomNumberGenerator.Fill(randomBytes);
         var plaintext = Base64Url.EncodeToString(randomBytes);
         return new OpaqueToken(plaintext, HashToken(plaintext));

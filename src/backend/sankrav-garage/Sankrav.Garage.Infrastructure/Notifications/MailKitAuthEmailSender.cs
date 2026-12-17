@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using MailKit;
 using MailKit.Net.Smtp;
 using MailKit.Security;
@@ -6,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Infrastructure.Documents;
 
 namespace Sankrav.Garage.Infrastructure.Notifications;
 
@@ -70,12 +72,38 @@ public sealed partial class MailKitAuthEmailSender(
         return SendAsync(message.RecipientEmail, subject, body, "staff-invitation", cancellationToken);
     }
 
+    public Task SendDocumentAccessCodeAsync(DocumentAccessCodeEmailMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var strings = DocumentLocalizer.For(message.Language);
+        var endsDate = DocumentLocalizer.FormatWorkshopDate(message.LinkEndsAt, message.TimeZone);
+        var subject = string.Format(CultureInfo.InvariantCulture, strings.EmailSubjectFormat, message.WorkshopName);
+        var codeLine = string.Format(
+            CultureInfo.InvariantCulture,
+            strings.EmailCodeLineFormat,
+            message.WorkshopName,
+            message.AccessCode);
+        var endsLine = string.Format(CultureInfo.InvariantCulture, strings.EmailEndsLineFormat, endsDate);
+        var body = $"{strings.EmailGreeting}\n\n"
+                   + $"{codeLine}\n"
+                   + $"{endsLine}\n\n"
+                   + $"{strings.EmailDoNotShareWarning}";
+
+        var fromName = string.IsNullOrWhiteSpace(message.WorkshopName)
+            ? _options.FromName
+            : message.WorkshopName.Replace("\r", string.Empty, StringComparison.Ordinal)
+                .Replace("\n", string.Empty, StringComparison.Ordinal)
+                .Trim();
+        return SendAsync(message.RecipientEmail, subject, body, "document-access-code", cancellationToken, fromName);
+    }
+
     private async Task SendAsync(
         string recipientEmail,
         string subject,
         string body,
         string templateKind,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? fromNameOverride = null)
     {
         if (string.IsNullOrWhiteSpace(_options.Host))
         {
@@ -84,7 +112,7 @@ public sealed partial class MailKitAuthEmailSender(
         }
 
         using var mime = new MimeMessage();
-        mime.From.Add(new MailboxAddress(_options.FromName, _options.FromAddress));
+        mime.From.Add(new MailboxAddress(fromNameOverride ?? _options.FromName, _options.FromAddress));
         mime.To.Add(MailboxAddress.Parse(recipientEmail));
         mime.Subject = subject;
         mime.Body = new TextPart("plain") { Text = body };

@@ -95,6 +95,10 @@ public static class GarageErrors
         public static Error InvalidPhone => Error.Validation(
             "Customer.InvalidPhone",
             "Customer phone number is required and must contain digits.");
+
+        public static Error InvalidEmail => Error.Validation(
+            "Customer.InvalidEmail",
+            "Customer email address is not valid.");
     }
 
     public static class Vehicle
@@ -224,5 +228,94 @@ public static class GarageErrors
         public static Error SignInRequired => Error.Unauthorized(
             "Invitation.SignInRequired",
             "Sign in with your existing account to accept this invitation.");
+    }
+
+    public static class Document
+    {
+        public static Error NotFound => Error.NotFound(
+            "Document.NotFound",
+            "The requested document could not be found.");
+
+        public static Error InvalidKind => Error.Validation(
+            "Document.InvalidKind",
+            "This document kind is not supported yet.");
+
+        public static Error InvalidLanguage => Error.Validation(
+            "Document.InvalidLanguage",
+            "The selected document language is not supported.");
+
+        public static Error PhotoNotFound => Error.NotFound(
+            "Document.PhotoNotFound",
+            "One or more chosen photos could not be found on this job.");
+
+        public static Error RequestKeyReused => Error.Conflict(
+            "Document.RequestKeyReused",
+            "This request key was already used for a different document.");
+
+        public static Error PdfNotReady => Error.Custom(
+            503,
+            "Document.PdfNotReady",
+            "The PDF is not ready yet. Try again shortly.");
+
+        public static Error StorageUnavailable => Error.Custom(
+            503,
+            "Document.StorageUnavailable",
+            "Document storage is temporarily unavailable. Try again shortly.");
+    }
+
+    public static class DocumentLink
+    {
+        public static Error NotFound => Error.NotFound(
+            "DocumentLink.NotFound",
+            "The requested share link could not be found.");
+
+        public static Error EmailRequired => Error.Validation(
+            "DocumentLink.EmailRequired",
+            "A valid customer email address is required to create a share link.");
+
+        public static Error InvalidLifetime => Error.Validation(
+            "DocumentLink.InvalidLifetime",
+            "Link lifetime must be between 1 and 60 days.");
+
+        public static Error InvalidDeliveryDays => Error.Validation(
+            "DocumentLink.InvalidDeliveryDays",
+            "Delete-after-delivery days must be between 1 and 60.");
+
+        public static Error NotActive => Error.Conflict(
+            "DocumentLink.NotActive",
+            "This share link is no longer active.");
+
+        public static Error InvalidCode => Error.Unauthorized(
+            "DocumentLink.InvalidCode",
+            "That code is not right.");
+
+        public static Error Locked => Error.Custom(
+            429,
+            "DocumentLink.Locked",
+            "Too many tries. Try again later or ask the garage.");
+
+        public static Error LockedUntilResend => Error.Custom(
+            429,
+            "DocumentLink.LockedUntilResend",
+            "Too many tries. Ask the garage to send a new access code.");
+
+        public static Error Unavailable => Error.NotFound(
+            "DocumentLink.Unavailable",
+            "This link is not available.");
+
+        public static Error SessionRequired => Error.Unauthorized(
+            "DocumentLink.SessionRequired",
+            "Enter the access code to view this document.");
+    }
+
+    public static class DocumentSettings
+    {
+        public static Error InvalidLinkDefaultDays => Error.Validation(
+            "DocumentSettings.InvalidLinkDefaultDays",
+            "Default link lifetime must be between 1 and 60 days.");
+
+        public static Error InvalidDeleteAfterDeliveryDays => Error.Validation(
+            "DocumentSettings.InvalidDeleteAfterDeliveryDays",
+            "Delete-after-delivery days must be between 1 and 60.");
     }
 }

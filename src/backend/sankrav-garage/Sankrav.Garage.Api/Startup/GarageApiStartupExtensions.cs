@@ -61,7 +61,11 @@ internal static class GarageApiStartupExtensions
                 context.Response.Headers.XContentTypeOptions = "nosniff";
                 context.Response.Headers.CacheControl = "no-store";
                 context.Response.Headers.Pragma = "no-cache";
-                context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                if (string.IsNullOrEmpty(context.Response.Headers.ContentSecurityPolicy))
+                {
+                    context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+                }
+
                 return Task.CompletedTask;
             });
             await next();

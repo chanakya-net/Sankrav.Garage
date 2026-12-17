@@ -96,6 +96,12 @@ export class JobFieldFormatter {
         return raw.toLocaleUpperCase('en-IN');
       case 'expectedHandover':
         return formatCalendarDate(raw, this.locale);
+      case 'endsAt':
+        return formatCalendarDate(raw.slice(0, 10), this.locale);
+      case 'method':
+        return this.translateOr(`documents.shareMethod.${raw}`, raw);
+      case 'reason':
+        return this.translateOr(`documents.lockReason.${raw}`, raw);
       default:
         return raw;
     }

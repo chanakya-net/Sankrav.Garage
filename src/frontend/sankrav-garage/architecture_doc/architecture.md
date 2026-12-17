@@ -73,3 +73,12 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 - `JobPhotosStore` loads the list only when the Photos tab opens, renews viewing links 30 s before they expire (also for photos uploaded from this phone), and reloads at most once per 10 s when an image link fails. The photo viewer follows the open photo by ID, so it gets renewed links.
 - `server.ts` proxies `/api` with a 15 s timeout, except photo uploads (`PUT /api/jobs/{jobId}/photos/{photoId}`), which get 120 s. That is longer than the phone's own 90 s, so a slow uplink can finish.
 - Only advisers and above (`isDesk`) see the remove action. Removal asks for confirmation and is recorded in the job history.
+
+## Shared Documents & Public Route Isolation (Stage 4)
+
+- **Public `/d/` isolation**: Customer document links (`/d/{token}`, `/d/{token}/open`, `/d/{token}/pdf`) live completely outside the Angular SPA and service worker:
+  1. `ngsw-config.json` excludes `!/d` and `!/d/**` from `navigationUrls`.
+  2. `service-worker/protected-api-worker.js` bypasses `/d` and `/d/` requests alongside `/api/`.
+  3. `src/server.ts` skips the SPA CSP/headers on `/d/` and proxies `/d`, `/d/**`, and `/api/**` document/PDF endpoints to the API with a 30 s timeout so API-owned strict no-JS CSP, `Cache-Control: no-store`, `X-Robots-Tag`, and `Referrer-Policy` headers pass through untouched.
+- **Staff document screens**: `JobDocumentsComponent` + `JobDocumentsStore` live in the job detail's `Documents` tab. Staff pick photos and language, preview the intake receipt (always showing *"This is not an invoice"*), freeze immutable versions using an idempotent `requestKey`, download PDFs for print/screen (kept out of the share sheet), and create/share/resend/revoke links via `JobDocumentSharePanelComponent`. Sharing always shows the access-code email notice before handing off only the link URL (`navigator.share` with Copy Link fallback), and revoking warns that already-downloaded copies cannot be recalled.
+- **Workshop document defaults**: `DocumentSettingsComponent` (Owner-only on the Staff screen) edits `linkDefaultDays` (1–60), `deleteAfterDeliveryDefault`, and `deleteAfterDeliveryDays` via `GET`/`PUT /api/workshop/document-settings`.

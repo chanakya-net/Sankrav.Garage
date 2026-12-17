@@ -17,6 +17,7 @@ function makeJobDetail(overrides: Partial<JobDetailDto> = {}): JobDetailDto {
     vehicleId: 'v1',
     customerName: 'Ravi Kumar',
     customerPhone: '+91 98470 12345',
+    customerEmail: null,
     registrationNumber: 'KL07AB1234',
     makeModel: 'Swift',
     openedAt: '2026-12-15T04:30:00Z',

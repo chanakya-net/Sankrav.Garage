@@ -166,7 +166,13 @@ public sealed class JobHandlerTests
         await _customers.DidNotReceiveWithAnyArgs().SearchAsync(default!, default);
 
         _customers.CreateCustomerAsync(Arg.Any<Customer>(), Arg.Any<CancellationToken>())
-            .Returns(ci => new CustomerDto(ci.Arg<Customer>().Id, ci.Arg<Customer>().Name, ci.Arg<Customer>().Phone, Now, []));
+            .Returns(ci => new CustomerDto(
+                ci.Arg<Customer>().Id,
+                ci.Arg<Customer>().Name,
+                ci.Arg<Customer>().Phone,
+                ci.Arg<Customer>().Email,
+                Now,
+                []));
         var created = await new CreateCustomerCommandHandler(_customers, _staff, _time).Handle(
             new CreateCustomerCommand("Asha", "98765 43210"),
             CancellationToken.None);
@@ -186,7 +192,7 @@ public sealed class JobHandlerTests
     {
         var current = new JobDetailDto(
             Guid.NewGuid(), "7", JobMode.Standalone, JobWorkStatus.Open, JobDelayReason.None, 6, Guid.NewGuid(),
-            Guid.NewGuid(), "Asha", "9", "MH12", null, Now, Now, null, "Asia/Kolkata",
+            Guid.NewGuid(), "Asha", "9", null, "MH12", null, Now, Now, null, "Asia/Kolkata",
             new JobIntakeDto(null, null, null, null, null, null), null, null, [], []);
 
         var error = JobConflicts.RevisionConflict(current);

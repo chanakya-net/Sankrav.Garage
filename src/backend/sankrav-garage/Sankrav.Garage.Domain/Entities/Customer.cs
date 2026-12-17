@@ -11,6 +11,7 @@ public sealed class Customer
 {
     public const int NameMaxLength = 160;
     public const int PhoneMaxLength = 32;
+    public const int EmailMaxLength = 254;
 
     private Customer()
     {
@@ -21,14 +22,21 @@ public sealed class Customer
     public string Name { get; private set; } = string.Empty;
     public string Phone { get; private set; } = string.Empty;
     public string PhoneNormalized { get; private set; } = string.Empty;
+    public string? Email { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public static ErrorOr<Customer> Create(Guid workshopId, string name, string phone, DateTimeOffset now)
+    public static ErrorOr<Customer> Create(
+        Guid workshopId,
+        string name,
+        string phone,
+        DateTimeOffset now,
+        string? email = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(phone);
-        var validation = Validate(name, phone);
+        var normalizedEmail = ContactNormalization.NormalizeOptionalEmail(email);
+        var validation = Validate(name, phone, normalizedEmail);
         if (validation.IsError)
         {
             return validation.Errors;
@@ -41,16 +49,23 @@ public sealed class Customer
             Name = name.Trim(),
             Phone = phone.Trim(),
             PhoneNormalized = ContactNormalization.NormalizePhone(phone),
+            Email = normalizedEmail,
             CreatedAt = now,
             UpdatedAt = now,
         };
     }
 
-    public ErrorOr<Success> Update(string name, string phone, DateTimeOffset now)
+    public ErrorOr<Success> Update(
+        string name,
+        string phone,
+        DateTimeOffset now,
+        string? email = null,
+        bool updateEmail = true)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(phone);
-        var validation = Validate(name, phone);
+        var normalizedEmail = updateEmail ? ContactNormalization.NormalizeOptionalEmail(email) : Email;
+        var validation = Validate(name, phone, normalizedEmail);
         if (validation.IsError)
         {
             return validation.Errors;
@@ -59,11 +74,34 @@ public sealed class Customer
         Name = name.Trim();
         Phone = phone.Trim();
         PhoneNormalized = ContactNormalization.NormalizePhone(phone);
+        if (updateEmail)
+        {
+            Email = normalizedEmail;
+        }
+
         UpdatedAt = now;
         return Result.Success;
     }
 
-    private static ErrorOr<Success> Validate(string? name, string? phone)
+    public ErrorOr<bool> UpdateEmail(string? email, DateTimeOffset now)
+    {
+        var normalizedEmail = ContactNormalization.NormalizeOptionalEmail(email);
+        if (normalizedEmail is not null && !ContactNormalization.IsValidEmail(normalizedEmail))
+        {
+            return GarageErrors.Customer.InvalidEmail;
+        }
+
+        if (string.Equals(Email, normalizedEmail, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        Email = normalizedEmail;
+        UpdatedAt = now;
+        return true;
+    }
+
+    private static ErrorOr<Success> Validate(string? name, string? phone, string? normalizedEmail)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > NameMaxLength)
         {
@@ -74,6 +112,11 @@ public sealed class Customer
             || ContactNormalization.NormalizePhone(phone).Length == 0)
         {
             return GarageErrors.Customer.InvalidPhone;
+        }
+
+        if (normalizedEmail is not null && !ContactNormalization.IsValidEmail(normalizedEmail))
+        {
+            return GarageErrors.Customer.InvalidEmail;
         }
 
         return Result.Success;

@@ -1,0 +1,121 @@
+<section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface-1)] p-3.5" data-testid="share-link-panel">
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-sm font-bold">
+      {{ 'documents.shareVersionTitle' | transloco: { version: version().version } }}
+    </h3>
+    <button ibButton variant="ghost" size="sm" type="button" (click)="closed.emit()">
+      {{ 'app.close' | transloco }}
+    </button>
+  </div>
+
+  @if (createdLink(); as link) {
+    <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn-fg)]" data-testid="code-email-notice">
+      {{ 'documents.accessCodeNotice' | transloco }}
+    </div>
+    <p class="break-all rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5 font-mono text-xs" data-testid="created-link-url">
+      {{ link.url }}
+    </p>
+    <div class="flex flex-wrap gap-2">
+      @if (canNativeShare) {
+        <button ibButton variant="primary" size="lg" type="button" data-testid="share-link-native" (click)="shareNative(link)">
+          <svg lucideShare2 [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.openShareSheet' | transloco }}</span>
+        </button>
+      }
+      <button ibButton [variant]="canNativeShare ? 'secondary' : 'primary'" size="lg" type="button" data-testid="copy-share-link" (click)="copyLink(link)">
+        @if (copied()) {
+          <svg lucideCheck [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.linkCopied' | transloco }}</span>
+        } @else {
+          <svg lucideCopy [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.copyLink' | transloco }}</span>
+        }
+      </button>
+    </div>
+  } @else {
+    @if (!customerEmail()) {
+      <p class="rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5 text-xs text-[var(--ib-muted)]" data-testid="no-customer-email-hint">
+        {{ 'documents.noEmailHint' | transloco }}
+      </p>
+    }
+    <form class="grid gap-3" [formGroup]="form" (ngSubmit)="submit()">
+      <div class="grid gap-1">
+        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="share-recipient-email">
+          {{ 'documents.recipientEmail' | transloco }}
+        </label>
+        <input
+          id="share-recipient-email"
+          class="ib-input text-base"
+          type="email"
+          inputmode="email"
+          autocomplete="off"
+          data-testid="share-recipient-email"
+          formControlName="recipientEmail"
+          [attr.aria-invalid]="form.controls.recipientEmail.touched && form.controls.recipientEmail.invalid" />
+        <p class="text-xs text-[var(--ib-muted)]">{{ 'documents.recipientEmailHint' | transloco }}</p>
+        @if (showsSaveEmailToggle()) {
+          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--ib-ink-2)]">
+            <input
+              type="checkbox"
+              class="h-4 w-4 rounded border-[var(--ib-border)]"
+              data-testid="share-save-email-to-customer"
+              formControlName="saveEmailToCustomer" />
+            <span>{{ 'documents.saveEmailToCustomer' | transloco }}</span>
+          </label>
+        }
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-1">
+          <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="share-expires-days">
+            {{ 'documents.linkLifetimeDays' | transloco }}
+          </label>
+          <input
+            id="share-expires-days"
+            class="ib-input text-base"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            step="1"
+            [max]="maxDays"
+            data-testid="share-expires-days"
+            formControlName="expiresInDays"
+            [attr.aria-invalid]="form.controls.expiresInDays.touched && form.controls.expiresInDays.invalid" />
+        </div>
+
+        <div class="grid gap-1">
+          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--ib-ink-2)]">
+            <input
+              type="checkbox"
+              class="h-4 w-4 rounded border-[var(--ib-border)]"
+              data-testid="share-delete-after-delivery"
+              formControlName="deleteAfterDelivery" />
+            <span>{{ 'documents.deleteAfterDelivery' | transloco }}</span>
+          </label>
+          @if (form.controls.deleteAfterDelivery.value) {
+            <input
+              class="ib-input text-base"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              [max]="maxDays"
+              data-testid="share-delete-after-delivery-days"
+              [attr.aria-label]="'documents.deleteAfterDeliveryDays' | transloco"
+              formControlName="deleteAfterDeliveryDays" />
+          }
+        </div>
+      </div>
+
+      <p class="text-xs text-[var(--ib-muted)]">{{ 'documents.accessCodeNotice' | transloco }}</p>
+
+      <div class="flex flex-wrap gap-2">
+        <button ibButton variant="primary" size="lg" type="submit" data-testid="create-share-link" [disabled]="busy()" [loading]="busy()">
+          <svg lucideShare2 [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'documents.createLinkButton' | transloco }}</span>
+        </button>
+        <button ibButton variant="ghost" type="button" (click)="closed.emit()">{{ 'intake.cancel' | transloco }}</button>
+      </div>
+    </form>
+  }
+</section>

@@ -122,7 +122,13 @@
       "customerName": "গ্রাহক",
       "registrationNumber": "রেজিস্ট্রেশন",
       "note": "নোট",
-      "jobNumber": "জব নম্বর"
+      "jobNumber": "জব নম্বর",
+      "recipient": "প্রাপক",
+      "endsAt": "শেষ তারিখ",
+      "version": "সংস্করণ",
+      "days": "দিন",
+      "reason": "কারণ",
+      "method": "পদ্ধতি"
     },
     "history": {
       "Opened": "জব খোলা হয়েছে",
@@ -130,7 +136,18 @@
       "StatusChanged": "অবস্থা বদলানো হয়েছে",
       "DelayReasonChanged": "দেরির কারণ বদলানো হয়েছে",
       "AssignmentChanged": "দায়িত্ব বদলানো হয়েছে",
-      "NoteAdded": "নোট যোগ হয়েছে"
+      "NoteAdded": "নোট যোগ হয়েছে",
+      "PhotoAdded": "ছবি যোগ করা হয়েছে",
+      "PhotoRemoved": "ছবি সরানো হয়েছে",
+      "DocumentLinkShared": "ফোন থেকে লিংক শেয়ার করা হয়েছে",
+      "DocumentCodeEmailed": "অ্যাক্সেস কোড ইমেল করা হয়েছে",
+      "DocumentCodeEmailFailed": "অ্যাক্সেস কোড ইমেল ব্যর্থ হয়েছে",
+      "DocumentCodeResent": "নতুন অ্যাক্সেস কোড ইমেল করা হয়েছে",
+      "DocumentOpenedByCustomer": "গ্রাহক খুলেছেন",
+      "DocumentLinkLocked": "অনেকবার ভুল কোডের কারণে লক হয়েছে",
+      "DocumentLinkExpired": "লিংকের মেয়াদ শেষ",
+      "DocumentLinkDeletedAfterDelivery": "ডেলিভারির পর লিংক মুছে ফেলা হয়েছে",
+      "DocumentLinkRevoked": "লিংক বাতিল করা হয়েছে"
     },
     "detail": {
       "customerAtIntake": "ইনটেকের সময়ের গ্রাহক",
@@ -147,7 +164,8 @@
         "notes": "নোট",
         "history": "ইতিহাস",
         "photos": "ছবি",
-        "photosWaiting": "ছবি · {{ count }}"
+        "photosWaiting": "ছবি · {{ count }}",
+        "documents": "নথিপত্র"
       },
       "editIntake": "ইনটেক সম্পাদনা",
       "saveIntake": "ইনটেক সংরক্ষণ",
@@ -204,7 +222,15 @@
     "ageingLabel": "কত দিন পরে খোলা কাজ চিহ্নিত হবে",
     "ageingHint": "কোনো কাজ এর বেশি দিন খোলা থাকলে ম্যানেজার সতর্কতা দেখবেন।",
     "ageingSaved": "সতর্কতার সেটিং সংরক্ষিত",
-    "ageingSave": "সংরক্ষণ"
+    "ageingSave": "সংরক্ষণ",
+    "docSettingsTitle": "শেয়ার করা নথির লিংক",
+    "docLinkDefaultDays": "ডিফল্ট লিংক মেয়াদ (দিন)",
+    "docLinkDefaultHint": "১ থেকে ৬০ দিনের মধ্যে। কর্মীরা প্রতিটি লিংকের জন্য পরিবর্তন করতে পারেন।",
+    "docDeleteAfterDeliveryDefault": "গাড়ি ডেলিভারির পর লিংক স্বয়ংক্রিয়ভাবে মুছুন",
+    "docDeleteAfterDeliveryDays": "ডেলিভারির কত দিন পর লিংক মুছবেন",
+    "docDeleteAfterDeliveryHint": "১ থেকে ৬০ দিনের মধ্যে। গাড়ি হস্তান্তরের পর লিংক আগে শেষ হয়।",
+    "docSettingsSave": "নথির সেটিংস সংরক্ষণ করুন",
+    "docSettingsSaved": "নথির লিংক সেটিংস সংরক্ষিত হয়েছে।"
   },
   "errors": {
     "generic": "কিছু ভুল হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "এই ID দিয়ে অন্য একটি ছবি আগেই সেভ হয়েছে।",
       "Photo_LimitReached": "এই কাজে ইতিমধ্যে ৬০টি ছবি আছে।",
       "Photo_StorageUnavailable": "ছবির স্টোরেজ এখন পাওয়া যাচ্ছে না। আবার পাঠানো হবে।",
-      "Photo_FileMissing": "ছবির ফাইল এই ফোনে নেই।"
+      "Photo_FileMissing": "ছবির ফাইল এই ফোনে নেই।",
+      "Customer_InvalidEmail": "সঠিক ইমেল ঠিকানা লিখুন।",
+      "Document_NotFound": "নথি পাওয়া যায়নি।",
+      "Document_InvalidKind": "এই ধরনের নথি এখনো সমর্থিত নয়।",
+      "Document_InvalidLanguage": "নির্বাচিত নথির ভাষা সমর্থিত নয়।",
+      "Document_PhotoNotFound": "নির্বাচিত এক বা একাধিক ছবি এই জবে আর নেই।",
+      "Document_RequestKeyReused": "এই অনুরোধ কী আগে অন্য একটি নথির জন্য ব্যবহৃত হয়েছে।",
+      "Document_PdfNotReady": "PDF এখনো প্রস্তুত নয়। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+      "Document_StorageUnavailable": "নথি সংরক্ষণ সাময়িকভাবে অনুপলব্ধ।",
+      "DocumentLink_NotFound": "শেয়ার লিংক পাওয়া যায়নি।",
+      "DocumentLink_EmailRequired": "শেয়ার লিংক তৈরি করতে সঠিক গ্রাহকের ইমেল প্রয়োজন।",
+      "DocumentLink_InvalidLifetime": "লিংকের মেয়াদ ১ থেকে ৬০ দিনের মধ্যে হতে হবে।",
+      "DocumentLink_InvalidDeliveryDays": "ডেলিভারির পর মোছার দিন ১ থেকে ৬০ এর মধ্যে হতে হবে।",
+      "DocumentLink_NotActive": "এই শেয়ার লিংকটি আর সক্রিয় নয়।",
+      "DocumentSettings_InvalidLinkDefaultDays": "ডিফল্ট লিংক মেয়াদ ১ থেকে ৬০ দিনের মধ্যে হতে হবে।",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "ডেলিভারির পর মোছার দিন ১ থেকে ৬০ এর মধ্যে হতে হবে।"
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "নতুন মালিক খুঁজুন। পুরনো কাজ {{ name }}-এর কাছেই থাকবে।",
     "moveHere": "এখানে সরান",
     "vehicleMoved": "{{ registration }} এখন {{ name }}-এর",
-    "customerSaved": "গ্রাহক সংরক্ষিত"
+    "customerSaved": "গ্রাহক সংরক্ষিত",
+    "customerEmail": "গ্রাহকের ইমেল (ঐচ্ছিক)",
+    "customerEmailHint": "শেয়ার করা নথির অ্যাক্সেস কোড পাঠানোর জন্য প্রয়োজন"
   },
   "photos": {
     "take": "ছবি তুলুন",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }}টি ছবি বা নোট এখনও এই ফোনে আছে। এই ফোনে আবার সাইন ইন করলে আপলোড হবে। তবুও সাইন আউট করবেন?",
     "signOutConfirm": "সাইন আউট",
     "stay": "সাইন ইন থাকুন"
+  },
+  "documents": {
+    "intakeReceiptTitle": "যানবাহন গ্রহণ রসিদ",
+    "notAnInvoice": "এটি কোনো বিল (ইনভয়েস) নয়",
+    "languageLabel": "নথির ভাষা",
+    "choosePhotos": "রসিদের জন্য ছবি বাছুন ({{ count }} / {{ total }} নির্বাচিত)",
+    "noPhotosYet": "এখনো কোনো আপলোড করা ছবি নেই। ছবি ছাড়াই রসিদ সংরক্ষণ করতে পারেন।",
+    "previewButton": "রসিদ প্রিভিউ",
+    "saveVersionButton": "রসিদ সংস্করণ সংরক্ষণ করুন",
+    "versionSaved": "রসিদ সংস্করণ {{ version }} সংরক্ষিত হয়েছে।",
+    "versionBadge": "সং. {{ version }}",
+    "empty": "এখনো কোনো শেয়ার করা নথির সংস্করণ নেই।",
+    "downloadPdfPrint": "PDF ডাউনলোড (প্রিন্ট / স্ক্রিন)",
+    "shareLinkButton": "লিংক শেয়ার করুন",
+    "shareVersionTitle": "সংস্করণ {{ version }} শেয়ার করুন",
+    "noEmailHint": "এই গ্রাহকের কোনো ইমেল সংরক্ষিত নেই। শেয়ার লিংক বানাতে নিচে ইমেল লিখুন, অথবা প্রিন্ট করতে PDF ডাউনলোড করুন।",
+    "recipientEmail": "অ্যাক্সেস কোডের জন্য গ্রাহকের ইমেল",
+    "recipientEmailHint": "এখানে কোনো পরিবর্তন করলে তা গ্রাহকের রেকর্ডেও সংরক্ষিত হবে।",
+    "linkLifetimeDays": "লিংকের মেয়াদ (১–৬০ দিন)",
+    "deleteAfterDelivery": "ডেলিভারির পর লিংক মুছুন",
+    "deleteAfterDeliveryDays": "ডেলিভারির পর দিন",
+    "accessCodeNotice": "গ্রাহক ইমেলে অ্যাক্সেস কোড পাবেন। তাঁর লিংক ও কোড দুটোই লাগবে।",
+    "createLinkButton": "শেয়ার লিংক তৈরি করুন",
+    "openShareSheet": "ফোন থেকে লিংক শেয়ার করুন",
+    "copyLink": "লিংক কপি করুন",
+    "linkCopied": "লিংক কপি হয়েছে",
+    "copyFailed": "কপি করা যায়নি। উপরের বক্স থেকে কপি করুন।",
+    "endsOn": "{{ date }} তারিখে শেষ",
+    "resendCodeButton": "অ্যাক্সেস কোড আবার পাঠান",
+    "codeResent": "{{ email }} ঠিকানায় নতুন কোড পাঠানো হয়েছে।",
+    "revokeButton": "লিংক বাতিল করুন",
+    "revokeTitle": "এই শেয়ার লিংক বাতিল করবেন?",
+    "revokeWarning": "নতুন প্রবেশ তৎক্ষণাৎ বন্ধ হবে। আগে ডাউনলোড করা কপি ফেরত নেওয়া যাবে না।",
+    "revokeConfirm": "লিংক বাতিল করুন",
+    "linkRevoked": "শেয়ার লিংক বাতিল হয়েছে।",
+    "emailStatus": {
+      "Queued": "কোড ইমেল এখনো পাঠানো হয়নি",
+      "Sent": "কোড ইমেল পাঠানো হয়েছে",
+      "Failed": "কোড ইমেল ব্যর্থ হয়েছে"
+    },
+    "linkStatus": {
+      "active": "সক্রিয়",
+      "locked": "লক",
+      "expired": "মেয়াদোত্তীর্ণ",
+      "deletedAfterDelivery": "ডেলিভারির পর মুছে ফেলা",
+      "revoked": "বাতিল"
+    },
+    "saveEmailToCustomer": "গ্রাহকের রেকর্ডে এই ইমেলটি সংরক্ষণ করুন",
+    "pdfPreparing": "PDF তৈরি হচ্ছে…",
+    "shareMethod": {
+      "share": "ফোন থেকে শেয়ার করা হয়েছে",
+      "copy": "লিঙ্ক কপি করা হয়েছে"
+    },
+    "lockReason": {
+      "hourlyLimit": "১০টি ভুল চেষ্টা (১ ঘণ্টার জন্য লক)",
+      "dailyLimit": "৩০টি ভুল চেষ্টা (পুনরায় পাঠানো পর্যন্ত লক)"
+    }
   }
 }

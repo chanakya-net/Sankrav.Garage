@@ -71,7 +71,7 @@ public sealed class CustomerPersistence(
             return GarageErrors.Customer.NotFound;
         }
 
-        var updated = customer.Update(input.Name, input.Phone, input.Now);
+        var updated = customer.Update(input.Name, input.Phone, input.Now, input.Email, input.UpdateEmail);
         if (updated.IsError)
         {
             return updated.Errors;
@@ -182,6 +182,7 @@ public sealed class CustomerPersistence(
             customer.Id,
             customer.Name,
             customer.Phone,
+            customer.Email,
             customer.CreatedAt,
             vehicles.Where(v => v.CustomerId == customer.Id).ToArray());
 }

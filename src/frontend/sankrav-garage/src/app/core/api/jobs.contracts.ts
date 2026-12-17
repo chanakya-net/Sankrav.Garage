@@ -9,7 +9,18 @@ export type JobEventKind =
   | 'StatusChanged'
   | 'DelayReasonChanged'
   | 'AssignmentChanged'
-  | 'NoteAdded';
+  | 'NoteAdded'
+  | 'PhotoAdded'
+  | 'PhotoRemoved'
+  | 'DocumentLinkShared'
+  | 'DocumentCodeEmailed'
+  | 'DocumentCodeEmailFailed'
+  | 'DocumentCodeResent'
+  | 'DocumentOpenedByCustomer'
+  | 'DocumentLinkLocked'
+  | 'DocumentLinkExpired'
+  | 'DocumentLinkDeletedAfterDelivery'
+  | 'DocumentLinkRevoked';
 
 export const JOB_WORK_STATUSES: readonly JobWorkStatus[] = [
   'Draft',
@@ -36,6 +47,7 @@ export interface CustomerDto {
   readonly id: string;
   readonly name: string;
   readonly phone: string;
+  readonly email: string | null;
   readonly createdAt: string;
   readonly vehicles: readonly VehicleDto[];
 }
@@ -102,6 +114,7 @@ export interface JobDetailDto {
   /** Customer name as at intake. */
   readonly customerName: string;
   readonly customerPhone: string;
+  readonly customerEmail: string | null;
   readonly registrationNumber: string;
   readonly makeModel: string | null;
   readonly openedAt: string;
@@ -126,14 +139,15 @@ export interface JobEventDto {
   readonly id: string;
   readonly kind: JobEventKind;
   readonly changes: readonly JobFieldChangeDto[];
-  readonly memberId: string;
-  readonly memberName: string;
+  readonly memberId: string | null;
+  readonly memberName: string | null;
   readonly at: string;
 }
 
 export interface CreateCustomerRequest {
   readonly name: string;
   readonly phone: string;
+  readonly email?: string | null;
 }
 
 export interface CreateVehicleRequest {

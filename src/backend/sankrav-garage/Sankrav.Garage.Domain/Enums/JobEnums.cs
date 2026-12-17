@@ -39,4 +39,13 @@ public enum JobEventKind
     NoteAdded = 6,
     PhotoAdded = 7,
     PhotoRemoved = 8,
+    DocumentLinkShared = 9,
+    DocumentCodeEmailed = 10,
+    DocumentCodeEmailFailed = 11,
+    DocumentCodeResent = 12,
+    DocumentOpenedByCustomer = 13,
+    DocumentLinkLocked = 14,
+    DocumentLinkExpired = 15,
+    DocumentLinkDeletedAfterDelivery = 16,
+    DocumentLinkRevoked = 17,
 }

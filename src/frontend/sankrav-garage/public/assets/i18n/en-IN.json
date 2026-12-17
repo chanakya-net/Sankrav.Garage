@@ -122,7 +122,13 @@
       "customerName": "Customer",
       "registrationNumber": "Registration",
       "note": "Note",
-      "jobNumber": "Job number"
+      "jobNumber": "Job number",
+      "recipient": "Recipient",
+      "endsAt": "Ends on",
+      "version": "Version",
+      "days": "Days",
+      "reason": "Reason",
+      "method": "Method"
     },
     "history": {
       "Opened": "Job opened",
@@ -130,7 +136,18 @@
       "StatusChanged": "Status changed",
       "DelayReasonChanged": "Reason for delay changed",
       "AssignmentChanged": "Assignment changed",
-      "NoteAdded": "Note added"
+      "NoteAdded": "Note added",
+      "PhotoAdded": "Photo added",
+      "PhotoRemoved": "Photo removed",
+      "DocumentLinkShared": "Link shared from phone",
+      "DocumentCodeEmailed": "Access code emailed",
+      "DocumentCodeEmailFailed": "Access code email failed",
+      "DocumentCodeResent": "New access code emailed",
+      "DocumentOpenedByCustomer": "Opened by the customer",
+      "DocumentLinkLocked": "Locked after too many wrong codes",
+      "DocumentLinkExpired": "Link expired",
+      "DocumentLinkDeletedAfterDelivery": "Link deleted after delivery",
+      "DocumentLinkRevoked": "Link revoked"
     },
     "detail": {
       "customerAtIntake": "Customer at intake",
@@ -147,7 +164,8 @@
         "notes": "Notes",
         "history": "History",
         "photos": "Photos",
-        "photosWaiting": "Photos · {{ count }}"
+        "photosWaiting": "Photos · {{ count }}",
+        "documents": "Documents"
       },
       "editIntake": "Edit intake",
       "saveIntake": "Save intake",
@@ -204,7 +222,15 @@
     "ageingLabel": "Days before an open job is flagged",
     "ageingHint": "Managers see an alert when a job stays open longer than this.",
     "ageingSaved": "Ageing alert saved",
-    "ageingSave": "Save"
+    "ageingSave": "Save",
+    "docSettingsTitle": "Shared document links",
+    "docLinkDefaultDays": "Default link lifetime (days)",
+    "docLinkDefaultHint": "Between 1 and 60 days. Staff can adjust per link.",
+    "docDeleteAfterDeliveryDefault": "Delete links automatically after vehicle delivery",
+    "docDeleteAfterDeliveryDays": "Days after delivery before deleting links",
+    "docDeleteAfterDeliveryHint": "Between 1 and 60 days. Ends links sooner once the vehicle is delivered.",
+    "docSettingsSave": "Save document settings",
+    "docSettingsSaved": "Document link settings saved."
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "A different photo was already saved with this ID.",
       "Photo_LimitReached": "This job already has 60 photos.",
       "Photo_StorageUnavailable": "Photo storage is not available right now. It will be sent again.",
-      "Photo_FileMissing": "The photo file is missing from this phone."
+      "Photo_FileMissing": "The photo file is missing from this phone.",
+      "Customer_InvalidEmail": "Enter a valid email address.",
+      "Document_NotFound": "Document not found.",
+      "Document_InvalidKind": "This document type is not supported yet.",
+      "Document_InvalidLanguage": "The selected document language is not supported.",
+      "Document_PhotoNotFound": "One or more chosen photos are no longer on this job.",
+      "Document_RequestKeyReused": "This request key was already used for a different document.",
+      "Document_PdfNotReady": "The PDF is not ready yet. Try again shortly.",
+      "Document_StorageUnavailable": "Document storage is temporarily unavailable. Try again shortly.",
+      "DocumentLink_NotFound": "Share link not found.",
+      "DocumentLink_EmailRequired": "Enter a valid customer email address to create a share link.",
+      "DocumentLink_InvalidLifetime": "Link lifetime must be between 1 and 60 days.",
+      "DocumentLink_InvalidDeliveryDays": "Delete-after-delivery days must be between 1 and 60.",
+      "DocumentLink_NotActive": "This share link is no longer active.",
+      "DocumentSettings_InvalidLinkDefaultDays": "Default link lifetime must be between 1 and 60 days.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "Delete-after-delivery days must be between 1 and 60."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "Find the new owner. Old jobs stay with {{ name }}.",
     "moveHere": "Move here",
     "vehicleMoved": "{{ registration }} now belongs to {{ name }}",
-    "customerSaved": "Customer saved"
+    "customerSaved": "Customer saved",
+    "customerEmail": "Customer email (optional)",
+    "customerEmailHint": "Needed to send a shared document access code"
   },
   "photos": {
     "take": "Take photo",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} photos or notes are still on this phone. They upload when you sign in again on this phone. Sign out anyway?",
     "signOutConfirm": "Sign out",
     "stay": "Stay signed in"
+  },
+  "documents": {
+    "intakeReceiptTitle": "Vehicle intake receipt",
+    "notAnInvoice": "This is not an invoice",
+    "languageLabel": "Document language",
+    "choosePhotos": "Choose photos for the receipt ({{ count }} of {{ total }} selected)",
+    "noPhotosYet": "No uploaded photos yet. You can still save an intake receipt without photos.",
+    "previewButton": "Preview receipt",
+    "saveVersionButton": "Save receipt version",
+    "versionSaved": "Saved receipt version {{ version }}.",
+    "versionBadge": "v{{ version }}",
+    "empty": "No shared document versions yet.",
+    "downloadPdfPrint": "Download PDF (print / screen)",
+    "shareLinkButton": "Share link",
+    "shareVersionTitle": "Share version {{ version }}",
+    "noEmailHint": "This customer has no email saved yet. Enter one below to create a share link, or download the PDF to print or show on your screen.",
+    "recipientEmail": "Customer email for access code",
+    "recipientEmailHint": "Any change here is also saved on the customer record.",
+    "linkLifetimeDays": "Link lifetime (1–60 days)",
+    "deleteAfterDelivery": "Delete link after delivery",
+    "deleteAfterDeliveryDays": "Days after delivery",
+    "accessCodeNotice": "The customer will get the access code by email. They need both.",
+    "createLinkButton": "Create share link",
+    "openShareSheet": "Share link from phone",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "copyFailed": "Could not copy link. Copy it from the box above.",
+    "endsOn": "Ends {{ date }}",
+    "resendCodeButton": "Resend access code",
+    "codeResent": "New code sent to {{ email }}.",
+    "revokeButton": "Revoke link",
+    "revokeTitle": "Revoke this share link?",
+    "revokeWarning": "This stops new visits immediately. Copies already downloaded cannot be recalled.",
+    "revokeConfirm": "Revoke link",
+    "linkRevoked": "Share link revoked.",
+    "emailStatus": {
+      "Queued": "Code email not sent yet",
+      "Sent": "Code emailed",
+      "Failed": "Code email failed"
+    },
+    "linkStatus": {
+      "active": "Active",
+      "locked": "Locked",
+      "expired": "Expired",
+      "deletedAfterDelivery": "Deleted after delivery",
+      "revoked": "Revoked"
+    },
+    "saveEmailToCustomer": "Save this email on the customer record",
+    "pdfPreparing": "PDF is being prepared…",
+    "shareMethod": {
+      "share": "Shared from phone",
+      "copy": "Copied link"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 wrong tries (1 hour lock)",
+      "dailyLimit": "30 wrong tries (locked until resend)"
+    }
   }
 }

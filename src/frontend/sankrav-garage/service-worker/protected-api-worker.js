@@ -4,7 +4,12 @@
  * bound by connect-src 'self' and would fail with 504, and signed links must never be cached. */
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/d' ||
+    url.pathname.startsWith('/d/')
+  ) {
     event.stopImmediatePropagation();
   }
 });

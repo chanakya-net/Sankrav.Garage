@@ -42,7 +42,7 @@ public sealed class SearchCustomersQueryValidator : AbstractValidator<SearchCust
     public SearchCustomersQueryValidator() => RuleFor(x => x.Search).MaximumLength(100);
 }
 
-public sealed record CreateCustomerCommand(string Name, string Phone);
+public sealed record CreateCustomerCommand(string Name, string Phone, string? Email = null);
 
 public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>
 {
@@ -50,6 +50,7 @@ public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCus
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(Customer.NameMaxLength);
         RuleFor(x => x.Phone).NotEmpty().MaximumLength(Customer.PhoneMaxLength);
+        RuleFor(x => x.Email).MaximumLength(Customer.EmailMaxLength);
     }
 }
 
@@ -67,7 +68,12 @@ public sealed class CreateCustomerCommandHandler(
             return scope.Errors;
         }
 
-        var customer = Customer.Create(scope.Value.WorkshopId, command.Name, command.Phone, timeProvider.GetUtcNow());
+        var customer = Customer.Create(
+            scope.Value.WorkshopId,
+            command.Name,
+            command.Phone,
+            timeProvider.GetUtcNow(),
+            command.Email);
         if (customer.IsError)
         {
             return customer.Errors;
@@ -77,7 +83,12 @@ public sealed class CreateCustomerCommandHandler(
     }
 }
 
-public sealed record UpdateCustomerCommand(Guid CustomerId, string Name, string Phone);
+public sealed record UpdateCustomerCommand(
+    Guid CustomerId,
+    string Name,
+    string Phone,
+    string? Email = null,
+    bool UpdateEmail = true);
 
 public sealed class UpdateCustomerCommandValidator : AbstractValidator<UpdateCustomerCommand>
 {
@@ -86,6 +97,7 @@ public sealed class UpdateCustomerCommandValidator : AbstractValidator<UpdateCus
         RuleFor(x => x.CustomerId).NotEmpty();
         RuleFor(x => x.Name).NotEmpty().MaximumLength(Customer.NameMaxLength);
         RuleFor(x => x.Phone).NotEmpty().MaximumLength(Customer.PhoneMaxLength);
+        RuleFor(x => x.Email).MaximumLength(Customer.EmailMaxLength);
     }
 }
 
@@ -109,7 +121,9 @@ public sealed class UpdateCustomerCommandHandler(
                 command.CustomerId,
                 command.Name,
                 command.Phone,
-                timeProvider.GetUtcNow()),
+                command.Email,
+                timeProvider.GetUtcNow(),
+                command.UpdateEmail),
             cancellationToken);
     }
 }

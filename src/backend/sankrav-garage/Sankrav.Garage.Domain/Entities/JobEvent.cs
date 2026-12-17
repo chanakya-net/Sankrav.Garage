@@ -18,26 +18,35 @@ public sealed class JobEvent
     public Guid JobId { get; private set; }
     public JobEventKind Kind { get; private set; }
     public IReadOnlyList<JobFieldChange> Changes { get; private set; } = [];
-    public Guid MemberId { get; private set; }
+    public Guid? MemberId { get; private set; }
     public DateTimeOffset At { get; private set; }
 
     public static JobEvent Record(
         Job job,
         JobEventKind kind,
         IReadOnlyList<JobFieldChange> changes,
-        Guid memberId,
+        Guid? memberId,
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(job);
-        return new JobEvent
+        return RecordForJob(job.WorkshopId, job.Id, kind, changes, memberId, now);
+    }
+
+    public static JobEvent RecordForJob(
+        Guid workshopId,
+        Guid jobId,
+        JobEventKind kind,
+        IReadOnlyList<JobFieldChange> changes,
+        Guid? memberId,
+        DateTimeOffset now) =>
+        new()
         {
             Id = Guid.NewGuid(),
-            WorkshopId = job.WorkshopId,
-            JobId = job.Id,
+            WorkshopId = workshopId,
+            JobId = jobId,
             Kind = kind,
             Changes = changes,
             MemberId = memberId,
             At = now,
         };
-    }
 }

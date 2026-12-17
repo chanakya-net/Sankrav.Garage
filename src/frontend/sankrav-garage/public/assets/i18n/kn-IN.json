@@ -122,7 +122,13 @@
       "customerName": "ಗ್ರಾಹಕ",
       "registrationNumber": "ನೋಂದಣಿ",
       "note": "ಟಿಪ್ಪಣಿ",
-      "jobNumber": "ಕೆಲಸದ ಸಂಖ್ಯೆ"
+      "jobNumber": "ಕೆಲಸದ ಸಂಖ್ಯೆ",
+      "recipient": "ಸ್ವೀಕರಿಸುವವರು",
+      "endsAt": "ಕೊನೆಗೊಳ್ಳುವ ದಿನಾಂಕ",
+      "version": "ಆವೃತ್ತಿ",
+      "days": "ದಿನಗಳು",
+      "reason": "ಕಾರಣ",
+      "method": "ವಿಧಾನ"
     },
     "history": {
       "Opened": "ಕೆಲಸ ತೆರೆಯಲಾಯಿತು",
@@ -130,7 +136,18 @@
       "StatusChanged": "ಸ್ಥಿತಿ ಬದಲಾಯಿಸಲಾಯಿತು",
       "DelayReasonChanged": "ವಿಳಂಬದ ಕಾರಣ ಬದಲಾಯಿಸಲಾಯಿತು",
       "AssignmentChanged": "ನಿಯೋಜನೆ ಬದಲಾಯಿಸಲಾಯಿತು",
-      "NoteAdded": "ಟಿಪ್ಪಣಿ ಸೇರಿಸಲಾಯಿತು"
+      "NoteAdded": "ಟಿಪ್ಪಣಿ ಸೇರಿಸಲಾಯಿತು",
+      "PhotoAdded": "ಫೋಟೋ ಸೇರಿಸಲಾಗಿದೆ",
+      "PhotoRemoved": "ಫೋಟೋ ತೆಗೆದುಹಾಕಲಾಗಿದೆ",
+      "DocumentLinkShared": "ಫೋನ್‌ನಿಂದ ಲಿಂಕ್ ಹಂಚಲಾಗಿದೆ",
+      "DocumentCodeEmailed": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಇಮೇಲ್ ಮಾಡಲಾಗಿದೆ",
+      "DocumentCodeEmailFailed": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಇಮೇಲ್ ವಿಫಲವಾಗಿದೆ",
+      "DocumentCodeResent": "ಹೊಸ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಇಮೇಲ್ ಮಾಡಲಾಗಿದೆ",
+      "DocumentOpenedByCustomer": "ಗ್ರಾಹಕರು ತೆರೆದಿದ್ದಾರೆ",
+      "DocumentLinkLocked": "ಹಲವು ತಪ್ಪು ಕೋಡ್‌ಗಳಿಂದ ಲಾಕ್ ಆಗಿದೆ",
+      "DocumentLinkExpired": "ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ",
+      "DocumentLinkDeletedAfterDelivery": "ವಿತರಣೆಯ ನಂತರ ಲಿಂಕ್ ಅಳಿಸಲಾಗಿದೆ",
+      "DocumentLinkRevoked": "ಲಿಂಕ್ ರದ್ದುಪಡಿಸಲಾಗಿದೆ"
     },
     "detail": {
       "customerAtIntake": "ಇನ್‌ಟೇಕ್ ಸಮಯದ ಗ್ರಾಹಕ",
@@ -147,7 +164,8 @@
         "notes": "ಟಿಪ್ಪಣಿಗಳು",
         "history": "ಇತಿಹಾಸ",
         "photos": "ಫೋಟೋಗಳು",
-        "photosWaiting": "ಫೋಟೋಗಳು · {{ count }}"
+        "photosWaiting": "ಫೋಟೋಗಳು · {{ count }}",
+        "documents": "ದಾಖಲೆಗಳು"
       },
       "editIntake": "ಇನ್‌ಟೇಕ್ ತಿದ್ದಿ",
       "saveIntake": "ಇನ್‌ಟೇಕ್ ಉಳಿಸಿ",
@@ -204,7 +222,15 @@
     "ageingLabel": "ಎಷ್ಟು ದಿನಗಳ ನಂತರ ತೆರೆದ ಕೆಲಸ ಗುರುತಿಸಬೇಕು",
     "ageingHint": "ಕೆಲಸ ಇದಕ್ಕಿಂತ ಹೆಚ್ಚು ದಿನ ತೆರೆದಿದ್ದರೆ ಮ್ಯಾನೇಜರ್‌ಗೆ ಎಚ್ಚರಿಕೆ ಕಾಣುತ್ತದೆ.",
     "ageingSaved": "ಎಚ್ಚರಿಕೆ ಸೆಟ್ಟಿಂಗ್ ಉಳಿಸಲಾಗಿದೆ",
-    "ageingSave": "ಉಳಿಸಿ"
+    "ageingSave": "ಉಳಿಸಿ",
+    "docSettingsTitle": "ಹಂಚಿದ ದಾಖಲೆ ಲಿಂಕ್‌ಗಳು",
+    "docLinkDefaultDays": "ಡೀಫಾಲ್ಟ್ ಲಿಂಕ್ ಅವಧಿ (ದಿನಗಳು)",
+    "docLinkDefaultHint": "1 ರಿಂದ 60 ದಿನಗಳ ನಡುವೆ. ಸಿಬ್ಬಂದಿ ಪ್ರತಿ ಲಿಂಕ್‌ಗೆ ಬದಲಾಯಿಸಬಹುದು.",
+    "docDeleteAfterDeliveryDefault": "ವಾಹನ ವಿತರಣೆಯ ನಂತರ ಲಿಂಕ್‌ಗಳನ್ನು ಸ್ವಯಂ ಅಳಿಸಿ",
+    "docDeleteAfterDeliveryDays": "ವಿತರಣೆಯ ನಂತರ ಲಿಂಕ್ ಅಳಿಸುವ ದಿನಗಳು",
+    "docDeleteAfterDeliveryHint": "1 ರಿಂದ 60 ದಿನಗಳ ನಡುವೆ. ವಿತರಣೆಯ ನಂತರ ಲಿಂಕ್ ಬೇಗ ಮುಕ್ತಾಯವಾಗುತ್ತದೆ.",
+    "docSettingsSave": "ದಾಖಲೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಿ",
+    "docSettingsSaved": "ದಾಖಲೆ ಲಿಂಕ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ."
   },
   "errors": {
     "generic": "ಏನೋ ತಪ್ಪಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "ಈ ID ಯಲ್ಲಿ ಬೇರೆ ಫೋಟೋ ಈಗಾಗಲೇ ಉಳಿಸಲಾಗಿದೆ.",
       "Photo_LimitReached": "ಈ ಕೆಲಸದಲ್ಲಿ ಈಗಾಗಲೇ 60 ಫೋಟೋಗಳಿವೆ.",
       "Photo_StorageUnavailable": "ಫೋಟೋ ಸಂಗ್ರಹ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಮತ್ತೆ ಕಳುಹಿಸಲಾಗುವುದು.",
-      "Photo_FileMissing": "ಫೋಟೋ ಫೈಲ್ ಈ ಫೋನ್‌ನಲ್ಲಿ ಇಲ್ಲ."
+      "Photo_FileMissing": "ಫೋಟೋ ಫೈಲ್ ಈ ಫೋನ್‌ನಲ್ಲಿ ಇಲ್ಲ.",
+      "Customer_InvalidEmail": "ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.",
+      "Document_NotFound": "ದಾಖಲೆ ಕಂಡುಬಂದಿಲ್ಲ.",
+      "Document_InvalidKind": "ಈ ದಾಖಲೆ ಪ್ರಕಾರ ಇನ್ನೂ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ.",
+      "Document_InvalidLanguage": "ಆಯ್ಕೆಮಾಡಿದ ದಾಖಲೆ ಭಾಷೆ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ.",
+      "Document_PhotoNotFound": "ಆಯ್ಕೆಮಾಡಿದ ಕೆಲವು ಫೋಟೋಗಳು ಈ ಜಾಬ್‌ನಲ್ಲಿಲ್ಲ.",
+      "Document_RequestKeyReused": "ಈ ವಿನಂತಿ ಕೀ ಬೇರೆ ದಾಖಲೆಗೆ ಈಗಾಗಲೇ ಬಳಸಲಾಗಿದೆ.",
+      "Document_PdfNotReady": "PDF ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "Document_StorageUnavailable": "ದಾಖಲೆ ಸಂಗ್ರಹಣೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ.",
+      "DocumentLink_NotFound": "ಶೇರ್ ಲಿಂಕ್ ಕಂಡುಬಂದಿಲ್ಲ.",
+      "DocumentLink_EmailRequired": "ಶೇರ್ ಲಿಂಕ್ ರಚಿಸಲು ಮಾನ್ಯವಾದ ಗ್ರಾಹಕರ ಇಮೇಲ್ ಅಗತ್ಯವಿದೆ.",
+      "DocumentLink_InvalidLifetime": "ಲಿಂಕ್ ಅವಧಿ 1 ರಿಂದ 60 ದಿನಗಳ ನಡುವೆ ಇರಬೇಕು.",
+      "DocumentLink_InvalidDeliveryDays": "ವಿತರಣೆಯ ನಂತರ ಅಳಿಸುವ ದಿನಗಳು 1 ರಿಂದ 60 ರ ನಡುವೆ ಇರಬೇಕು.",
+      "DocumentLink_NotActive": "ಈ ಶೇರ್ ಲಿಂಕ್ ಇನ್ನು ಸಕ್ರಿಯವಾಗಿಲ್ಲ.",
+      "DocumentSettings_InvalidLinkDefaultDays": "ಡೀಫಾಲ್ಟ್ ಲಿಂಕ್ ಅವಧಿ 1 ರಿಂದ 60 ದಿನಗಳ ನಡುವೆ ಇರಬೇಕು.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "ವಿತರಣೆಯ ನಂತರ ಅಳಿಸುವ ದಿನಗಳು 1 ರಿಂದ 60 ರ ನಡುವೆ ಇರಬೇಕು."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "ಹೊಸ ಮಾಲೀಕರನ್ನು ಹುಡುಕಿ. ಹಳೆಯ ಕೆಲಸಗಳು {{ name }} ಅವರಲ್ಲೇ ಇರುತ್ತವೆ.",
     "moveHere": "ಇಲ್ಲಿಗೆ ವರ್ಗಾಯಿಸಿ",
     "vehicleMoved": "{{ registration }} ಈಗ {{ name }} ಅವರದು",
-    "customerSaved": "ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಲಾಗಿದೆ"
+    "customerSaved": "ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಲಾಗಿದೆ",
+    "customerEmail": "ಗ್ರಾಹಕರ ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
+    "customerEmailHint": "ಹಂಚಿದ ದಾಖಲೆಯ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲು ಅಗತ್ಯವಿದೆ"
   },
   "photos": {
     "take": "ಫೋಟೋ ತೆಗೆಯಿರಿ",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} ಫೋಟೋಗಳು ಅಥವಾ ಟಿಪ್ಪಣಿಗಳು ಇನ್ನೂ ಈ ಫೋನ್‌ನಲ್ಲಿವೆ. ಇದೇ ಫೋನ್‌ನಲ್ಲಿ ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿದಾಗ ಅಪ್‌ಲೋಡ್ ಆಗುತ್ತವೆ. ಆದರೂ ಸೈನ್ ಔಟ್ ಮಾಡಬೇಕೆ?",
     "signOutConfirm": "ಸೈನ್ ಔಟ್",
     "stay": "ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇರಿ"
+  },
+  "documents": {
+    "intakeReceiptTitle": "ವಾಹನ ಸ್ವೀಕೃತಿ ರಸೀದಿ",
+    "notAnInvoice": "ಇದು ಬಿಲ್ (ಇನ್‌ವಾಯ್ಸ್) ಅಲ್ಲ",
+    "languageLabel": "ದಾಖಲೆ ಭಾಷೆ",
+    "choosePhotos": "ರಸೀದಿಗಾಗಿ ಫೋಟೋಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ ({{ count }} / {{ total }})",
+    "noPhotosYet": "ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಫೋಟೋಗಳಿಲ್ಲ. ಫೋಟೋಗಳಿಲ್ಲದೆಯೂ ರಸೀದಿ ಉಳಿಸಬಹುದು.",
+    "previewButton": "ರಸೀದಿ ಪೂರ್ವವೀಕ್ಷಣೆ",
+    "saveVersionButton": "ರಸೀದಿ ಆವೃತ್ತಿ ಉಳಿಸಿ",
+    "versionSaved": "ರಸೀದಿ ಆವೃತ್ತಿ {{ version }} ಉಳಿಸಲಾಗಿದೆ.",
+    "versionBadge": "ಆವೃತ್ತಿ {{ version }}",
+    "empty": "ಹಂಚಿದ ದಾಖಲೆ ಆವೃತ್ತಿಗಳು ಇನ್ನೂ ಇಲ್ಲ.",
+    "downloadPdfPrint": "PDF ಡೌನ್‌ಲೋಡ್ (ಪ್ರಿಂಟ್ / ಸ್ಕ್ರೀನ್)",
+    "shareLinkButton": "ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ",
+    "shareVersionTitle": "ಆವೃತ್ತಿ {{ version }} ಹಂಚಿಕೊಳ್ಳಿ",
+    "noEmailHint": "ಈ ಗ್ರಾಹಕರಿಗೆ ಇಮೇಲ್ ಉಳಿಸಲಾಗಿಲ್ಲ. ಲಿಂಕ್ ರಚಿಸಲು ಕೆಳಗೆ ನಮೂದಿಸಿ ಅಥವಾ ಪ್ರಿಂಟ್‌ಗಾಗಿ PDF ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+    "recipientEmail": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್‌ಗಾಗಿ ಗ್ರಾಹಕರ ಇಮೇಲ್",
+    "recipientEmailHint": "ಇಲ್ಲಿ ಮಾಡುವ ಬದಲಾವಣೆ ಗ್ರಾಹಕರ ದಾಖಲೆಯಲ್ಲೂ ಉಳಿಯುತ್ತದೆ.",
+    "linkLifetimeDays": "ಲಿಂಕ್ ಅವಧಿ (1–60 ದಿನಗಳು)",
+    "deleteAfterDelivery": "ವಿತರಣೆಯ ನಂತರ ಲಿಂಕ್ ಅಳಿಸಿ",
+    "deleteAfterDeliveryDays": "ವಿತರಣೆಯ ನಂತರದ ದಿನಗಳು",
+    "accessCodeNotice": "ಗ್ರಾಹಕರಿಗೆ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಇಮೇಲ್ ಮೂಲಕ ಸಿಗುತ್ತದೆ. ಅವರಿಗೆ ಎರಡೂ ಅಗತ್ಯ.",
+    "createLinkButton": "ಶೇರ್ ಲಿಂಕ್ ರಚಿಸಿ",
+    "openShareSheet": "ಫೋನ್‌ನಿಂದ ಲಿಂಕ್ ಹಂಚಿಕೊಳ್ಳಿ",
+    "copyLink": "ಲಿಂಕ್ ಕಾಪಿ ಮಾಡಿ",
+    "linkCopied": "ಲಿಂಕ್ ಕಾಪಿ ಆಗಿದೆ",
+    "copyFailed": "ಕಾಪಿ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮೇಲಿನ ಬಾಕ್ಸ್‌ನಿಂದ ಕಾಪಿ ಮಾಡಿ.",
+    "endsOn": "{{ date }} ರಂದು ಮುಕ್ತಾಯ",
+    "resendCodeButton": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಮರುಕಳುಹಿಸಿ",
+    "codeResent": "{{ email }} ಗೆ ಹೊಸ ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ.",
+    "revokeButton": "ಲಿಂಕ್ ರದ್ದುಮಾಡಿ",
+    "revokeTitle": "ಈ ಶೇರ್ ಲಿಂಕ್ ರದ್ದುಮಾಡುವುದೇ?",
+    "revokeWarning": "ಹೊಸ ಭೇಟಿಗಳು ತಕ್ಷಣ ನಿಲ್ಲುತ್ತವೆ. ಈಗಾಗಲೇ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದ ಪ್ರತಿಗಳನ್ನು ಹಿಂಪಡೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+    "revokeConfirm": "ಲಿಂಕ್ ರದ್ದುಮಾಡಿ",
+    "linkRevoked": "ಶೇರ್ ಲಿಂಕ್ ರದ್ದುಪಡಿಸಲಾಗಿದೆ.",
+    "emailStatus": {
+      "Queued": "ಕೋಡ್ ಇಮೇಲ್ ಇನ್ನೂ ಕಳುಹಿಸಿಲ್ಲ",
+      "Sent": "ಕೋಡ್ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "Failed": "ಕೋಡ್ ಇಮೇಲ್ ವಿಫಲವಾಗಿದೆ"
+    },
+    "linkStatus": {
+      "active": "ಸಕ್ರಿಯ",
+      "locked": "ಲಾಕ್",
+      "expired": "ಅವಧಿ ಮುಗಿದಿದೆ",
+      "deletedAfterDelivery": "ವಿತರಣೆಯ ನಂತರ ಅಳಿಸಲಾಗಿದೆ",
+      "revoked": "ರದ್ದು"
+    },
+    "saveEmailToCustomer": "ಈ ಇಮೇಲ್ ಅನ್ನು ಗ್ರಾಹಕರ ದಾಖಲೆಯಲ್ಲಿ ಉಳಿಸಿ",
+    "pdfPreparing": "PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ…",
+    "shareMethod": {
+      "share": "ಫೋನ್‌ನಿಂದ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ",
+      "copy": "ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (1 ಗಂಟೆ ಲಾಕ್)",
+      "dailyLimit": "30 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (ಮತ್ತೆ ಕಳುಹಿಸುವವರೆಗೆ ಲಾಕ್)"
+    }
   }
 }

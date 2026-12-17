@@ -102,6 +102,33 @@ describe('protected-api-worker.js and photo storage links', () => {
     });
     expect(stopped).toBe(true);
   });
+
+  it('bypasses Angular service worker for public /d/ document links so revoked links are never cached', () => {
+    const source = fs.readFileSync(path.resolve(process.cwd(), 'service-worker/protected-api-worker.js'), 'utf8');
+    const fetchListeners: ((event: unknown) => void)[] = [];
+    const sandbox = {
+      self: {
+        location: { origin: 'https://garage.example' },
+        importScripts: () => undefined,
+        addEventListener: (type: string, fn: (event: unknown) => void) => {
+          if (type === 'fetch') {
+            fetchListeners.push(fn);
+          }
+        },
+      },
+      URL,
+    };
+    vm.runInNewContext(source, sandbox);
+
+    let stopped = false;
+    fetchListeners[0]?.({
+      request: { url: 'https://garage.example/d/secret-token-123456' },
+      stopImmediatePropagation: () => {
+        stopped = true;
+      },
+    });
+    expect(stopped).toBe(true);
+  });
 });
 
 describe('production CSP stylesheet safety', () => {

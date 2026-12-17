@@ -112,14 +112,14 @@ export const CustomerPickerStore = signalStore(
     };
   }),
   withMethods((store) => {
-    const create = async (name: string, phone: string): Promise<void> => {
-      const customer = await firstValueFrom(store._customers.create({ name, phone }));
+    const create = async (name: string, phone: string, email: string | null): Promise<void> => {
+      const customer = await firstValueFrom(store._customers.create({ name, phone, email }));
       patchState(store, { phoneMatches: [] });
       store.showNewVehicle(customer);
     };
     return {
       /** Before creating, look up the phone and show existing customers first. Staff decide; no auto-merge. */
-      async submitCustomer(name: string, phone: string): Promise<void> {
+      async submitCustomer(name: string, phone: string, email: string | null = null): Promise<void> {
         if (store.busy()) {
           return;
         }
@@ -130,12 +130,12 @@ export const CustomerPickerStore = signalStore(
             patchState(store, { phoneMatches: matches, mode: 'phoneMatches' });
             return;
           }
-          await create(name, phone);
+          await create(name, phone, email);
         });
       },
-      async createAnyway(name: string, phone: string): Promise<void> {
+      async createAnyway(name: string, phone: string, email: string | null = null): Promise<void> {
         if (!store.busy()) {
-          await trackRequest(store, store._problem, () => create(name, phone));
+          await trackRequest(store, store._problem, () => create(name, phone, email));
         }
       },
       /** Resolves the new vehicle with its owner, or null when it could not be added. */

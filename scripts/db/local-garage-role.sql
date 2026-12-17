@@ -37,6 +37,7 @@ GRANT USAGE ON SCHEMA public TO garage_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO garage_app;
 REVOKE INSERT, UPDATE, DELETE ON TABLE "__EFMigrationsHistory" FROM garage_app;
 GRANT SELECT ON TABLE "__EFMigrationsHistory" TO garage_app;
+REVOKE UPDATE, DELETE ON TABLE document_versions, document_photos FROM garage_app;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO garage_app;
 

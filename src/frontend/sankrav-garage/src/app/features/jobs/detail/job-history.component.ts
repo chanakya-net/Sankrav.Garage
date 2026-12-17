@@ -18,7 +18,7 @@ interface HistoryChangeView {
 interface HistoryEventView {
   readonly id: string;
   readonly kind: string;
-  readonly who: string;
+  readonly who: string | null;
   readonly when: string;
   readonly changes: readonly HistoryChangeView[];
 }

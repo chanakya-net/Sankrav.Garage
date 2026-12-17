@@ -193,10 +193,12 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
 {
     private readonly SemaphoreSlim _verificationSignal = new(0);
     private readonly SemaphoreSlim _resetSignal = new(0);
+    private readonly SemaphoreSlim _documentCodeSignal = new(0);
 
     public ConcurrentQueue<VerificationEmailMessage> Verifications { get; } = new();
     public ConcurrentQueue<PasswordResetEmailMessage> PasswordResets { get; } = new();
     public ConcurrentQueue<StaffInvitationEmailMessage> Invitations { get; } = new();
+    public ConcurrentQueue<DocumentAccessCodeEmailMessage> DocumentAccessCodes { get; } = new();
     public bool SimulateOutage { get; set; }
 
     public async Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000)
@@ -263,10 +265,33 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
         Invitations.Enqueue(message);
         return Task.CompletedTask;
     }
+    public async Task<DocumentAccessCodeEmailMessage> WaitForDocumentAccessCodeAsync(int timeoutMs = 5000)
+    {
+        if (await _documentCodeSignal.WaitAsync(timeoutMs) && DocumentAccessCodes.TryDequeue(out var message))
+        {
+            return message;
+        }
+
+        throw new TimeoutException("Timed out waiting for async document access code email delivery.");
+    }
+
+    public Task SendDocumentAccessCodeAsync(DocumentAccessCodeEmailMessage message, CancellationToken cancellationToken)
+    {
+        if (SimulateOutage)
+        {
+            throw new InvalidOperationException("Simulated SMTP outage");
+        }
+
+        DocumentAccessCodes.Enqueue(message);
+        _documentCodeSignal.Release();
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         _verificationSignal.Dispose();
         _resetSignal.Dispose();
+        _documentCodeSignal.Dispose();
     }
 }
 
@@ -303,6 +328,7 @@ public sealed class GarageApiFactory(
         builder.UseSetting("DatabaseLocks:Brief", "00:00:15");
         builder.UseSetting("DatabaseLocks:Standard", "00:00:20");
         builder.UseSetting("Jwt:SigningKey", "integration-test-jwt-signing-key-32-chars-minimum!");
+        builder.UseSetting("Documents:AccessCodeHmacKey", "integration-test-document-access-code-hmac-key-32chars!");
         builder.UseSetting("RateLimiting:Enabled", enableRateLimiting ? "true" : "false");
         builder.UseSetting("RateLimiting:FailClosed", "true");
         if (photoStorageConnectionString is not null)

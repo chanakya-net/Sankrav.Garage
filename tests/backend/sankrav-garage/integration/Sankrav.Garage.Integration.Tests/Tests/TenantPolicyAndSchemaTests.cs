@@ -131,6 +131,11 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshop_members"));
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM staff_invitations"));
         Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM staff_sessions"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM workshop_document_settings"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_versions"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_photos"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_links"));
+        Assert.Equal(0L, await ScalarLongAsync(runtime, tx, "SELECT count(*) FROM document_view_sessions"));
         await tx.RollbackAsync();
     }
 

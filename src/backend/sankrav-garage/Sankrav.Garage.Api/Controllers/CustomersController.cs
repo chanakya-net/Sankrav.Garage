@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ErrorOr;
 using Microsoft.AspNetCore.Mvc;
 using Sankrav.Garage.Api.Errors;
@@ -29,21 +30,22 @@ public sealed class CustomersController(IMessageBus bus) : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
-            new CreateCustomerCommand(request.Name, request.Phone),
+            new CreateCustomerCommand(request.Name, request.Phone, request.Email),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status201Created);
     }
 
     [HttpPatch("{customerId:guid}")]
+    [HttpPut("{customerId:guid}")]
     [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
     public async Task<IActionResult> UpdateCustomer(
         Guid customerId,
-        [FromBody] CustomerRequest request,
+        [FromBody] UpdateCustomerRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
-            new UpdateCustomerCommand(customerId, request.Name, request.Phone),
+            new UpdateCustomerCommand(customerId, request.Name, request.Phone, request.Email, request.HasEmail),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status200OK);
     }
@@ -80,6 +82,29 @@ public sealed class VehiclesController(IMessageBus bus) : ControllerBase
     }
 }
 
-public sealed record CustomerRequest(string Name, string Phone);
+public sealed record CustomerRequest(string Name, string Phone, string? Email = null);
+
+/// <summary>
+/// Distinguishes an omitted <c>email</c> property (leave unchanged) from an explicit <c>null</c>/blank value (clear email).
+/// </summary>
+public sealed class UpdateCustomerRequest
+{
+    public string Name { get; set; } = string.Empty;
+
+    public string Phone { get; set; } = string.Empty;
+
+    public string? Email
+    {
+        get;
+        set
+        {
+            field = value;
+            HasEmail = true;
+        }
+    }
+
+    [JsonIgnore]
+    public bool HasEmail { get; private set; }
+}
 
 public sealed record VehicleRequest(Guid CustomerId, string RegistrationNumber, string? MakeModel = null);

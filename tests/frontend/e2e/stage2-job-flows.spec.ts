@@ -92,8 +92,8 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     });
     await page.route('**/api/customers', async (route) => {
       expect(route.request().method()).toBe('POST');
-      expect(json(route)).toEqual({ name: 'Anu Kumar', phone: SHARED_PHONE });
-      await route.fulfill({ status: 201, json: { ...RAVI, id: 'c3', name: 'Anu Kumar', vehicles: [] } });
+      expect(json(route)).toEqual({ name: 'Anu Kumar', phone: SHARED_PHONE, email: null });
+      await route.fulfill({ status: 201, json: { ...RAVI, id: 'c3', name: 'Anu Kumar', email: null, vehicles: [] } });
     });
     await page.route('**/api/vehicles', async (route) => {
       expect(json(route)).toMatchObject({ customerId: 'c3', registrationNumber: 'KL07EF9012' });

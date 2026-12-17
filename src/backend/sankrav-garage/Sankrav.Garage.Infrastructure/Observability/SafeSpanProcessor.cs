@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using OpenTelemetry;
 
 namespace Sankrav.Garage.Infrastructure.Observability;
 
-public sealed class SafeSpanProcessor : BaseProcessor<Activity>
+public sealed partial class SafeSpanProcessor : BaseProcessor<Activity>
 {
     private static readonly string[] BlockedTags =
     [
@@ -14,8 +15,8 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
         "url.query",
     ];
 
-    // Outgoing URLs can carry signed storage links (SAS); spans keep the path and drop the query.
-    private static readonly string[] UrlTags = ["url.full", "http.url"];
+    // Outgoing URLs can carry signed storage links (SAS), and /d/{token} paths carry share tokens.
+    private static readonly string[] UrlTags = ["url.full", "http.url", "url.path", "http.target"];
 
     public override void OnEnd(Activity data)
     {
@@ -33,9 +34,14 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
 
         foreach (var tag in UrlTags)
         {
-            if (data.GetTagItem(tag) is string url && url.IndexOf('?', StringComparison.Ordinal) is var q and >= 0)
+            if (data.GetTagItem(tag) is string url)
             {
-                data.SetTag(tag, url[..q]);
+                var scrubbed = url.IndexOf('?', StringComparison.Ordinal) is var q and >= 0 ? url[..q] : url;
+                scrubbed = DocumentSharePathPattern().Replace(scrubbed, "$1" + LogEventRedactor.MaskedSentinel);
+                if (!string.Equals(scrubbed, url, StringComparison.Ordinal))
+                {
+                    data.SetTag(tag, scrubbed);
+                }
             }
         }
 
@@ -59,4 +65,7 @@ public sealed class SafeSpanProcessor : BaseProcessor<Activity>
             data.SetTag(key, null);
         }
     }
+
+    [GeneratedRegex(@"(?i)(/d/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
+    private static partial Regex DocumentSharePathPattern();
 }

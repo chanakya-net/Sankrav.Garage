@@ -44,6 +44,7 @@ public sealed record JobDetailDto(
     Guid VehicleId,
     string CustomerName,
     string CustomerPhone,
+    string? CustomerEmail,
     string RegistrationNumber,
     string? MakeModel,
     DateTimeOffset OpenedAt,
@@ -62,8 +63,8 @@ public sealed record JobEventDto(
     Guid Id,
     JobEventKind Kind,
     IReadOnlyList<JobFieldChangeDto> Changes,
-    Guid MemberId,
-    string MemberName,
+    Guid? MemberId,
+    string? MemberName,
     DateTimeOffset At);
 
 public sealed record OpenJobResult(JobDetailDto Job, bool Replayed);

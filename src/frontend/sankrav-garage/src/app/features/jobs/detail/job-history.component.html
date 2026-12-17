@@ -10,7 +10,11 @@
         <li class="grid min-w-0 gap-1 border-s-2 border-[var(--ib-primary-border)] ps-3" data-testid="history-event">
           <p class="break-words text-sm font-semibold">{{ event.kind }}</p>
           <p class="break-words text-xs text-[var(--ib-muted)]" data-testid="history-who-when">
-            {{ 'jobs.detail.byAt' | transloco: { name: event.who, time: event.when } }}
+            @if (event.who) {
+              {{ 'jobs.detail.byAt' | transloco: { name: event.who, time: event.when } }}
+            } @else {
+              {{ event.when }}
+            }
           </p>
           @if (event.changes.length > 0) {
             <ul class="grid min-w-0 gap-1 text-sm">

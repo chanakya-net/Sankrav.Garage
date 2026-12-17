@@ -122,7 +122,13 @@
       "customerName": "ग्राहक",
       "registrationNumber": "नोंदणी",
       "note": "नोंद",
-      "jobNumber": "जॉब क्रमांक"
+      "jobNumber": "जॉब क्रमांक",
+      "recipient": "प्राप्तकर्ता",
+      "endsAt": "समाप्ती दिनांक",
+      "version": "आवृत्ती",
+      "days": "दिवस",
+      "reason": "कारण",
+      "method": "पद्धत"
     },
     "history": {
       "Opened": "जॉब उघडला",
@@ -130,7 +136,18 @@
       "StatusChanged": "स्थिती बदलली",
       "DelayReasonChanged": "उशिराचे कारण बदलले",
       "AssignmentChanged": "जबाबदारी बदलली",
-      "NoteAdded": "नोंद जोडली"
+      "NoteAdded": "नोंद जोडली",
+      "PhotoAdded": "छायाचित्र जोडले",
+      "PhotoRemoved": "छायाचित्र काढले",
+      "DocumentLinkShared": "फोनवरून लिंक शेअर केली",
+      "DocumentCodeEmailed": "प्रवेश कोड ईमेल केला",
+      "DocumentCodeEmailFailed": "प्रवेश कोड ईमेल अयशस्वी",
+      "DocumentCodeResent": "नवीन प्रवेश कोड ईमेल केला",
+      "DocumentOpenedByCustomer": "ग्राहकाने उघडले",
+      "DocumentLinkLocked": "अनेक चुकीच्या कोडमुळे लॉक झाले",
+      "DocumentLinkExpired": "लिंकची मुदत संपली",
+      "DocumentLinkDeletedAfterDelivery": "सुपूर्दगीनंतर लिंक हटवली",
+      "DocumentLinkRevoked": "लिंक रद्द केली"
     },
     "detail": {
       "customerAtIntake": "इनटेकच्या वेळचा ग्राहक",
@@ -147,7 +164,8 @@
         "notes": "नोंदी",
         "history": "इतिहास",
         "photos": "फोटो",
-        "photosWaiting": "फोटो · {{ count }}"
+        "photosWaiting": "फोटो · {{ count }}",
+        "documents": "दस्तऐवज"
       },
       "editIntake": "इनटेक बदला",
       "saveIntake": "इनटेक जतन करा",
@@ -204,7 +222,15 @@
     "ageingLabel": "किती दिवसांनी उघडे काम चिन्हांकित व्हावे",
     "ageingHint": "काम यापेक्षा जास्त दिवस उघडे राहिल्यास मॅनेजरला इशारा दिसतो.",
     "ageingSaved": "इशाऱ्याची सेटिंग जतन केली",
-    "ageingSave": "जतन करा"
+    "ageingSave": "जतन करा",
+    "docSettingsTitle": "शेअर दस्तऐवज लिंक",
+    "docLinkDefaultDays": "डीफॉल्ट लिंक कालावधी (दिवस)",
+    "docLinkDefaultHint": "१ ते ६० दिवसांदरम्यान. कर्मचारी प्रत्येक लिंकसाठी बदलू शकतात.",
+    "docDeleteAfterDeliveryDefault": "वाहन सुपूर्दगीनंतर लिंक आपोआप हटवा",
+    "docDeleteAfterDeliveryDays": "सुपूर्दगीनंतर लिंक हटवण्याचे दिवस",
+    "docDeleteAfterDeliveryHint": "१ ते ६० दिवसांदरम्यान. वाहन दिल्यानंतर लिंक लवकर संपते.",
+    "docSettingsSave": "दस्तऐवज सेटिंग्ज जतन करा",
+    "docSettingsSaved": "दस्तऐवज लिंक सेटिंग्ज जतन केल्या."
   },
   "errors": {
     "generic": "काहीतरी चूक झाली. कृपया पुन्हा प्रयत्न करा.",
@@ -263,7 +289,22 @@
       "Photo_IdTaken": "या ID ने दुसरा फोटो आधीच सेव्ह झाला आहे.",
       "Photo_LimitReached": "या कामावर आधीच 60 फोटो आहेत.",
       "Photo_StorageUnavailable": "फोटो स्टोरेज आत्ता उपलब्ध नाही. तो पुन्हा पाठवला जाईल.",
-      "Photo_FileMissing": "फोटो फाइल या फोनवर नाही."
+      "Photo_FileMissing": "फोटो फाइल या फोनवर नाही.",
+      "Customer_InvalidEmail": "वैध ईमेल पत्ता प्रविष्ट करा.",
+      "Document_NotFound": "दस्तऐवज सापडला नाही.",
+      "Document_InvalidKind": "हा दस्तऐवज प्रकार अद्याप समर्थित नाही.",
+      "Document_InvalidLanguage": "निवडलेली दस्तऐवज भाषा समर्थित नाही.",
+      "Document_PhotoNotFound": "निवडलेली काही छायाचित्रे आता या जॉबवर नाहीत.",
+      "Document_RequestKeyReused": "ही विनंती की आधी वेगळ्या दस्तऐवजासाठी वापरली आहे.",
+      "Document_PdfNotReady": "PDF अद्याप तयार नाही. थोड्या वेळाने पुन्हा प्रयत्न करा.",
+      "Document_StorageUnavailable": "दस्तऐवज साठवण तात्पुरती अनुपलब्ध आहे.",
+      "DocumentLink_NotFound": "शेअर लिंक सापडली नाही.",
+      "DocumentLink_EmailRequired": "शेअर लिंक तयार करण्यासाठी वैध ग्राहक ईमेल आवश्यक आहे.",
+      "DocumentLink_InvalidLifetime": "लिंकचा कालावधी १ ते ६० दिवसांदरम्यान असावा.",
+      "DocumentLink_InvalidDeliveryDays": "सुपूर्दगीनंतर हटवण्याचे दिवस १ ते ६० दरम्यान असावेत.",
+      "DocumentLink_NotActive": "ही शेअर लिंक आता सक्रिय नाही.",
+      "DocumentSettings_InvalidLinkDefaultDays": "डीफॉल्ट लिंक कालावधी १ ते ६० दिवसांदरम्यान असावा.",
+      "DocumentSettings_InvalidDeleteAfterDeliveryDays": "सुपूर्दगीनंतर हटवण्याचे दिवस १ ते ६० दरम्यान असावेत."
     }
   },
   "theme": {
@@ -325,7 +366,9 @@
     "moveVehicleHint": "नवीन मालक शोधा. जुनी कामे {{ name }} यांच्याकडेच राहतील.",
     "moveHere": "इथे हलवा",
     "vehicleMoved": "{{ registration }} आता {{ name }} यांची आहे",
-    "customerSaved": "ग्राहक जतन केला"
+    "customerSaved": "ग्राहक जतन केला",
+    "customerEmail": "ग्राहक ईमेल (ऐच्छिक)",
+    "customerEmailHint": "शेअर केलेल्या दस्तऐवजाचा प्रवेश कोड पाठवण्यासाठी आवश्यक"
   },
   "photos": {
     "take": "फोटो काढा",
@@ -406,5 +449,62 @@
     "signOutMessage": "{{ count }} फोटो किंवा नोंदी अजून या फोनवर आहेत. याच फोनवर पुन्हा साइन इन केल्यावर अपलोड होतील. तरीही साइन आउट करायचे?",
     "signOutConfirm": "साइन आउट",
     "stay": "साइन इन राहा"
+  },
+  "documents": {
+    "intakeReceiptTitle": "वाहन स्वीकृती पावती",
+    "notAnInvoice": "हे बिल (इनव्हॉइस) नाही",
+    "languageLabel": "दस्तऐवज भाषा",
+    "choosePhotos": "पावतीसाठी छायाचित्रे निवडा ({{ count }} / {{ total }} निवडली)",
+    "noPhotosYet": "अद्याप अपलोड केलेले छायाचित्र नाही. छायाचित्रांशिवायही पावती जतन करता येते.",
+    "previewButton": "पावती पूर्वावलोकन",
+    "saveVersionButton": "पावती आवृत्ती जतन करा",
+    "versionSaved": "पावती आवृत्ती {{ version }} जतन केली.",
+    "versionBadge": "आवृत्ती {{ version }}",
+    "empty": "अद्याप शेअर दस्तऐवज आवृत्ती नाही.",
+    "downloadPdfPrint": "PDF डाउनलोड (प्रिंट / स्क्रीन)",
+    "shareLinkButton": "लिंक शेअर करा",
+    "shareVersionTitle": "आवृत्ती {{ version }} शेअर करा",
+    "noEmailHint": "या ग्राहकाचा ईमेल अद्याप जतन नाही. लिंक तयार करण्यासाठी खाली ईमेल लिहा किंवा प्रिंटसाठी PDF डाउनलोड करा.",
+    "recipientEmail": "प्रवेश कोडसाठी ग्राहक ईमेल",
+    "recipientEmailHint": "येथे केलेला बदल ग्राहक नोंदीतही जतन होईल.",
+    "linkLifetimeDays": "लिंक कालावधी (१–६० दिवस)",
+    "deleteAfterDelivery": "सुपूर्दगीनंतर लिंक हटवा",
+    "deleteAfterDeliveryDays": "सुपूर्दगीनंतरचे दिवस",
+    "accessCodeNotice": "ग्राहकाला प्रवेश कोड ईमेलने मिळेल. त्यांना लिंक आणि कोड दोन्ही लागतील.",
+    "createLinkButton": "शेअर लिंक तयार करा",
+    "openShareSheet": "फोनवरून लिंक शेअर करा",
+    "copyLink": "लिंक कॉपी करा",
+    "linkCopied": "लिंक कॉपी झाली",
+    "copyFailed": "कॉपी करता आले नाही. वरील बॉक्समधून कॉपी करा.",
+    "endsOn": "{{ date }} रोजी समाप्त",
+    "resendCodeButton": "प्रवेश कोड पुन्हा पाठवा",
+    "codeResent": "{{ email }} वर नवीन कोड पाठवला.",
+    "revokeButton": "लिंक रद्द करा",
+    "revokeTitle": "ही शेअर लिंक रद्द करायची का?",
+    "revokeWarning": "नवीन भेटी तात्काळ थांबतील. आधी डाउनलोड केलेल्या प्रती परत घेता येत नाहीत.",
+    "revokeConfirm": "लिंक रद्द करा",
+    "linkRevoked": "शेअर लिंक रद्द केली.",
+    "emailStatus": {
+      "Queued": "कोड ईमेल अद्याप पाठवलेला नाही",
+      "Sent": "कोड ईमेल पाठवला",
+      "Failed": "कोड ईमेल अयशस्वी"
+    },
+    "linkStatus": {
+      "active": "सक्रिय",
+      "locked": "लॉक",
+      "expired": "मुदत संपली",
+      "deletedAfterDelivery": "सुपूर्दगीनंतर हटवले",
+      "revoked": "रद्द"
+    },
+    "saveEmailToCustomer": "हा ईमेल ग्राहक नोंदीमध्ये जतन करा",
+    "pdfPreparing": "PDF तयार होत आहे…",
+    "shareMethod": {
+      "share": "फोनवरून शेअर केले",
+      "copy": "लिंक कॉपी केली"
+    },
+    "lockReason": {
+      "hourlyLimit": "10 चुकीचे प्रयत्न (1 तासासाठी लॉक)",
+      "dailyLimit": "30 चुकीचे प्रयत्न (पुन्हा पाठवेपर्यंत लॉक)"
+    }
   }
 }

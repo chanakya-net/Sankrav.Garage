@@ -28,4 +28,91 @@ public static class ContactNormalization
 
     public static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public static string? NormalizeOptionalEmail(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+
+    public static bool IsValidEmail(string? email)
+    {
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 254)
+        {
+            return false;
+        }
+
+        foreach (var ch in email)
+        {
+            if (ch <= 0x20 || ch == 0x7F)
+            {
+                return false;
+            }
+        }
+
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        if (at <= 0 || at > 64 || at != email.LastIndexOf('@'))
+        {
+            return false;
+        }
+
+        var local = email[..at];
+        var domain = email[(at + 1)..];
+        if (local.StartsWith('.') || local.EndsWith('.') || local.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return IsValidEmailDomain(domain);
+    }
+
+    /// <summary>Masks an email address for public display, e.g. <c>r•••@g•••.com</c>.</summary>
+    public static string MaskEmail(string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        var normalized = email.Trim().ToLowerInvariant();
+        var at = normalized.IndexOf('@', StringComparison.Ordinal);
+        if (at <= 0 || at >= normalized.Length - 1)
+        {
+            return "•••@•••";
+        }
+
+        var local = normalized[..at];
+        var domain = normalized[(at + 1)..];
+        var maskedLocal = $"{local[0]}•••";
+        var dot = domain.IndexOf('.', StringComparison.Ordinal);
+        if (dot <= 0)
+        {
+            return $"{maskedLocal}@{domain[0]}•••";
+        }
+
+        return $"{maskedLocal}@{domain[0]}•••{domain[dot..]}";
+    }
+
+    private static bool IsValidEmailDomain(string domain)
+    {
+        if (domain.Length is < 3 or > 253
+            || domain.StartsWith('.')
+            || domain.EndsWith('.')
+            || domain.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var labels = domain.Split('.');
+        if (labels.Length < 2 || labels[^1].Length < 2 || !labels[^1].All(char.IsAsciiLetter))
+        {
+            return false;
+        }
+
+        foreach (var label in labels)
+        {
+            if (label.Length is 0 or > 63
+                || label.StartsWith('-')
+                || label.EndsWith('-')
+                || !label.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '-'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
