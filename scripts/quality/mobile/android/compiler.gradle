@@ -1,0 +1,7 @@
+// Reuse the compiler shipped in the pinned Gradle distribution.
+gradle.rootProject { root ->
+    def lib = new File(gradle.gradleHomeDir, "lib")
+    root.tasks.register("mobileCompilerLocation") {
+        doLast { println("compilerLib=" + lib) }
+    }
+}

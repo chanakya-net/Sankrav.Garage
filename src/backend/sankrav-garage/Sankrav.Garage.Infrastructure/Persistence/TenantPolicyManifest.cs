@@ -5,6 +5,12 @@ public enum TableTenantCategory
     WorkshopData = 1,
     GlobalIdentityData = 2,
     GlobalInfrastructureData = 3,
+
+    /// <summary>
+    /// Rows that belong to one signed-in staff user before any workshop exists (create-workshop request keys).
+    /// Isolated by <c>app.staff_user_id</c> under FORCE ROW LEVEL SECURITY, like workshop data is by workshop.
+    /// </summary>
+    StaffUserData = 4,
 }
 
 public sealed record TenantPolicyManifestEntry(
@@ -15,7 +21,7 @@ public sealed record TenantPolicyManifestEntry(
     string? RequiredIndexColumn = null,
     string? ExemptionReason = null)
 {
-    public bool RequiresRls => Category == TableTenantCategory.WorkshopData;
+    public bool RequiresRls => Category is TableTenantCategory.WorkshopData or TableTenantCategory.StaffUserData;
 }
 
 public static class TenantPolicyManifest
@@ -226,6 +232,12 @@ public static class TenantPolicyManifest
             PolicyNames: ["customer_changes_select", "customer_changes_insert"],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
+        new(
+            "workshop_creation_keys",
+            TableTenantCategory.StaffUserData,
+            PolicyNames: ["workshop_creation_keys_select", "workshop_creation_keys_insert"],
+            PredicateColumn: "staff_user_id",
+            RequiredIndexColumn: "staff_user_id"),
         new(
             "staff_users",
             TableTenantCategory.GlobalIdentityData,

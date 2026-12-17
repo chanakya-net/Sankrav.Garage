@@ -51,8 +51,56 @@ public sealed class WorkshopHandlerTests
         var createHandler = new CreateWorkshopCommandHandler(_persistence, _currentStaff, _tokens, _issuer, _time);
         var created = await createHandler.Handle(new CreateWorkshopCommand("Apex", "999", "Road 1"), CancellationToken.None);
         Assert.False(created.IsError);
-        Assert.Equal("Apex", created.Value.Workshop.Name);
-        Assert.Equal("jwt-token", created.Value.Session.AccessToken);
+        Assert.False(created.Value.Replayed);
+        Assert.Equal("Apex", created.Value.Response.Workshop.Name);
+        Assert.Equal("jwt-token", created.Value.Response.Session.AccessToken);
+
+        // Without a key the persistence layer gets none (the old, unkeyed behaviour).
+        await _persistence.Received(1).CreateWorkshopWithOwnerAsync(
+            Arg.Is<CreateWorkshopPersistenceInput>(i => i.RequestKey == null),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateWorkshop_WithKey_PassesKeyAndFingerprint_AndReportsReplay()
+    {
+        var user = StaffUser.CreateWithEmail("Asha", "asha@garage.in", "h", true, Now);
+        var workshop = Workshop.Create(Guid.NewGuid(), new WorkshopProfileInput("Apex", "999", "Road 1"), Now).Value;
+        var summary = new WorkshopSummaryDto(workshop.Id, workshop.Name, WorkshopRole.Owner, Guid.NewGuid());
+        var session = StaffSession.Create(new SessionCreateInput(user.Id, workshop.Id, 1, "TOK_HASH", Now.AddDays(14)), Now);
+        CreateWorkshopPersistenceInput? sent = null;
+        _persistence.CreateWorkshopWithOwnerAsync(Arg.Do<CreateWorkshopPersistenceInput>(i => sent = i), Arg.Any<CancellationToken>())
+            .Returns(new CreateWorkshopPersistenceResult(
+                workshop,
+                new SessionIssueResult(user, session, summary, [summary]),
+                Replayed: true));
+
+        var key = Guid.NewGuid();
+        var handler = new CreateWorkshopCommandHandler(_persistence, _currentStaff, _tokens, _issuer, _time);
+        var result = await handler.Handle(new CreateWorkshopCommand("Apex", "999", "Road 1") { RequestKey = key }, CancellationToken.None);
+
+        Assert.True(result.Value.Replayed);
+        Assert.Equal(key, sent!.RequestKey!.Key);
+        Assert.Equal(workshop.Id, result.Value.Response.Workshop.Id);
+
+        // A replay still gets the session made for this request, never a stored one.
+        Assert.Equal("TOK_HASH", sent.RefreshTokenHash);
+        Assert.Equal("plain-tok", result.Value.Response.Session.RefreshToken);
+    }
+
+    [Fact]
+    public void WorkshopFingerprint_IgnoresSpacingAndDefaults_ButNotContent()
+    {
+        static string Fingerprint(WorkshopProfileInput input) =>
+            CreateWorkshopCommandHandler.ToRequestKey(Guid.NewGuid(), Workshop.Create(Guid.NewGuid(), input, Now).Value)!.Fingerprint;
+
+        var plain = Fingerprint(new WorkshopProfileInput("Apex", "999", "Road 1"));
+        Assert.Equal(plain, Fingerprint(new WorkshopProfileInput(" Apex ", "999 ", " Road 1")));
+        Assert.Equal(plain, Fingerprint(new WorkshopProfileInput("Apex", "999", "Road 1", Workshop.DefaultTimeZone)));
+        Assert.NotEqual(plain, Fingerprint(new WorkshopProfileInput("Apex", "998", "Road 1")));
+        Assert.NotEqual(plain, Fingerprint(new WorkshopProfileInput("Apex", "999", "Road 1", JobAgeingDays: 9)));
+        var unkeyed = Workshop.Create(Guid.NewGuid(), new WorkshopProfileInput("A", "1", "R"), Now).Value;
+        Assert.Null(CreateWorkshopCommandHandler.ToRequestKey(null, unkeyed));
     }
 
     [Fact]
@@ -151,6 +199,10 @@ public sealed class WorkshopHandlerTests
     public void WorkshopValidators_RejectInvalidPayloads()
     {
         Assert.False(new CreateWorkshopCommandValidator().Validate(new CreateWorkshopCommand("", "", "")).IsValid);
+        Assert.False(new CreateWorkshopCommandValidator()
+            .Validate(new CreateWorkshopCommand("Apex", "999", "Road 1") { RequestKey = Guid.Empty }).IsValid);
+        Assert.True(new CreateWorkshopCommandValidator()
+            .Validate(new CreateWorkshopCommand("Apex", "999", "Road 1") { RequestKey = Guid.NewGuid() }).IsValid);
         Assert.False(new UpdateWorkshopCommandValidator().Validate(new UpdateWorkshopCommand(Guid.Empty, "", "", "")).IsValid);
         Assert.False(new InviteStaffCommandValidator().Validate(new InviteStaffCommand(Guid.Empty, "bad", (WorkshopRole)99)).IsValid);
         Assert.False(new AcceptInvitationCommandValidator().Validate(new AcceptInvitationCommand("", null, "123")).IsValid);

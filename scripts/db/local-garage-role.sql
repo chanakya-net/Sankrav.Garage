@@ -41,6 +41,8 @@ REVOKE UPDATE, DELETE ON TABLE document_versions, document_photos FROM garage_ap
 -- Frozen work records: estimate lines, customer answers and work entries are never changed or removed.
 -- The customer change log (who changed a name, phone or email) is an audit trail and is insert-only too.
 REVOKE UPDATE, DELETE ON TABLE estimate_lines, approvals, approval_lines, work_entries, customer_changes FROM garage_app;
+-- Create-workshop request keys are claimed once and never changed; a replay only reads them.
+REVOKE UPDATE, DELETE ON TABLE workshop_creation_keys FROM garage_app;
 
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO garage_app;
 

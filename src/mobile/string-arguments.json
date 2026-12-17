@@ -1,0 +1,99 @@
+{
+  "jobs_opened_at": [
+    "time"
+  ],
+  "jobs_ageing": [
+    "days"
+  ],
+  "jobs_job_number": [
+    "number"
+  ],
+  "jobs_detail_move_to": [
+    "status"
+  ],
+  "jobs_detail_tabs_photos_waiting": [
+    "count"
+  ],
+  "jobs_detail_odometer_value": [
+    "km"
+  ],
+  "jobs_detail_by_at": [
+    "name",
+    "time"
+  ],
+  "jobs_detail_confirm_cancel_message": [
+    "number"
+  ],
+  "jobs_detail_not_recorded_list": [
+    "fields"
+  ],
+  "jobs_due_on": [
+    "date"
+  ],
+  "jobs_overdue": [
+    "date"
+  ],
+  "intake_vehicle_for": [
+    "name"
+  ],
+  "intake_odometer_warning": [
+    "km"
+  ],
+  "intake_fuel_step": [
+    "step"
+  ],
+  "intake_move_vehicle_title": [
+    "registration"
+  ],
+  "intake_move_vehicle_hint": [
+    "name"
+  ],
+  "intake_vehicle_moved": [
+    "registration",
+    "name"
+  ],
+  "documents_version_badge": [
+    "version"
+  ],
+  "work_estimate_waiting": [
+    "version",
+    "count"
+  ],
+  "shell_user_role": [
+    "name",
+    "role"
+  ],
+  "sign_out_queue_summary": [
+    "preparing",
+    "waiting",
+    "uploading",
+    "failed",
+    "blocked"
+  ],
+  "jobs_result_limit_hint": [
+    "count"
+  ],
+  "validation_too_long": [
+    "max"
+  ],
+  "validation_odometer_range": [
+    "max"
+  ],
+  "intake_result_limit_hint": [
+    "count"
+  ],
+  "error_retry_after_seconds": [
+    "seconds"
+  ],
+  "jobs_history_times_in": [
+    "zone"
+  ],
+  "alerts_kind_approval_answered": [
+    "version",
+    "approved",
+    "declined"
+  ],
+  "sign_out_unconfirmed_jobs": [
+    "count"
+  ]
+}

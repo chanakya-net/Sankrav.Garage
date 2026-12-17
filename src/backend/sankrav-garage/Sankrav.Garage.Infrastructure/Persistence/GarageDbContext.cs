@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Infrastructure.Persistence.JobBook;
+using Sankrav.Garage.Infrastructure.Persistence.Workshops;
 using Sankrav.Garage.Infrastructure.RateLimiting;
 
 namespace Sankrav.Garage.Infrastructure.Persistence;
@@ -25,6 +26,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<JobEvent> JobEvents => Set<JobEvent>();
     public DbSet<JobNumberCounterRecord> JobNumberCounters => Set<JobNumberCounterRecord>();
     public DbSet<RequestKeyRecord> RequestKeys => Set<RequestKeyRecord>();
+    public DbSet<WorkshopCreationKeyRecord> WorkshopCreationKeys => Set<WorkshopCreationKeyRecord>();
     public DbSet<WorkshopDocumentSettings> WorkshopDocumentSettings => Set<WorkshopDocumentSettings>();
     public DbSet<DocumentVersion> DocumentVersions => Set<DocumentVersion>();
     public DbSet<DocumentPhoto> DocumentPhotos => Set<DocumentPhoto>();

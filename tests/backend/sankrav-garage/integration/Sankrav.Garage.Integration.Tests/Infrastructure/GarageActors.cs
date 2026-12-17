@@ -121,7 +121,8 @@ public sealed class GarageActors(GarageApiFactory factory)
         return (await response.Content.ReadFromJsonAsync<T>(GarageApiFactory.JsonOptions))!;
     }
 
-    private async Task<AuthSessionResponse> RegisterAndVerifyAsync(string name, string email)
+    /// <summary>Registers and verifies a staff user; the session returned has no workshop yet.</summary>
+    public async Task<AuthSessionResponse> RegisterAndVerifyAsync(string name, string email)
     {
         using var client = factory.CreateClient();
         var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(name, email), GarageApiFactory.JsonOptions);

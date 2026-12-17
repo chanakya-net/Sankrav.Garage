@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217101319_EstimatesWorkAndHandover";
+    public override string LastMigrationId => "20261217185114_WorkshopCreationKeys";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1814,6 +1814,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkEntry", b =>
             {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
@@ -1852,10 +1856,6 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(300)
                     .HasColumnType("character varying(300)")
                     .HasColumnName("reason");
-
-                b.Property<Guid>("WorkshopId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("workshop_id");
 
                 b.HasKey("WorkshopId", "Id")
                     .HasName("pk_work_entries");
@@ -2102,6 +2102,38 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_request_keys");
 
                 b.ToTable("request_keys");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.Workshops.WorkshopCreationKeyRecord", b =>
+            {
+                b.Property<Guid>("StaffUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("staff_user_id");
+
+                b.Property<Guid>("Key")
+                    .HasColumnType("uuid")
+                    .HasColumnName("key");
+
+                b.Property<byte[]>("ContentHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("content_hash");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("StaffUserId", "Key")
+                    .HasName("pk_workshop_creation_keys");
+
+                b.HasIndex("WorkshopId")
+                    .HasDatabaseName("ix_workshop_creation_keys_workshop_id");
+
+                b.ToTable("workshop_creation_keys");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.RateLimiting.RateLimitBucketRecord", b =>
@@ -2650,6 +2682,23 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_request_keys_workshops_workshop_id");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.Workshops.WorkshopCreationKeyRecord", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.StaffUser", null)
+                    .WithMany()
+                    .HasForeignKey("StaffUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_workshop_creation_keys_staff_users_staff_user_id");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.Workshop", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_workshop_creation_keys_workshops_workshop_id");
             });
 #pragma warning restore 612, 618
     }

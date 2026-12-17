@@ -8,12 +8,14 @@ Standalone mobile workshop job book (.NET backend + Angular PWA frontend). No pr
 | --- | --- | --- |
 | `src/backend/sankrav-garage/` | [Backend README](src/backend/sankrav-garage/README.md) | [Backend Architecture](src/backend/sankrav-garage/architecture_doc/architecture.md) |
 | `src/frontend/sankrav-garage/` | [Frontend README](src/frontend/sankrav-garage/README.md) | [Frontend Architecture](src/frontend/sankrav-garage/architecture_doc/architecture.md) |
+| `src/mobile/android/` | [Mobile README](src/mobile/README.md) | [Mobile Architecture](src/mobile/architecture_doc/architecture.md) |
 
 ## Toolchain & Quality Rules
 
 - **Backend**: .NET SDK pinned in `global.json`, Central Package Management in `Directory.Packages.props`, solution `Sankrav.Garage.slnx`. Code style and size/complexity limits (`SG1001`–`SG1005`, `CA*`, `TreatWarningsAsErrors`) are enforced on every build via `.editorconfig`, `Directory.Build.props`, and `Directory.Build.targets`.
 - **Frontend**: Bun workspace only (never `npm` or `yarn`). Run `bun run lint:frontend` from repo root to verify ESLint and Stylelint rules (`eslint.config.mjs`, `stylelint.config.mjs`).
-- **Tests**: Backend uses parallel xUnit v3 (`Microsoft.Testing.Platform`) + Testcontainers PostgreSQL. Frontend uses Vitest + Playwright (`tests/frontend/e2e/`).
+- **Mobile (Android)**: Native Kotlin + Jetpack Compose with foldable support under `src/mobile/android/`, JDK 21, Gradle wrapper + dependency lockfiles (`lockAllConfigurations()`). Run `bun run check:mobile` and `bun run check:android` from repo root to enforce Kotlin PSI limits (file/function size, params, nesting, line length, theme/i18n/view-I/O/logging rules), `ktlint`, `detekt`, Android Lint, unit tests, license checks, and release APK verification.
+- **Tests**: Backend uses parallel xUnit v3 (`Microsoft.Testing.Platform`) + Testcontainers PostgreSQL. Frontend uses Vitest + Playwright (`tests/frontend/e2e/`). Android uses JUnit unit tests, Compose/foldable `androidTest`, and Macrobenchmark.
 
 ## Cross-Cutting Security Invariants
 

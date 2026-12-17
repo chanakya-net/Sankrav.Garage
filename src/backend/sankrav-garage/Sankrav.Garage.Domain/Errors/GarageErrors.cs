@@ -61,6 +61,14 @@ public static partial class GarageErrors
         public static Error InvalidJobAgeingDays => Error.Validation(
             "Workshop.InvalidJobAgeingDays",
             "The ageing alert must be between 1 and 365 days.");
+
+        /// <summary>
+        /// The caller already used this key, and it can no longer produce this result for them: either the content
+        /// differs, or the workshop it made is no longer theirs. Nothing about the workshop is disclosed.
+        /// </summary>
+        public static Error RequestKeyReused => Error.Conflict(
+            "Workshop.RequestKeyReused",
+            "This request key was already used. Check your workshops before trying again.");
     }
 
     public static class Member

@@ -1,5 +1,6 @@
 using ErrorOr;
 using FluentValidation;
+using Sankrav.Garage.Application.Abstractions.Idempotency;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Handlers;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
@@ -15,7 +16,11 @@ public sealed record CreateWorkshopCommand(
     string Address,
     string? TimeZone = null,
     string? DocumentLanguage = null,
-    int? JobAgeingDays = null);
+    int? JobAgeingDays = null)
+{
+    /// <summary>Optional key from the phone. Same signed-in user, key and content replays the first result.</summary>
+    public Guid? RequestKey { get; init; }
+}
 
 public sealed class CreateWorkshopCommandValidator : AbstractValidator<CreateWorkshopCommand>
 {
@@ -29,6 +34,7 @@ public sealed class CreateWorkshopCommandValidator : AbstractValidator<CreateWor
         RuleFor(x => x.JobAgeingDays)
             .InclusiveBetween(1, Workshop.MaxJobAgeingDays)
             .When(x => x.JobAgeingDays.HasValue);
+        RuleFor(x => x.RequestKey).NotEqual(Guid.Empty).When(x => x.RequestKey.HasValue);
     }
 }
 
@@ -41,7 +47,7 @@ public sealed class CreateWorkshopCommandHandler(
 {
     private static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(14);
 
-    public async Task<ErrorOr<CreateWorkshopResponse>> Handle(
+    public async Task<ErrorOr<CreateWorkshopResult>> Handle(
         CreateWorkshopCommand command,
         CancellationToken cancellationToken)
     {
@@ -66,6 +72,7 @@ public sealed class CreateWorkshopCommandHandler(
             return workshopResult.Errors;
         }
 
+        // A new refresh token is made for every request, replays included, so a session is never stored or reused.
         var refreshToken = tokens.CreateToken();
         var created = await persistence.CreateWorkshopWithOwnerAsync(
             new CreateWorkshopPersistenceInput(
@@ -73,7 +80,10 @@ public sealed class CreateWorkshopCommandHandler(
                 workshopResult.Value,
                 refreshToken.Hash,
                 now.Add(RefreshLifetime),
-                now),
+                now)
+            {
+                RequestKey = ToRequestKey(command.RequestKey, workshopResult.Value),
+            },
             cancellationToken);
 
         if (created.IsError)
@@ -81,11 +91,40 @@ public sealed class CreateWorkshopCommandHandler(
             return created.Errors;
         }
 
-        var w = created.Value.Workshop;
-        var workshopDto = WorkshopDtoMapper.ToDto(w);
+        var workshopDto = WorkshopDtoMapper.ToDto(created.Value.Workshop);
         var sessionDto = AuthResponseFactory.Create(created.Value.Session, refreshToken.Plaintext, tokenIssuer, now);
-        return new CreateWorkshopResponse(workshopDto, sessionDto);
+        return new CreateWorkshopResult(new CreateWorkshopResponse(workshopDto, sessionDto), created.Value.Replayed);
     }
+
+    /// <summary>
+    /// Fingerprints the profile as the workshop would store it (trimmed, defaults applied), so a retry that differs
+    /// only in surrounding spaces or an omitted default still replays.
+    /// </summary>
+    public static WorkshopRequestKey? ToRequestKey(Guid? key, Workshop workshop)
+    {
+        ArgumentNullException.ThrowIfNull(workshop);
+        if (key is not { } value)
+        {
+            return null;
+        }
+
+        var content = new WorkshopFingerprintContent(
+            workshop.Name,
+            workshop.Phone,
+            workshop.Address,
+            workshop.TimeZone,
+            workshop.DocumentLanguage,
+            workshop.JobAgeingDays);
+        return new WorkshopRequestKey(value, RequestFingerprint.Compute(RequestKeyScopes.CreateWorkshop, content));
+    }
+
+    private sealed record WorkshopFingerprintContent(
+        string Name,
+        string Phone,
+        string Address,
+        string TimeZone,
+        string DocumentLanguage,
+        int JobAgeingDays);
 }
 
 public sealed record GetWorkshopQuery(Guid WorkshopId);

@@ -11,11 +11,23 @@ public sealed record CreateWorkshopPersistenceInput(
     Workshop Workshop,
     string RefreshTokenHash,
     DateTimeOffset RefreshExpiresAt,
-    DateTimeOffset Now);
+    DateTimeOffset Now)
+{
+    /// <summary>Optional request key from the caller; null keeps the original (unkeyed) behaviour.</summary>
+    public WorkshopRequestKey? RequestKey { get; init; }
+}
 
+/// <summary>A caller's request key with the fingerprint of the workshop content it was sent with.</summary>
+public sealed record WorkshopRequestKey(Guid Key, string Fingerprint);
+
+/// <summary>
+/// The created (or, on a replay, the earlier) workshop with a session issued for this request.
+/// The session is always new; a replay never returns a stored session.
+/// </summary>
 public sealed record CreateWorkshopPersistenceResult(
     Workshop Workshop,
-    SessionIssueResult Session);
+    SessionIssueResult Session,
+    bool Replayed = false);
 
 public sealed record CreateInvitationPersistenceInput(
     Guid WorkshopId,

@@ -18,20 +18,31 @@ public sealed class WorkshopsController(IMessageBus bus, ICurrentStaffContext cu
     [HttpPost]
     [RequireSignedIn]
     public async Task<IActionResult> CreateWorkshop(
-        [FromBody] WorkshopProfileRequest request,
+        [FromBody] CreateWorkshopRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var result = await bus.InvokeAsync<ErrorOr<CreateWorkshopResponse>>(
+        var result = await bus.InvokeAsync<ErrorOr<CreateWorkshopResult>>(
             new CreateWorkshopCommand(
                 request.Name,
                 request.Phone,
                 request.Address,
                 request.TimeZone,
                 request.DocumentLanguage,
-                request.JobAgeingDays),
+                request.JobAgeingDays)
+            {
+                RequestKey = request.RequestKey,
+            },
             cancellationToken);
-        return result.ToActionResult(this, StatusCodes.Status201Created);
+
+        if (result.IsError)
+        {
+            return ErrorOrActionResultExtensions.ToProblemResult(result.Errors, this);
+        }
+
+        return StatusCode(
+            result.Value.Replayed ? StatusCodes.Status200OK : StatusCodes.Status201Created,
+            result.Value.Response);
     }
 
     [HttpGet("{workshopId:guid}")]
@@ -148,6 +159,19 @@ public sealed record WorkshopProfileRequest(
     string? TimeZone = null,
     string? DocumentLanguage = null,
     int? JobAgeingDays = null);
+
+/// <summary>
+/// Create-workshop body. RequestKey is optional so older clients keep working; with it, a retry of the same
+/// content by the same signed-in user returns the first workshop (200) instead of making another one.
+/// </summary>
+public sealed record CreateWorkshopRequest(
+    string Name,
+    string Phone,
+    string Address,
+    string? TimeZone = null,
+    string? DocumentLanguage = null,
+    int? JobAgeingDays = null,
+    Guid? RequestKey = null);
 
 public sealed record InviteStaffRequest(string Email, WorkshopRole Role);
 
