@@ -1,12 +1,17 @@
 package com.sankrav.garage.core.ui
 
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import com.sankrav.garage.R
+import com.sankrav.garage.core.text.IndianNumber
 import com.sankrav.garage.core.text.TextValue
 import kotlinx.coroutines.delay
+import java.text.NumberFormat
 import java.time.Duration
 import java.time.Instant
 
@@ -43,3 +48,16 @@ private fun remaining(until: Instant?): Long {
 
 private const val TICK_MS = 1_000L
 private const val MILLIS = 1_000L
+
+@Composable
+internal fun localizedCount(value: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return if (locale.country == "IN") IndianNumber.group(value) else NumberFormat.getIntegerInstance(locale).format(value)
+}
+
+@Composable
+internal fun retryCountdown(until: Instant?): Boolean {
+    val remaining = secondsUntil(until)
+    if (remaining > 0) Text(stringResource(R.string.error_retry_after_seconds, localizedCount(remaining)))
+    return remaining > 0
+}

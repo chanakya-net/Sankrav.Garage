@@ -87,6 +87,7 @@ internal enum class JobTab {
 internal data class DetailState(
     val jobId: String,
     val job: JobDetailDto? = null,
+    val canEditCustomer: Boolean = true,
     val loading: Boolean = false,
     /** A failed load when [job] is null, or a failed command shown above the actions. */
     val problem: Problem? = null,
@@ -130,7 +131,11 @@ internal data class JobsState(
         get() = role == WorkshopRole.Owner || role == WorkshopRole.Manager || role == WorkshopRole.Adviser
 
     /** Only owners and managers see ageing, and only when the server flags a job. */
-    val seesAgeing: Boolean
+    val seesAgeing: Boolean get() = managerOrOwner
+
+    val canReopen: Boolean get() = managerOrOwner
+
+    private val managerOrOwner: Boolean
         get() = role == WorkshopRole.Owner || role == WorkshopRole.Manager
 
     val mechanic: Boolean
@@ -139,3 +144,15 @@ internal data class JobsState(
     val selectedId: String?
         get() = detail?.jobId
 }
+
+internal val JobsState.mayEditCustomer: Boolean
+    get() = desk && detail?.canEditCustomer == true && !detail.sending && detail.job?.workStatus != JobWorkStatus.WorkComplete
+
+internal fun JobsState.mayReopen(
+    job: JobDetailDto,
+    change: JobChange,
+) = canReopen && job.workStatus == JobWorkStatus.WorkComplete &&
+    change == JobChange.Status(JobWorkStatus.InProgress) && JobWorkStatus.InProgress in job.allowedStatuses
+
+internal fun DetailState.forStatus(current: JobDetailDto): DetailState =
+    if (current.workStatus.workLocked) copy(edit = null, conflict = null) else this

@@ -13,6 +13,8 @@ import com.sankrav.garage.core.db.IntakeSubmitter
 import com.sankrav.garage.core.db.LocalDataCleanup
 import com.sankrav.garage.core.db.OperationJournal
 import com.sankrav.garage.core.db.RoomTransactor
+import com.sankrav.garage.core.outbox.Outbox
+import com.sankrav.garage.core.photos.PhotoProcessor
 import com.sankrav.garage.core.storage.AndroidSecretStore
 import com.sankrav.garage.core.storage.KeystoreAead
 import kotlinx.coroutines.CoroutineScope
@@ -31,12 +33,30 @@ internal class GarageServices(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val secrets by lazy { AndroidSecretStore(app) }
     private val database by lazy { GarageDatabase.open(app) }
-    private val startup = ServiceStartup(scope, recover = { journal.recoverInterrupted() }, restore = { session.restore() })
+    private val startup =
+        ServiceStartup(
+            scope,
+            recover = {
+                try {
+                    journal.recoverInterrupted()
+                } finally {
+                    outbox.start()
+                }
+            },
+            restore = { session.restore() },
+        )
 
     val api by lazy { GarageApi(BuildConfig.GARAGE_API, "SankravGarageAndroid/" + BuildConfig.VERSION_NAME) }
     val session by lazy {
         SessionCoordinator(api, secrets, scope).apply {
             register(LocalDataCleanup(database.drafts(), database.operations()))
+        }
+    }
+    val photos by lazy { PhotoProcessor(app) }
+    val outbox by lazy {
+        Outbox(app, database, session, api, scope).also {
+            it.preparer = photos::prepare
+            session.register(it)
         }
     }
     val auth by lazy { AuthRepository(api, session) }

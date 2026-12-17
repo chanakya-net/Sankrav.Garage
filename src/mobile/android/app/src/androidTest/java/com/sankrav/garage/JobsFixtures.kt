@@ -1,6 +1,7 @@
 package com.sankrav.garage
 
 import com.sankrav.garage.core.api.AuthSessionResponse
+import com.sankrav.garage.core.api.CustomerRepository
 import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.JobRepository
 import com.sankrav.garage.core.api.garageJson
@@ -101,7 +102,7 @@ internal class JobsFixture(
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val api = GarageApi(server.baseUrl, "test")
-    private val session = SessionCoordinator(api, MemorySecretStore(), scope)
+    val session = SessionCoordinator(api, MemorySecretStore(), scope)
     val model: JobsModel
     val workspace: Workspace
 
@@ -109,7 +110,7 @@ internal class JobsFixture(
         val response = garageJson.decodeFromString<AuthSessionResponse>(signedIn(role))
         runBlocking { session.install(response, remember = false) }
         workspace = (session.state.value as SessionState.Active).workspace
-        model = JobsModel(JobRepository(api, session))
+        model = JobsModel(JobRepository(api, session), CustomerRepository(api, session))
     }
 
     override fun close() {

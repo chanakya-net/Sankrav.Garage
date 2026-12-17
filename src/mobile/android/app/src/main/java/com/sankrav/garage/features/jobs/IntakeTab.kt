@@ -61,7 +61,7 @@ internal fun IntakeTab(
 ) {
     val form = detail.edit
     if (form == null) {
-        IntakeSummary(job, canEdit = state.desk && !job.workStatus.closed, onEdit = actions.start)
+        IntakeSummary(job, canEdit = state.desk && !job.workStatus.workLocked, onEdit = actions.start)
     } else {
         IntakeEditor(form, job.previousOdometerKm, detail.sending, secondsUntil(state.jobRetryAt), actions)
     }

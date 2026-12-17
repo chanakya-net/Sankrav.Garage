@@ -32,6 +32,20 @@ internal class SignOutTextTest {
     }
 
     @Test
+    fun includesPreparationAndInFlightWorkFromAllParticipants() {
+        val work = PendingWork(preparing = 2, uploading = 3) + PendingWork(blocked = 4, preparing = 1)
+        val counts = TextValue.Resource(R.string.sign_out_queue_summary, listOf("3", "0", "3", "0", "4"))
+        assertEquals(listOf(body, counts, TextValue.Resource(R.string.sign_out_resume_note)), signOutText(work, india))
+    }
+
+    @Test
+    fun unconfirmedWorkIsNotCountedAsAdditionalIntake() {
+        val work = PendingWork(unresolvedOperations = 3, unresolvedWork = 2)
+        val changes = TextValue.Resource(R.string.sign_out_unconfirmed_work, listOf("2"))
+        assertEquals(listOf(body, jobs("1"), changes), signOutText(work, india))
+    }
+
+    @Test
     fun countsUseTheLocaleDigitGrouping() {
         assertEquals(listOf(body, jobs("1,234")), signOutText(PendingWork(unresolvedOperations = 1_234), Locale.US))
         assertEquals(listOf(body, jobs("12,34,567")), signOutText(PendingWork(unresolvedOperations = 1_234_567), india))

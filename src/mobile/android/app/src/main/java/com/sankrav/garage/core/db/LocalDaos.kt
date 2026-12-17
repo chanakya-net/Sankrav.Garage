@@ -79,4 +79,7 @@ internal interface PendingOperationDao {
 
     @Query("SELECT COUNT(*) FROM pending_operations WHERE substr(owner_key, 1, length(:prefix)) = :prefix")
     suspend fun countAccount(prefix: String): Int
+
+    @Query("SELECT COUNT(*) FROM pending_operations WHERE substr(owner_key, 1, length(:prefix)) = :prefix AND command_type != 'OpenJob'")
+    suspend fun countWork(prefix: String): Int
 }

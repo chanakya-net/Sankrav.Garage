@@ -18,7 +18,10 @@ APPROVED = {
     "Apache 2.0", "Apache License, Version 2.0", "AGPL-3.0-only",
 }
 # Exceptions are scoped to reviewed coordinates (group:artifact) and declarations, with notices shipped in the APK.
-REVIEWED_LICENSES = {}
+REVIEWED_LICENSES = {
+    "androidx.camera:camera-core": {"BSD-3-Clause"},
+    "org.checkerframework:checker-qual": {"The MIT License"},
+}
 COORDINATE = re.compile(r"[\w-]+(?:\.[\w-]+)*")
 
 

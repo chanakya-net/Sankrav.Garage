@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -25,6 +26,7 @@ import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.theme.Scale
+import kotlinx.coroutines.flow.drop
 
 /** The supplied tabs and what they need from the jobs feature. */
 internal class TabHost(
@@ -48,10 +50,15 @@ internal fun JobTabs(
 ) {
     val visible = remember(host.slots) { visibleTabs(host.slots) }
     val index = visible.indexOf(detail.tab).coerceAtLeast(0)
-    val pager = rememberPagerState(initialPage = index) { visible.size }
+    val pager = key(job.id) { rememberPagerState(initialPage = index) { visible.size } }
     val select by rememberUpdatedState<(JobTab) -> Unit>(actions::selectTab)
-    LaunchedEffect(index) { if (pager.currentPage != index) pager.animateScrollToPage(index) }
-    LaunchedEffect(pager, visible) { snapshotFlow { pager.settledPage }.collect { page -> visible.getOrNull(page)?.let(select) } }
+    LaunchedEffect(pager, index) { if (pager.currentPage != index) pager.animateScrollToPage(index) }
+    LaunchedEffect(pager, visible) {
+        // A restored pager can contain an older page than the model (for example after guided intake).
+        snapshotFlow { pager.settledPage }.drop(1).collect { page ->
+            if (page == pager.targetPage) visible.getOrNull(page)?.let(select)
+        }
+    }
     val sections = stringResource(R.string.jobs_detail_tabs_label)
     Column(Modifier.fillMaxSize()) {
         PrimaryScrollableTabRow(
@@ -72,7 +79,7 @@ internal fun JobTabs(
             when (val tab = visible[page]) {
                 JobTab.Intake -> IntakeTab(state, detail, job, actions.intake)
                 JobTab.History -> HistoryTab(detail.history, job, actions::retryHistory)
-                else -> SuppliedTab(host, tab, job)
+                else -> if (tab == detail.tab) SuppliedTab(host, tab, job)
             }
         }
     }

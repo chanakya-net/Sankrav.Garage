@@ -13,6 +13,8 @@ internal enum class JobWorkStatus {
     Unknown,
     ;
 
+    val workLocked: Boolean get() = closed || this == WorkComplete
+
     val closed: Boolean
         get() = this == Delivered || this == Cancelled
 

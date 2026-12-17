@@ -1,6 +1,7 @@
 package com.sankrav.garage
 
 import com.sankrav.garage.core.api.JobDelayReason
+import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.api.JobWorkStatus
 import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.features.jobs.IntakeField
@@ -8,6 +9,7 @@ import com.sankrav.garage.features.jobs.JobChange
 import com.sankrav.garage.features.jobs.JobsState
 import com.sankrav.garage.features.jobs.Load
 import com.sankrav.garage.features.jobs.Sheet
+import com.sankrav.garage.features.jobs.blockedReason
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -204,5 +206,16 @@ internal class JobConflictTest {
                     .jsonPrimitive.content,
             )
         }
+    }
+
+    @Test
+    fun onlyAnAllowedReopenCanReapplyOnCompletedWork() {
+        val reopen = JobChange.Status(JobWorkStatus.InProgress)
+        val desk = garageJson.decodeFromString<JobDetailDto>(detailJson(4, status = "WorkComplete", allowed = listOf("InProgress")))
+        val staff = garageJson.decodeFromString<JobDetailDto>(detailJson(4, status = "WorkComplete", allowed = emptyList()))
+        assertNull(blockedReason(reopen, desk, desk = true))
+        assertEquals(R.string.job_completed_locked, blockedReason(reopen, staff, desk = true))
+        assertEquals(R.string.job_completed_locked, blockedReason(reopen, staff, desk = false))
+        assertEquals(R.string.job_completed_locked, blockedReason(JobChange.Status(JobWorkStatus.Cancelled), desk, desk = true))
     }
 }

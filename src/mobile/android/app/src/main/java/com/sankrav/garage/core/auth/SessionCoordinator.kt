@@ -149,9 +149,17 @@ internal class SessionCoordinator(
      * Locks at once and advances the epoch, then clears credentials and local account data under the mutex. Sign In
      * shows before any network call. Revocation runs afterwards with the outgoing credentials only.
      */
-    suspend fun signOut() {
+    suspend fun signOut(onLocked: () -> Unit = {}) {
         val leaving = ledger.workspace
         ledger.lock(LockReason.SigningOut)
+        try {
+            onLocked()
+        } finally {
+            finishSignOut(leaving)
+        }
+    }
+
+    private suspend fun finishSignOut(leaving: Workspace?) {
         detached {
             val outgoing =
                 mutex.withLock {
@@ -180,6 +188,14 @@ internal class SessionCoordinator(
         block: suspend (token: String) -> T,
     ): T = call(epoch, replay = false, block)
 
+    /** Only the durable note/photo outbox may repeat a keyed send after a verified refresh. The callback
+     * rechecks job access, server reconciliation and the original claim for each attempt.
+     */
+    suspend fun <T> sendEvidence(
+        epoch: Long,
+        block: suspend (token: String) -> T,
+    ): T = call(epoch, replay = true, block)
+
     /** For calls valid with or without a session, such as accepting an invitation. */
     suspend fun <T> optionalWrite(block: suspend (token: String?) -> T): T =
         if (ledger.credentials == null) block(null) else write(ledger.epoch) { block(it) }
@@ -196,7 +212,8 @@ internal class SessionCoordinator(
             } catch (failure: ApiFailure) {
                 if (failure.status != HTTP_UNAUTHORIZED) throw failure
                 val renewed = refreshAfter(first.generation, epoch)
-                if (!replay) throw failure
+                if (!replay || failure.retryAt?.isAfter(clock.instant()) == true) throw failure
+                ledger.ensure(epoch)
                 block(renewed.access)
             }
         ledger.ensure(epoch)

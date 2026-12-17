@@ -10,6 +10,7 @@ import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.storage.StorageFailure
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.theme.Appearance
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -153,9 +154,10 @@ internal class GarageModel(
     /** Clears every feature at once, before any I/O, then signs out. Sign In shows without waiting for the network. */
     private fun confirmSignOut() {
         if (mutable.value.signOut !is SignOutPrompt.Ready) return
-        mutable.update { it.copy(signOut = null, intake = false, switcher = false, capture = null) }
-        hooks.resetWorkspace(signedOut = true)
-        viewModelScope.launch { session.signOut() }
+        // Invalidate the epoch synchronously, before cancellation callbacks can finish capture or send.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            session.signOut { onSession(session.state.value) }
+        }
     }
 
     private fun retry() {

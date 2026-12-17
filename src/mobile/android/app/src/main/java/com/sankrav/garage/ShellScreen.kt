@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +49,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import com.sankrav.garage.core.auth.Workspace
-import com.sankrav.garage.features.jobs.JobsRoute
+import com.sankrav.garage.features.notes.NotesModel
+import com.sankrav.garage.features.notes.QueueStrip
 import com.sankrav.garage.features.workshop.WorkshopSwitcherSheet
 import com.sankrav.garage.features.workshop.label
 import com.sankrav.garage.theme.AdaptiveLayout
@@ -75,12 +77,18 @@ internal fun AppShell(
     fold: Fold?,
     snackbar: SnackbarHostState,
 ) {
+    NoteConfirmation(features.tabs.notes, snackbar)
+    val queue = observeEvidence(workspace, features, !state.offline)
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(Scale.none) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
             ShellTopBar(workspace, onAction)
             if (state.offline) OfflineStrip()
+            QueueStrip(features.tabs.notes, workspace, queue, state.offline) { item ->
+                onAction(ShellAction.Navigate(Destination.Jobs))
+                features.tabs.open(features.jobs, item)
+            }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold?.below(barHeight), density.fontScale, navigation = true)
@@ -90,7 +98,7 @@ internal fun AppShell(
                 val local = layout.within(region)
                 CompositionLocalProvider(LocalAdaptiveLayout provides local) {
                     when (state.destination) {
-                        Destination.Jobs -> JobsRoute(features.jobs, workspace, onNewJob = { onAction(ShellAction.NewJob) })
+                        Destination.Jobs -> JobDestination(state, workspace, features, queue, onAction)
                         Destination.Settings -> SettingsDestination(state, onAction, if (fold != null) local.primary else null)
                     }
                 }
@@ -275,3 +283,16 @@ private fun contentRegion(layout: AdaptiveLayout): DpRect {
 
 /** The fold in the coordinates of content that starts [offset] below the window content's top. */
 private fun Fold.below(offset: Dp) = copy(bounds = DpRect(bounds.left, bounds.top - offset, bounds.right, bounds.bottom - offset))
+
+@Composable
+private fun NoteConfirmation(
+    model: NotesModel,
+    snackbar: SnackbarHostState,
+) {
+    val id = model.queued ?: return
+    val text = stringResource(R.string.note_queued)
+    LaunchedEffect(id) {
+        snackbar.showSnackbar(text)
+        model.shown(id)
+    }
+}

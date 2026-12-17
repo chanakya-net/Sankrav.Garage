@@ -19,11 +19,17 @@ fun garageHost(environment: String): String {
 fun endpoint(environment: String): String = "\"https://${garageHost(environment)}/api/\""
 
 // Invitation App Links verify only for the configured HTTPS host; unconfigured builds keep a reserved .invalid host.
-fun invitations(
+fun trustedHosts(
     flavor: com.android.build.api.dsl.ProductFlavor,
     host: String,
     localOrigin: String,
 ) {
+    val photoPort = if (flavor.name == "development") providers.gradleProperty("development.photoPort").orElse("10010").get().toInt() else 0
+    require(photoPort in 0..65535 && (photoPort != 0 || flavor.name != "development"))
+    flavor.buildConfigField("int", "EMULATOR_PHOTO_PORT", photoPort.toString())
+    val photoHost = providers.gradleProperty("${flavor.name}.photoHost").orElse("").get()
+    require(photoHost.isEmpty() || URI("https://$photoHost/").host == photoHost) { "Invalid ${flavor.name}.photoHost" }
+    flavor.buildConfigField("String", "PHOTO_HOST", "\"$photoHost\"")
     flavor.manifestPlaceholders["invitationHost"] = host
     flavor.buildConfigField("String", "INVITATION_HOST", "\"$host\"")
     flavor.buildConfigField("String", "LOCAL_INVITATION_ORIGIN", "\"$localOrigin\"")
@@ -82,18 +88,18 @@ android {
             require(port in 1..65535) { "Invalid development.garagePort" }
             buildConfigField("String", "GARAGE_API", "\"http://$host:$port/api/\"")
             // Local invitation emails link to the web app on the host; they can only be pasted.
-            invitations(this, "development.invalid", "http://localhost:4100")
+            trustedHosts(this, "development.invalid", "http://localhost:4100")
         }
         create("staging") {
             dimension = "environment"
             applicationIdSuffix = ".staging"
             buildConfigField("String", "GARAGE_API", endpoint(name))
-            invitations(this, garageHost(name), "")
+            trustedHosts(this, garageHost(name), "")
         }
         create("production") {
             dimension = "environment"
             buildConfigField("String", "GARAGE_API", endpoint(name))
-            invitations(this, garageHost(name), "")
+            trustedHosts(this, garageHost(name), "")
         }
     }
 
@@ -169,6 +175,13 @@ val detektTool = configurations.create("detektTool")
 
 dependencies {
     implementation(libs.activity)
+    implementation(libs.work.runtime)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.compose)
+    implementation(libs.exif)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network)
     implementation(libs.core)
     implementation(libs.viewmodel)
     implementation(libs.lifecycle)

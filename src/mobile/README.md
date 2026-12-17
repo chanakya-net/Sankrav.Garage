@@ -39,7 +39,11 @@ stack. Set `staging.garageHost` or `production.garageHost` to the corresponding 
 settings before packaging. Unconfigured hosts deliberately cannot connect. Release builds are unsigned until
 distribution signing is supplied.
 
-## Stage 1: what the app does today
+For signed photo previews, set `staging.photoHost` and `production.photoHost` to the exact storage DNS names in
+private Gradle settings. A blank value disables remote previews. Development uses the Azurite endpoint under
+`/devstoreaccount1/` on port 10010. `bun run android:local` also honours `GARAGE_AZURITE_BLOB_PORT`.
+
+## Sign-in and intake
 
 Sign in, owner registration with email verification, password reset and workshop invitations (App Link or pasted
 link) lead to workshop setup or selection, then the shell: the active workshop, the person and their role, Sign out,
@@ -53,6 +57,25 @@ accepts the local web link `http://localhost:4100/accept-invitation?token=…` a
 
 For local visual review only, `-Pdevelopment.allowScreenshots=true` lets `developmentDebug` builds take screenshots.
 Every other flavour and build type is compiled with `FLAG_SECURE` regardless of the property.
+
+## Stage 2 evidence, work and handover
+
+- **Photos** supports guided intake, individual CameraX shots and gallery selection. Location is optional. Gallery
+  images without trustworthy capture time or embedded GPS keep no location. To see an uploaded photo's evidence,
+  open the photo and select Photo details. CameraX and Checker Framework notices are in Settings → Library licenses.
+- **Notes** and **Photos** can queue while disconnected on an editable job. After delivery or cancellation,
+  staff may add notes and view saved photos. New photo uploads and removal are blocked for all roles.
+  Tap the strip below the workshop name to inspect progress, retry eligible failures or delete local copies.
+  Blocked uploads require restored access and manual retry by the original member. A local network failure
+  allows immediate manual retry. A server deadline shows a countdown before retry becomes available.
+- **Work** uses live server permissions to display prices, manage favourites, add lines, record usage and corrections,
+  create estimates and collect decisions. Only staff actions can retry unconfirmed work changes. The Work tab also
+  saves completion summaries and delivers jobs. Work complete locks edits for every role. To change a bill,
+  an Owner or Manager must reopen the job before staff can enter a new completion summary.
+- Customers answer approval requests in the web page. Browsing and sharing documents and viewing alerts belong to
+  Stage 3.
+
+See [Stage 2 verification](verification/stage-02.md) for the test scenarios and remaining device checks.
 
 ## Quality rules and static guardrails
 

@@ -1,4 +1,6 @@
 [versions]
+camera = "1.7.0"
+coil = "3.7.0"
 lintGuava = "33.8.0-jre"
 lintCrypto = "1.87"
 benchmarkWire = "6.4.5"
@@ -22,6 +24,13 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 
 [libraries]
+work-runtime = { module = "androidx.work:work-runtime", version = "2.12.0" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camera" }
+exif = { module = "androidx.exifinterface:exifinterface", version = "1.4.2" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 macrobenchmark = { module = "androidx.benchmark:benchmark-macro-junit4", version = "1.5.0" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
 activity = { module = "androidx.activity:activity-compose", version = "1.13.0" }
