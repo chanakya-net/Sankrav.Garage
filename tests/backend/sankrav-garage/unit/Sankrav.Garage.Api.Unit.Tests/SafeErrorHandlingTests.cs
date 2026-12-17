@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
@@ -141,6 +142,42 @@ public sealed class SafeErrorHandlingTests
         Assert.Equal(401, rejectCtx.Response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("55P03")]
+    [InlineData("40P01")]
+    [InlineData("40001")]
+    public async Task LockContention_IsAConcurrencyConflict_LoggedAsRejectedNotUnexpected(string sqlState)
+    {
+        var factory = new SafeErrorFactory();
+        foreach (var exception in new Exception[]
+        {
+            new StubDbException(sqlState),
+            new DbUpdateException("save failed", new StubDbException(sqlState)),
+            new DbUpdateConcurrencyException("retry", new StubDbException(sqlState)),
+        })
+        {
+            var error = factory.Create(exception, "trace-lock");
+            Assert.Equal(409, error.Status);
+            Assert.Equal("Concurrency.Conflict", error.Code);
+        }
+
+        Assert.Equal(500, factory.Create(new StubDbException("22000"), "trace-other").Status);
+
+        var diagnostics = Substitute.For<ISafeDiagnosticWriter>();
+        var middleware = new ExceptionHandlingMiddleware(
+            _ => throw new StubDbException(sqlState),
+            factory,
+            diagnostics);
+        var ctx = new DefaultHttpContext();
+        ctx.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(ctx);
+
+        Assert.Equal(409, ctx.Response.StatusCode);
+        diagnostics.Received(1).Rejected(Arg.Any<SafeDiagnosticContext>(), Arg.Any<Exception>());
+        diagnostics.DidNotReceive().Unexpected(Arg.Any<SafeDiagnosticContext>(), Arg.Any<Exception>());
+    }
+
     [Fact]
     public void ErrorOrActionResultExtensions_MapsAllStatusTypes()
     {
@@ -160,4 +197,9 @@ public sealed class SafeErrorHandlingTests
         ((ObjectResult)ErrorOrActionResultExtensions.ToProblemResult([error], controller)).StatusCode;
 
     private sealed class StubController : ControllerBase;
+
+    private sealed class StubDbException(string sqlState) : DbException
+    {
+        public override string? SqlState => sqlState;
+    }
 }

@@ -67,6 +67,10 @@ public sealed class Job
 
     public bool IsClosed => JobStatusRules.IsClosed(WorkStatus);
 
+    // Completed work is still on the floor, but must be reopened before any edits.
+    public bool IsWorkComplete => WorkStatus == JobWorkStatus.WorkComplete;
+    public bool IsWorkLocked => IsClosed || IsWorkComplete;
+
     public static ErrorOr<OpenedJob> Open(JobOpenInput input, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -148,7 +152,8 @@ public sealed class Job
     }
 
     /// <summary>
-    /// Moves the work status and/or sets the reason for delay. A null delay reason keeps the current one.
+    /// Moves the work status and/or sets the reason for delay. A null delay reason keeps the current one. Work complete
+    /// clears the delay (as completing does) and refuses a new one; reopening may keep or clear it.
     /// </summary>
     public ErrorOr<JobChange> ChangeStatus(
         int expectedRevision,
@@ -158,13 +163,21 @@ public sealed class Job
         DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        var guard = EnsureEditable(expectedRevision);
+        var reopening = target == JobWorkStatus.InProgress
+            && (delayReason is null || delayReason == JobDelayReason.None || delayReason == DelayReason);
+        var guard = EnsureEditable(expectedRevision, allowCompleted: reopening);
         if (guard.IsError)
         {
             return guard.Errors;
         }
 
-        var delay = delayReason ?? DelayReason;
+        var completing = target == JobWorkStatus.WorkComplete;
+        if (completing && delayReason is { } asked && asked != JobDelayReason.None)
+        {
+            return GarageErrors.Job.InvalidStatusMove;
+        }
+
+        var delay = completing ? JobDelayReason.None : delayReason ?? DelayReason;
         if (!Enum.IsDefined(target) || !Enum.IsDefined(delay))
         {
             return GarageErrors.Job.InvalidStatusMove;
@@ -181,6 +194,12 @@ public sealed class Job
             }
 
             JobFieldChange.Track(changes, "workStatus", WorkStatus.ToString(), target.ToString());
+            if (IsWorkComplete)
+            {
+                // Keep historical documents, but invalidate their authority to deliver after further changes.
+                CompletedAt = null;
+            }
+
             WorkStatus = target;
             kind = JobEventKind.StatusChanged;
             if (IsClosed)
@@ -231,7 +250,7 @@ public sealed class Job
     public ErrorOr<JobChange> RecordExternalChange(JobEventKind kind, List<JobFieldChange> changes, Guid? memberId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        return IsClosed ? GarageErrors.Job.Closed : Commit(kind, changes, memberId, now);
+        return IsWorkLocked ? GarageErrors.Job.Closed : Commit(kind, changes, memberId, now);
     }
 
     /// <summary>Stores the coverage check's answer. Returns true when it changed.</summary>
@@ -279,11 +298,14 @@ public sealed class Job
         return Commit(JobEventKind.JobCompleted, changes, actor.MemberId, now);
     }
 
-    /// <summary>Hands the vehicle back. Needs a completion summary; a bill number is optional. Closes the job to edits.</summary>
+    /// <summary>
+    /// Hands the vehicle back. Needs a completion summary; a bill number is optional. A null bill number keeps the saved
+    /// one; any other value (an empty one meaning "no bill") must match it. Closes the job to edits.
+    /// </summary>
     public ErrorOr<JobChange> Deliver(int expectedRevision, string? billNumber, JobActor actor, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        var guard = EnsureEditable(expectedRevision);
+        var guard = EnsureEditable(expectedRevision, allowCompleted: true);
         if (guard.IsError)
         {
             return guard.Errors;
@@ -294,11 +316,14 @@ public sealed class Job
             return GarageErrors.Completion.NotCompleted;
         }
 
+        if (billNumber is not null && !string.Equals(billNumber, ExternalBillNumber ?? string.Empty, StringComparison.Ordinal))
+        {
+            return GarageErrors.Job.Closed;
+        }
+
         var changes = new List<JobFieldChange>();
         JobFieldChange.Track(changes, "workStatus", WorkStatus.ToString(), JobWorkStatus.Delivered.ToString());
-        JobFieldChange.Track(changes, "externalBillNumber", ExternalBillNumber, billNumber ?? ExternalBillNumber);
         WorkStatus = JobWorkStatus.Delivered;
-        ExternalBillNumber = billNumber ?? ExternalBillNumber;
         DeliveredAt = now;
         ClosedAt = now;
         DelayReason = JobDelayReason.None;
@@ -317,14 +342,14 @@ public sealed class Job
     public static int DaysOpen(DateTimeOffset openedAt, DateTimeOffset now) =>
         now <= openedAt ? 0 : (int)Math.Floor((now - openedAt).TotalDays);
 
-    private ErrorOr<Success> EnsureEditable(int expectedRevision)
+    private ErrorOr<Success> EnsureEditable(int expectedRevision, bool allowCompleted = false)
     {
         if (expectedRevision != Revision)
         {
             return GarageErrors.Job.RevisionConflict;
         }
 
-        return IsClosed ? GarageErrors.Job.Closed : Result.Success;
+        return IsClosed || (IsWorkComplete && !allowCompleted) ? GarageErrors.Job.Closed : Result.Success;
     }
 
     private JobChange Commit(JobEventKind kind, List<JobFieldChange> changes, JobActor actor, DateTimeOffset now) =>

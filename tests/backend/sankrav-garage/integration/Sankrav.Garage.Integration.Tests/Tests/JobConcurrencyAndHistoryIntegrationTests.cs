@@ -77,6 +77,54 @@ public sealed class JobConcurrencyAndHistoryIntegrationTests(SharedPostgresFixtu
     }
 
     [Fact]
+    public async Task CompletedJobRequiresManagerOrOwnerReopenBeforeAnyoneCanEdit()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db);
+        var actors = new GarageActors(factory);
+        var owner = await actors.CreateOwnerWithWorkshopAsync("Asha", "owner@lock.in", "Lock Motors");
+        var manager = await actors.AddStaffAsync(owner, "Anu", "manager@lock.in", WorkshopRole.Manager);
+        var adviser = await actors.AddStaffAsync(owner, "Dev", "advisor@lock.in", WorkshopRole.Adviser);
+        var mechanic = await actors.AddStaffAsync(owner, "Mohan", "mechanic@lock.in", WorkshopRole.Mechanic);
+        var job = await GarageActors.OpenJobAsync(owner.Client, "Kiran", "MH12NN0007", mechanic.MemberId);
+        var note = Guid.NewGuid();
+        Assert.Equal(HttpStatusCode.Created, (await PostNoteAsync(owner.Client, job.Id, note, "Checked")).StatusCode);
+        await PostStatusAsync(mechanic.Client, job.Id, 1, JobWorkStatus.InProgress);
+        var result = await PostStatusAsync(mechanic.Client, job.Id, 2, JobWorkStatus.WorkComplete);
+        var locked = await GarageActors.ReadAsync<JobDetailDto>(result);
+        Assert.Empty(locked.AllowedStatuses);
+        Assert.Equal(3, locked.Revision);
+        foreach (var client in new[] { adviser.Client, mechanic.Client })
+        {
+            var refused = await PostStatusAsync(client, job.Id, 3, JobWorkStatus.InProgress);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        }
+
+        foreach (var client in new[] { owner.Client, manager.Client })
+        {
+            var current = await client.GetFromJsonAsync<JobDetailDto>($"/api/jobs/{job.Id}", GarageApiFactory.JsonOptions);
+            Assert.Equal(JobWorkStatus.InProgress, Assert.Single(current!.AllowedStatuses));
+            var delay = await PostStatusAsync(client, job.Id, 3, JobWorkStatus.WorkComplete, JobDelayReason.WaitingForParts);
+            Assert.Equal("Job.Closed", await ReadCodeAsync(delay));
+            var both = await PostStatusAsync(client, job.Id, 3, JobWorkStatus.InProgress, JobDelayReason.WaitingForParts);
+            Assert.Equal(HttpStatusCode.Conflict, both.StatusCode);
+            var intake = await PatchIntakeAsync(client, job, 3, job.Intake with { Complaint = "Changed" }, null);
+            Assert.Equal(HttpStatusCode.Conflict, intake.StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await PostNoteAsync(client, job.Id, Guid.NewGuid(), "New")).StatusCode);
+            var assign = await client.PutAsJsonAsync(
+                $"/api/jobs/{job.Id}/assignment", new AssignJobRequest(3, owner.MemberId), GarageApiFactory.JsonOptions);
+            Assert.Equal(HttpStatusCode.Conflict, assign.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Created, (await PostNoteAsync(owner.Client, job.Id, note, "Checked")).StatusCode);
+        var reopened = await PostStatusAsync(manager.Client, job.Id, 3, JobWorkStatus.InProgress);
+        Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await PostNoteAsync(mechanic.Client, job.Id, Guid.NewGuid(), "New")).StatusCode);
+        var edit = await PatchIntakeAsync(adviser.Client, job, 4, job.Intake with { Complaint = "Changed" }, null);
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+    }
+
+    [Fact]
     public async Task TwoPhonesAddNotesAtTheSameMoment_BothAreSavedAndRevisionIsUntouched()
     {
         await using var db = await postgres.CloneDatabaseAsync();
@@ -87,7 +135,7 @@ public sealed class JobConcurrencyAndHistoryIntegrationTests(SharedPostgresFixtu
         var job = await GarageActors.OpenJobAsync(owner.Client, "Kiran", "MH12NN0001", mechanic.MemberId);
         var ownerNoteId = Guid.NewGuid();
 
-        // Hold the job row locked by a revisioned change while both notes arrive: notes must not wait on or touch it.
+        // Concurrent note inserts share the job lock and leave its revision untouched.
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var notes = new[]
         {

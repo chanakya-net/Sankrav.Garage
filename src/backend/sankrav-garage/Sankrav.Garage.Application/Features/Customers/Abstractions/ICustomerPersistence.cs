@@ -29,6 +29,8 @@ public interface ICustomerPersistence
 {
     Task<IReadOnlyList<CustomerDto>> SearchAsync(CustomerSearch search, CancellationToken cancellationToken);
 
+    Task<ErrorOr<CustomerDto>> GetCustomerAsync(Guid workshopId, Guid customerId, CancellationToken cancellationToken);
+
     Task<CustomerDto> CreateCustomerAsync(Customer customer, CancellationToken cancellationToken);
 
     Task<ErrorOr<CustomerDto>> UpdateCustomerAsync(CustomerUpdateInput input, CancellationToken cancellationToken);

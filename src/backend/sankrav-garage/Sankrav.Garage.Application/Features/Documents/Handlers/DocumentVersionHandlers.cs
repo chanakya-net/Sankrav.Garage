@@ -187,6 +187,12 @@ public sealed partial class CreateDocumentVersionCommandHandler(
             return current.IsError ? GarageErrors.Job.RevisionConflict : JobConflicts.RevisionConflict(current.Value);
         }
 
+        // The save refuses a job whose work is complete; refuse it here too, before any photo is copied.
+        if (source.Job.IsWorkComplete)
+        {
+            return GarageErrors.Job.Closed;
+        }
+
         return await CopySaveAndRenderAsync(scope, command, source, language, fingerprint, cancellationToken);
     }
 

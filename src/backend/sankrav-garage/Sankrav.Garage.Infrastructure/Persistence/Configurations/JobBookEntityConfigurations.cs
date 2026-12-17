@@ -85,6 +85,8 @@ internal sealed class JobConfiguration : IEntityTypeConfiguration<Job>
         builder.Property(j => j.ExternalBillNumber).HasMaxLength(CompletionBuilder.BillNumberMaxLength);
         builder.Property(j => j.DifferenceReason).HasMaxLength(CompletionBuilder.DifferenceReasonMaxLength);
         builder.Ignore(j => j.IsClosed);
+        builder.Ignore(j => j.IsWorkLocked);
+        builder.Ignore(j => j.IsWorkComplete);
 
         builder.HasOne<Customer>()
             .WithMany()

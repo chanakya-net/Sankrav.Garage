@@ -217,20 +217,22 @@ internal sealed class WorkDocumentStore(
             out _);
     }
 
-    public async Task<ErrorOr<DeliveredJobRecord>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken)
+    public async Task<ErrorOr<JobWorkDto>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         var scope = input.Scope;
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
         await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Standard, cancellationToken);
-        var locked = await _access.LockEditableJobAsync(scope, input.JobId, input.ExpectedRevision, cancellationToken);
+        var locked = await _access.LockEditableJobAsync(scope, input.JobId, input.ExpectedRevision, cancellationToken, delivery: true);
         if (locked.IsError)
         {
             return locked.Errors;
         }
 
         var job = locked.Value;
-        var bill = string.IsNullOrWhiteSpace(input.ExternalBillNumber) ? null : input.ExternalBillNumber.Trim();
+        // Omitted (null) keeps the saved bill number. Anything sent, blank included, must match it: clearing or changing
+        // the bill needs a reopen and a new completion.
+        var bill = input.ExternalBillNumber?.Trim();
         var change = job.Deliver(input.ExpectedRevision, bill, scope.Actor, input.Now);
         if (change.IsError)
         {
@@ -242,7 +244,6 @@ internal sealed class WorkDocumentStore(
             dbContext.JobEvents.Add(jobEvent);
         }
 
-        var newCompletion = await ReissueCompletionForBillAsync(scope, job, bill, input.Now, cancellationToken);
         await WorkApprovalStore.CancelWaitingRequestsAsync(dbContext, job, scope.MemberId, input.Now, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
 
@@ -250,37 +251,7 @@ internal sealed class WorkDocumentStore(
         await documents.ShortenLinksOnJobDeliveredAsync(scope.WorkshopId, job.Id, input.Now, cancellationToken);
         var work = await _access.BuildWorkAsync(scope, job, cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new DeliveredJobRecord(
-            work,
-            newCompletion is null ? null : newCompletion with { Work = work });
-    }
-
-    private async Task<CreatedWorkDocumentRecord?> ReissueCompletionForBillAsync(
-        WorkshopScope scope,
-        Job job,
-        string? bill,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var latest = await LatestVersionAsync(scope.WorkshopId, job.Id, DocumentKind.Completion, cancellationToken);
-        if (bill is null || latest is null)
-        {
-            return null;
-        }
-
-        var content = DocumentVersionStore.DeserializeContent(latest).Completion!;
-        if (string.Equals(content.ExternalBillNumber, bill, StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var updated = content with { ExternalBillNumber = bill };
-        var input = new CreateWorkDocumentInput(scope, job.Id, job.Revision, Guid.Empty, string.Empty, latest.Language, now);
-        var version = NewVersion(input, Guid.NewGuid(), DocumentKind.Completion, latest.Version + 1, updated);
-        dbContext.DocumentVersions.Add(version);
-        var names = await _access.Builder.LoadMemberNamesAsync(scope.WorkshopId, cancellationToken);
-        var name = names.GetValueOrDefault(scope.MemberId, string.Empty);
-        return new CreatedWorkDocumentRecord(version, FrozenDocumentContent.ForCompletion(updated), name, false, null!);
+        return work;
     }
 
     private Task<RequestKeyClaim> ClaimAsync(CreateWorkDocumentInput input, string keyScope, CancellationToken cancellationToken) =>

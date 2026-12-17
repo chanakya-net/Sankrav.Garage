@@ -104,9 +104,22 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.Document.NotFound;
         }
 
-        var job = await dbContext.Jobs
-            .AsNoTracking()
-            .SingleAsync(j => j.WorkshopId == scope.WorkshopId && j.Id == version.JobId, cancellationToken);
+        // Saving the email changes the customer, which work complete freezes: the shared lock keeps completion
+        // waiting until this commits, and a completed job refuses the change (the link alone is still allowed).
+        var jobs = dbContext.Jobs.Where(j => j.WorkshopId == scope.WorkshopId && j.Id == version.JobId);
+        var job = input.SaveEmailToCustomer
+            ? await jobs.ForShare().LockSingleOrDefaultAsync(dbContext, cancellationToken)
+            : await jobs.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
+        if (job is null)
+        {
+            return GarageErrors.Document.NotFound;
+        }
+
+        if (input.SaveEmailToCustomer && job.IsWorkComplete)
+        {
+            return GarageErrors.Job.Closed;
+        }
+
         var deliveredAt = job.WorkStatus == JobWorkStatus.Delivered ? job.ClosedAt : null;
 
         var linkResult = DocumentLink.Create(new DocumentLinkCreateInput(
@@ -132,24 +145,10 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
 
         if (input.SaveEmailToCustomer)
         {
-            var customer = await dbContext.Customers
-                .Where(c => c.WorkshopId == scope.WorkshopId && c.Id == job.CustomerId)
-                .ForNoKeyUpdate()
-                .LockSingleOrDefaultAsync(dbContext, cancellationToken);
-            if (customer is not null)
+            var saved = await SaveEmailToCustomerAsync(scope, job.CustomerId, link.RecipientEmail, input.Now, cancellationToken);
+            if (saved.IsError)
             {
-                var before = (customer.Name, customer.Phone, customer.Email);
-                var emailUpdate = customer.UpdateEmail(link.RecipientEmail, input.Now);
-                if (emailUpdate.IsError)
-                {
-                    return emailUpdate.Errors;
-                }
-
-                // Recorded like an edit on the customer screen, so a later approval request sees who set this email.
-                await CustomerChangeLog.RecordAsync(
-                    dbContext,
-                    CustomerChange.Diff(customer, before, scope.MemberId, input.Now),
-                    cancellationToken);
+                return saved.Errors;
             }
         }
 
@@ -162,6 +161,37 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         await dbContext.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return new CreatedDocumentLinkRecord(link, workshop.Name, workshop.TimeZone, version.Language, link.RecipientEmail!);
+    }
+
+    private async Task<ErrorOr<Success>> SaveEmailToCustomerAsync(
+        WorkshopScope scope,
+        Guid customerId,
+        string? email,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var customer = await dbContext.Customers
+            .Where(c => c.WorkshopId == scope.WorkshopId && c.Id == customerId)
+            .ForNoKeyUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+        if (customer is null)
+        {
+            return Result.Success;
+        }
+
+        var before = (customer.Name, customer.Phone, customer.Email);
+        var emailUpdate = customer.UpdateEmail(email, now);
+        if (emailUpdate.IsError)
+        {
+            return emailUpdate.Errors;
+        }
+
+        // Recorded like an edit on the customer screen, so a later approval request sees who set this email.
+        await CustomerChangeLog.RecordAsync(
+            dbContext,
+            CustomerChange.Diff(customer, before, scope.MemberId, now),
+            cancellationToken);
+        return Result.Success;
     }
 
     public async Task<ErrorOr<Success>> RecordLinkSharedAsync(

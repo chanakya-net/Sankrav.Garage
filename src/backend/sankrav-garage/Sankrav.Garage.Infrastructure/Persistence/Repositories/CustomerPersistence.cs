@@ -47,6 +47,24 @@ public sealed class CustomerPersistence(
         return customers.Select(c => ToDto(c, vehicles)).ToArray();
     }
 
+    public async Task<ErrorOr<CustomerDto>> GetCustomerAsync(
+        Guid workshopId,
+        Guid customerId,
+        CancellationToken cancellationToken)
+    {
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
+        var customer = await dbContext.Customers.AsNoTracking().SingleOrDefaultAsync(
+            c => c.WorkshopId == workshopId && c.Id == customerId, cancellationToken);
+        if (customer is null)
+        {
+            return GarageErrors.Customer.NotFound;
+        }
+
+        var vehicles = await LoadVehiclesAsync(workshopId, [customerId], cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return ToDto(customer, vehicles);
+    }
+
     public async Task<CustomerDto> CreateCustomerAsync(Customer customer, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(customer);

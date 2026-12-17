@@ -80,8 +80,6 @@ public sealed record CreatedWorkDocumentRecord(
     bool Replayed,
     JobWorkDto Work);
 
-public sealed record DeliveredJobRecord(JobWorkDto Work, CreatedWorkDocumentRecord? NewCompletion);
-
 public interface IJobWorkPersistence
 {
     Task<ErrorOr<JobWorkDto>> GetWorkAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken);
@@ -96,7 +94,7 @@ public interface IJobWorkPersistence
 
     Task<ErrorOr<CreatedWorkDocumentRecord>> CompleteAsync(CompleteJobInput input, CancellationToken cancellationToken);
 
-    Task<ErrorOr<DeliveredJobRecord>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken);
+    Task<ErrorOr<JobWorkDto>> DeliverAsync(DeliverJobInput input, CancellationToken cancellationToken);
 
     Task<ErrorOr<JobWorkDto>> RecordStaffApprovalAsync(
         RecordStaffApprovalInput input,

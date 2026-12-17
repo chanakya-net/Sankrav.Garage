@@ -39,7 +39,7 @@ public static class JobStatusRules
         new(JobWorkStatus.Draft, JobWorkStatus.Open, AdviserAndUp),
         new(JobWorkStatus.Open, JobWorkStatus.InProgress, Everyone),
         new(JobWorkStatus.InProgress, JobWorkStatus.WorkComplete, Everyone),
-        new(JobWorkStatus.WorkComplete, JobWorkStatus.InProgress, Everyone),
+        new(JobWorkStatus.WorkComplete, JobWorkStatus.InProgress, ManagerAndUp),
         new(JobWorkStatus.Draft, JobWorkStatus.Cancelled, AdviserAndUp),
         new(JobWorkStatus.Open, JobWorkStatus.Cancelled, AdviserAndUp),
         new(JobWorkStatus.InProgress, JobWorkStatus.Cancelled, ManagerAndUp),

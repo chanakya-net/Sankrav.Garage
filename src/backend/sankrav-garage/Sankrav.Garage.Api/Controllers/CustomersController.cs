@@ -24,6 +24,14 @@ public sealed class CustomersController(IMessageBus bus) : ControllerBase
         return result.ToActionResult(this, StatusCodes.Status200OK);
     }
 
+    [HttpGet("{customerId:guid}")]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> GetCustomer(Guid customerId, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(new GetCustomerQuery(customerId), cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status200OK);
+    }
+
     [HttpPost]
     [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
     public async Task<IActionResult> CreateCustomer([FromBody] CustomerRequest request, CancellationToken cancellationToken)

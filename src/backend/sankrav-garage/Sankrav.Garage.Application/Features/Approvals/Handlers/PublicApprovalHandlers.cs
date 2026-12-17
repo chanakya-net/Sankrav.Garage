@@ -253,8 +253,10 @@ public sealed partial class PublicApprovalHandler(
             neutral ? DocumentLanguages.Default : state.Language,
             neutral ? null : state.WorkshopName,
             view));
-        // An answered page keeps the session, so a refresh still shows the customer their answers.
-        var clear = hadSession && state.Stage is not (PublicApprovalStage.Ready or PublicApprovalStage.Answered);
+        // An answered page keeps the session, so a refresh still shows the customer their answers. A paused link
+        // (work complete) keeps it too, so the customer can carry on if the job is reopened.
+        var clear = hadSession
+            && state.Stage is not (PublicApprovalStage.Ready or PublicApprovalStage.Answered or PublicApprovalStage.Paused);
         return new PublicHtmlResponse(status, html, ClearSessionCookie: clear);
     }
 

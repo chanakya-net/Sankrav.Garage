@@ -18,7 +18,7 @@ public sealed class JobDomainTests
         (JobWorkStatus.Draft, JobWorkStatus.Open, [WorkshopRole.Owner, WorkshopRole.Manager, WorkshopRole.Adviser]),
         (JobWorkStatus.Open, JobWorkStatus.InProgress, Enum.GetValues<WorkshopRole>()),
         (JobWorkStatus.InProgress, JobWorkStatus.WorkComplete, Enum.GetValues<WorkshopRole>()),
-        (JobWorkStatus.WorkComplete, JobWorkStatus.InProgress, Enum.GetValues<WorkshopRole>()),
+        (JobWorkStatus.WorkComplete, JobWorkStatus.InProgress, [WorkshopRole.Owner, WorkshopRole.Manager]),
         (JobWorkStatus.Draft, JobWorkStatus.Cancelled, [WorkshopRole.Owner, WorkshopRole.Manager, WorkshopRole.Adviser]),
         (JobWorkStatus.Open, JobWorkStatus.Cancelled, [WorkshopRole.Owner, WorkshopRole.Manager, WorkshopRole.Adviser]),
         (JobWorkStatus.InProgress, JobWorkStatus.Cancelled, [WorkshopRole.Owner, WorkshopRole.Manager]),

@@ -134,20 +134,9 @@ public sealed partial class WorkDocumentCommandHandler(
             return scope.Errors;
         }
 
-        var delivered = await persistence.DeliverAsync(
+        return await persistence.DeliverAsync(
             new DeliverJobInput(scope.Value, command.JobId, command.ExpectedRevision, command.ExternalBillNumber, timeProvider.GetUtcNow()),
             cancellationToken);
-        if (delivered.IsError)
-        {
-            return delivered.Errors;
-        }
-
-        if (delivered.Value.NewCompletion is { } completion)
-        {
-            await RenderAsync(completion, cancellationToken);
-        }
-
-        return delivered.Value.Work;
     }
 
     private CreateWorkDocumentInput? BuildInput(

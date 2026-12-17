@@ -30,7 +30,8 @@ public sealed class SafeErrorFactory : ISafeErrorFactory
                 "Request.Invalid",
                 "One or more request parameters are invalid.",
                 traceId),
-            _ when PersistenceFailures.GetRowConflict(exception) is not null => new PublicError(
+            _ when PersistenceFailures.GetRowConflict(exception) is not null
+                || PersistenceFailures.IsLockContention(exception) => new PublicError(
                 StatusCodes.Status409Conflict,
                 "Concurrency.Conflict",
                 "The record was modified by another request. Refresh and try again.",

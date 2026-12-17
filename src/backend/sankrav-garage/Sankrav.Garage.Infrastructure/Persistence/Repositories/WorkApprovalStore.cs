@@ -90,7 +90,7 @@ internal sealed class WorkApprovalStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.Estimate.NotFound;
         }
 
-        if (job.IsClosed)
+        if (job.IsWorkLocked)
         {
             return GarageErrors.Job.Closed;
         }
