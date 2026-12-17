@@ -103,6 +103,14 @@ export function setup(extraProviders: unknown[] = []): { http: HttpTestingContro
   return { http: TestBed.inject(HttpTestingController), router };
 }
 
+/**
+ * For afterEach: fails the test when a request it started was neither answered nor expected, so a test cannot pass
+ * while the code under test is still waiting on the network. A test that never set up HTTP has nothing to check.
+ */
+export function verifyNoPendingRequests(): void {
+  TestBed.inject(HttpTestingController, null)?.verify();
+}
+
 export type DetailStore = InstanceType<typeof JobDetailStore>;
 
 /** Opens job j1 as the router would, and hands back the screen's store. */

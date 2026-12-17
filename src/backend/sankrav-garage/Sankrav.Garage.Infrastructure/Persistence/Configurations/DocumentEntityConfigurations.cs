@@ -13,6 +13,8 @@ internal sealed class WorkshopDocumentSettingsConfiguration : IEntityTypeConfigu
         builder.Property(s => s.LinkDefaultDays).IsRequired();
         builder.Property(s => s.DeleteAfterDeliveryDefault).IsRequired();
         builder.Property(s => s.DeleteAfterDeliveryDays).IsRequired();
+        builder.Property(s => s.ApprovalLinkDays).IsRequired();
+        builder.Property(s => s.HidePricesFromMechanics).IsRequired();
         builder.Property(s => s.UpdatedAt).IsRequired();
 
         builder.HasOne<Workshop>()

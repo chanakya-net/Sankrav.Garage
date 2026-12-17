@@ -1,0 +1,97 @@
+<ib-card [title]="'work.settingsTitle' | transloco">
+  <ib-error-banner [message]="error()" />
+  <div class="grid gap-4" data-testid="work-settings">
+    <div class="grid gap-3">
+      <div class="grid gap-1">
+        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="approval-link-days">{{ 'work.approvalLinkDays' | transloco }}</label>
+        <input
+          id="approval-link-days"
+          class="ib-input w-28 text-base"
+          type="number"
+          inputmode="numeric"
+          step="1"
+          data-testid="approval-link-days"
+          [min]="minDays"
+          [max]="maxDays"
+          [attr.aria-invalid]="!linkDaysValid()"
+          [ngModel]="linkDays()"
+          (ngModelChange)="linkDays.set($event)" />
+      </div>
+      <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-[var(--ib-ink-2)]">
+        <input type="checkbox" class="h-5 w-5" data-testid="hide-prices" [ngModel]="hidePrices()" (ngModelChange)="hidePrices.set($event)" />
+        <span>{{ 'work.hidePricesFromMechanics' | transloco }}</span>
+      </label>
+      <div>
+        <button ibButton variant="primary" type="button" data-testid="save-work-settings" [disabled]="!loaded() || saving() || !linkDaysValid()" (click)="saveSettings()">
+          {{ 'work.saveSettings' | transloco }}
+        </button>
+      </div>
+    </div>
+
+    <div class="grid gap-2 border-t border-[var(--ib-border)] pt-3">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold">{{ 'work.favouritesTitle' | transloco }}</h3>
+        @if (!draft()) {
+          <button ibButton variant="secondary" size="sm" type="button" data-testid="add-favourite" (click)="newFavourite()">
+            {{ 'work.addFavourite' | transloco }}
+          </button>
+        }
+      </div>
+
+      @if (draft(); as d) {
+        <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5" data-testid="favourite-form">
+          <select class="ib-input" data-testid="favourite-kind" [attr.aria-label]="'work.kindLabel' | transloco" [ngModel]="d.kind" (ngModelChange)="patchDraft({ kind: $event })">
+            <option value="Part">{{ 'work.kind.Part' | transloco }}</option>
+            <option value="Labour">{{ 'work.kind.Labour' | transloco }}</option>
+          </select>
+          <input class="ib-input" type="text" maxlength="200" data-testid="favourite-description" [attr.placeholder]="'work.description' | transloco" [attr.aria-label]="'work.description' | transloco" [ngModel]="d.description" (ngModelChange)="patchDraft({ description: $event })" />
+          <div class="grid grid-cols-2 gap-2">
+            <input class="ib-input" type="text" maxlength="16" data-testid="favourite-unit" [attr.placeholder]="'work.unit' | transloco" [attr.aria-label]="'work.unit' | transloco" [ngModel]="d.unit" (ngModelChange)="patchDraft({ unit: $event })" />
+            <input class="ib-input" type="text" inputmode="decimal" data-testid="favourite-price" [attr.placeholder]="'work.unitPrice' | transloco" [attr.aria-label]="'work.unitPrice' | transloco" [ngModel]="d.price" (ngModelChange)="patchDraft({ price: $event })" />
+          </div>
+          <input
+            class="ib-input"
+            type="text"
+            maxlength="500"
+            data-testid="favourite-reason"
+            [attr.placeholder]="'work.reasonNeeded' | transloco"
+            [attr.aria-label]="'work.reasonNeeded' | transloco"
+            [attr.aria-invalid]="!reasonValid(d.reasonNeeded)"
+            [ngModel]="d.reasonNeeded"
+            (ngModelChange)="patchDraft({ reasonNeeded: $event })" />
+          <input
+            class="ib-input"
+            type="text"
+            maxlength="500"
+            data-testid="favourite-impact"
+            [attr.placeholder]="'work.impactIfNotDone' | transloco"
+            [attr.aria-label]="'work.impactIfNotDone' | transloco"
+            [attr.aria-invalid]="!reasonValid(d.impactIfNotDone)"
+            [ngModel]="d.impactIfNotDone"
+            (ngModelChange)="patchDraft({ impactIfNotDone: $event })" />
+          @if (!reasonValid(d.reasonNeeded) || !reasonValid(d.impactIfNotDone)) {
+            <p class="text-xs text-[var(--ib-danger-fg)]" data-testid="favourite-reason-error">{{ 'work.reasonLength' | transloco: { min: reasonMin, max: reasonMax } }}</p>
+          }
+          <div class="flex gap-2">
+            <button ibButton variant="primary" size="sm" type="button" data-testid="save-favourite" [disabled]="saving() || !draftValid(d)" (click)="saveFavourite(d)">
+              {{ 'work.saveFavourite' | transloco }}
+            </button>
+            <button ibButton variant="ghost" size="sm" type="button" (click)="draft.set(null)">{{ 'work.cancel' | transloco }}</button>
+          </div>
+        </div>
+      }
+
+      @for (favourite of favourites(); track favourite.id) {
+        <div class="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="favourite-row">
+          <span>{{ favourite.description }} · {{ formatRupees(favourite.unitPricePaise) }} / {{ favourite.unit }}</span>
+          <span class="flex gap-1">
+            <button ibButton variant="ghost" size="sm" type="button" (click)="editFavourite(favourite)">{{ 'work.editLine' | transloco }}</button>
+            <button ibButton variant="ghost" size="sm" type="button" data-testid="remove-favourite" [disabled]="saving()" (click)="removeFavourite(favourite)">{{ 'work.removeFavourite' | transloco }}</button>
+          </span>
+        </div>
+      } @empty {
+        <p class="text-sm text-[var(--ib-muted)]">{{ 'work.noFavourites' | transloco }}</p>
+      }
+    </div>
+  </div>
+</ib-card>

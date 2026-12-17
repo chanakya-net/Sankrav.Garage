@@ -21,6 +21,12 @@ public sealed class WorkshopDocumentSettings
     public int DeleteAfterDeliveryDays { get; private set; } = DefaultDeleteAfterDeliveryDays;
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>How long an emailed approval link works: 1 to 14 days, 3 by default (stage 5).</summary>
+    public int ApprovalLinkDays { get; private set; } = ApprovalRequest.DefaultLinkDays;
+
+    /// <summary>When on, mechanics see no prices and can only price lines through favourites.</summary>
+    public bool HidePricesFromMechanics { get; private set; }
+
     public static WorkshopDocumentSettings Defaults(Guid workshopId, DateTimeOffset now) =>
         new()
         {
@@ -28,8 +34,22 @@ public sealed class WorkshopDocumentSettings
             LinkDefaultDays = DefaultLinkDays,
             DeleteAfterDeliveryDefault = DefaultDeleteAfterDelivery,
             DeleteAfterDeliveryDays = DefaultDeleteAfterDeliveryDays,
+            ApprovalLinkDays = ApprovalRequest.DefaultLinkDays,
             UpdatedAt = now,
         };
+
+    public ErrorOr<Success> UpdateWorkSettings(int approvalLinkDays, bool hidePricesFromMechanics, DateTimeOffset now)
+    {
+        if (approvalLinkDays is < ApprovalRequest.MinLinkDays or > ApprovalRequest.MaxLinkDays)
+        {
+            return GarageErrors.DocumentSettings.InvalidApprovalLinkDays;
+        }
+
+        ApprovalLinkDays = approvalLinkDays;
+        HidePricesFromMechanics = hidePricesFromMechanics;
+        UpdatedAt = now;
+        return Result.Success;
+    }
 
     public static ErrorOr<WorkshopDocumentSettings> Create(
         Guid workshopId,

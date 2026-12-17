@@ -1,6 +1,7 @@
 using ErrorOr;
 using Microsoft.AspNetCore.Mvc;
 using Sankrav.Garage.Application.Features.Jobs;
+using Sankrav.Garage.Domain.Errors;
 
 namespace Sankrav.Garage.Api.Errors;
 
@@ -47,7 +48,12 @@ public static class ErrorOrActionResultExtensions
                 ? value
                 : null;
 
-        var payload = new PublicError(status, primary.Code, primary.Description, traceId, fieldErrors, current);
+        // "Lines need approval" names the lines, so the screen can show which ones block the completion summary.
+        var lineIds = primary.Metadata?.TryGetValue(GarageErrors.Completion.LineIdsMetadataKey, out var ids) == true
+            ? ids as IReadOnlyList<Guid>
+            : null;
+
+        var payload = new PublicError(status, primary.Code, primary.Description, traceId, fieldErrors, current, lineIds);
         return new ObjectResult(payload)
         {
             StatusCode = status,

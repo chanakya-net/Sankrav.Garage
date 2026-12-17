@@ -1,0 +1,189 @@
+{
+  "description": "Shared money and quantity cases. The .NET Domain tests and the PWA money helpers both read this file. Amounts are whole paise; quantities travel as text with at most three decimals; each line total is rounded once, half away from zero. Rupee text uses Indian digit grouping and drops .00 for whole rupees.",
+  "version": 1,
+  "parseQuantity": [
+    {
+      "text": "4",
+      "valid": true,
+      "normalized": "4"
+    },
+    {
+      "text": "3.5",
+      "valid": true,
+      "normalized": "3.5"
+    },
+    {
+      "text": "3.500",
+      "valid": true,
+      "normalized": "3.5"
+    },
+    {
+      "text": "0.125",
+      "valid": true,
+      "normalized": "0.125"
+    },
+    {
+      "text": "-0.25",
+      "valid": true,
+      "normalized": "-0.25"
+    },
+    {
+      "text": " 2 ",
+      "valid": true,
+      "normalized": "2"
+    },
+    {
+      "text": "99999.999",
+      "valid": true,
+      "normalized": "99999.999"
+    },
+    {
+      "text": "0.0005",
+      "valid": false
+    },
+    {
+      "text": "1e3",
+      "valid": false
+    },
+    {
+      "text": "1,000",
+      "valid": false
+    },
+    {
+      "text": "100000",
+      "valid": false
+    },
+    {
+      "text": ".5",
+      "valid": false
+    },
+    {
+      "text": "",
+      "valid": false
+    },
+    {
+      "text": "abc",
+      "valid": false
+    }
+  ],
+  "lineTotals": [
+    {
+      "quantity": "4",
+      "unitPricePaise": 60000,
+      "totalPaise": 240000
+    },
+    {
+      "quantity": "3.5",
+      "unitPricePaise": 60000,
+      "totalPaise": 210000
+    },
+    {
+      "quantity": "0.333",
+      "unitPricePaise": 100,
+      "totalPaise": 33
+    },
+    {
+      "quantity": "0.005",
+      "unitPricePaise": 100,
+      "totalPaise": 1
+    },
+    {
+      "quantity": "0.015",
+      "unitPricePaise": 100,
+      "totalPaise": 2
+    },
+    {
+      "quantity": "-0.005",
+      "unitPricePaise": 100,
+      "totalPaise": -1
+    },
+    {
+      "quantity": "1.5",
+      "unitPricePaise": 33333,
+      "totalPaise": 50000
+    },
+    {
+      "quantity": "2.5",
+      "unitPricePaise": 1,
+      "totalPaise": 3
+    },
+    {
+      "quantity": "99999.999",
+      "unitPricePaise": 10000000000,
+      "totalPaise": 999999990000000
+    }
+  ],
+  "workedExample": {
+    "estimateV1": [
+      {
+        "quantity": "4",
+        "unitPricePaise": 60000
+      },
+      {
+        "quantity": "1",
+        "unitPricePaise": 50000
+      }
+    ],
+    "estimateV1TotalPaise": 290000,
+    "estimateV2": [
+      {
+        "quantity": "4",
+        "unitPricePaise": 60000
+      },
+      {
+        "quantity": "1",
+        "unitPricePaise": 50000
+      },
+      {
+        "quantity": "1",
+        "unitPricePaise": 35000
+      }
+    ],
+    "estimateV2TotalPaise": 325000,
+    "completion": [
+      {
+        "quantity": "3.5",
+        "unitPricePaise": 60000
+      },
+      {
+        "quantity": "1",
+        "unitPricePaise": 50000
+      },
+      {
+        "quantity": "1",
+        "unitPricePaise": 35000
+      }
+    ],
+    "completionTotalPaise": 295000
+  },
+  "formatRupees": [
+    {
+      "paise": 0,
+      "text": "₹0"
+    },
+    {
+      "paise": 5,
+      "text": "₹0.05"
+    },
+    {
+      "paise": 290000,
+      "text": "₹2,900"
+    },
+    {
+      "paise": 295050,
+      "text": "₹2,950.50"
+    },
+    {
+      "paise": 12345678,
+      "text": "₹1,23,456.78"
+    },
+    {
+      "paise": 1000000000,
+      "text": "₹1,00,00,000"
+    },
+    {
+      "paise": -35000,
+      "text": "-₹350"
+    }
+  ]
+}

@@ -97,6 +97,52 @@ public sealed partial class MailKitAuthEmailSender(
         return SendAsync(message.RecipientEmail, subject, body, "document-access-code", cancellationToken, fromName);
     }
 
+    public Task SendApprovalRequestAsync(ApprovalRequestEmailMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var (subject, body) = ComposeApprovalRequest(message);
+        var fromName = string.IsNullOrWhiteSpace(message.WorkshopName) ? _options.FromName : SingleLine(message.WorkshopName);
+        return SendAsync(message.RecipientEmail, subject, body, "approval-request", cancellationToken, fromName);
+    }
+
+    /// <summary>The approval email's subject and body. It names the garage and vehicle, never the job card number.</summary>
+    internal static (string Subject, string Body) ComposeApprovalRequest(ApprovalRequestEmailMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var strings = WorkLocalizer.For(message.Language);
+        var endsDate = DocumentLocalizer.FormatWorkshopDateTime(message.LinkEndsAt, message.TimeZone);
+        var subject = string.Format(
+            CultureInfo.InvariantCulture,
+            strings.EmailSubjectFormat,
+            SingleLine(message.WorkshopName),
+            SingleLine(message.VehicleRegistration));
+        var body = string.Join(
+            "\n",
+            string.Format(CultureInfo.InvariantCulture, strings.EmailIntroFormat, message.WorkshopName, message.VehicleRegistration),
+            string.Format(CultureInfo.InvariantCulture, strings.EmailTotalFormat, WorkLocalizer.Money(message.EstimatedTotalPaise)),
+            string.Empty,
+            string.Format(CultureInfo.InvariantCulture, strings.EmailLinkFormat, message.ApprovalUrl),
+            string.Format(CultureInfo.InvariantCulture, strings.EmailEndsFormat, endsDate),
+            string.Empty,
+            strings.EmailIdentityHint,
+            strings.EmailSafetyWarning);
+        return (subject, body);
+    }
+
+    public Task SendApprovalDecisionAsync(ApprovalDecisionEmailMessage message, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var subject = $"Job #{SingleLine(message.JobNumber)}: the customer answered estimate v{message.EstimateVersion}";
+        var body = $"The customer answered estimate version {message.EstimateVersion} for job #{message.JobNumber}.\n"
+                   + $"Approved {message.ApprovedCount} of {message.ItemCount} items.\n\n"
+                   + $"Customer comment: {message.CustomerComment}\n\n"
+                   + "Open the job in Sankrav Garage to see each item.";
+        return SendAsync(message.RecipientEmail, subject, body, "approval-decision", cancellationToken);
+    }
+
+    private static string SingleLine(string value) =>
+        value.Replace("\r", string.Empty, StringComparison.Ordinal).Replace("\n", string.Empty, StringComparison.Ordinal).Trim();
+
     private async Task SendAsync(
         string recipientEmail,
         string subject,

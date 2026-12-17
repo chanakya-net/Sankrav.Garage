@@ -22,7 +22,28 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         return ToSettingsDto(settings);
     }
 
-    public async Task<ErrorOr<WorkshopDocumentSettingsDto>> UpdateSettingsAsync(
+    /// <summary>
+    /// The first save for a workshop inserts the settings row. Two first saves at once (or one racing a Stage 5 work
+    /// settings save on the same row) meet on the primary key; the loser starts again, finds the row and locks it.
+    /// </summary>
+    public Task<ErrorOr<WorkshopDocumentSettingsDto>> UpdateSettingsAsync(
+        Guid workshopId,
+        int linkDefaultDays,
+        bool deleteAfterDeliveryDefault,
+        int deleteAfterDeliveryDays,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        FirstInsertRetry.RunAsync(
+            dbContext,
+            () => SaveSettingsAsync(
+                workshopId,
+                linkDefaultDays,
+                deleteAfterDeliveryDefault,
+                deleteAfterDeliveryDays,
+                now,
+                cancellationToken));
+
+    private async Task<ErrorOr<WorkshopDocumentSettingsDto>> SaveSettingsAsync(
         Guid workshopId,
         int linkDefaultDays,
         bool deleteAfterDeliveryDefault,
@@ -117,11 +138,18 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
                 .LockSingleOrDefaultAsync(dbContext, cancellationToken);
             if (customer is not null)
             {
+                var before = (customer.Name, customer.Phone, customer.Email);
                 var emailUpdate = customer.UpdateEmail(link.RecipientEmail, input.Now);
                 if (emailUpdate.IsError)
                 {
                     return emailUpdate.Errors;
                 }
+
+                // Recorded like an edit on the customer screen, so a later approval request sees who set this email.
+                await CustomerChangeLog.RecordAsync(
+                    dbContext,
+                    CustomerChange.Diff(customer, before, scope.MemberId, input.Now),
+                    cancellationToken);
             }
         }
 

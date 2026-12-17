@@ -45,8 +45,8 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
         var strings = DocumentLocalizer.For(model.Language);
         var fontStack = BuildFontStack(strings.FontFamily);
-        var intake = model.Intake;
-        var createdDisplay = DocumentLocalizer.FormatWorkshopDateTime(model.CreatedAt, intake.Workshop.TimeZone);
+        var workshop = WorkshopOf(model);
+        var createdDisplay = DocumentLocalizer.FormatWorkshopDateTime(model.CreatedAt, workshop.TimeZone);
 
         var pdf = Document.Create(container =>
         {
@@ -94,7 +94,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         DocumentRenderModel model,
         string createdDisplay)
     {
-        var workshop = model.Intake.Workshop;
+        var workshop = WorkshopOf(model);
         container.Column(col =>
         {
             col.Spacing(6);
@@ -123,8 +123,8 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                 row.ConstantItem(190).AlignRight().Column(right =>
                 {
                     right.Spacing(2);
-                    right.Item().AlignRight().Text(strings.ReceiptTitle).Bold().FontSize(12);
-                    right.Item().AlignRight().Text($"{strings.JobNumberLabel}: #{model.Intake.JobNumber}").SemiBold();
+                    right.Item().AlignRight().Text(TitleOf(strings, model)).Bold().FontSize(12);
+                    right.Item().AlignRight().Text($"{strings.JobNumberLabel}: #{model.Content.JobNumber}").SemiBold();
                     right.Item().AlignRight()
                         .Text($"{strings.VersionLabel} {model.Version} · {createdDisplay}")
                         .FontSize(9)
@@ -142,7 +142,19 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         DocumentRenderModel model,
         IReadOnlyList<DocumentPhotoAsset> photos)
     {
-        var intake = model.Intake;
+        if (model.Content.Estimate is { } estimate)
+        {
+            QuestPdfWorkSections.ComposeEstimate(container, strings, WorkLocalizer.For(model.Language), estimate);
+            return;
+        }
+
+        if (model.Content.Completion is { } completion)
+        {
+            QuestPdfWorkSections.ComposeCompletion(container, strings, WorkLocalizer.For(model.Language), completion);
+            return;
+        }
+
+        var intake = model.Content.Intake!;
         container.Column(col =>
         {
             col.Spacing(10);
@@ -201,7 +213,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
 
     private static void ComposeIntakeSection(IContainer container, DocumentStrings strings, DocumentRenderModel model)
     {
-        var intake = model.Intake;
+        var intake = model.Content.Intake!;
         var odometer = intake.OdometerKm.HasValue
             ? $"{intake.OdometerKm.Value.ToString("N0", CultureInfo.InvariantCulture)} {strings.OdometerUnit}"
             : strings.NotRecorded;
@@ -306,7 +318,7 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
             col.Item().LineHorizontal(1).LineColor(BorderColor);
             col.Item().Row(row =>
             {
-                row.RelativeItem().Text($"{strings.NotAnInvoice} · {strings.ReceiptTitle} · {strings.VersionLabel} {model.Version}")
+                row.RelativeItem().Text($"{strings.NotAnInvoice} · {TitleOf(strings, model)} · {strings.VersionLabel} {model.Version}")
                     .FontSize(8)
                     .FontColor(MutedColor);
                 row.ConstantItem(80).AlignRight().Text(text =>
@@ -318,6 +330,22 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                 });
             });
         });
+    }
+
+    internal static WorkshopReceiptSnapshot WorkshopOf(DocumentRenderModel model) =>
+        model.Content.Intake?.Workshop
+        ?? model.Content.Estimate?.Workshop
+        ?? model.Content.Completion?.Workshop
+        ?? throw new InvalidOperationException("Document content is empty.");
+
+    internal static string TitleOf(DocumentStrings strings, DocumentRenderModel model)
+    {
+        if (model.Content.Estimate is not null)
+        {
+            return WorkLocalizer.For(model.Language).EstimateTitle;
+        }
+
+        return model.Content.Completion is not null ? WorkLocalizer.For(model.Language).CompletionTitle : strings.ReceiptTitle;
     }
 
     private static bool InitializeFonts()

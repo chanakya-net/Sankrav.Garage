@@ -8,7 +8,8 @@ public sealed record JobStatusMove(JobWorkStatus From, JobWorkStatus To, IReadOn
 
 /// <summary>
 /// The single table of allowed work-status moves and the roles that may make each one.
-/// Any move missing from this table is refused. Delivery (WorkComplete to Delivered) arrives in stage 5.
+/// Any move missing from this table is refused. Delivery is not a status move: it goes through
+/// Job.Deliver, which needs a completion summary (stage 5).
 /// </summary>
 public static class JobStatusRules
 {

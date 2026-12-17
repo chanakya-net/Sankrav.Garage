@@ -3,16 +3,19 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using Sankrav.Garage.Application.Abstractions.Approvals;
 using Sankrav.Garage.Application.Abstractions.Documents;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Abstractions.Storage;
+using Sankrav.Garage.Application.Features.Approvals.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
 using Sankrav.Garage.Application.Features.Photos.Abstractions;
+using Sankrav.Garage.Application.Features.Work.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Documents;
 using Sankrav.Garage.Infrastructure.Notifications;
@@ -111,9 +114,15 @@ public static class DependencyInjection
         services.AddScoped<IJobPersistence, JobPersistence>();
         services.AddScoped<IPhotoPersistence, PhotoPersistence>();
         services.AddScoped<IDocumentPersistence, DocumentPersistence>();
+        services.AddScoped<IJobWorkPersistence, JobWorkPersistence>();
+        services.AddScoped<IApprovalPersistence, ApprovalPersistence>();
+        services.AddSingleton<IApprovalIdentityPrimitives, ApprovalIdentityPrimitives>();
+        services.AddSingleton<IApprovalPageRenderer, ApprovalPageRenderer>();
 
         services.AddSingleton<DocumentLinkCleanup>();
         services.AddHostedService<DocumentLinkCleanupWorker>();
+        services.AddSingleton<ApprovalExpiry>();
+        services.AddHostedService<ApprovalExpiryWorker>();
         services.AddHostedService<RuntimeRoleGuard>();
     }
 

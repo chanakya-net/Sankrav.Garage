@@ -80,7 +80,7 @@ public sealed class GetPublicDocumentPageQueryHandler(
     internal sealed record PublicDocumentPageInput(
         string RawToken,
         DocumentVersion Version,
-        IntakeReceiptContentV1 Content,
+        FrozenDocumentContent Content,
         IReadOnlyList<DocumentPhoto> StoredPhotos,
         string? NewSessionToken = null,
         DateTimeOffset? NewSessionExpiresAt = null);

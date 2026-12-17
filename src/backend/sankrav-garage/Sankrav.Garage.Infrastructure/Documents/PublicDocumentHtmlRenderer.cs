@@ -41,6 +41,12 @@ internal static class PublicDocumentHtmlRenderer
           letter-spacing: 0.08em; text-transform: uppercase;
           border: 1px solid #94a3b8; border-radius: 8px; margin-bottom: 14px;
         }
+        input[type="tel"], input:not([type]), textarea {
+          width: 100%; min-height: 48px; padding: 10px 12px; font-size: 1.05rem; font-family: inherit;
+          border: 1px solid #94a3b8; border-radius: 8px; margin-bottom: 14px;
+        }
+        input[type="tel"] { letter-spacing: 0.08em; }
+        textarea { min-height: 96px; resize: vertical; }
         .btn {
           display: inline-block; width: 100%; min-height: 48px; padding: 12px 16px;
           background: #0f172a; color: #ffffff; border: 0; border-radius: 8px;
@@ -132,28 +138,23 @@ internal static class PublicDocumentHtmlRenderer
         bool pdfReady)
     {
         var s = DocumentLocalizer.For(model.Language);
-        var intake = model.Intake;
-        var createdDisplay = DocumentLocalizer.FormatWorkshopDateTime(model.CreatedAt, intake.Workshop.TimeZone);
-        var openedDisplay = DocumentLocalizer.FormatWorkshopDateTime(intake.JobOpenedAt, intake.Workshop.TimeZone);
-        var handover = intake.ExpectedHandover?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? s.NotRecorded;
-        var odometer = intake.OdometerKm.HasValue
-            ? $"{intake.OdometerKm.Value.ToString("N0", CultureInfo.InvariantCulture)} {s.OdometerUnit}"
-            : s.NotRecorded;
-        var fuel = DocumentLocalizer.FormatFuel(s, intake.FuelLevel);
+        var workshop = QuestPdfDocumentRenderer.WorkshopOf(model);
+        var title = QuestPdfDocumentRenderer.TitleOf(s, model);
+        var createdDisplay = DocumentLocalizer.FormatWorkshopDateTime(model.CreatedAt, workshop.TimeZone);
         var pdfHref = $"/d/{Uri.EscapeDataString(rawToken)}/pdf";
 
         var sb = new StringBuilder(2048);
         sb.Append("<main class=\"wrap\">");
         sb.Append(CultureInfo.InvariantCulture, $"<div class=\"banner\">{Enc(s.NotAnInvoice)}</div>");
         sb.Append("<section class=\"card\">");
-        sb.Append(CultureInfo.InvariantCulture, $"<h1>{Enc(intake.Workshop.Name)}</h1>");
+        sb.Append(CultureInfo.InvariantCulture, $"<h1>{Enc(workshop.Name)}</h1>");
         sb.Append(
             CultureInfo.InvariantCulture,
-            $"<div class=\"muted\">{Enc(intake.Workshop.Address)} · {Enc(intake.Workshop.Phone)}</div>");
+            $"<div class=\"muted\">{Enc(workshop.Address)} · {Enc(workshop.Phone)}</div>");
         sb.Append("<hr style=\"border:0;border-top:1px solid #e2e8f0;margin:12px 0\" />");
         sb.Append(
             CultureInfo.InvariantCulture,
-            $"<div><strong>{Enc(s.ReceiptTitle)}</strong> · {Enc(s.JobNumberLabel)} #{Enc(intake.JobNumber)}</div>");
+            $"<div><strong>{Enc(title)}</strong> · {Enc(s.JobNumberLabel)} #{Enc(model.Content.JobNumber)}</div>");
         sb.Append(
             CultureInfo.InvariantCulture,
             $"<div class=\"muted\">{Enc(s.VersionLabel)} {model.Version} · {Enc(createdDisplay)}</div>");
@@ -169,12 +170,35 @@ internal static class PublicDocumentHtmlRenderer
         }
 
         sb.Append("</section>");
+        if (model.Content.Intake is { } intake)
+        {
+            AppendIntake(sb, s, intake, photos);
+        }
+        else
+        {
+            PublicWorkHtml.AppendWorkDocument(sb, s, WorkLocalizer.For(model.Language), model.Content);
+        }
+
+        sb.Append(CultureInfo.InvariantCulture, $"<p class=\"muted\" style=\"text-align:center\">{Enc(s.NotAnInvoice)}</p>");
+        sb.Append("</main>");
+        return WrapPage(s.Language, $"{title} #{model.Content.JobNumber}", sb.ToString());
+    }
+
+    private static void AppendIntake(
+        StringBuilder sb,
+        DocumentStrings s,
+        Domain.Documents.IntakeReceiptContentV1 intake,
+        IReadOnlyList<DocumentPhotoLink> photos)
+    {
+        var openedDisplay = DocumentLocalizer.FormatWorkshopDateTime(intake.JobOpenedAt, intake.Workshop.TimeZone);
+        var handover = intake.ExpectedHandover?.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ?? s.NotRecorded;
+        var odometer = intake.OdometerKm.HasValue
+            ? $"{intake.OdometerKm.Value.ToString("N0", CultureInfo.InvariantCulture)} {s.OdometerUnit}"
+            : s.NotRecorded;
+        var fuel = DocumentLocalizer.FormatFuel(s, intake.FuelLevel);
         AppendCustomerAndVehicle(sb, s, intake, openedDisplay, handover);
         AppendIntakeDetails(sb, s, intake, odometer, fuel);
         AppendPhotos(sb, s, intake.Workshop.TimeZone, photos);
-        sb.Append(CultureInfo.InvariantCulture, $"<p class=\"muted\" style=\"text-align:center\">{Enc(s.NotAnInvoice)}</p>");
-        sb.Append("</main>");
-        return WrapPage(s.Language, $"{s.ReceiptTitle} #{intake.JobNumber}", sb.ToString());
     }
 
     private static void AppendCustomerAndVehicle(
@@ -245,7 +269,7 @@ internal static class PublicDocumentHtmlRenderer
         sb.Append("</div></section>");
     }
 
-    private static void AppendKv(StringBuilder sb, string label, string value)
+    internal static void AppendKv(StringBuilder sb, string label, string value)
     {
         sb.Append("<div class=\"kv\">");
         sb.Append(CultureInfo.InvariantCulture, $"<div class=\"kv-label\">{Enc(label)}</div>");
@@ -253,7 +277,7 @@ internal static class PublicDocumentHtmlRenderer
         sb.Append("</div>");
     }
 
-    private static string WrapPage(string language, string title, string bodyHtml) =>
+    internal static string WrapPage(string language, string title, string bodyHtml) =>
         string.Create(
             CultureInfo.InvariantCulture,
             $"""
@@ -271,5 +295,5 @@ internal static class PublicDocumentHtmlRenderer
             </html>
             """);
 
-    private static string Enc(string value) => WebUtility.HtmlEncode(value);
+    internal static string Enc(string value) => WebUtility.HtmlEncode(value);
 }

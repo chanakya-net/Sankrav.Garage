@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { isCustomerPage, isDocumentRoute, isPhotoUpload as isPhotoUploadPath } from './proxy-routes';
 
 const port = Number(process.env['PORT'] ?? '4000');
 const bindHost = process.env['WEB_BIND_HOST'] ?? '0.0.0.0';
@@ -42,8 +43,9 @@ const app = express();
 app.disable('x-powered-by');
 
 app.use((req, res, next) => {
-  // Public document routes under /d/ set their own strict no-JS CSP, Referrer-Policy and X-Robots-Tag in the API.
-  if (req.path === '/d' || req.path.startsWith('/d/')) {
+  // Customer pages under /d/ (documents) and /a/ (approvals) set their own strict no-JS CSP, Referrer-Policy and
+  // X-Robots-Tag in the API.
+  if (isCustomerPage(req.path)) {
     next();
     return;
   }
@@ -55,20 +57,13 @@ app.use((req, res, next) => {
   next();
 });
 
-/** PUT /api/jobs/{jobId}/photos/{photoId}: up to 2 MB, which takes 25–60 s on a slow 2G/3G uplink. */
-const PHOTO_UPLOAD_PATH = /^\/api\/jobs\/[^/]+\/photos\/[^/]+$/;
 /** Longer than the phone's own 90 s photo timeout, so the phone, not this proxy, decides when to give up. */
 const PHOTO_UPLOAD_TIMEOUT_MS = 120_000;
 const DOCUMENT_TIMEOUT_MS = 30_000;
 const API_TIMEOUT_MS = 15_000;
 
 if (apiOrigin) {
-  const isPhotoUpload = (pathname: string, req: { method?: string }) =>
-    req.method === 'PUT' && PHOTO_UPLOAD_PATH.test(pathname);
-  const isDocumentRoute = (pathname: string) =>
-    pathname === '/d' ||
-    pathname.startsWith('/d/') ||
-    (pathname.startsWith('/api/') && (pathname.includes('/documents') || pathname.endsWith('/pdf')));
+  const isPhotoUpload = (pathname: string, req: { method?: string }) => isPhotoUploadPath(pathname, req.method);
   app.use(
     createProxyMiddleware({
       target: apiOrigin,

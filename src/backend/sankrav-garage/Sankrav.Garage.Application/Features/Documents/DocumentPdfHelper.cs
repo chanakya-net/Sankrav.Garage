@@ -3,6 +3,7 @@ using Sankrav.Garage.Application.Abstractions.Documents;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Domain.Documents;
 using Sankrav.Garage.Domain.Entities;
+using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Application.Features.Documents;
 
@@ -42,7 +43,7 @@ public static class DocumentPdfHelper
         return pdfBytes;
     }
 
-    public static string BuildFileName(DocumentVersion version, IntakeReceiptContentV1 content)
+    public static string BuildFileName(DocumentVersion version, FrozenDocumentContent content)
     {
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(content);
@@ -52,11 +53,17 @@ public static class DocumentPdfHelper
             safeJob = "job";
         }
 
-        return $"intake-receipt-{safeJob}-v{version.Version}.pdf";
+        var prefix = version.Kind switch
+        {
+            DocumentKind.Estimate => "estimate",
+            DocumentKind.Completion => "completion-summary",
+            _ => "intake-receipt",
+        };
+        return $"{prefix}-{safeJob}-v{version.Version}.pdf";
     }
 
     private static async Task<List<DocumentPhotoAsset>> LoadPhotoAssetsAsync(
-        IntakeReceiptContentV1 content,
+        FrozenDocumentContent content,
         IReadOnlyList<DocumentPhoto> storedPhotos,
         IDocumentBlobStore blobStore,
         IReadOnlyDictionary<Guid, byte[]>? cachedPhotoBytes,

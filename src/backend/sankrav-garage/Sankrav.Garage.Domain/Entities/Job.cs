@@ -59,6 +59,11 @@ public sealed class Job
     public string RegistrationNormalizedAtIntake { get; private set; } = string.Empty;
     public string? MakeModelAtIntake { get; private set; }
     public Guid? AssignedMemberId { get; private set; }
+    public JobApprovalState ApprovalState { get; private set; }
+    public DateTimeOffset? CompletedAt { get; private set; }
+    public DateTimeOffset? DeliveredAt { get; private set; }
+    public string? ExternalBillNumber { get; private set; }
+    public string? DifferenceReason { get; private set; }
 
     public bool IsClosed => JobStatusRules.IsClosed(WorkStatus);
 
@@ -205,6 +210,101 @@ public sealed class Job
         return Commit(JobEventKind.AssignmentChanged, changes, actor, now);
     }
 
+    /// <summary>A revisioned change to the job's lines. The caller records what changed; the revision goes up once.</summary>
+    public ErrorOr<JobChange> RecordLineChange(
+        int expectedRevision,
+        JobEventKind kind,
+        List<JobFieldChange> changes,
+        JobActor actor,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        ArgumentNullException.ThrowIfNull(actor);
+        var guard = EnsureEditable(expectedRevision);
+        return guard.IsError ? guard.Errors : Commit(kind, changes, actor.MemberId, now);
+    }
+
+    /// <summary>
+    /// A change that arrives without a revision: the customer's online answer. It still raises the revision, so a staff
+    /// screen showing the old state gets a conflict instead of overwriting the answer.
+    /// </summary>
+    public ErrorOr<JobChange> RecordExternalChange(JobEventKind kind, List<JobFieldChange> changes, Guid? memberId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        return IsClosed ? GarageErrors.Job.Closed : Commit(kind, changes, memberId, now);
+    }
+
+    /// <summary>Stores the coverage check's answer. Returns true when it changed.</summary>
+    public bool SetApprovalState(JobApprovalState state)
+    {
+        if (ApprovalState == state)
+        {
+            return false;
+        }
+
+        ApprovalState = state;
+        return true;
+    }
+
+    /// <summary>Freezes the completion and moves the job to Work complete. Completing again makes a new summary.</summary>
+    public ErrorOr<JobChange> Complete(
+        int expectedRevision,
+        string? differenceReason,
+        string? billNumber,
+        JobActor actor,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var guard = EnsureEditable(expectedRevision);
+        if (guard.IsError)
+        {
+            return guard.Errors;
+        }
+
+        if (WorkStatus == JobWorkStatus.Draft)
+        {
+            return GarageErrors.Job.InvalidStatusMove;
+        }
+
+        var changes = new List<JobFieldChange>();
+        JobFieldChange.Track(changes, "workStatus", WorkStatus.ToString(), JobWorkStatus.WorkComplete.ToString());
+        JobFieldChange.Track(changes, "differenceReason", DifferenceReason, differenceReason);
+        JobFieldChange.Track(changes, "externalBillNumber", ExternalBillNumber, billNumber ?? ExternalBillNumber);
+        changes.Add(new JobFieldChange("completedAt", CompletedAt?.ToString("O"), now.ToString("O")));
+        WorkStatus = JobWorkStatus.WorkComplete;
+        DelayReason = JobDelayReason.None;
+        CompletedAt = now;
+        DifferenceReason = differenceReason;
+        ExternalBillNumber = billNumber ?? ExternalBillNumber;
+        return Commit(JobEventKind.JobCompleted, changes, actor.MemberId, now);
+    }
+
+    /// <summary>Hands the vehicle back. Needs a completion summary; a bill number is optional. Closes the job to edits.</summary>
+    public ErrorOr<JobChange> Deliver(int expectedRevision, string? billNumber, JobActor actor, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        var guard = EnsureEditable(expectedRevision);
+        if (guard.IsError)
+        {
+            return guard.Errors;
+        }
+
+        if (WorkStatus != JobWorkStatus.WorkComplete || CompletedAt is null)
+        {
+            return GarageErrors.Completion.NotCompleted;
+        }
+
+        var changes = new List<JobFieldChange>();
+        JobFieldChange.Track(changes, "workStatus", WorkStatus.ToString(), JobWorkStatus.Delivered.ToString());
+        JobFieldChange.Track(changes, "externalBillNumber", ExternalBillNumber, billNumber ?? ExternalBillNumber);
+        WorkStatus = JobWorkStatus.Delivered;
+        ExternalBillNumber = billNumber ?? ExternalBillNumber;
+        DeliveredAt = now;
+        ClosedAt = now;
+        DelayReason = JobDelayReason.None;
+        return Commit(JobEventKind.JobDelivered, changes, actor.MemberId, now);
+    }
+
     public bool IsAssignedTo(Guid? memberId) => memberId.HasValue && AssignedMemberId == memberId;
 
     /// <summary>
@@ -227,7 +327,10 @@ public sealed class Job
         return IsClosed ? GarageErrors.Job.Closed : Result.Success;
     }
 
-    private JobChange Commit(JobEventKind kind, List<JobFieldChange> changes, JobActor actor, DateTimeOffset now)
+    private JobChange Commit(JobEventKind kind, List<JobFieldChange> changes, JobActor actor, DateTimeOffset now) =>
+        Commit(kind, changes, actor.MemberId, now);
+
+    private JobChange Commit(JobEventKind kind, List<JobFieldChange> changes, Guid? memberId, DateTimeOffset now)
     {
         if (changes.Count == 0)
         {
@@ -236,6 +339,6 @@ public sealed class Job
 
         Revision++;
         UpdatedAt = now;
-        return new JobChange(JobEvent.Record(this, kind, changes, actor.MemberId, now));
+        return new JobChange(JobEvent.Record(this, kind, changes, memberId, now));
     }
 }

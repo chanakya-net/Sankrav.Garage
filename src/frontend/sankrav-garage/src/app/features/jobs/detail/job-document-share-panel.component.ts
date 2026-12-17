@@ -129,7 +129,7 @@ export class JobDocumentSharePanelComponent {
     }
     try {
       await navigator.share({
-        title: this.transloco.translate('documents.intakeReceiptTitle'),
+        title: this.transloco.translate(`documents.kindTitle.${this.version().kind}`),
         url: link.url,
       });
       this.shared.emit({ linkId: link.id, channel: 'share' });

@@ -116,6 +116,9 @@ export class AuthService {
 
     const current = this.sessionSignal() ?? (await this.restoreRemembered());
     if (!current) {
+      // Nobody is signed in here any more (the tab-only session ended with the browser, or storage was cleared):
+      // the staff-browser marker must not outlive the session it stood for.
+      this.storage.forgetStaffBrowser();
       return false;
     }
 

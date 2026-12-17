@@ -11,6 +11,7 @@ using Sankrav.Garage.Application.Features.Documents.Contracts;
 using Sankrav.Garage.Application.Features.Jobs;
 using Sankrav.Garage.Domain.Documents;
 using Sankrav.Garage.Domain.Entities;
+using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
 using Sankrav.Garage.Infrastructure.Persistence.JobBook;
 
@@ -74,19 +75,7 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
         await tx.CommitAsync(cancellationToken);
         return record is null
             ? null
-            : new DocumentVersionDto(
-                record.Version.Id,
-                record.Version.JobId,
-                record.Version.Kind,
-                record.Version.Version,
-                record.Version.SchemaVersion,
-                record.Version.Language,
-                record.Content,
-                record.Photos.Count,
-                PdfReady: true,
-                record.Version.CreatedAt,
-                record.CreatedByName,
-                []);
+            : DocumentVersionDto.From(record.Version, record.Content, record.Photos.Count, pdfReady: true, record.CreatedByName, []);
     }
 
     public async Task<ErrorOr<CreatedDocumentVersionRecord>> CreateVersionAsync(
@@ -143,6 +132,13 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
 
         var versionDtos = await LoadJobVersionsWithLinksAsync(scope.WorkshopId, jobId, now, cancellationToken);
         await tx.CommitAsync(cancellationToken);
+
+        // A mechanic who cannot see prices sees that estimates and summaries exist, not their priced content.
+        if (scope.Role == WorkshopRole.Mechanic && settings?.HidePricesFromMechanics == true)
+        {
+            versionDtos = versionDtos.Select(v => v with { Estimate = null, Completion = null }).ToArray();
+        }
+
         return new JobDocumentsDto(jobId, DocumentLanguages.Default, DocumentLinkStore.ToSettingsDto(settings), versionDtos);
     }
 
@@ -170,13 +166,25 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             return GarageErrors.Document.NotFound;
         }
 
+        // Defence in depth: the document list already drops priced content for a mechanic who cannot see prices, so
+        // the PDF of an estimate or a completion summary is refused too, even when its ID is known.
+        if (version.Kind is DocumentKind.Estimate or DocumentKind.Completion
+            && scope.Role == WorkshopRole.Mechanic
+            && await dbContext.WorkshopDocumentSettings
+                .AsNoTracking()
+                .AnyAsync(s => s.WorkshopId == scope.WorkshopId && s.HidePricesFromMechanics, cancellationToken))
+        {
+            await tx.CommitAsync(cancellationToken);
+            return GarageErrors.Line.PricesHidden;
+        }
+
         var photos = await dbContext.DocumentPhotos
             .AsNoTracking()
             .Where(p => p.WorkshopId == scope.WorkshopId && p.DocumentId == documentId)
             .OrderBy(p => p.SortOrder)
             .ToListAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new LoadedDocumentForPdf(version, DeserializeIntake(version.ContentJson), photos);
+        return new LoadedDocumentForPdf(version, DeserializeContent(version), photos);
     }
 
     public async Task<LoadedDocumentForPdf?> LoadDocumentForBackgroundPdfAsync(
@@ -200,7 +208,7 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             .OrderBy(p => p.SortOrder)
             .ToListAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new LoadedDocumentForPdf(version, DeserializeIntake(version.ContentJson), photos);
+        return new LoadedDocumentForPdf(version, DeserializeContent(version), photos);
     }
 
     public async Task<IReadOnlySet<Guid>> FindSavedDocumentIdsAsync(
@@ -219,8 +227,16 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
         return saved.ToHashSet();
     }
 
-    internal static IntakeReceiptContentV1 DeserializeIntake(string json) =>
-        JsonSerializer.Deserialize<IntakeReceiptContentV1>(json, ContentJsonOptions)
+    internal static FrozenDocumentContent DeserializeContent(DocumentVersion version) =>
+        version.Kind switch
+        {
+            DocumentKind.Estimate => FrozenDocumentContent.ForEstimate(Read<EstimateContentV1>(version.ContentJson)),
+            DocumentKind.Completion => FrozenDocumentContent.ForCompletion(Read<CompletionContentV1>(version.ContentJson)),
+            _ => FrozenDocumentContent.ForIntake(Read<IntakeReceiptContentV1>(version.ContentJson)),
+        };
+
+    private static T Read<T>(string json) =>
+        JsonSerializer.Deserialize<T>(json, ContentJsonOptions)
         ?? throw new InvalidOperationException("Stored document content could not be read.");
 
     private async Task<ErrorOr<CreatedDocumentVersionRecord>> SaveClaimedVersionAsync(
@@ -256,7 +272,12 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
 
         var creatorName = await LoadMemberNameAsync(scope.WorkshopId, scope.MemberId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new CreatedDocumentVersionRecord(version, content, input.CopiedPhotos, creatorName, Replayed: false);
+        return new CreatedDocumentVersionRecord(
+            version,
+            FrozenDocumentContent.ForIntake(content),
+            input.CopiedPhotos,
+            creatorName,
+            Replayed: false);
     }
 
     private async Task<(DocumentVersion Version, IntakeReceiptContentV1 Content)> BuildNewVersionAsync(
@@ -329,17 +350,11 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             .ToListAsync(cancellationToken);
         var linksByDoc = links.ToLookup(x => x.Link.DocumentId, x => DocumentLinkStore.ToLinkDto(x.Link, x.CreatorName, now));
 
-        return versions.Select(v => new DocumentVersionDto(
-            v.Version.Id,
-            v.Version.JobId,
-            v.Version.Kind,
-            v.Version.Version,
-            v.Version.SchemaVersion,
-            v.Version.Language,
-            DeserializeIntake(v.Version.ContentJson),
+        return versions.Select(v => DocumentVersionDto.From(
+            v.Version,
+            DeserializeContent(v.Version),
             photoCounts.GetValueOrDefault(v.Version.Id),
-            PdfReady: true,
-            v.Version.CreatedAt,
+            pdfReady: true,
             v.CreatorName,
             linksByDoc[v.Version.Id].ToArray())).ToArray();
     }
@@ -401,7 +416,7 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             .OrderBy(p => p.SortOrder)
             .ToListAsync(cancellationToken);
         var creatorName = await LoadMemberNameAsync(workshopId, version.CreatedBy, cancellationToken);
-        return new CreatedDocumentVersionRecord(version, DeserializeIntake(version.ContentJson), photos, creatorName, replayed);
+        return new CreatedDocumentVersionRecord(version, DeserializeContent(version), photos, creatorName, replayed);
     }
 
     private Task<string> LoadMemberNameAsync(Guid workshopId, Guid memberId, CancellationToken cancellationToken) =>

@@ -30,6 +30,16 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<DocumentPhoto> DocumentPhotos => Set<DocumentPhoto>();
     public DbSet<DocumentLink> DocumentLinks => Set<DocumentLink>();
     public DbSet<DocumentViewSession> DocumentViewSessions => Set<DocumentViewSession>();
+    public DbSet<JobLine> JobLines => Set<JobLine>();
+    public DbSet<Favourite> Favourites => Set<Favourite>();
+    public DbSet<EstimateLine> EstimateLines => Set<EstimateLine>();
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+    public DbSet<ApprovalViewSession> ApprovalViewSessions => Set<ApprovalViewSession>();
+    public DbSet<Approval> Approvals => Set<Approval>();
+    public DbSet<ApprovalLine> ApprovalLines => Set<ApprovalLine>();
+    public DbSet<WorkEntry> WorkEntries => Set<WorkEntry>();
+    public DbSet<StaffAlert> StaffAlerts => Set<StaffAlert>();
+    public DbSet<CustomerChange> CustomerChanges => Set<CustomerChange>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

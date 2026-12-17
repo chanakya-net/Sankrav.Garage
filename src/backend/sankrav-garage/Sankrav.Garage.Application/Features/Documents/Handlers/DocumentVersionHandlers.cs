@@ -345,19 +345,7 @@ public sealed partial class CreateDocumentVersionCommandHandler(
     }
 
     private static DocumentVersionDto ToDto(CreatedDocumentVersionRecord record, bool pdfReady) =>
-        new(
-            record.Version.Id,
-            record.Version.JobId,
-            record.Version.Kind,
-            record.Version.Version,
-            record.Version.SchemaVersion,
-            record.Version.Language,
-            record.Content,
-            record.Photos.Count,
-            pdfReady,
-            record.Version.CreatedAt,
-            record.CreatedByName,
-            []);
+        DocumentVersionDto.From(record.Version, record.Content, record.Photos.Count, pdfReady, record.CreatedByName, []);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Initial PDF render failed with {FailureType}; queued background retry.")]
     private static partial void LogInitialPdfRenderFailed(ILogger logger, string failureType);

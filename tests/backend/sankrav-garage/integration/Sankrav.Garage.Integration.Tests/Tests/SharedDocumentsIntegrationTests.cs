@@ -152,7 +152,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         Assert.Equal(HttpStatusCode.Created, v2Resp.StatusCode);
         var v2 = await GarageActors.ReadAsync<DocumentVersionDto>(v2Resp);
         Assert.Equal(2, v2.Version);
-        Assert.Equal("Updated complaint", v2.Content.Complaint);
+        Assert.Equal("Updated complaint", v2.Content?.Complaint);
 
         var pdfResp = await owner.Client.GetAsync($"/api/documents/{v1.Id}/pdf");
         Assert.Equal(HttpStatusCode.OK, pdfResp.StatusCode);
@@ -162,7 +162,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         var list = await GarageActors.ReadAsync<JobDocumentsDto>(await owner.Client.GetAsync($"/api/jobs/{job.Id}/documents"));
         Assert.Equal(2, list.Versions.Count);
         var storedV1 = list.Versions.Single(d => d.Id == v1.Id);
-        Assert.Equal("Brakes squeal", storedV1.Content.Complaint);
+        Assert.Equal("Brakes squeal", storedV1.Content?.Complaint);
         Assert.Equal(2, storedV1.PhotoCount);
     }
 

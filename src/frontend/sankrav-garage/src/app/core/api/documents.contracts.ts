@@ -88,7 +88,11 @@ export interface DocumentVersionDto {
   readonly version: number;
   readonly schemaVersion: number;
   readonly language: string;
-  readonly content: IntakeReceiptContentDto;
+  /** Intake receipts only. Estimates and completion summaries carry their own content below. */
+  readonly content: IntakeReceiptContentDto | null;
+  /** Left out for mechanics when the owner hides prices. */
+  readonly estimate?: { readonly jobNumber: string } | null;
+  readonly completion?: { readonly jobNumber: string } | null;
   readonly photoCount: number;
   readonly pdfReady: boolean;
   readonly createdAt: string;

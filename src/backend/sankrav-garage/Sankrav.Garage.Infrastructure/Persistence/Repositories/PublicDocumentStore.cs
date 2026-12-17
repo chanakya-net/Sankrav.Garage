@@ -40,10 +40,10 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
 
         var hasValidSession = await HasActiveSessionAsync(link.WorkshopId, link.Id, sessionHash, now, cancellationToken);
         IReadOnlyList<DocumentPhoto>? photos = null;
-        IntakeReceiptContentV1? content = null;
+        FrozenDocumentContent? content = null;
         if (hasValidSession)
         {
-            content = DocumentVersionStore.DeserializeIntake(version.ContentJson);
+            content = DocumentVersionStore.DeserializeContent(version);
             photos = await LoadPhotosAsync(link.WorkshopId, version.Id, cancellationToken);
         }
 
@@ -132,7 +132,7 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
             SessionValid: true,
             version.Language,
             link.RecipientEmailMasked,
-            new LoadedDocumentForPdf(version, DocumentVersionStore.DeserializeIntake(version.ContentJson), photos));
+            new LoadedDocumentForPdf(version, DocumentVersionStore.DeserializeContent(version), photos));
     }
 
     public async Task<DocumentCleanupCounts> CleanupExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken)
@@ -196,7 +196,7 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
             candidateSession.Plaintext,
             session.ExpiresAt,
             version,
-            DocumentVersionStore.DeserializeIntake(version.ContentJson),
+            DocumentVersionStore.DeserializeContent(version),
             photos);
     }
 

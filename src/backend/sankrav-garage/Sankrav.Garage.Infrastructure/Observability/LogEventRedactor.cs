@@ -17,11 +17,17 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
     [
         "authorization", "cookie", "code", "otp", "token", "password", "passwd",
         "secret", "apikey", "privatekey", "connectionstring", "refresh", "link",
+
+        // The two identity-check answers on the approval page.
+        "phonedigits", "jobnumber",
     ];
 
     private static readonly string[] PersonalDataSuffixes =
     [
         "email", "phone", "mobile", "address", "cardnumber", "aadhaar", "pan",
+
+        // Free text a customer or staff member wrote: Comment, CustomerComment, Note, CustomerNote, EvidenceNote.
+        "comment", "note",
     ];
 
     private readonly bool _maskPersonalData = maskPersonalData;
@@ -243,6 +249,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
     [GeneratedRegex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
 
-    [GeneratedRegex(@"(?i)(/d/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
+    // /d/{token} share links and /a/{token} approval links.
+    [GeneratedRegex(@"(?i)(/[da]/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
     private static partial Regex DocumentSharePathPattern();
 }

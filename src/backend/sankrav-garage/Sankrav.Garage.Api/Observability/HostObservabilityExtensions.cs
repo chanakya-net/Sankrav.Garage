@@ -79,6 +79,10 @@ public static class WolverineHostExtensions
                 .ToLocalQueue("auth-emails");
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.DispatchDocumentAccessCodeEmailMessage>()
                 .ToLocalQueue("auth-emails");
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Approvals.Messages.DispatchApprovalRequestEmailMessage>()
+                .ToLocalQueue("auth-emails");
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Approvals.Messages.DispatchApprovalDecisionEmailMessage>()
+                .ToLocalQueue("auth-emails");
             opts.LocalQueue("auth-emails").MaximumParallelMessages(4);
 
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.RenderDocumentPdfMessage>()

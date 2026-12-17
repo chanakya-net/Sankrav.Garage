@@ -32,7 +32,7 @@ bun x playwright test --config tests/frontend/e2e/playwright.config.ts
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `API_ORIGIN` | Upstream Garage API origin proxied for `/api/**` and `/health` | unset (static only) |
+| `API_ORIGIN` | Upstream Garage API origin proxied for `/api/**`, the customer pages `/d/**` and `/a/**`, and `/health` | unset (static only) |
 | `PHOTO_STORAGE_ORIGIN` | Photo blob storage origin added to CSP `img-src` so short-lived photo links load (for example `https://<account>.blob.core.windows.net`, or `http://localhost:10010` for Azurite). Anything that is not an http(s) origin is ignored. | unset (no photo origin) |
 | `PORT` | HTTP listen port | `4000` |
 | `WEB_BIND_HOST` | Bind interface | `0.0.0.0` |

@@ -183,18 +183,4 @@ internal static class GarageApiStartupExtensions
             }
         });
     }
-
-    private static void AddGarageTelemetry(this IServiceCollection services)
-    {
-        services.AddOpenTelemetry()
-            .ConfigureResource(resource => resource.AddService("sankrav-garage-api"))
-            .WithTracing(tracing =>
-            {
-                tracing
-                    .AddAspNetCoreInstrumentation()
-                    .AddHttpClientInstrumentation()
-                    .AddEntityFrameworkCoreInstrumentation()
-                    .AddProcessor(new SafeSpanProcessor());
-            });
-    }
 }

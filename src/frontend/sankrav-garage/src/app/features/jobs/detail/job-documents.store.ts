@@ -25,6 +25,11 @@ import {
   withRequestStatus,
 } from '../../../shared/state/request-status.feature';
 
+/** The same prefixes the API uses for its own PDF file names. */
+function documentFilePrefix(kind: DocumentVersionDto['kind']): string {
+  return kind === 'Estimate' ? 'estimate' : kind === 'Completion' ? 'completion-summary' : 'intake-receipt';
+}
+
 const DEFAULT_SETTINGS: WorkshopDocumentSettingsDto = {
   linkDefaultDays: 30,
   deleteAfterDeliveryDefault: true,
@@ -205,7 +210,7 @@ export const JobDocumentsStore = signalStore(
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `intake-receipt-${version.content.jobNumber}-v${version.version}.pdf`;
+        link.download = `${documentFilePrefix(version.kind)}-v${version.version}.pdf`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 5_000);
       });

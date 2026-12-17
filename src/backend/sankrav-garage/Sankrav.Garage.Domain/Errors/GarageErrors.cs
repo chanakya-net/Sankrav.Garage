@@ -2,7 +2,7 @@ using ErrorOr;
 
 namespace Sankrav.Garage.Domain.Errors;
 
-public static class GarageErrors
+public static partial class GarageErrors
 {
     public static class Auth
     {
@@ -317,5 +317,9 @@ public static class GarageErrors
         public static Error InvalidDeleteAfterDeliveryDays => Error.Validation(
             "DocumentSettings.InvalidDeleteAfterDeliveryDays",
             "Delete-after-delivery days must be between 1 and 60.");
+
+        public static Error InvalidApprovalLinkDays => Error.Validation(
+            "DocumentSettings.InvalidApprovalLinkDays",
+            "Approval links must last between 1 and 14 days.");
     }
 }

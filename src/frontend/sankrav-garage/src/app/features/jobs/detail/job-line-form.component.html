@@ -1,0 +1,132 @@
+<form class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface-1)] p-3.5" data-testid="line-form" [formGroup]="form" (ngSubmit)="submit()">
+  @if (favourites().length > 0 && !line()) {
+    <div class="grid gap-1">
+      <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-favourite">{{ 'work.favourite' | transloco }}</label>
+      <select id="line-favourite" class="ib-input" data-testid="line-favourite" [value]="favouriteId() ?? ''" (change)="pickFavourite($event)">
+        <option value="">{{ 'work.noFavourite' | transloco }}</option>
+        @for (favourite of favourites(); track favourite.id) {
+          <option [value]="favourite.id">{{ favourite.description }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <div class="grid grid-cols-2 gap-2">
+    <div class="grid gap-1">
+      <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-kind">{{ 'work.kindLabel' | transloco }}</label>
+      <select id="line-kind" class="ib-input" formControlName="kind" data-testid="line-kind">
+        <option value="Part">{{ 'work.kind.Part' | transloco }}</option>
+        <option value="Labour">{{ 'work.kind.Labour' | transloco }}</option>
+      </select>
+    </div>
+    <div class="grid gap-1">
+      <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-unit">{{ 'work.unit' | transloco }}</label>
+      <input
+        id="line-unit"
+        class="ib-input"
+        type="text"
+        maxlength="16"
+        formControlName="unit"
+        data-testid="line-unit"
+        [attr.aria-invalid]="blankInvalid('unit')"
+        [attr.aria-describedby]="blankInvalid('unit') ? 'line-unit-error' : null" />
+      @if (blankInvalid('unit')) {
+        <p id="line-unit-error" class="text-xs text-[var(--ib-danger-fg)]" data-testid="line-unit-error">{{ 'work.unitRequired' | transloco }}</p>
+      }
+    </div>
+  </div>
+
+  <div class="grid gap-1">
+    <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-description">{{ 'work.description' | transloco }}</label>
+    <input
+      id="line-description"
+      class="ib-input text-base"
+      type="text"
+      maxlength="200"
+      formControlName="description"
+      data-testid="line-description"
+      [attr.aria-invalid]="blankInvalid('description')"
+      [attr.aria-describedby]="blankInvalid('description') ? 'line-description-error' : null" />
+    @if (blankInvalid('description')) {
+      <p id="line-description-error" class="text-xs text-[var(--ib-danger-fg)]" data-testid="line-description-error">
+        {{ 'work.descriptionRequired' | transloco }}
+      </p>
+    }
+  </div>
+
+  <div class="grid grid-cols-2 gap-2">
+    <div class="grid gap-1">
+      <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-quantity">{{ 'work.quantity' | transloco }}</label>
+      <input
+        id="line-quantity"
+        class="ib-input text-base"
+        type="text"
+        inputmode="decimal"
+        formControlName="quantity"
+        data-testid="line-quantity"
+        [attr.aria-invalid]="quantityInvalid()" />
+      @if (quantityInvalid()) {
+        <p class="text-xs text-[var(--ib-danger-fg)]">{{ 'work.quantityInvalid' | transloco }}</p>
+      }
+    </div>
+    @if (canSetPrices()) {
+      <div class="grid gap-1">
+        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-price">{{ 'work.unitPrice' | transloco }}</label>
+        <input
+          id="line-price"
+          class="ib-input text-base"
+          type="text"
+          inputmode="decimal"
+          formControlName="price"
+          data-testid="line-price"
+          [attr.aria-invalid]="priceInvalid()" />
+        <p class="text-xs text-[var(--ib-muted)]">{{ priceInvalid() ? ('work.priceInvalid' | transloco) : pricePreview() }}</p>
+      </div>
+    } @else {
+      <p class="self-end text-xs text-[var(--ib-muted)]" data-testid="prices-hidden-hint">{{ 'work.pricesHiddenHint' | transloco }}</p>
+    }
+  </div>
+
+  <div class="grid gap-1">
+    <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-reason">{{ 'work.reasonNeeded' | transloco }}</label>
+    <textarea
+      id="line-reason"
+      class="ib-input"
+      rows="2"
+      maxlength="500"
+      formControlName="reasonNeeded"
+      data-testid="line-reason"
+      [attr.aria-invalid]="reasonInvalid('reasonNeeded')"
+      [attr.aria-describedby]="reasonInvalid('reasonNeeded') ? 'line-reason-error' : null"></textarea>
+    @if (reasonInvalid('reasonNeeded')) {
+      <p id="line-reason-error" class="text-xs text-[var(--ib-danger-fg)]" data-testid="line-reason-error">
+        {{ 'work.reasonLength' | transloco: { min: reasonMin, max: reasonMax } }}
+      </p>
+    }
+  </div>
+  <div class="grid gap-1">
+    <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="line-impact">{{ 'work.impactIfNotDone' | transloco }}</label>
+    <textarea
+      id="line-impact"
+      class="ib-input"
+      rows="2"
+      maxlength="500"
+      formControlName="impactIfNotDone"
+      data-testid="line-impact"
+      [attr.aria-invalid]="reasonInvalid('impactIfNotDone')"
+      [attr.aria-describedby]="reasonInvalid('impactIfNotDone') ? 'line-impact-error' : 'line-reason-hint'"></textarea>
+    @if (reasonInvalid('impactIfNotDone')) {
+      <p id="line-impact-error" class="text-xs text-[var(--ib-danger-fg)]" data-testid="line-impact-error">
+        {{ 'work.reasonLength' | transloco: { min: reasonMin, max: reasonMax } }}
+      </p>
+    }
+    <p id="line-reason-hint" class="text-xs text-[var(--ib-muted)]" data-testid="line-reason-hint">{{ 'work.reasonHint' | transloco }}</p>
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    <button ibButton variant="primary" size="lg" type="submit" data-testid="save-line" [disabled]="busy()" [loading]="busy()">
+      {{ (line() ? 'work.saveLine' : 'work.addLine') | transloco }}
+    </button>
+    <button ibButton variant="ghost" type="button" [disabled]="busy()" (click)="cancelled.emit()">{{ 'work.cancel' | transloco }}</button>
+  </div>
+</form>

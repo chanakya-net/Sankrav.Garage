@@ -136,6 +136,11 @@
             (guidedDone)="endPhotoGuide()" />
         </div>
       }
+      @case ('work') {
+        <div class="garage-list min-w-0 p-3 sm:p-4">
+          <app-job-work [jobId]="job.id" [jobRevision]="job.revision" (changed)="store.reload()" />
+        </div>
+      }
       @case ('documents') {
         <div class="garage-list min-w-0 p-3 sm:p-4">
           <app-job-documents [job]="job" [canShare]="store.isDesk()" />
