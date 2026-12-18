@@ -27,10 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
-        with:
-          tofu_version_file: .tofu/.opentofu-version
-          tofu_wrapper: false
+      - run: bash .tofu/scripts/install-ci.sh
       - run: bash .tofu/scripts/validate.sh
       - run: bash .github/scripts/test-delivery-contracts.sh
 
@@ -66,11 +63,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup OpenTofu
-        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
-        with:
-          tofu_version_file: .tofu/.opentofu-version
-          tofu_wrapper: false
+      - run: bash .tofu/scripts/install-ci.sh
 
       - name: Validate required identifiers
         env:
