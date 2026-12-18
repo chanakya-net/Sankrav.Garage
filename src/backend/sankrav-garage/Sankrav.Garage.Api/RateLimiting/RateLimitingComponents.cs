@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
 using Sankrav.Garage.Api.Errors;
 using Sankrav.Garage.Application.Abstractions.RateLimiting;
+using Sankrav.Garage.Infrastructure.Hosting;
 
 namespace Sankrav.Garage.Api.RateLimiting;
 
@@ -247,14 +248,13 @@ public sealed partial class RateLimitCleanupWorker(
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunCleanupOnceAsync(stoppingToken);
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        PeriodicWork.RunAsync(
+            Interval,
+            runAtStart: false,
+            ct => RunCleanupOnceAsync(ct),
+            ex => LogCleanupFailed(logger, ex.GetType().Name),
+            stoppingToken);
 
     internal async Task<int> RunCleanupOnceAsync(CancellationToken cancellationToken)
     {

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Photos.Abstractions;
+using Sankrav.Garage.Infrastructure.Hosting;
 
 namespace Sankrav.Garage.Infrastructure.Storage;
 
@@ -99,23 +100,13 @@ public sealed partial class PhotoRetention(
 /// <summary>Runs retention once a day. It does nothing while <c>PhotoRetention:Enabled</c> is false.</summary>
 public sealed partial class PhotoRetentionWorker(PhotoRetention retention, ILogger<PhotoRetentionWorker> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
-        do
-        {
-            try
-            {
-                await retention.RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is PhotoStorageUnavailableException or InvalidOperationException
-                or Npgsql.NpgsqlException or TimeoutException)
-            {
-                LogFailed(logger, ex.GetType().Name);
-            }
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        PeriodicWork.RunAsync(
+            TimeSpan.FromDays(1),
+            runAtStart: true,
+            retention.RunOnceAsync,
+            ex => LogFailed(logger, ex.GetType().Name),
+            stoppingToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Photo retention run failed ({ExceptionType}); it retries tomorrow")]
     private static partial void LogFailed(ILogger logger, string exceptionType);

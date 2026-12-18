@@ -48,6 +48,7 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
   GROUP BY w.name
   ORDER BY SUM(d.bytes_added - d.bytes_deleted) DESC;
   ```
+- Push notifications (`Push` section, Android only): set **both** `Push:Firebase:ProjectId` and `Push:Firebase:ServiceAccountJson` (or `ServiceAccountFile`) to send FCM pushes; leave both empty and pushes are off (phones can still register, nothing is sent, the dispatcher does not run). Setting only one fails startup. `Push:PollIntervalSeconds` (default `5`) is the dispatcher interval. In Docker set `GARAGE_FIREBASE_PROJECT_ID` and `GARAGE_FIREBASE_SERVICE_ACCOUNT_JSON` in `.env`. The service-account JSON is a secret: keep it in a secret store. Contract, error codes and guarantees: [architecture](architecture_doc/architecture.md#push-notifications-stage-3--s3-05).
 - When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips SMTP delivery without failing registration or invitations.
 - `Program.cs` hands over to JasperFx only when the first argument is a command (`dotnet run -- codegen write`). The Docker build runs that command so Production loads Wolverine handlers statically; the generated code goes into the Api assembly, which is why Wolverine's `ApplicationAssembly` stays the entry assembly and handlers are found through `Discovery.IncludeAssembly`.
 
@@ -60,6 +61,8 @@ The API never runs migrations at startup. Apply migrations using the migrator id
 **Deployment invariant for work records (Stage 5)**: likewise run `REVOKE UPDATE, DELETE ON TABLE estimate_lines, approvals, approval_lines, work_entries` for the runtime role. The migration gives these tables only `SELECT` and `INSERT` policies under `FORCE ROW LEVEL SECURITY`. Approval identity checks use the existing `Documents:AccessCodeHmacKey`, so no new secret is needed.
 
 **Deployment invariant for workshop creation keys**: migration `WorkshopCreationKeys` adds one empty table (no existing rows change). Re-run the grants stage of `scripts/db/local-garage-role.sql` (or its equivalent) so the runtime role can `SELECT, INSERT` it, and `REVOKE UPDATE, DELETE ON TABLE workshop_creation_keys`; the table has only `SELECT` and `INSERT` policies under `FORCE ROW LEVEL SECURITY`.
+
+**Push notifications (Stage 3)**: migration `PushNotifications` adds two empty tables (`device_push_tokens`, `push_deliveries`) and `staff_alerts.push_pending` (default `false`, so existing alerts are never pushed). Re-run the grants stage of `scripts/db/local-garage-role.sql` (or its equivalent): the runtime role needs `SELECT, INSERT, UPDATE, DELETE` on both new tables, which the existing `ON ALL TABLES` grant gives; no extra revoke is needed.
 
 ```bash
 dotnet ef migrations add <Name> \

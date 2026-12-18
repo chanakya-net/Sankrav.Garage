@@ -32,10 +32,12 @@ internal static class GarageApiStartupExtensions
 
         services.AddOptions<RateLimitOptions>().Bind(config.GetSection(RateLimitOptions.SectionName));
         services.AddSingleton<RateLimitKeyHasher>();
-        services.AddHostedService<RateLimitCleanupWorker>();
 
         services.AddGarageApplication();
         services.AddGarageInfrastructure(config);
+
+        // After AddGarageInfrastructure, whose RuntimeRoleGuard must start before any worker.
+        services.AddHostedService<RateLimitCleanupWorker>();
 
         var useStatic = string.Equals(
             Environment.GetEnvironmentVariable("GARAGE_PREGENERATED_HANDLERS"),

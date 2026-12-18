@@ -205,35 +205,11 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
     public ConcurrentQueue<ApprovalDecisionEmailMessage> ApprovalDecisions { get; } = new();
     public bool SimulateOutage { get; set; }
 
-    public async Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000)
-    {
-        if (Verifications.TryDequeue(out var immediate))
-        {
-            return immediate;
-        }
+    public Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000) =>
+        WaitForAsync(Verifications, _verificationSignal, timeoutMs, "verification");
 
-        if (await _verificationSignal.WaitAsync(timeoutMs) && Verifications.TryDequeue(out var message))
-        {
-            return message;
-        }
-
-        throw new TimeoutException("Timed out waiting for async verification email delivery.");
-    }
-
-    public async Task<PasswordResetEmailMessage> WaitForPasswordResetAsync(int timeoutMs = 5000)
-    {
-        if (PasswordResets.TryDequeue(out var immediate))
-        {
-            return immediate;
-        }
-
-        if (await _resetSignal.WaitAsync(timeoutMs) && PasswordResets.TryDequeue(out var message))
-        {
-            return message;
-        }
-
-        throw new TimeoutException("Timed out waiting for async password-reset email delivery.");
-    }
+    public Task<PasswordResetEmailMessage> WaitForPasswordResetAsync(int timeoutMs = 5000) =>
+        WaitForAsync(PasswordResets, _resetSignal, timeoutMs, "password-reset");
 
     public Task SendEmailVerificationAsync(VerificationEmailMessage message, CancellationToken cancellationToken)
     {
@@ -269,15 +245,8 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
         Invitations.Enqueue(message);
         return Task.CompletedTask;
     }
-    public async Task<ApprovalRequestEmailMessage> WaitForApprovalRequestAsync(int timeoutMs = 5000)
-    {
-        if (await _approvalRequestSignal.WaitAsync(timeoutMs) && ApprovalRequests.TryDequeue(out var message))
-        {
-            return message;
-        }
-
-        throw new TimeoutException("Timed out waiting for async approval request email delivery.");
-    }
+    public Task<ApprovalRequestEmailMessage> WaitForApprovalRequestAsync(int timeoutMs = 5000) =>
+        WaitForAsync(ApprovalRequests, _approvalRequestSignal, timeoutMs, "approval request");
 
     public Task SendApprovalRequestAsync(ApprovalRequestEmailMessage message, CancellationToken cancellationToken)
     {
@@ -303,24 +272,33 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
         return Task.CompletedTask;
     }
 
-    public async Task<ApprovalDecisionEmailMessage> WaitForApprovalDecisionAsync(int timeoutMs = 5000)
+    public Task<ApprovalDecisionEmailMessage> WaitForApprovalDecisionAsync(int timeoutMs = 5000) =>
+        WaitForAsync(ApprovalDecisions, _approvalDecisionSignal, timeoutMs, "approval decision");
+
+    public Task<DocumentAccessCodeEmailMessage> WaitForDocumentAccessCodeAsync(int timeoutMs = 5000) =>
+        WaitForAsync(DocumentAccessCodes, _documentCodeSignal, timeoutMs, "document access code");
+
+    /// <summary>
+    /// The next message, waiting up to the timeout. The queue is the truth and the semaphore only a wake-up: a
+    /// message taken straight from the queue leaves its permit behind, so a permit may arrive with nothing queued
+    /// for this waiter yet (it then waits again for the rest of the time) instead of failing at once.
+    /// </summary>
+    private static async Task<T> WaitForAsync<T>(ConcurrentQueue<T> queue, SemaphoreSlim signal, int timeoutMs, string kind)
     {
-        if (await _approvalDecisionSignal.WaitAsync(timeoutMs) && ApprovalDecisions.TryDequeue(out var message))
+        var deadline = Environment.TickCount64 + timeoutMs;
+        while (true)
         {
-            return message;
+            if (queue.TryDequeue(out var message))
+            {
+                return message;
+            }
+
+            var remaining = deadline - Environment.TickCount64;
+            if (remaining <= 0 || !await signal.WaitAsync(TimeSpan.FromMilliseconds(remaining)))
+            {
+                throw new TimeoutException($"Timed out waiting for async {kind} email delivery.");
+            }
         }
-
-        throw new TimeoutException("Timed out waiting for async approval decision email delivery.");
-    }
-
-    public async Task<DocumentAccessCodeEmailMessage> WaitForDocumentAccessCodeAsync(int timeoutMs = 5000)
-    {
-        if (await _documentCodeSignal.WaitAsync(timeoutMs) && DocumentAccessCodes.TryDequeue(out var message))
-        {
-            return message;
-        }
-
-        throw new TimeoutException("Timed out waiting for async document access code email delivery.");
     }
 
     public Task SendDocumentAccessCodeAsync(DocumentAccessCodeEmailMessage message, CancellationToken cancellationToken)
@@ -365,6 +343,7 @@ public sealed class GarageApiFactory(
     };
 
     public RecordingAuthEmailSender EmailSender { get; } = new();
+    public RecordingPushSender PushSender { get; } = new();
     public CapturingLogSink LogSink { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -397,6 +376,8 @@ public sealed class GarageApiFactory(
         {
             services.RemoveAll<IAuthEmailSender>();
             services.AddSingleton<IAuthEmailSender>(EmailSender);
+            services.RemoveAll<IPushSender>();
+            services.AddSingleton<IPushSender>(PushSender);
             services.RemoveAll<IPasswordHashing>();
             services.AddSingleton<IPasswordHashing>(_ => new BcryptPasswordHashing(workFactor: 4));
             services.AddSingleton<ILogEventSink>(LogSink);

@@ -341,6 +341,7 @@ internal sealed class StaffAlertConfiguration : IEntityTypeConfiguration<StaffAl
     {
         builder.ToTable("staff_alerts");
         builder.HasKey(a => a.Id);
+        builder.HasAlternateKey(a => new { a.WorkshopId, a.Id }).HasName("ak_staff_alerts_workshop_id_id");
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(a => a.CustomerComment).HasMaxLength(Approval.CommentMaxLength);
@@ -360,6 +361,12 @@ internal sealed class StaffAlertConfiguration : IEntityTypeConfiguration<StaffAl
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(a => new { a.WorkshopId, a.MemberId, a.CreatedAt }).HasDatabaseName("ix_staff_alerts_workshop_member_created");
         builder.HasIndex(a => new { a.WorkshopId, a.JobId }).HasDatabaseName("ix_staff_alerts_workshop_job");
+
+        // Existing alerts (before push) get false from the migration's column default, so they are never pushed.
+        builder.Property(a => a.PushPending).IsRequired();
+        builder.HasIndex(a => new { a.WorkshopId, a.CreatedAt })
+            .HasFilter("push_pending")
+            .HasDatabaseName("ix_staff_alerts_push_pending");
     }
 }
 

@@ -42,6 +42,8 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<WorkEntry> WorkEntries => Set<WorkEntry>();
     public DbSet<StaffAlert> StaffAlerts => Set<StaffAlert>();
     public DbSet<CustomerChange> CustomerChanges => Set<CustomerChange>();
+    public DbSet<DevicePushBinding> DevicePushBindings => Set<DevicePushBinding>();
+    public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -217,6 +217,7 @@ public sealed partial class AuthPersistence(
                     .SetProperty(s => s.RevokedAt, input.Now)
                     .SetProperty(s => s.RevocationReason, "password-reset"),
                 cancellationToken);
+        await PushBindingCleanup.DeleteForUserAsync(dbContext, user.Id, cancellationToken);
 
         await tx.CommitAsync(cancellationToken);
         return Result.Success;

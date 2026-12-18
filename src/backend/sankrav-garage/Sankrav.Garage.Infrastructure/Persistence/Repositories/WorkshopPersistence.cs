@@ -135,6 +135,9 @@ public sealed partial class WorkshopPersistence(
 
             await dbContext.SaveChangesAsync(cancellationToken);
             _ = await RevokeMemberWorkshopSessionsAsync(workshopId, member.StaffUserId, "role-changed", now, cancellationToken);
+
+            // The phone must register again under the new role (its session was just revoked too).
+            _ = await PushBindingCleanup.DeleteForMemberAsync(dbContext, workshopId, member.Id, cancellationToken);
         }
 
         var user = await dbContext.StaffUsers
@@ -189,6 +192,7 @@ public sealed partial class WorkshopPersistence(
 
         await dbContext.SaveChangesAsync(cancellationToken);
         _ = await RevokeMemberWorkshopSessionsAsync(workshopId, member.StaffUserId, "member-removed", now, cancellationToken);
+        _ = await PushBindingCleanup.DeleteForMemberAsync(dbContext, workshopId, member.Id, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return Result.Success;
     }
