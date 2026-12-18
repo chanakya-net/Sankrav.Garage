@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -257,14 +258,28 @@ private fun SavedTile(
 ) {
     val kind = kindLabel(photo.kind)
     Column(Modifier.clickable { task.viewing = photo.id }) {
-        AsyncImage(
-            model = imageUrl(photo.previewUrl),
-            imageLoader = task.processor.images,
-            contentDescription = kind,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(if (wide) 1.5f else 1f).clip(Scale.tile),
-            onError = { task.broken() },
-        )
+        var failed by remember(photo.previewUrl) { mutableStateOf(false) }
+        val frame = Modifier.fillMaxWidth().aspectRatio(if (wide) 1.5f else 1f).clip(Scale.tile)
+        if (failed) {
+            Box(frame, contentAlignment = Alignment.Center) {
+                Action(R.string.photos_retry, Style.Secondary, !task.loading && !retryCountdown(task.retryAt)) {
+                    failed = false
+                    task.retryRead()
+                }
+            }
+        } else {
+            AsyncImage(
+                model = imageUrl(photo.previewUrl),
+                imageLoader = task.processor.images,
+                contentDescription = kind,
+                contentScale = ContentScale.Crop,
+                modifier = frame,
+                onError = {
+                    failed = true
+                    task.broken()
+                },
+            )
+        }
         Column(Modifier.padding(vertical = Scale.xs)) {
             Text(kind, style = MaterialTheme.typography.labelLarge)
             if (photo.locationSource == "None") {
