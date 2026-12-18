@@ -33,7 +33,7 @@ case "$mode" in
   verify-run)
     jq -er --arg repo "$GITHUB_REPOSITORY" '
       select(.head_repository.full_name == $repo and .repository.full_name == $repo
-        and (.head_sha | test("^[0-9a-f]{40}$")) and .head_branch == "main"
+        and (.head_sha | test("^([0-9a-f]{40}|[0-9a-f]{64})$")) and .head_branch == "main"
         and (.path == ".github/workflows/build.yml" or .path == ".github/workflows/build.yml@main")
         and (.event == "push" or .event == "workflow_dispatch")
         and .status == "completed" and .conclusion == "success"

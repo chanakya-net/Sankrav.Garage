@@ -40,6 +40,15 @@ jq -n --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '{workflow_runs:[{
   id:100,head_repository:{full_name:$repo},repository:{full_name:$repo},head_sha:$sha,head_branch:"main",
   path:".github/workflows/build.yml",event:"push",status:"completed",conclusion:"success",run_attempt:2
 }]}' >runs
+# GitHub returns the repository's full Git object ID. Check both formats and reject abbreviations.
+for length in 40 64 39 41 63 65; do
+  jq --arg sha "$(printf '%0*d' "$length" 1)" '.workflow_runs[0] | .head_sha=$sha' runs >run.json
+  if [[ "$length" == 40 || "$length" == 64 ]]; then
+    [[ "$("$manifest" verify-run run.json)" == 2 ]]
+  else
+    reject "$manifest" verify-run run.json
+  fi
+done
 for change in '.head_branch="fork"' '.head_repository.full_name="untrusted"' '.event="pull_request"' '.conclusion="failure"'; do
   jq ".workflow_runs[0] | $change" runs >bad.json
   reject "$manifest" verify-run bad.json
