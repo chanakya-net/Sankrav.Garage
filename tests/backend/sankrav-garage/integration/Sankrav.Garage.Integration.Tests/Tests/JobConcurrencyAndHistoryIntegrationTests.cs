@@ -248,7 +248,9 @@ public sealed class JobConcurrencyAndHistoryIntegrationTests(SharedPostgresFixtu
     [Fact]
     public async Task JobStaysOpenAcrossThreeMidnights_AndTheAgeingAlertFollowsTheSetting()
     {
-        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        // PostgreSQL stores whole microseconds. Start with an instant that round-trips exactly on every OS.
+        var now = DateTimeOffset.UtcNow;
+        var clock = new MutableTimeProvider(now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond)));
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db, timeProvider: clock);
         var actors = new GarageActors(factory);
