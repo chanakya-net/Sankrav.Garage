@@ -1,0 +1,217 @@
+package com.sankrav.garage.features.documents
+
+import com.sankrav.garage.R
+import com.sankrav.garage.core.api.ApiFailure
+import com.sankrav.garage.core.api.GarageFailure
+import com.sankrav.garage.core.api.NetworkFailure
+import com.sankrav.garage.core.api.coolingDown
+import com.sankrav.garage.core.documents.DocumentLinkDto
+import com.sankrav.garage.core.documents.DocumentRepository
+import com.sankrav.garage.core.documents.DocumentRules
+import com.sankrav.garage.core.documents.DocumentVersionDto
+import com.sankrav.garage.core.documents.LinkRequest
+import com.sankrav.garage.core.documents.ShareSelections
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.util.UUID
+
+/**
+ * Customer links for [model]'s job (SPEC 4.6). Only the creation reply holds the URL. An uncertain creation never
+ * retries: staff reconcile against the list first. A copy or a confirmed share target is recorded; a dismissed chooser
+ * is not.
+ */
+internal class DocumentLinks(
+    private val model: DocumentsModel,
+    private val scope: CoroutineScope,
+) {
+    init {
+        scope.launch { ShareSelections.selected.collect(::selected) }
+    }
+
+    fun open(version: DocumentVersionDto) {
+        val documents = model.state.documents ?: return
+        val job = model.detail ?: return
+        if (!model.desk || model.state.busy) return
+        val defaults = documents.linkDefaults
+        val saved = job.customerEmail?.trim()?.takeIf { it.isNotEmpty() }
+        val draft =
+            LinkDraft(
+                version = version,
+                email = saved.orEmpty(),
+                savedEmail = saved,
+                saveToCustomer = !job.workStatus.workLocked,
+                days = defaults.linkDefaultDays.toString(),
+                deleteAfterDelivery = defaults.deleteAfterDeliveryDefault,
+                deleteDays = defaults.deleteAfterDeliveryDays.toString(),
+            )
+        model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
+    }
+
+    fun edit(draft: LinkDraft) {
+        val sheet = model.state.sheet as? DocumentSheet.Share ?: return
+        if (model.state.busy || sheet.draft.version.id != draft.version.id) return
+        model.state = model.state.copy(sheet = DocumentSheet.Share(draft))
+    }
+
+    fun create() {
+        val draft = (model.state.sheet as? DocumentSheet.Share)?.draft ?: return
+        val job = model.detail ?: return
+        if (!draft.valid || !model.desk) return
+        // The job may have closed while the sheet was open; the customer record is then left alone.
+        val saveEmail = draft.saveToCustomer && draft.emailChanged && !job.workStatus.workLocked
+        val request =
+            LinkRequest(
+                recipientEmail = draft.email.trim(),
+                expiresInDays = draft.days.trim().toInt(),
+                deleteAfterDeliveryDays = if (draft.deleteAfterDelivery) draft.deleteDays.trim().toInt() else null,
+                saveEmailToCustomer = saveEmail,
+            )
+        model.launchTask { repo ->
+            model.state = model.state.copy(error = null, notice = null, reconcileLinks = false)
+            val link =
+                try {
+                    repo.createLink(draft.version.id, request)
+                } catch (failure: GarageFailure) {
+                    if (!model.current(repo) || !uncertain(failure)) throw failure
+                    reconcile(repo, failure)
+                    return@launchTask
+                }
+            if (!model.current(repo)) return@launchTask
+            val created = CreatedLink(draft.version, link, UUID.randomUUID().toString())
+            val notice = R.string.documents_link_created
+            model.state = model.state.copy(sheet = DocumentSheet.Created(created), notice = notice, noticeArg = null)
+            if (saveEmail) model.host?.customerChanged?.invoke()
+            refreshQuietly(repo)
+        }
+    }
+
+    /**
+     * The reply was lost: show the server's list and let staff decide. Nothing is sent again automatically. A server
+     * that asked for a pause gets it; staff refresh the list once the countdown ends.
+     */
+    private suspend fun reconcile(
+        repo: DocumentRepository,
+        failure: GarageFailure,
+    ) {
+        model.state = model.state.copy(sheet = null, reconcileLinks = true, error = R.string.documents_link_unconfirmed)
+        val retryAt = (failure as? ApiFailure)?.retryAt
+        if (coolingDown(retryAt)) model.cool(repo, retryAt) else refreshQuietly(repo)
+    }
+
+    private suspend fun refreshQuietly(repo: DocumentRepository) {
+        try {
+            model.fetch(repo, withPhotos = false)
+        } catch (_: GarageFailure) {
+            if (model.current(repo)) model.state = model.state.copy(loadFailed = model.state.documents == null)
+        }
+    }
+
+    private fun uncertain(failure: GarageFailure): Boolean =
+        when (failure) {
+            is ApiFailure -> failure.status >= SERVER_ERROR || failure.status in setOf(TIMEOUT, TOO_EARLY)
+            is NetworkFailure -> failure.mayHaveReachedServer
+            else -> true
+        }
+
+    /** The token for the chooser callback of the link on screen, or null when no link is open. */
+    fun shareToken(): String? = (model.state.sheet as? DocumentSheet.Created)?.created?.token
+
+    fun shareFailed() {
+        model.state = model.state.copy(error = R.string.documents_share_unavailable, notice = null, noticeArg = null)
+    }
+
+    private fun selected(token: String) {
+        val created = (model.state.sheet as? DocumentSheet.Created)?.created ?: return
+        if (created.token == token) record(created, CHANNEL_SHARE)
+    }
+
+    fun copied(launched: Boolean) {
+        val created = (model.state.sheet as? DocumentSheet.Created)?.created ?: return
+        if (!launched) {
+            model.state = model.state.copy(error = R.string.documents_copy_failed, notice = null, noticeArg = null)
+            return
+        }
+        model.state = model.state.copy(notice = R.string.documents_link_copied, noticeArg = null, error = null)
+        record(created, CHANNEL_COPY)
+    }
+
+    /** Records an actual copy or share once per channel for this link; neither proves the customer received it. */
+    private fun record(
+        created: CreatedLink,
+        channel: String,
+    ) {
+        val repo = model.repository ?: return
+        if (channel in created.recorded) return
+        updateCreated(created.copy(recorded = created.recorded + channel))
+        scope.launch {
+            try {
+                repo.shared(created.link.id, channel)
+            } catch (failure: GarageFailure) {
+                if (!model.current(repo) || model.lost(failure)) return@launch
+                model.state = model.state.copy(error = model.message(failure), notice = null, noticeArg = null)
+                model.cool(repo, (failure as? ApiFailure)?.retryAt)
+            }
+        }
+    }
+
+    private fun updateCreated(next: CreatedLink) {
+        val sheet = model.state.sheet as? DocumentSheet.Created ?: return
+        if (sheet.created.token == next.token) model.state = model.state.copy(sheet = DocumentSheet.Created(next))
+    }
+
+    fun resend(link: DocumentLinkDto) {
+        if (!model.desk) return
+        model.launchTask { repo ->
+            model.state = model.state.copy(error = null, notice = null)
+            if (!stillLive(repo, link.id)) return@launchTask
+            val result = repo.resend(link.id)
+            if (!model.current(repo)) return@launchTask
+            model.state = model.state.copy(notice = R.string.documents_code_resent, noticeArg = result.recipientEmailMasked)
+            refreshQuietly(repo)
+        }
+    }
+
+    fun askRevoke(link: DocumentLinkDto) {
+        if (!model.desk || model.state.busy) return
+        model.state = model.state.copy(sheet = DocumentSheet.Revoke(link), error = null, notice = null)
+    }
+
+    fun revoke() {
+        val link = (model.state.sheet as? DocumentSheet.Revoke)?.link ?: return
+        model.launchTask { repo ->
+            model.state = model.state.copy(sheet = null)
+            if (!stillLive(repo, link.id)) return@launchTask
+            repo.revoke(link.id)
+            if (!model.current(repo)) return@launchTask
+            model.state = model.state.copy(notice = R.string.documents_link_revoked, noticeArg = null, reconcileLinks = false)
+            refreshQuietly(repo)
+        }
+    }
+
+    /** Reads the current status before acting, so an ended or revoked link is never acted on from a stale screen. */
+    private suspend fun stillLive(
+        repo: DocumentRepository,
+        linkId: String,
+    ): Boolean {
+        model.fetch(repo, withPhotos = false)
+        if (!model.current(repo)) return false
+        val fresh =
+            model.state.documents
+                ?.versions
+                .orEmpty()
+                .flatMap { it.links }
+                .firstOrNull { it.id == linkId }
+        val live = fresh != null && DocumentRules.live(fresh, Instant.now())
+        if (!live) model.state = model.state.copy(error = R.string.error_document_link_not_active)
+        return live
+    }
+
+    private companion object {
+        const val CHANNEL_SHARE = "share"
+        const val CHANNEL_COPY = "copy"
+        const val SERVER_ERROR = 500
+        const val TIMEOUT = 408
+        const val TOO_EARLY = 425
+    }
+}

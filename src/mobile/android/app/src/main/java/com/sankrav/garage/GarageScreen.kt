@@ -46,13 +46,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.auth.SignedOutReason
 import com.sankrav.garage.core.auth.Workspace
+import com.sankrav.garage.core.notifications.PushRegistration
 import com.sankrav.garage.core.ui.textOf
+import com.sankrav.garage.features.alerts.AlertTaps
+import com.sankrav.garage.features.alerts.AlertsModel
 import com.sankrav.garage.features.auth.AuthCompanion
 import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.AuthRoute
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeRoute
 import com.sankrav.garage.features.jobs.JobsModel
+import com.sankrav.garage.features.staff.StaffModel
 import com.sankrav.garage.features.workshop.WorkshopModel
 import com.sankrav.garage.features.workshop.WorkshopSelectionRoute
 import com.sankrav.garage.features.workshop.WorkshopSetupRoute
@@ -72,7 +76,22 @@ internal class FeatureModels(
     val jobs: JobsModel,
     val intake: IntakeModel,
     val tabs: JobFeatures,
+    val shell: ShellFeatures,
 )
+
+/** Workspace-level destinations beside the job book, and the push state the shell shows. */
+internal class ShellFeatures(
+    val alerts: AlertsModel,
+    val staff: StaffModel,
+    val push: PushRegistration,
+    /** A notification tap waiting for its workspace. Offered by the activity; the shell takes it once. */
+    val taps: AlertTaps,
+) {
+    fun reset() {
+        alerts.reset()
+        staff.reset()
+    }
+}
 
 /** System bars and cutouts. The keyboard is handled inside each pane so it never collapses the adaptive layout. */
 @Composable

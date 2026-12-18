@@ -114,6 +114,71 @@ operation type and target as well as the original scope and ID. Intake records r
 Explicit retries reuse the exact JSON, including the original language and revision. Unkeyed actions such as
 delivery reload after an uncertain response. The evidence worker has no path to these commands.
 
+## Documents, alerts and push
+
+`core/documents` owns the document DTOs, the link and filename rules, the private PDF store and the print and share
+helpers. `features/documents` holds `DocumentsModel` for receipts and PDFs and `DocumentLinks` for customer links.
+A receipt is frozen when staff tap Save: the request key, revision, language and photo order go into the encrypted
+operation journal before the first send. A lost reply leaves a pending receipt that only an explicit retry resends,
+with the same body. A 503 rate limit on the first attempt proves nothing was committed, so that record is dropped.
+`GarageApi.stream` downloads a PDF only as `application/pdf` into `cacheDir/pdfs/<documentId>/` through a temporary
+file. `PdfStore` grants read access to the chosen viewer or print service through the FileProvider, revokes grants
+when the screen resumes, and deletes every copy at startup, on a workspace change and at sign-out. A pending PDF is
+rechecked six times, ten seconds apart, and is never created again from the phone.
+
+Only the creation reply carries a link URL. It stays in the open sheet's memory and is never logged or stored.
+An uncertain creation is never retried: the model reloads the version list and asks staff to check it. The share
+chooser reports a chosen target through an `IntentSender` and a per-link random token, so a dismissed chooser
+records nothing. Share and copy are each recorded at most once per link. Resend and revoke re-read the link first
+and act only while it is live.
+
+`AlertsModel` reads `/alerts` on activation, foreground, opening Alerts, pull, push hints, dropped pushes and taps.
+Overlapping refreshes merge into one follow-up read. Without working push it polls every minute in the foreground
+only. A server `Retry-After` holds reads and mark-all-read until it passes; its timer is cancelled with the
+workspace. Opening an alert marks it read optimistically, lowering the server's unread count by one, and the next
+read corrects it. `StaffModel` binds only for an Owner. A 403 refreshes
+the workspace through `selectWorkshop`, so Owner-only controls disappear after a role change. The ageing save sends
+the whole profile with only `jobAgeingDays` changed.
+
+`core/notifications` keeps push optional. Firebase options come from Gradle properties, `FirebaseInitProvider` is
+removed, and auto-init, analytics collection and the Google Services plugin are off. Without configuration
+`NoPushTokens` reports push as unavailable and nothing calls Firebase. `PushRegistration` is a session participant:
+
+- One random binding ID per workspace, keyed by a SHA-256 of the user, workshop, membership and role, survives process
+  death so a push that starts the app can still be matched. Leaving a workspace (switch, role change, expiry,
+  sign-out or a new sign-in) forgets it, so the next activation always registers a fresh binding. A routine token
+  rotation keeps the workspace and the binding; the server keeps it deliverable through the session family.
+- Registration runs for each active workspace once notifications are allowed. Every foreground rechecks notification
+  access: turning it off in system settings stops relying on push (Alerts polls), and turning it on registers. A
+  token callback re-registers only when the server has not accepted that token for this workspace, so the token that
+  registration itself reports back is not sent twice. A token callback can start the process; it starts the services
+  and waits up to 18 s (data pushes keep 8 s) for the remembered session and the registration; if that runs out, the
+  next foreground start registers the token. An unregistered token is cleared only if it is still the
+  current one. `onDeletedMessages` asks the foreground for an alert refresh. When Android will no longer show the
+  permission dialog, the banner's Turn on opens the app's notification settings.
+- A data push must have exactly `type`, `bindingId` and `alertId`. The service waits for the session to settle,
+  checks the binding and owner, reads the alert list and shows a generic notification only for an unread alert the
+  person can still see. Notifications use the alert ID as their key, so a duplicate hint replaces the earlier one.
+- A tap carries only the two IDs in an immutable `PendingIntent`. `AlertTaps` (a ViewModel over saved state) keeps
+  it across rotation, fold changes and process death until the shell takes it once; a relaunch from Recents is not a
+  tap. The shell acts only after the binding matches and a fresh, successful read still lists the alert; a failed or
+  cooling-down read shows Alerts instead. If another open job has an unsaved intake edit, Work editor or note text,
+  the alert stays unread on Alerts with a notice rather than discarding it. A job opened before Jobs first binds (a
+  cold start) keeps the Work tab.
+- Sign-out clears the stored binding and the cached token and cancels alert notifications before Sign In shows.
+  Unregistering the FCM token (only if Firebase was started, bounded to ten seconds) and deleting the outgoing
+  binding on the server with the outgoing bearer run afterwards in the background. Only the binding of the workspace
+  that ended is deleted, never one a newer session registered. Forgotten bindings are kept per account and only that
+  account's revocation deletes them. A binding forgotten on a workspace switch therefore stays listed until that
+  account's next sign-out, which sends one extra DELETE the server ignores; this is accepted. The next registration waits for the pending unregistration first. A
+  registration whose workspace ended while it was in flight commits nothing. A session that ends as Signed out without
+  a workspace to leave (a failed restore) also drops the stored binding and its notifications. A tap or push must match
+  both the stored binding and the active workspace's owner. A workspace change in the middle of a registration or a
+  push read ends that call without effect.
+- Push hints refresh Alerts only while the app is started. During a server cooldown the Alerts screen shows the
+  countdown and disables refresh, retry and mark-all-read, and opening an alert does not mark it read. Only the latest
+  notification tap routes.
+
 ## Security and shared-phone safety
 
 - **Screen privacy**: `MainActivity` sets `WindowManager.LayoutParams.FLAG_SECURE` to prevent screenshots and recents
@@ -125,6 +190,8 @@ delivery reload after an uncertain response. The evidence worker has no path to 
   excludes `root`, `database`, `sharedpref`, and `file` from both cloud backup and device transfer.
 - **Encrypted transport**: `usesCleartextTraffic="false"` and `network_security_config.xml` prohibit cleartext in all
   staging and production builds. Only the `development` flavor allows cleartext to loopback (`10.0.2.2`, `127.0.0.1`).
+- **Private documents and push**: PDFs live only in `cacheDir/pdfs` behind a non-exported FileProvider. Link URLs stay
+  in memory. Push payloads hold only random IDs, and lock-screen notifications never name a customer, vehicle or job.
 - **One-shot API commands**: `GarageApi` disables OkHttp connection retries and redirect following, validates every
   request path as a strict relative path, and maps server errors through safe problem codes (`ApiFailure`) without
   exposing raw exception text or logging credentials.

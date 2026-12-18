@@ -39,13 +39,20 @@ internal data class FavouriteState(
 ) {
     val listUnavailable get() = needsRefresh || readFailed
     val showRetry get() = editing == null && removing == null && (listUnavailable || error != null)
+
+    /** A write in flight keeps its sheet; reads never block closing. */
+    val dismissible get() = !busy || (editing == null && removing == null)
 }
 
-/** Workshop data. Job revision, line permissions and the job's operation journal do not participate in these writes. */
+/**
+ * Workshop data. Job revision, line permissions and the job's operation journal do not participate in these writes.
+ * [onForbidden] runs after a 403, so the owning screen can drop controls the person's role no longer allows.
+ */
 internal class FavouriteModel(
     private val api: GarageApi,
     private val session: SessionCoordinator,
     private val scope: CoroutineScope,
+    private val onForbidden: () -> Unit = {},
 ) {
     var state by mutableStateOf(FavouriteState())
         private set
@@ -65,10 +72,11 @@ internal class FavouriteModel(
         workspace = active
     }
 
-    fun open() {
+    /** [read] false opens inside a caller's Retry-After: the list shows as unread and Retry reads it after the wait. */
+    fun open(read: Boolean = true) {
         if (workspace?.role?.desk != true) return
         state = state.copy(visible = true, notice = null)
-        reload()
+        if (read) reload() else state = state.copy(readFailed = true)
     }
 
     fun reload() {
@@ -92,7 +100,7 @@ internal class FavouriteModel(
     }
 
     fun dismiss() {
-        if (state.busy && (state.editing != null || state.removing != null)) return
+        if (!state.dismissible) return
         val back = state.editing != null || state.removing != null
         // Reopening during Retry-After cannot start a read. Keep the retry affordance for the failed list.
         val error = state.error.takeIf { state.listUnavailable || coolingDown(state.retryAt) }
@@ -176,10 +184,15 @@ internal class FavouriteModel(
                         val error = failure as? ApiFailure
                         val message = ErrorText.forFailure(error?.code, error?.status, failure is NetworkFailure)
                         state = state.copy(error = message, retryAt = error?.retryAt)
+                        if (error?.status == FORBIDDEN) onForbidden()
                     }
                 } finally {
                     if (current(ws)) state = state.copy(busy = false)
                 }
             }
+    }
+
+    private companion object {
+        const val FORBIDDEN = 403
     }
 }

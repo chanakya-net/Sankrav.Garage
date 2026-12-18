@@ -56,7 +56,7 @@ internal class WorkRules(
             CommandType.Estimate -> canSend
             CommandType.Completion -> canComplete
             CommandType.WorkEntry -> canEdit
-            CommandType.OpenJob -> false
+            CommandType.OpenJob, CommandType.IntakeReceipt -> false
         }
 
     fun canResend(request: ApprovalRequestDto) = eligible && request.canResend && request.documentId == latest?.documentId

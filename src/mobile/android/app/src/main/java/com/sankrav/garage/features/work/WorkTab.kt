@@ -148,7 +148,7 @@ private fun PendingCard(
             CommandType.Estimate -> R.string.work_create_estimate
             CommandType.Completion -> R.string.work_complete_job
             CommandType.WorkEntry -> R.string.work_record_used
-            CommandType.OpenJob -> return
+            CommandType.OpenJob, CommandType.IntakeReceipt -> return
         }
     WorkCard {
         val warning =

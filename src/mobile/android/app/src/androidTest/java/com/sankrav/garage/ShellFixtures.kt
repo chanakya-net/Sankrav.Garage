@@ -7,12 +7,16 @@ import com.sankrav.garage.core.api.WorkshopRole
 import com.sankrav.garage.core.api.WorkshopSummary
 import com.sankrav.garage.core.auth.Account
 import com.sankrav.garage.core.auth.Workspace
+import com.sankrav.garage.features.alerts.AlertTaps
+import com.sankrav.garage.features.alerts.AlertsModel
 import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.InvitationLinks
+import com.sankrav.garage.features.documents.DocumentsModel
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.jobs.JobsModel
 import com.sankrav.garage.features.notes.NotesModel
 import com.sankrav.garage.features.photos.PhotosModel
+import com.sankrav.garage.features.staff.StaffModel
 import com.sankrav.garage.features.work.WorkModel
 import com.sankrav.garage.features.workshop.WorkshopModel
 
@@ -29,9 +33,17 @@ internal fun testFeatures(): FeatureModels {
                 PhotosModel(services, SavedStateHandle()),
                 NotesModel(services.outbox),
                 WorkModel(services.api, services.session, services.journal),
+                DocumentsModel(services.api, services.session, services.journal, services.pdfs),
                 services.outbox,
-            ),
+            ) { services.photos.images },
         intake = IntakeModel(services.customers, services.drafts, services.intake),
+        shell =
+            ShellFeatures(
+                AlertsModel(services.alerts, services.session, services.push.ready),
+                StaffModel(services.api, services.session),
+                services.push,
+                AlertTaps(SavedStateHandle()),
+            ),
     )
 }
 

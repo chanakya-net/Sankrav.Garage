@@ -25,6 +25,7 @@ room = { id = "androidx.room", version.ref = "room" }
 
 [libraries]
 work-runtime = { module = "androidx.work:work-runtime", version = "2.12.0" }
+firebase-messaging = { module = "com.google.firebase:firebase-messaging", version = "26.0.3" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
 camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camera" }

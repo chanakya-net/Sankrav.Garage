@@ -10,7 +10,7 @@ CACHE = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/m
 GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2"
 MAVEN_CENTRAL = "https://repo.maven.apache.org/maven2"
 # Groups published only to Google Maven. A group matches itself and its dotted subgroups, never a longer name.
-GOOGLE_GROUPS = ("androidx", "com.google.firebase", "com.google.android.gms")
+GOOGLE_GROUPS = ("androidx", "com.google.firebase", "com.google.android.gms", "com.google.android.datatransport")
 # Additional groups whose publishing repository has been reviewed. Everything else resolves from Maven Central.
 REVIEWED_REPOSITORIES = {}
 APPROVED = {
@@ -21,6 +21,17 @@ APPROVED = {
 REVIEWED_LICENSES = {
     "androidx.camera:camera-core": {"BSD-3-Clause"},
     "org.checkerframework:checker-qual": {"The MIT License"},
+    # Protocol Buffers runtime repackaged by DataStore, pulled in by firebase-messaging. Notice in firebase-licenses.txt.
+    "androidx.datastore:datastore-preferences-external-protobuf": {"BSD-3-Clause"},
+    # Google Play services and Firebase client libraries needed by FCM (SPEC 4.7). Their terms are the Android SDK
+    # License; each coordinate is listed on its own so a new Google artifact still needs review.
+    "com.google.android.gms:play-services-base": {"Android Software Development Kit License"},
+    "com.google.android.gms:play-services-basement": {"Android Software Development Kit License"},
+    "com.google.android.gms:play-services-cloud-messaging": {"Android Software Development Kit License"},
+    "com.google.android.gms:play-services-stats": {"Android Software Development Kit License"},
+    "com.google.android.gms:play-services-tasks": {"Android Software Development Kit License"},
+    "com.google.firebase:firebase-iid-interop": {"Android Software Development Kit License"},
+    "com.google.firebase:firebase-measurement-connector": {"Android Software Development Kit License"},
 }
 COORDINATE = re.compile(r"[\w-]+(?:\.[\w-]+)*")
 

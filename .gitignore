@@ -280,3 +280,7 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+
+# Python bytecode
+__pycache__/
+*.pyc

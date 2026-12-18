@@ -96,7 +96,7 @@ internal fun SettingsScreen(
                     PreferencePage.Appearance -> AppearanceOptions(appearance, update) { page = it }
                     PreferencePage.Language -> Languages()
                     PreferencePage.License -> LicenseText()
-                    PreferencePage.Libraries -> LicenseText("camera-licenses.txt", "checker-qual-license.txt")
+                    PreferencePage.Libraries -> LicenseText("camera-licenses.txt", "checker-qual-license.txt", "firebase-licenses.txt")
                 }
             }
         }
@@ -132,7 +132,7 @@ private fun AppearanceOptions(
     Divider()
     PreferenceLink(PreferencePage.License, "${WebTokens.fontDisplay} · ${WebTokens.fontBody} · SIL OFL", open)
     Divider()
-    PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework", open)
+    PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework · Firebase", open)
 }
 
 @Composable

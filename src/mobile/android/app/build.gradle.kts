@@ -16,6 +16,18 @@ fun garageHost(environment: String): String {
     return host
 }
 
+// FCM is configured per environment through Gradle properties, never a checked-in google-services.json. Without all
+// four values the build compiles push out: no token is requested and alerts fall back to foreground polling.
+fun pushConfig(flavor: com.android.build.api.dsl.ProductFlavor) {
+    val keys = listOf("appId", "apiKey", "projectId", "senderId")
+    val values = keys.map { providers.gradleProperty("${flavor.name}.firebase.$it").orElse("").get() }
+    val configured = values.all { it.isNotEmpty() }
+    require(configured || values.all { it.isEmpty() }) { "Set all of ${flavor.name}.firebase.{appId,apiKey,projectId,senderId} or none." }
+    require(values.all { it.matches(Regex("[A-Za-z0-9:_-]*")) }) { "Invalid ${flavor.name}.firebase value" }
+    flavor.buildConfigField("boolean", "PUSH_CONFIGURED", configured.toString())
+    keys.zip(values).forEach { (key, value) -> flavor.buildConfigField("String", "FIREBASE_" + key.uppercase(), "\"$value\"") }
+}
+
 fun endpoint(environment: String): String = "\"https://${garageHost(environment)}/api/\""
 
 // Invitation App Links verify only for the configured HTTPS host; unconfigured builds keep a reserved .invalid host.
@@ -89,17 +101,20 @@ android {
             buildConfigField("String", "GARAGE_API", "\"http://$host:$port/api/\"")
             // Local invitation emails link to the web app on the host; they can only be pasted.
             trustedHosts(this, "development.invalid", "http://localhost:4100")
+            pushConfig(this)
         }
         create("staging") {
             dimension = "environment"
             applicationIdSuffix = ".staging"
             buildConfigField("String", "GARAGE_API", endpoint(name))
             trustedHosts(this, garageHost(name), "")
+            pushConfig(this)
         }
         create("production") {
             dimension = "environment"
             buildConfigField("String", "GARAGE_API", endpoint(name))
             trustedHosts(this, garageHost(name), "")
+            pushConfig(this)
         }
     }
 
@@ -133,6 +148,7 @@ android {
         buildConfig = true
     }
     lint {
+        lintConfig = file("lint.xml")
         abortOnError = true
         checkReleaseBuilds = true
         checkTestSources = true
@@ -191,6 +207,7 @@ dependencies {
     implementation(libs.json)
     implementation(libs.retrofit)
     implementation(libs.okhttp)
+    implementation(libs.firebase.messaging)
     implementation(libs.room.runtime)
     ksp(libs.room.compiler)
     implementation(platform(libs.compose.bom))

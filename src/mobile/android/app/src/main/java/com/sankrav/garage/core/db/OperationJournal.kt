@@ -17,6 +17,7 @@ internal enum class CommandType(
     Estimate(retiresDraft = false),
     Completion(retiresDraft = false),
     WorkEntry(retiresDraft = false),
+    IntakeReceipt(retiresDraft = false),
 }
 
 internal enum class OperationState {
@@ -102,6 +103,18 @@ internal class OperationJournal(
 
     suspend fun unresolved(scope: MemberScope): List<PendingOperation> =
         stored { operations.list(scope.ownerKey, scope.memberId).map { it.toOperation(scope) } }
+
+    /** Unresolved intake receipts for one job; a damaged record is listed for review only. */
+    suspend fun pendingReceipts(
+        scope: MemberScope,
+        jobId: String,
+    ): List<PendingOperation> =
+        stored {
+            operations
+                .list(scope.ownerKey, scope.memberId)
+                .filter { it.commandType == CommandType.IntakeReceipt.name && it.targetId == jobId }
+                .map { it.forReview(scope) }
+        }
 
     /** An unrelated damaged record must never block a different job's work screen. */
     suspend fun pendingWork(
@@ -252,6 +265,9 @@ internal class OperationJournal(
                 CommandType.Completion -> failure.code in COMPLETION_REJECTIONS
 
                 CommandType.WorkEntry -> failure.code in ENTRY_REJECTIONS
+
+                // DocumentVersionHandlers checks the key before the revision and the work lock.
+                CommandType.IntakeReceipt -> failure.code in RECEIPT_REJECTIONS
             }
         val unserved =
             (failure.status in CLIENT_ERRORS && failure.status !in MAY_COMMIT) ||
@@ -353,7 +369,7 @@ internal class OperationJournal(
         target: String?,
     ): ByteArray {
         val original = "${scope.ownerKey}|${scope.memberId}|$id"
-        return (if (type in WORK_TYPES) "$original|$type|$target" else original).encodeToByteArray()
+        return (if (type in BOUND_TYPES) "$original|$type|$target" else original).encodeToByteArray()
     }
 
     private companion object {
@@ -362,8 +378,16 @@ internal class OperationJournal(
         const val RATE_LIMIT_UNAVAILABLE = "RateLimit.Unavailable"
         val CLIENT_ERRORS = 400..499
         val MAY_COMMIT = setOf(408, 425)
-        val KEY_COLLISIONS = setOf("Job.RequestKeyReused", "Job.NoteIdTaken", "Photo.IdTaken", "Work.EntryIdTaken")
+        val KEY_COLLISIONS =
+            setOf("Job.RequestKeyReused", "Job.NoteIdTaken", "Photo.IdTaken", "Work.EntryIdTaken", "Document.RequestKeyReused")
         val WORK_TYPES = setOf(CommandType.Estimate.name, CommandType.Completion.name, CommandType.WorkEntry.name)
+
+        /** Records that also authenticate their endpoint and target. Stage 1 job records keep their original binding. */
+        val BOUND_TYPES = WORK_TYPES + CommandType.IntakeReceipt.name
+
+        // A matching key returns the saved version before the revision or lock is checked; these prove nothing was saved.
+        // Document.PhotoNotFound is checked earlier and can follow a commit when a chosen photo was removed later.
+        val RECEIPT_REJECTIONS = setOf("Job.RevisionConflict", "Job.Closed", "Document.InvalidKind", "Document.InvalidLanguage")
 
         // WorkDocumentStore claims before locking the job and building a version. These outcomes roll back that claim.
         val ESTIMATE_REJECTIONS =

@@ -125,6 +125,13 @@ internal class WorkModel(
         if (state.busy || state.cooling) refreshPending = true else resume()
     }
 
+    /** A customer email saved from Documents leaves the job revision unchanged; read the contact flags again. */
+    fun contactsChanged() {
+        val repo = repository ?: return
+        if (!current(repo)) return
+        if (state.busy || state.cooling) refreshPending = true else resume()
+    }
+
     fun editCustomer() {
         val repo = repository ?: return
         if (current(repo) && !state.busy && !state.stale && state.rules?.canEditCustomer == true) host?.editCustomer?.invoke()
