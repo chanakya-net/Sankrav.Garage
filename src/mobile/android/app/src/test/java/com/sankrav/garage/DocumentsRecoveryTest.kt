@@ -320,9 +320,11 @@ internal class DocumentsRecoveryTest {
                 docs.links.create()
             }
             h.waitFor { docs.state.sheet is DocumentSheet.Created && !docs.state.busy }
-            h.act { docs.links.copied(true) }
-            assertEquals(R.string.documents_link_copied, docs.state.notice)
-            h.waitFor { docs.state.error != null }
+            h.act {
+                docs.links.copied(true)
+                assertEquals(R.string.documents_link_copied, docs.state.notice)
+            }
+            h.waitFor { docs.state.error != null && docs.state.retryAt != null }
             assertNull(docs.state.notice)
             assertTrue(docs.state.retryAt != null)
             h.done(docs)
