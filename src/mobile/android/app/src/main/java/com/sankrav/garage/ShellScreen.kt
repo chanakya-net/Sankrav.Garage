@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,7 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.core.auth.Workspace
+import com.sankrav.garage.features.jobs.LocalJobSplit
 import com.sankrav.garage.features.notes.NotesModel
 import com.sankrav.garage.features.notes.QueueStrip
 import com.sankrav.garage.features.workshop.WorkshopSwitcherSheet
@@ -80,11 +83,15 @@ internal fun AppShell(
     NoteConfirmation(features.tabs.notes, snackbar)
     val queue = observeEvidence(workspace, features, !state.offline)
     ObserveAlerts(workspace, features, onAction)
+    val jobs by features.jobs.state.collectAsStateWithLifecycle()
+    val split = rememberSaveable(workspace.epoch, jobs.detail != null) { mutableStateOf(false) }
+    val jobOpen = state.destination == Destination.Jobs && jobs.detail != null && jobs.epoch == workspace.epoch
+    val focused = jobOpen && fold == null
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(Scale.none) }
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
-            ShellTopBar(workspace, onAction)
+            if (!focused) ShellTopBar(workspace, onAction)
             if (state.offline) OfflineStrip()
             QueueStrip(features.tabs.notes, workspace, queue, state.offline) { item ->
                 onAction(ShellAction.Navigate(Destination.Jobs))
@@ -92,13 +99,14 @@ internal fun AppShell(
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-            val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold?.below(barHeight), density.fontScale, navigation = true)
+            val frame = jobFrame(DpSize(maxWidth, maxHeight), fold?.below(barHeight), density.fontScale, focused, split.value)
+            val layout = frame.layout
             val region = contentRegion(layout)
             val unread = features.shell.alerts.state.unread
-            ShellNavigation(layout, Destination.visibleTo(workspace.role), state.destination, unread, onAction)
+            if (frame.showNav) ShellNavigation(layout, Destination.visibleTo(workspace.role), state.destination, unread, onAction)
             Box(Modifier.pane(region).testTag("task")) {
-                val local = layout.within(region)
-                CompositionLocalProvider(LocalAdaptiveLayout provides local) {
+                val local = frame.content(region, state.destination == Destination.Jobs && fold == null)
+                CompositionLocalProvider(LocalAdaptiveLayout provides local, LocalJobSplit provides split.takeIf { frame.switchable }) {
                     when (state.destination) {
                         Destination.Jobs -> JobDestination(state, workspace, features, queue, onAction)
                         Destination.Alerts -> AlertsDestination(features, onAction)
@@ -113,6 +121,39 @@ internal fun AppShell(
     if (state.switcher) {
         WorkshopSwitcherSheet(features.workshop, workspace) { onAction(ShellAction.CloseSwitcher) }
     }
+}
+
+/** Only flat windows can span the fold. A physical hinge always keeps the resolved panes. */
+private class JobFrame(
+    val layout: AdaptiveLayout,
+    val showNav: Boolean,
+    val switchable: Boolean,
+    val split: Boolean,
+) {
+    fun content(
+        region: DpRect,
+        flatJobs: Boolean,
+    ): AdaptiveLayout =
+        if (flatJobs && !split) {
+            layout.copy(mode = PaneMode.Single, primary = region, companion = null).within(region)
+        } else {
+            layout.within(region)
+        }
+}
+
+private fun jobFrame(
+    size: DpSize,
+    fold: Fold?,
+    fontScale: Float,
+    focused: Boolean,
+    split: Boolean,
+): JobFrame {
+    val normal = resolveLayout(size, fold, fontScale)
+    val switchable = focused && normal.list != null
+    val paired = switchable && split
+    val navigation = !focused || paired
+    val layout = if (navigation) normal else resolveLayout(size, null, fontScale, navigation = false)
+    return JobFrame(layout, navigation, switchable, paired)
 }
 
 @Composable

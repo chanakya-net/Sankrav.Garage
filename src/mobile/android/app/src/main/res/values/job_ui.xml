@@ -1,0 +1,16 @@
+<resources>
+    <string name="ui_overdue">Overdue</string>
+    <string name="ui_upcoming">Upcoming</string>
+    <string name="ui_undated">No handover date</string>
+    <string name="ui_details">Job details</string>
+    <string name="ui_more">More</string>
+    <string name="ui_start">Start work</string>
+    <string name="ui_gallery">Gallery</string>
+    <string name="ui_categories">All categories</string>
+    <string name="ui_photos">Photos</string>
+    <string name="ui_split">Split view</string>
+    <string name="ui_full">Full job</string>
+    <string name="ui_count">%1$s · %2$s</string>
+    <string name="ui_next">Next</string>
+    <string name="ui_cost">Cost summary</string>
+</resources>

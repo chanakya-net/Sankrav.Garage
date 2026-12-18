@@ -1,0 +1,16 @@
+<resources>
+    <string name="ui_overdue">காலம் கடந்தது</string>
+    <string name="ui_upcoming">வரவிருப்பவை</string>
+    <string name="ui_undated">ஒப்படைப்பு தேதி இல்லை</string>
+    <string name="ui_details">வேலை விவரம்</string>
+    <string name="ui_more">மேலும்</string>
+    <string name="ui_start">வேலையைத் தொடங்கு</string>
+    <string name="ui_gallery">கேலரி</string>
+    <string name="ui_categories">அனைத்து வகைகளும்</string>
+    <string name="ui_photos">படங்கள்</string>
+    <string name="ui_split">பிரித்த காட்சி</string>
+    <string name="ui_full">முழு வேலை</string>
+    <string name="ui_count">%1$s · %2$s</string>
+    <string name="ui_next">அடுத்து</string>
+    <string name="ui_cost">செலவுச் சுருக்கம்</string>
+</resources>
