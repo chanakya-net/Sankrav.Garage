@@ -39,6 +39,7 @@ import com.sankrav.garage.R
 import com.sankrav.garage.core.documents.DocumentKind
 import com.sankrav.garage.core.documents.DocumentRules
 import com.sankrav.garage.core.documents.DocumentVersionDto
+import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.core.photos.imageUrl
 import com.sankrav.garage.core.text.WorkshopDates
@@ -56,6 +57,7 @@ internal fun ReceiptSection(
     model: DocumentsModel,
     state: DocumentsState,
     images: ImageLoader,
+    waitingPhotos: Int,
 ) {
     val receipt = state.receipt ?: return
     if (!model.desk) return
@@ -65,6 +67,9 @@ internal fun ReceiptSection(
             Text(stringResource(R.string.documents_receipt_locked), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@Column
         }
+        if (model.firstReceipt) {
+            FirstReceipt(model, state, waitingPhotos)
+        }
         LanguagePicker(receipt.language, model::setLanguage)
         PhotoChooser(state.photos, receipt.selected, images, model::togglePhoto)
         PrimaryButton(
@@ -73,6 +78,31 @@ internal fun ReceiptSection(
             modifier = Modifier.fillMaxWidth().testTag("receipt-preview"),
             enabled = state.writeable,
         )
+    }
+}
+
+@Composable
+private fun FirstReceipt(
+    model: DocumentsModel,
+    state: DocumentsState,
+    waitingPhotos: Int,
+) {
+    model.detail?.intake?.roughEstimatePaise?.let {
+        Text(stringResource(R.string.intake_rough_estimate) + " · " + MoneyMath.formatRupees(it))
+        model.detail?.customerEmail?.takeIf(DocumentRules::validEmail)?.let { email ->
+            Text(email, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.documents_access_code_notice), style = MaterialTheme.typography.bodySmall)
+        }
+        PrimaryButton(
+            text = stringResource(R.string.intake_share_receipt),
+            onClick = model::shareReceipt,
+            enabled = state.writeable && waitingPhotos == 0,
+            modifier = Modifier.fillMaxWidth().testTag("share-intake"),
+        )
+    }
+    if (waitingPhotos > 0) {
+        Text(stringResource(R.string.jobs_detail_tabs_photos_waiting, waitingPhotos.toString()))
+        Text(stringResource(R.string.photos_state_waiting))
     }
 }
 

@@ -126,6 +126,7 @@ internal data class ReceiptContentDto(
     val requestedWork: String? = null,
     val belongings: String? = null,
     val existingDamage: String? = null,
+    val roughEstimatePaise: Long? = null,
 ) {
     override fun toString() = "ReceiptContentDto(redacted)"
 }

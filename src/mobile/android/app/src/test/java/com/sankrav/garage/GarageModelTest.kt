@@ -113,20 +113,16 @@ internal class GarageModelTest {
     }
 
     @Test
-    fun finishedIntakeOpensTheJobOnceAndRaisesGuidedCaptureOnce() {
+    fun finishedIntakeOpensTheJobOnce() {
         signIn()
         model.dispatch(ShellAction.NewJob)
         assertTrue(model.state.value.intake)
-        val finished = IntakeFinished("job-1", guidedCapture = true)
+        val finished = IntakeFinished("job-1")
         model.dispatch(ShellAction.IntakeDone(finished))
         model.dispatch(ShellAction.IntakeDone(finished))
         assertEquals(listOf("job-1"), hooks.opened)
         val state = model.state.value
-        assertEquals("job-1", state.capture?.jobId)
-        assertEquals(state.workspace?.epoch, state.capture?.epoch)
         assertTrue(!state.intake && state.notice != null)
-        model.dispatch(ShellAction.CaptureHandled)
-        assertNull(model.state.value.capture)
     }
 
     @Test

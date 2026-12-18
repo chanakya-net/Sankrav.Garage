@@ -14,6 +14,27 @@ internal data class StateCount(
 
 @Dao
 internal interface OutboxDao {
+    @Query(
+        "UPDATE outbox_items SET job_id = :job WHERE owner_key = :owner AND member_id = :member " +
+            "AND job_id = :target AND item_type = 'PHOTO' AND job_id LIKE 'intake:%'",
+    )
+    suspend fun attach(
+        owner: String,
+        member: String,
+        target: String,
+        job: String,
+    ): Int
+
+    // Drafts disappear on sign-out or Start over. A frozen request still owns its photos across sign-out.
+    @Query(
+        "SELECT * FROM outbox_items AS o WHERE o.job_id LIKE 'intake:%' " +
+            "AND NOT EXISTS (SELECT 1 FROM intake_drafts d WHERE d.owner_key=o.owner_key AND d.member_id=o.member_id " +
+            "AND o.job_id='intake:' || d.request_key || ':' || d.vehicle_id) " +
+            "AND NOT EXISTS (SELECT 1 FROM pending_operations p WHERE p.owner_key=o.owner_key AND p.member_id=o.member_id " +
+            "AND o.job_id LIKE 'intake:' || p.operation_id || ':%')",
+    )
+    suspend fun orphanDrafts(): List<OutboxItem>
+
     @Insert
     suspend fun insert(item: OutboxItem)
 
@@ -44,7 +65,7 @@ internal interface OutboxDao {
 
     @Query(
         "SELECT state, COUNT(*) AS total FROM outbox_items " +
-            "WHERE substr(owner_key, 1, length(:prefix)) = :prefix GROUP BY state",
+            "WHERE substr(owner_key, 1, length(:prefix)) = :prefix AND job_id NOT LIKE 'intake:%' GROUP BY state",
     )
     suspend fun counts(prefix: String): List<StateCount>
 
@@ -83,6 +104,7 @@ internal interface OutboxDao {
 
     @Query(
         "SELECT * FROM outbox_items WHERE owner_key = :owner AND member_id = :member AND state = 'WAITING' " +
+            "AND job_id NOT LIKE 'intake:%' " +
             "AND COALESCE(next_retry_at_epoch_ms, 0) <= :now ORDER BY created_at_epoch_ms, rowid LIMIT :limit",
     )
     suspend fun due(
@@ -94,7 +116,8 @@ internal interface OutboxDao {
 
     @Query(
         "SELECT MIN(CASE WHEN state = 'UPLOADING' THEN lease_until_epoch_ms ELSE COALESCE(next_retry_at_epoch_ms, 0) END) " +
-            "FROM outbox_items WHERE owner_key = :owner AND member_id = :member AND state IN ('WAITING', 'UPLOADING')",
+            "FROM outbox_items WHERE owner_key = :owner AND member_id = :member AND state IN ('WAITING', 'UPLOADING') " +
+            "AND job_id NOT LIKE 'intake:%'",
     )
     suspend fun next(
         owner: String,

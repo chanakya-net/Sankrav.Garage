@@ -8,6 +8,7 @@ import type {
   StaffUserDto,
   WorkshopSummaryDto,
 } from '../api/garage.contracts';
+import { finishIntakePhotos } from '../outbox/intake-photos';
 import { clearAllIntakeDrafts } from '../jobs/intake-draft.storage';
 import { AuthStorage, type StoredAuthSession } from './auth.storage';
 import { isExpired, isSameDevice } from './session-record';
@@ -99,6 +100,7 @@ export class AuthService {
     void this.storage.clearSession();
     this.storage.clearLastEmail();
     clearAllIntakeDrafts();
+    void finishIntakePhotos(null).catch(() => undefined);
     try {
       globalThis.sessionStorage?.clear();
     } catch {

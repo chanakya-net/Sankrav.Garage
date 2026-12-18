@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">நிறுவனம் மற்றும் மாடல் மிக நீளமாக உள்ளது.</string>
     <string name="error_workshop_invalid_job_ageing_days">பழைய வேலை எச்சரிக்கை நாட்கள் 1 முதல் 365 வரை இருக்க வேண்டும்.</string>
     <string name="error_customer_invalid_email">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.</string>
+    <string name="intake_rough_estimate">தோராயமான செலவு</string>
+    <string name="intake_next">அடுத்து</string>
+    <string name="intake_estimate_hint">வாகன வரவு ரசீதில் காட்டப்படும். இறுதிக் கட்டணம் மாறலாம்.</string>
+    <string name="intake_share_receipt">வாகன வரவு ரசீதைப் பகிரவும்</string>
+    <string name="intake_staged">இந்தச் சாதனத்தில் சேமிக்கப்பட்டது</string>
     <string name="intake_title">வேலையைத் திற</string>
-    <string name="intake_subtitle">வாடிக்கையாளரும் வாகனமும் மட்டுமே தேவை. மற்றவற்றை இப்போதோ பிறகோ நிரப்பவும்.</string>
+    <string name="intake_subtitle">படங்கள் விருப்பத்தேர்வு. வேலையைத் தொடங்க தோராயமான செலவை உள்ளிடவும்.</string>
     <string name="intake_step_customer">வாடிக்கையாளரும் வாகனமும்</string>
     <string name="intake_step_intake">உள்வரவு விவரங்கள்</string>
     <string name="intake_search_label">வாடிக்கையாளரைத் தேடு</string>

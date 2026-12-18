@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideAlertCircle } from '@lucide/angular';
 import { FUEL_LEVEL_MAX, type JobDetailDto } from '../../../core/api/jobs.contracts';
+import { formatRupees } from '../../../core/money/money';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { COMPARED_FIELDS, JobFieldFormatter, rawJobField } from './job-field-format';
 
@@ -23,6 +24,7 @@ export class JobIntakeSummaryComponent {
   private readonly transloco = inject(TranslocoService);
   private readonly localization = inject(LocalizationService);
 
+  protected readonly rupees = formatRupees;
   readonly job = input.required<JobDetailDto>();
 
   protected readonly fuelSteps = FUEL_STEPS;

@@ -39,6 +39,7 @@ internal class IntakeRecoveryTest {
     private fun IntakeFixture.lostOpenThenSignOut(): String {
         val model = started()
         pickRavi(model)
+        onMain { model.enterEstimate() }
         onMain { model.setText(IntakeText.Complaint, "Brakes squeal") }
         dropNextJobReply.set(true)
         onMain { model.submit() }

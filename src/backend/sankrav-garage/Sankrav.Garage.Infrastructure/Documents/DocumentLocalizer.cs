@@ -27,6 +27,7 @@ public sealed record DocumentStrings(
     string RequestedWorkLabel,
     string BelongingsLabel,
     string ExistingDamageLabel,
+    string RoughEstimateLabel,
     string PhotosSection,
     string NotRecorded,
     string DownloadPdf,

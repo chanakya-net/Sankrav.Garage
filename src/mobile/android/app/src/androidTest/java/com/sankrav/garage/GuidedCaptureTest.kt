@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.sankrav.garage.features.photos.CameraActions
+import com.sankrav.garage.features.photos.IntakePhotos
 import com.sankrav.garage.features.photos.Kind
 import com.sankrav.garage.features.photos.PhotoPanes
 import com.sankrav.garage.features.photos.Prompt
@@ -35,6 +36,26 @@ import java.io.ByteArrayOutputStream
 internal class GuidedCaptureTest {
     @get:Rule
     val compose = createGarageComposeRule()
+
+    @Test
+    fun optionalIntakeOffersGalleryCameraAndNextWithoutOpeningTheJob() {
+        val model = testFeatures().tabs.photos
+        val workspace = testWorkspace()
+        var next = 0
+        compose.setGarageContent {
+            GarageTheme {
+                IntakePhotos(model, workspace, "intake:request:vehicle") { next++ }
+            }
+        }
+        compose.onNodeWithTag("photo-camera").assertIsDisplayed()
+        compose.onNodeWithTag("photo-picker").assertIsDisplayed()
+        compose.onNodeWithTag("photos-next").performClick()
+        compose.runOnIdle {
+            assertEquals(1, next)
+            assertFalse(requireNotNull(model.task).loading)
+            model.reset()
+        }
+    }
 
     /** A denied or unavailable camera supplies no controller. The gallery and skip controls must remain usable. */
     @Test

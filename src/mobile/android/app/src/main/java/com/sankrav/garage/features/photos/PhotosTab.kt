@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -58,6 +59,7 @@ import com.sankrav.garage.core.ui.Action
 import com.sankrav.garage.core.ui.ConfirmDialog
 import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.GarageSheet
+import com.sankrav.garage.core.ui.PrimaryButton
 import com.sankrav.garage.core.ui.Style
 import com.sankrav.garage.core.ui.retryCountdown
 import com.sankrav.garage.theme.Scale
@@ -68,18 +70,10 @@ internal fun PhotosTab(
     model: PhotosModel,
     workspace: Workspace,
     job: JobDetailDto,
-    guide: Boolean,
-    onHandled: () -> Unit,
     refreshJob: () -> Unit,
 ) {
     val locked = job.workStatus.workLocked
-    LaunchedEffect(workspace.epoch, job.id, guide, locked) {
-        model.bind(workspace, job.id, locked)
-        if (guide) {
-            if (!locked) model.task?.capture?.start(guided = true)
-            onHandled()
-        }
-    }
+    LaunchedEffect(workspace.epoch, job.id, locked) { model.bind(workspace, job.id, locked) }
     val task = model.task?.takeIf { it.matches(workspace, job.id) && !it.lost && it.locked == locked } ?: return
     key(task) {
         val capture = task.capture
@@ -96,6 +90,36 @@ internal fun PhotosTab(
         task.discarding?.let { DiscardConfirmation(task) }
         val photo = task.saved.firstOrNull { it.id == task.viewing }
         if (photo != null) PhotoViewer(task, photo, job.timeZone, refreshJob)
+    }
+}
+
+/** Local only. Never load a job or sign a photo URL for a draft target. */
+@Composable
+internal fun IntakePhotos(
+    model: PhotosModel,
+    workspace: Workspace,
+    target: String,
+    next: () -> Unit,
+) {
+    LaunchedEffect(workspace.epoch, target) { model.bind(workspace, target) }
+    val task = model.task?.takeIf { it.matches(workspace, target) } ?: return
+    key(task) {
+        val capture = task.capture
+        val pick = { model.picker.open(task) }
+        val location = locationControls(task)
+        val local by task.local.collectAsStateWithLifecycle(emptyList())
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) { Gallery(task, local, pick, location, workspace.workshop.timeZone ?: "UTC") }
+            PrimaryButton(
+                text = stringResource(R.string.intake_next),
+                onClick = next,
+                enabled = !capture.busy && !capture.pickerOpen && !capture.choosing && !task.deleting,
+                modifier = Modifier.fillMaxWidth().padding(Scale.gap).testTag("photos-next"),
+            )
+        }
+        if (capture.camera) PhotoCamera(capture, pick, location)
+        if (capture.choosing) KindSheet(capture)
+        task.discarding?.let { DiscardConfirmation(task) }
     }
 }
 
@@ -292,6 +316,15 @@ private fun SavedTile(
 @Composable
 internal fun kindLabel(name: String?) = stringResource(Kind.entries.firstOrNull { it.name == name }?.label ?: Kind.Other.label)
 
+private fun pendingLabel(item: OutboxItem) =
+    when (item.state) {
+        OutboxState.PREPARING -> R.string.photos_state_preparing
+        OutboxState.WAITING -> R.string.photos_state_waiting
+        OutboxState.UPLOADING -> R.string.photos_state_uploading
+        OutboxState.FAILED -> R.string.photos_state_failed
+        OutboxState.BLOCKED -> R.string.photos_state_blocked
+    }
+
 @Composable
 private fun PendingTile(
     task: PhotoTask,
@@ -311,16 +344,7 @@ private fun PendingTile(
             )
         }
         Column(Modifier.padding(Scale.sm)) {
-            val label =
-                when (item.state) {
-                    OutboxState.PREPARING -> R.string.photos_state_preparing
-                    OutboxState.WAITING -> R.string.photos_state_waiting
-                    OutboxState.UPLOADING -> R.string.photos_state_uploading
-                    OutboxState.FAILED -> R.string.photos_state_failed
-                    OutboxState.BLOCKED -> R.string.photos_state_blocked
-                }
             val failed = item.state == OutboxState.FAILED || blocked
-            val scheme = MaterialTheme.colorScheme
             if (item.state == OutboxState.PREPARING || item.state == OutboxState.UPLOADING) CircularProgressIndicator()
             if (!blocked) {
                 Text(kind, style = MaterialTheme.typography.labelLarge)
@@ -329,10 +353,23 @@ private fun PendingTile(
                     Text(stringResource(R.string.photos_import_time) + " · " + value, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            Text(stringResource(label), color = if (failed) scheme.error else scheme.primary)
-            if (failed || (item.state == OutboxState.WAITING && item.attemptCount > 0)) PendingActions(task, item)
+            PendingStatus(task, item, failed)
         }
     }
+}
+
+@Composable
+private fun PendingStatus(
+    task: PhotoTask,
+    item: OutboxItem,
+    failed: Boolean,
+) {
+    val draft = item.jobId.startsWith("intake:") && item.state == OutboxState.WAITING
+    val scheme = MaterialTheme.colorScheme
+    val label = if (draft) R.string.intake_staged else pendingLabel(item)
+    Text(stringResource(label), color = if (failed) scheme.error else scheme.primary)
+    if (draft) Action(R.string.photos_discard, Style.Link) { task.discarding = item }
+    if (failed || (item.state == OutboxState.WAITING && item.attemptCount > 0)) PendingActions(task, item)
 }
 
 @Composable

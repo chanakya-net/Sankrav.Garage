@@ -3,7 +3,10 @@ package com.sankrav.garage.features.intake
 import com.sankrav.garage.core.api.CustomerDto
 import com.sankrav.garage.core.api.VehicleDto
 import com.sankrav.garage.core.customers.CustomerLimits
+import com.sankrav.garage.core.customers.failureText
 import com.sankrav.garage.core.db.IntakeDraft
+import com.sankrav.garage.core.db.IntakeOutcome
+import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.text.TextValue
 import java.time.Instant
 import java.time.LocalDate
@@ -12,8 +15,9 @@ internal enum class IntakeStep {
     /** Screen 8: find or add the customer and vehicle. */
     Pick,
 
-    /** Screen 9: intake details and Open job. */
     Details,
+    Photos,
+    Estimate,
 }
 
 internal sealed interface SubmitState {
@@ -91,7 +95,10 @@ internal data class IntakeForm(
     val belongings: String = "",
     val existingDamage: String = "",
     val handover: LocalDate? = null,
+    val estimate: String = "",
 ) {
+    val amount get() = MoneyMath.parseRupees(estimate)
+
     val odometerKm: Int?
         get() = odometer.toIntOrNull()
 
@@ -129,6 +136,7 @@ internal data class IntakeForm(
             belongings = belongings.ifEmpty { null },
             existingDamage = existingDamage.ifEmpty { null },
             expectedHandover = handover,
+            estimate = estimate,
         )
 
     val isEmpty: Boolean
@@ -149,6 +157,7 @@ internal data class IntakeForm(
                 belongings = draft.belongings.orEmpty(),
                 existingDamage = draft.existingDamage.orEmpty(),
                 handover = draft.expectedHandover,
+                estimate = draft.estimate,
             )
     }
 }
@@ -184,8 +193,12 @@ internal data class IntakeState(
     val canStartOver: Boolean
         get() = !loading && (!frozen || submit.reviewDone)
 
+    val canAdvance get() = selected && form.valid && !frozen
+
     val canSubmit: Boolean
-        get() = selected && form.valid && retryAt == null && (submit == SubmitState.Uncertain || !frozen)
+        get() =
+            retryAt == null && selected &&
+                (submit == SubmitState.Uncertain || (canAdvance && step == IntakeStep.Estimate && form.amount != null))
 
     /** The last recorded reading when the new one is lower; staff may still save. */
     val odometerBelowLast: Int?
@@ -230,7 +243,40 @@ internal interface IntakeActions {
 
     fun setHandover(date: LocalDate?)
 
+    fun next()
+
+    fun setEstimate(value: String)
+
     fun submit()
 
     fun reviewReusedKey()
 }
+
+internal fun IntakeState.settled(outcome: IntakeOutcome): IntakeState =
+    when (outcome) {
+        is IntakeOutcome.Opened -> {
+            // Same workspace, so the server's search cooldown still holds for the next intake.
+            val search = CustomerSearch(retryAt = this.search.retryAt)
+            IntakeState(loading = false, finished = IntakeFinished(outcome.job.id), search = search)
+        }
+
+        is IntakeOutcome.Uncertain -> {
+            copy(step = IntakeStep.Details, submit = SubmitState.Uncertain, retryAt = outcome.retryAt)
+        }
+
+        is IntakeOutcome.Rejected -> {
+            val submit =
+                if (outcome.keyReused) {
+                    SubmitState.KeyReused(
+                        reviewed = false,
+                    )
+                } else {
+                    SubmitState.Failed(failureText(outcome.failure))
+                }
+            copy(step = if (submit.frozen) IntakeStep.Details else this.step, submit = submit, retryAt = outcome.failure.retryAt)
+        }
+
+        IntakeOutcome.Incomplete, is IntakeOutcome.Blocked -> {
+            copy(submit = SubmitState.Idle, step = IntakeStep.Pick)
+        }
+    }

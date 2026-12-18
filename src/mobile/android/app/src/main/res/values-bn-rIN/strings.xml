@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">কোম্পানি ও মডেল খুব লম্বা।</string>
     <string name="error_workshop_invalid_job_ageing_days">পুরোনো জবের সতর্কতার দিন ১ থেকে ৩৬৫-এর মধ্যে হতে হবে।</string>
     <string name="error_customer_invalid_email">সঠিক ইমেল ঠিকানা লিখুন।</string>
+    <string name="intake_rough_estimate">আনুমানিক খরচ</string>
+    <string name="intake_next">পরবর্তী</string>
+    <string name="intake_estimate_hint">গাড়ি গ্রহণের রসিদে দেখানো হবে। চূড়ান্ত বিল ভিন্ন হতে পারে।</string>
+    <string name="intake_share_receipt">গাড়ি গ্রহণের রসিদ শেয়ার করুন</string>
+    <string name="intake_staged">এই ডিভাইসে সংরক্ষিত</string>
     <string name="intake_title">জব খুলুন</string>
-    <string name="intake_subtitle">শুধু গ্রাহক আর গাড়ি দরকার। বাকিটা এখন বা পরে ভরুন।</string>
+    <string name="intake_subtitle">ছবি ঐচ্ছিক। কাজ খুলতে আনুমানিক খরচ লিখুন।</string>
     <string name="intake_step_customer">গ্রাহক ও গাড়ি</string>
     <string name="intake_step_intake">ইনটেকের বিবরণ</string>
     <string name="intake_search_label">গ্রাহক খুঁজুন</string>

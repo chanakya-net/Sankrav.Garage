@@ -30,6 +30,7 @@ internal data class WorkshopSummary(
     val name: String,
     val role: WorkshopRole,
     val memberId: String,
+    val timeZone: String? = null,
 )
 
 /** Credentials and scope from sign-in, verification, invitation, workshop creation and refresh. Never log it. */

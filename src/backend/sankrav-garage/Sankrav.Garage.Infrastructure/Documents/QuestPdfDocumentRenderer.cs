@@ -245,6 +245,10 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
                 AddDetailRow(col, strings.RequestedWorkLabel, intake.RequestedWork, strings.NotRecorded);
                 AddDetailRow(col, strings.BelongingsLabel, intake.Belongings, strings.NotRecorded);
                 AddDetailRow(col, strings.ExistingDamageLabel, intake.ExistingDamage, strings.NotRecorded);
+                if (intake.RoughEstimatePaise is { } estimate)
+                {
+                    AddDetailRow(col, strings.RoughEstimateLabel, WorkLocalizer.Money(estimate), strings.NotRecorded);
+                }
             });
     }
 

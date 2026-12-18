@@ -203,6 +203,10 @@ internal static class PublicDocumentHtmlRenderer
         AppendKv(sb, s.RequestedWorkLabel, intake.RequestedWork ?? s.NotRecorded);
         AppendKv(sb, s.BelongingsLabel, intake.Belongings ?? s.NotRecorded);
         AppendKv(sb, s.ExistingDamageLabel, intake.ExistingDamage ?? s.NotRecorded);
+        if (intake.RoughEstimatePaise is { } estimate)
+        {
+            AppendKv(sb, s.RoughEstimateLabel, WorkLocalizer.Money(estimate));
+        }
         sb.Append("</div></section>");
     }
 

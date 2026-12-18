@@ -41,6 +41,7 @@ export interface IntakeReceiptContentDto {
   readonly requestedWork: string | null;
   readonly belongings: string | null;
   readonly existingDamage: string | null;
+  readonly roughEstimatePaise?: number | null;
   readonly photos: readonly DocumentPhotoSnapshotDto[];
 }
 

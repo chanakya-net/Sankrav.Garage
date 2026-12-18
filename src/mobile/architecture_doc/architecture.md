@@ -35,9 +35,14 @@ losing in-progress state:
 - **Epoch resets.** Whenever the workspace epoch changes (sign-in, switch, role change, sign-out) the root calls
   `reset()` on every feature model through `ShellHooks`, so no result from the previous workspace can repaint the new
   one. Sign-out locks the session and advances the epoch before resetting features, cleaning up and revoking credentials.
-- **Cross-feature events.** Features never import each other. The root opens the job a finished intake created and
-  raises `GarageState.capture` once per confirmed intake that asked for guided capture; Stage 2 consumes it and
-  dispatches `CaptureHandled`. New destinations are added to `Destination` with the roles that may see them.
+- **Intake flow.** The root supplies a local camera and gallery pane to the intake task. Details advance to
+  optional photos and then the required rough estimate. Only Open job submits. Confirmation opens Documents.
+  After the journal commits the new job ID on staged photos, the submitter wakes the outbox even in the background.
+  The first receipt waits for active uploads and preserves the chosen language and photo order. Failed or blocked
+  photos remain in Photos for review. Share records the saved version before requesting the customer link, so a
+  failed link can be retried from that version. It uses the displayed customer email and workshop defaults.
+  If there is no email, staff enter one in the existing link form. Only a tap can create a receipt or email a code.
+  The created link has a one-shot chooser flag which the resumed view consumes before opening Android Sharesheet.
 - **Layout.** Pre-shell screens use `resolveLayout(navigation = false)` with the brand companion beside sign-in; the
   shell resolves the area below its top bar with navigation and hands destinations the layout in their own coordinates.
   The keyboard pads panes, never the whole window, so it cannot collapse a two-pane layout.
@@ -59,6 +64,11 @@ until that job's Photos task applies it. Sign-out, a closed or revoked job, or b
 `JobFeatures` supplies Photos, Work and Notes to `JobsRoute`. Changing or closing a job clears the feature
 models. Outbox events carry the workspace epoch and job ID. A revoked job leaves the list and detail immediately,
 and a successful send refreshes the matching open job. Only the selected supplied tab activates its content.
+
+Room version 4 preserves the typed estimate on the draft. Intake photos use a local target containing the
+request key and vehicle ID. The worker and its scheduler exclude those targets. The same Room transaction that
+retires the confirmed journal entry moves the photos to the real job ID. An unresolved journal entry protects
+its files across sign-out. A discarded draft loses its photos during cleanup or the next startup sweep.
 
 Room version 2 adds `outbox_items`. Version 3 separates automatic retry timing from server Retry-After deadlines.
 The migration preserves existing combined deadlines because version 2 did not record their source. New local

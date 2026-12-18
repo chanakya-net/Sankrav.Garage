@@ -1,13 +1,15 @@
+using System.Text.Json.Serialization;
 using ErrorOr;
 using Sankrav.Garage.Domain.Common;
 using Sankrav.Garage.Domain.Errors;
 using Sankrav.Garage.Domain.Jobs;
+using Sankrav.Garage.Domain.Money;
 
 namespace Sankrav.Garage.Domain.Entities;
 
 /// <summary>
-/// Intake details typed by the adviser. Every field is optional so nothing but the customer and
-/// vehicle blocks opening a job. Fuel level uses nine gauge steps: 0 is empty and 8 is full.
+/// New jobs require a rough estimate. Earlier records and subsequent edits may omit it.
+/// Fuel level uses nine gauge steps: 0 is empty and 8 is full.
 /// </summary>
 public sealed record JobIntakeDetails(
     int? OdometerKm,
@@ -15,7 +17,8 @@ public sealed record JobIntakeDetails(
     string? Complaint,
     string? RequestedWork,
     string? Belongings,
-    string? ExistingDamage)
+    string? ExistingDamage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? RoughEstimatePaise = null)
 {
     public const int MaxFuelLevel = 8;
     public const int MaxOdometerKm = 9_999_999;
@@ -26,6 +29,11 @@ public sealed record JobIntakeDetails(
     public ErrorOr<JobIntakeDetails> Normalize()
     {
         if (OdometerKm is < 0 or > MaxOdometerKm || FuelLevel is < 0 or > MaxFuelLevel)
+        {
+            return GarageErrors.Job.InvalidIntake;
+        }
+
+        if (RoughEstimatePaise is { } amount && !MoneyMath.IsValidUnitPrice(amount))
         {
             return GarageErrors.Job.InvalidIntake;
         }
@@ -42,7 +50,8 @@ public sealed record JobIntakeDetails(
             ContactNormalization.TrimToNull(Complaint),
             ContactNormalization.TrimToNull(RequestedWork),
             ContactNormalization.TrimToNull(Belongings),
-            ContactNormalization.TrimToNull(ExistingDamage));
+            ContactNormalization.TrimToNull(ExistingDamage),
+            RoughEstimatePaise);
     }
 }
 
@@ -61,8 +70,11 @@ public sealed class JobIntake
     public string? Belongings { get; private set; }
     public string? ExistingDamage { get; private set; }
 
+    // Opening snapshot only. Later intake edits and work lines never change this amount.
+    public long? RoughEstimatePaise { get; private set; }
+
     public JobIntakeDetails Details =>
-        new(OdometerKm, FuelLevel, Complaint, RequestedWork, Belongings, ExistingDamage);
+        new(OdometerKm, FuelLevel, Complaint, RequestedWork, Belongings, ExistingDamage, RoughEstimatePaise);
 
     internal static JobIntake Create(Guid jobId, Guid workshopId, JobIntakeDetails details) =>
         new()
@@ -75,6 +87,7 @@ public sealed class JobIntake
             RequestedWork = details.RequestedWork,
             Belongings = details.Belongings,
             ExistingDamage = details.ExistingDamage,
+            RoughEstimatePaise = details.RoughEstimatePaise,
         };
 
     internal List<JobFieldChange> Apply(JobIntakeDetails details)

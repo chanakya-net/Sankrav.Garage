@@ -17,6 +17,7 @@ import com.sankrav.garage.core.api.JobWorkStatus
 import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.outbox.Outbox
 import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.features.documents.DocumentsHost
 import com.sankrav.garage.features.documents.DocumentsModel
@@ -95,7 +96,7 @@ internal fun observeEvidence(
                 }
             }
         }
-        queue.filter { it.belongsTo(workspace.scope) }
+        queue.filter { it.belongsTo(workspace.scope) && !it.jobId.startsWith("intake:") }
     }
 
 private suspend fun JobFeatures.wake() {
@@ -106,9 +107,14 @@ private suspend fun JobFeatures.wake() {
     }
 }
 
+internal fun List<OutboxItem>.uploadingPhotos(jobId: String?): Int =
+    count {
+        it.jobId == jobId && it.itemType == OutboxType.PHOTO &&
+            it.state in setOf(OutboxState.PREPARING, OutboxState.WAITING, OutboxState.UPLOADING)
+    }
+
 @Composable
 internal fun JobDestination(
-    state: GarageState,
     workspace: Workspace,
     features: FeatureModels,
     queue: List<OutboxItem>,
@@ -119,22 +125,11 @@ internal fun JobDestination(
     val book by jobs.state.collectAsStateWithLifecycle()
     val id = book.selectedId
     BindJobState(book, jobs, tabs, workspace)
-    val guide = state.capture
-    LaunchedEffect(guide, id, book.epoch) {
-        if (guide != null && book.epoch == workspace.epoch) {
-            if (guide.jobId == id && guide.epoch == workspace.epoch) {
-                jobs.selectTab(JobTab.Photos)
-            } else {
-                onAction(ShellAction.CaptureHandled)
-            }
-        }
-    }
-    val photoCount = queue.count { it.jobId == id && it.itemType == OutboxType.PHOTO }
+    val photoCount = queue.uploadingPhotos(id)
     val slots =
         listOf(
             JobTabSlot(JobTab.Photos, photoCount) { scope ->
-                val start = guide == GuidedCapture(scope.job.id, scope.workspace.epoch)
-                PhotosTab(tabs.photos, scope.workspace, scope.job, start, { onAction(ShellAction.CaptureHandled) }, scope.refreshJob)
+                PhotosTab(tabs.photos, scope.workspace, scope.job, scope.refreshJob)
             },
             JobTabSlot(JobTab.Work) { scope ->
                 WorkTab(
@@ -158,7 +153,7 @@ internal fun JobDestination(
                     if (tabs.work.matches(scope.workspace, scope.job)) tabs.work.contactsChanged()
                 }
                 val host = DocumentsHost(refresh, jobs::applyCurrent, { jobs.loseAccess(scope.job.id) }, customer)
-                DocumentsTab(tabs.documents, scope.workspace, scope.job, host, tabs.images())
+                DocumentsTab(tabs.documents, scope.workspace, scope.job, host, tabs.images(), photoCount)
             },
         )
     JobsRoute(jobs, workspace, onNewJob = { onAction(ShellAction.NewJob) }, tabs = slots)

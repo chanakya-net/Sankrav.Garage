@@ -26,6 +26,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
+import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.text.FuelText
 import com.sankrav.garage.core.text.IndianNumber
 import com.sankrav.garage.core.ui.DateField
@@ -78,6 +79,12 @@ private fun IntakeSummary(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Scale.gap),
         verticalArrangement = Arrangement.spacedBy(Scale.gap),
     ) {
+        job.intake.roughEstimatePaise?.let {
+            Column {
+                Text(stringResource(R.string.intake_rough_estimate), style = MaterialTheme.typography.titleSmall)
+                Text(MoneyMath.formatRupees(it), style = MaterialTheme.typography.titleLarge)
+            }
+        }
         val readings = listOf(IntakeField.Odometer, IntakeField.Fuel)
         recorded.filterNot { it in readings || it == IntakeField.Handover }.forEach { field ->
             Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {

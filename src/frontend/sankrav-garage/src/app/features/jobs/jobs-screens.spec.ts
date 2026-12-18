@@ -1,4 +1,5 @@
 import type { HttpTestingController } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { patchState } from '@ngrx/signals';
 import { unprotected } from '@ngrx/signals/testing';
@@ -6,6 +7,10 @@ import type { CustomerDto, JobSummaryDto } from '../../core/api/jobs.contracts';
 import { AuthService } from '../../core/auth/auth.service';
 import { EMPTY_INTAKE_FORM, loadIntakeDraft, saveIntakeDraft } from '../../core/jobs/intake-draft.storage';
 import { JobConflictDialogComponent } from './detail/job-conflict-dialog.component';
+import { photoItem } from '../../core/outbox/outbox.testing';
+import { indexedDbOutbox } from '../../core/outbox/outbox.store';
+import { PhotoProcessor } from '../../core/photos/photo-processor.service';
+import { JobDetailComponent } from './detail/job-detail.component';
 import { JobDetailStore } from './detail/job-detail.store';
 import { JobNotesComponent } from './detail/job-notes.component';
 import { CustomerEditComponent } from './intake/customer-edit.component';
@@ -190,6 +195,67 @@ describe('CustomerPickerComponent', () => {
 });
 
 describe('JobIntakeComponent', () => {
+  it('keeps the draft and form together if Start over is blocked', () => {
+    setup();
+    const fixture = TestBed.createComponent(JobIntakeComponent);
+    const store = fixture.debugElement.injector.get(JobIntakeStore);
+    const component = fixture.componentInstance as unknown as {
+      startOver(): void;
+      form: { controls: { complaint: { setValue(value: string): void; value: string } } };
+    };
+    const complaint = component.form.controls.complaint;
+    complaint.setValue('Brake noise');
+    patchState(unprotected(store), { submitting: true });
+    component.startOver();
+    expect(complaint.value).toBe('Brake noise');
+    expect(store.form().complaint).toBe('Brake noise');
+    patchState(unprotected(store), { submitting: false });
+    component.startOver();
+    expect(complaint.value).toBe('');
+    expect(store.form().complaint).toBe('');
+  });
+
+  it('reports a device storage failure for a processed draft photo', async () => {
+    const blob = { arrayBuffer: async () => new ArrayBuffer(2) };
+    const capture = async () => ({ ...photoItem('p1'), photo: blob, preview: blob });
+    setup([{ provide: PhotoProcessor, useValue: { capture } }]);
+    const add = vi.spyOn(indexedDbOutbox, 'add').mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
+    try {
+      const outbox = TestBed.inject(OutboxService);
+      expect(await outbox.addPhoto('intake:key', 'Outside', new Blob())).toBe('storage');
+      expect(outbox.preparingFor('intake:key')).toEqual([]);
+    } finally {
+      add.mockRestore();
+    }
+  });
+
+  it('allows sharing after the last upload fails and clears the shortcut when leaving Documents', () => {
+    const { http, router } = setup();
+    const fixture = TestBed.createComponent(JobDetailComponent);
+    const items = signal([photoItem('p1')]);
+    vi.spyOn(TestBed.inject(OutboxService), 'forJob').mockImplementation(() => items());
+    fixture.componentRef.setInput('id', 'j1');
+    fixture.componentRef.setInput('share', 'intake');
+    fixture.detectChanges();
+    http.expectOne('/api/jobs/j1').flush(job());
+    http.expectOne('/api/jobs/assignees').flush([]);
+    fixture.detectChanges();
+    http.expectNone('/api/jobs/j1/documents');
+    items.set([photoItem('p1', { state: 'failed' })]);
+    fixture.detectChanges();
+    http.expectOne('/api/jobs/j1/documents').flush({ versions: [], defaultLanguage: 'en-IN' });
+    http.expectOne('/api/jobs/j1/photos').flush([]);
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('[data-testid="share-intake"]') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    const component = fixture.componentInstance as unknown as { selectTab(tab: 'intake'): void };
+    component.selectTab('intake');
+    expect(router.navigate).toHaveBeenCalledWith([], { queryParams: { share: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    http.verify();
+  });
+});
+
+describe('JobIntakeComponent recovery', () => {
   it('restores the draft and reuses one request key when the reply is lost', async () => {
     const { http, router } = setup();
     saveIntakeDraft('u1', 'w1', {
@@ -205,10 +271,19 @@ describe('JobIntakeComponent', () => {
     expect(store.draftRestored()).toBe(true);
 
     store.openJob();
+    http.expectNone('/api/jobs');
+    store.next();
+    store.next();
+    store.setEstimate('12.555');
+    store.openJob();
+    http.expectNone('/api/jobs');
+    store.setEstimate('1234.50');
+    store.openJob();
     const lost = http.expectOne('/api/jobs');
     const key = lost.request.body.requestKey as string;
     expect(key).toBeTruthy();
     expect(lost.request.body.intake).toEqual({
+      roughEstimatePaise: 123450,
       odometerKm: 43000,
       fuelLevel: 2,
       complaint: 'Brake noise',
@@ -224,8 +299,8 @@ describe('JobIntakeComponent', () => {
     const replay = http.expectOne('/api/jobs');
     expect(replay.request.body.requestKey).toBe(key);
     replay.flush(job({ revision: 1 }), { status: 200, statusText: 'OK' });
-    expect(loadIntakeDraft('u1', 'w1')).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/app/jobs', 'j1'], { replaceUrl: true, queryParams: { photos: 'intake' } });
+    await vi.waitFor(() => expect(loadIntakeDraft('u1', 'w1')).toBeNull());
+    expect(router.navigate).toHaveBeenCalledWith(['/app/jobs', 'j1'], { replaceUrl: true, queryParams: { share: 'intake' } });
     http.verify();
   });
 });

@@ -8,7 +8,8 @@ public sealed record JobIntakeDto(
     string? Complaint,
     string? RequestedWork,
     string? Belongings,
-    string? ExistingDamage);
+    string? ExistingDamage,
+    long? RoughEstimatePaise = null);
 
 public sealed record JobAssigneeDto(Guid MemberId, string DisplayName, WorkshopRole Role);
 

@@ -18,6 +18,9 @@ export interface IntakeDraft {
   /** Made once per draft on the first submit and reused on every retry so a lost reply never opens two jobs. */
   readonly requestKey: string | null;
   readonly savedAt: string;
+  readonly estimate?: string;
+  readonly step?: 'details' | 'photos' | 'estimate';
+  readonly pending?: boolean;
 }
 
 export const EMPTY_INTAKE_FORM: IntakeFormValue = {
@@ -37,6 +40,10 @@ export function intakeDraftKey(userId: string, workshopId: string): string {
   return `${DRAFT_KEY_PREFIX}${userId}.${workshopId}`;
 }
 
+function restoredStep(step: IntakeDraft['step']): IntakeDraft['step'] {
+  return step === 'estimate' || step === 'photos' ? step : 'details';
+}
+
 export function loadIntakeDraft(userId: string, workshopId: string): IntakeDraft | null {
   const key = intakeDraftKey(userId, workshopId);
   try {
@@ -54,6 +61,9 @@ export function loadIntakeDraft(userId: string, workshopId: string): IntakeDraft
       vehicle: parsed.vehicle ?? null,
       form: { ...EMPTY_INTAKE_FORM, ...parsed.form },
       requestKey: typeof parsed.requestKey === 'string' ? parsed.requestKey : null,
+      estimate: typeof parsed.estimate === 'string' ? parsed.estimate : '',
+      step: restoredStep(parsed.step),
+      pending: parsed.pending === true,
       savedAt: parsed.savedAt ?? new Date().toISOString(),
     };
   } catch {

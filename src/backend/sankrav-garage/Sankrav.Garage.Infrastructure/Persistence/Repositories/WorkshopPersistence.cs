@@ -269,6 +269,6 @@ public sealed partial class WorkshopPersistence(
          join workshop in dbContext.Workshops.AsNoTracking() on member.WorkshopId equals workshop.Id
          where member.StaffUserId == staffUserId && member.Status == MembershipStatus.Active
          orderby workshop.Name
-         select new WorkshopSummaryDto(workshop.Id, workshop.Name, member.Role, member.Id))
+         select new WorkshopSummaryDto(workshop.Id, workshop.Name, member.Role, member.Id, workshop.TimeZone))
         .ToListAsync(cancellationToken);
 }

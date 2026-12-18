@@ -110,7 +110,7 @@ public sealed class GarageActors(GarageApiFactory factory)
             key ?? Guid.NewGuid(),
             customer.Id,
             vehicle.Id,
-            new JobIntakeDto(48_200, 4, "Brakes squeal", "General service", "Umbrella", "Scratch on rear bumper"),
+            new JobIntakeDto(48_200, 4, "Brakes squeal", "General service", "Umbrella", "Scratch on rear bumper", 125_050),
             new DateOnly(2026, 12, 20),
             assignee);
     }

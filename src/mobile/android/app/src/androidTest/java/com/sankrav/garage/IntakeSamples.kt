@@ -125,6 +125,14 @@ internal class RecordingIntakeActions : IntakeActions {
         calls += "handover:$date"
     }
 
+    override fun next() {
+        calls += "next"
+    }
+
+    override fun setEstimate(value: String) {
+        calls += "estimate:" + value
+    }
+
     override fun submit() {
         calls += "submit"
     }

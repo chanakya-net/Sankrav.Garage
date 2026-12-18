@@ -20,6 +20,7 @@ import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.db.OperationJournal
 import com.sankrav.garage.core.db.OperationState
 import com.sankrav.garage.core.db.Submission
+import com.sankrav.garage.core.documents.DocumentKind
 import com.sankrav.garage.core.documents.DocumentRepository
 import com.sankrav.garage.core.documents.DocumentRules
 import com.sankrav.garage.core.documents.DocumentVersionDto
@@ -58,6 +59,8 @@ internal class DocumentsModel(
     private var handoffs = 0L
     private var refreshPending = false
     private var checksStopped = false
+    private var waitingPhotos = false
+    private var includeUploads = false
     val links = DocumentLinks(this, viewModelScope)
 
     fun reset() {
@@ -66,6 +69,8 @@ internal class DocumentsModel(
         readiness?.cancel()
         refreshPending = false
         checksStopped = false
+        waitingPhotos = false
+        includeUploads = false
         repository = null
         host = null
         job = null
@@ -118,15 +123,20 @@ internal class DocumentsModel(
         withPhotos: Boolean = canCreate,
     ) {
         refreshPending = false
+        val settled = withPhotos && !waitingPhotos
         val documents = repo.load()
         if (!current(repo)) return
         val photos = if (withPhotos) repo.savedPhotos() else state.photos
         if (!current(repo)) return
         val pending = repo.pending()
         if (!current(repo)) return
-        val receipt = state.receipt ?: ReceiptDraft(DocumentRules.language(documents.defaultLanguage), photos.map { it.id })
-        // A photo removed elsewhere leaves the selection; staff choices about the rest stay as they were.
-        val kept = receipt.copy(selected = receipt.selected.filter { id -> photos.any { it.id == id } })
+        val ids = photos.map { it.id }
+        val receipt = state.receipt ?: ReceiptDraft(DocumentRules.language(documents.defaultLanguage), ids)
+        val selected = receipt.selected.filter { it in ids }
+        // Keep language, order and deliberate deselections when the last staged upload finishes.
+        val added = if (withPhotos && includeUploads) ids - state.photos.map { it.id }.toSet() else emptyList()
+        if (settled && !waitingPhotos && !refreshPending) includeUploads = false
+        val kept = receipt.copy(selected = (selected + added).distinct())
         val ready =
             documents.versions
                 .filter { it.pdfReady }
@@ -142,6 +152,27 @@ internal class DocumentsModel(
                 preparing = state.preparing - ready,
             )
         watchReadiness(repo)
+    }
+
+    fun uploads(count: Int) {
+        val wasWaiting = waitingPhotos
+        waitingPhotos = count > 0
+        if (waitingPhotos && firstReceipt) includeUploads = true
+        if (wasWaiting && !waitingPhotos && includeUploads) refresh()
+    }
+
+    val firstReceipt: Boolean
+        get() {
+            val versions = state.documents?.versions ?: return true
+            return versions.none { it.kind == DocumentKind.Intake }
+        }
+
+    fun shareReceipt() {
+        val receipt = state.receipt ?: return
+        val revision = job?.revision ?: return
+        if (!canCreate || !state.writeable || waitingPhotos || !firstReceipt) return
+        val request = ReceiptRequest("Intake", revision, UUID.randomUUID().toString(), receipt.language, receipt.selected)
+        submit(request, retry = false, share = true)
     }
 
     fun setLanguage(language: String) {
@@ -201,14 +232,17 @@ internal class DocumentsModel(
     private fun submit(
         request: ReceiptRequest,
         retry: Boolean,
+        share: Boolean = false,
+        recipient: String? = job?.customerEmail?.trim(),
     ) = launchTask { repo ->
         state = state.copy(error = null, notice = null)
         when (val result = repo.saveReceipt(request, retry)) {
             is Submission.Confirmed -> {
                 if (!current(repo)) return@launchTask
-                state = state.copy(sheet = null, notice = R.string.documents_version_saved, noticeArg = result.value.version.toString())
+                saved(result.value)
                 host?.refreshJob?.invoke()
-                fetch(repo)
+                if (share) links.offer(result.value, repo, recipient)
+                if (current(repo)) fetch(repo)
             }
 
             is Submission.Uncertain -> {
@@ -221,6 +255,18 @@ internal class DocumentsModel(
                 rejected(repo, result.failure)
             }
         }
+    }
+
+    // Link creation is independent. A rejected link must leave a confirmed receipt available to share again.
+    private fun saved(version: DocumentVersionDto) {
+        val documents = state.documents
+        state =
+            state.copy(
+                documents = documents?.copy(versions = listOf(version) + documents.versions.filterNot { it.id == version.id }),
+                sheet = null,
+                notice = R.string.documents_version_saved,
+                noticeArg = version.version.toString(),
+            )
     }
 
     private suspend fun rejected(

@@ -142,11 +142,12 @@ internal class OperationJournal(
         operation: NewOperation,
         send: suspend (body: String) -> T,
         accept: (T) -> Boolean,
+        onCommit: suspend (T) -> Unit = {},
     ): Submission<T> {
         val existing = find(scope, operation.id)
         if (existing != null) {
             check(existing.type == operation.type && existing.body == operation.body) { "Operation key reused" }
-            return attempt(existing, send, accept, fresh = false)
+            return attempt(existing, send, accept, fresh = false, onCommit)
         }
         val recorded =
             PendingOperation(
@@ -160,7 +161,7 @@ internal class OperationJournal(
                 operation.summary,
             )
         stored { operations.insert(recorded.toEntity()) }
-        return attempt(recorded, send, accept, fresh = true)
+        return attempt(recorded, send, accept, fresh = true, onCommit)
     }
 
     /** Retries a recorded operation with its frozen body. */
@@ -211,6 +212,7 @@ internal class OperationJournal(
         send: suspend (String) -> T,
         accept: (T) -> Boolean,
         fresh: Boolean,
+        onCommit: suspend (T) -> Unit = {},
     ): Submission<T> {
         // Throws StorageFailure before anything is sent; the record, if any, is recovered at the next start.
         mark(operation, OperationState.Sending)
@@ -222,7 +224,7 @@ internal class OperationJournal(
                     return rejected(operation, failure, fresh)
                 }
             if (accept(value)) {
-                retire(operation)
+                retire(operation) { onCommit(value) }
                 Submission.Confirmed(value)
             } else {
                 markQuietly(operation)
@@ -291,11 +293,15 @@ internal class OperationJournal(
     }
 
     /** Removes the record, and its draft when the command retires one, in one transaction. */
-    private suspend fun retire(operation: PendingOperation) {
+    private suspend fun retire(
+        operation: PendingOperation,
+        onCommit: suspend () -> Unit,
+    ) {
         val scope = operation.scope
         stored {
             transactor.transaction {
                 operations.delete(scope.ownerKey, scope.memberId, operation.id)
+                onCommit()
                 if (operation.type.retiresDraft) drafts.delete(scope.ownerKey, scope.memberId, operation.id)
             }
         }
@@ -407,7 +413,8 @@ internal class OperationJournal(
         // Work.InvalidEntry, but it cannot accept a previous attempt at the identical frozen decimal and reject this one.
         val ENTRY_REJECTIONS =
             setOf("Work.NegativeTotal", "Work.DeclinedNeedsConfirmation", "Line.NotFound", "Job.Closed", "Work.InvalidEntry")
-        val NEVER_CLAIMED = setOf("Customer.NotFound", "Vehicle.NotFound", "Job.AssigneeNotFound", "Job.VehicleNotOwnedByCustomer")
+        val NEVER_CLAIMED =
+            setOf("Customer.NotFound", "Vehicle.NotFound", "Job.AssigneeNotFound", "Job.VehicleNotOwnedByCustomer", "Job.InvalidIntake")
     }
 }
 

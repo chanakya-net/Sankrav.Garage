@@ -13,7 +13,8 @@ public sealed record WorkshopSummaryDto(
     Guid WorkshopId,
     string Name,
     WorkshopRole Role,
-    Guid MemberId);
+    Guid MemberId,
+    string? TimeZone = null);
 
 public sealed record AuthSessionResponse(
     string AccessToken,

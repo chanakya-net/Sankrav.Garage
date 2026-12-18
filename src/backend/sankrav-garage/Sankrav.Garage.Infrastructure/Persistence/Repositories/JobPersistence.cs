@@ -69,6 +69,12 @@ public sealed class JobPersistence(
 
             if (claim.Outcome == RequestKeyClaimOutcome.Claimed)
             {
+                // Check after the ledger so pre-upgrade jobs can still replay their original, unpriced request.
+                if (input.Intake.RoughEstimatePaise is null)
+                {
+                    return GarageErrors.Job.InvalidIntake;
+                }
+
                 var opened = await OpenClaimedJobAsync(input, claim.ResultId, cancellationToken);
                 if (opened.IsError)
                 {

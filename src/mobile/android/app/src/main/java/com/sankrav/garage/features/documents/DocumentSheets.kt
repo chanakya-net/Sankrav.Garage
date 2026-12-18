@@ -21,12 +21,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import com.sankrav.garage.R
 import com.sankrav.garage.core.documents.DocumentPreviewDto
 import com.sankrav.garage.core.documents.DocumentRules
 import com.sankrav.garage.core.documents.PdfActions
+import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.photos.imageUrl
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.Action
@@ -125,6 +127,7 @@ private fun ReceiptBody(preview: DocumentPreviewDto) {
         Field(R.string.intake_fuel, reading)
         FuelReading(level, reading)
     }
+    content.roughEstimatePaise?.let { Field(R.string.intake_rough_estimate, MoneyMath.formatRupees(it)) }
     content.complaint?.let { Field(R.string.intake_complaint, it) }
     content.requestedWork?.let { Field(R.string.intake_requested_work, it) }
     content.belongings?.let { Field(R.string.intake_belongings, it) }
@@ -229,6 +232,12 @@ private fun CreatedSheet(
     val context = LocalContext.current
     val links = model.links
     val chooser = stringResource(R.string.documents_open_share_sheet)
+    LifecycleResumeEffect(created.token) {
+        if (links.takeChooser(created.token) && !PdfActions.shareLink(context, created.link.url, chooser, created.token)) {
+            links.shareFailed()
+        }
+        onPauseOrDispose { }
+    }
     val label = stringResource(R.string.documents_share_link_button)
     GarageSheet(onDismiss = model::dismissSheet, title = chooser, modifier = Modifier.testTag("link-created")) {
         statusBanners(model.state)

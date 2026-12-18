@@ -2,6 +2,7 @@ package com.sankrav.garage.core.db
 
 import com.sankrav.garage.core.api.JobIntakeDto
 import com.sankrav.garage.core.api.OpenJobRequest
+import com.sankrav.garage.core.money.MoneyMath
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -26,11 +27,15 @@ internal data class IntakeDraft(
     val existingDamage: String? = null,
     val expectedHandover: LocalDate? = null,
     val updatedAt: Instant = Instant.EPOCH,
+    val estimate: String = "",
 ) {
-    /** The POST jobs body, or null until a customer and vehicle are selected. Blank text is omitted. */
+    val photoTarget: String get() = "intake:$requestKey:$vehicleId"
+
+    /** The POST jobs body, or null until the vehicle and estimate are ready. Blank text is omitted. */
     fun toOpenJobRequest(): OpenJobRequest? {
         val customer = customerId ?: return null
         val vehicle = vehicleId ?: return null
+        val amount = MoneyMath.parseRupees(estimate) ?: return null
         val intake =
             JobIntakeDto(
                 odometerKm,
@@ -39,8 +44,9 @@ internal data class IntakeDraft(
                 requestedWork.clean(),
                 belongings.clean(),
                 existingDamage.clean(),
+                amount,
             )
-        return OpenJobRequest(requestKey, customer, vehicle, intake.takeUnless { it == JobIntakeDto() }, expectedHandover)
+        return OpenJobRequest(requestKey, customer, vehicle, intake, expectedHandover)
     }
 
     private fun String?.clean() = this?.trim()?.takeIf { it.isNotEmpty() }
@@ -127,6 +133,7 @@ internal fun IntakeDraft.toEntity() =
         existingDamage,
         expectedHandover?.toString(),
         updatedAt.toEpochMilli(),
+        estimate,
     )
 
 private fun IntakeDraftEntity.toDraft(scope: MemberScope) =
@@ -148,4 +155,5 @@ private fun IntakeDraftEntity.toDraft(scope: MemberScope) =
         existingDamage,
         expectedHandover?.let(LocalDate::parse),
         Instant.ofEpochMilli(updatedAtEpochMs),
+        estimate.orEmpty(),
     )

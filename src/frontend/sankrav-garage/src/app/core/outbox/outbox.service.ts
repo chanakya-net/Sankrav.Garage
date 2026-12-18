@@ -6,7 +6,8 @@ import { newClientId } from '../jobs/job.service';
 import type { PhotoKind, PhotoSource } from '../photos/photo-evidence';
 import { type PipelineFailure, PhotoPipelineError } from '../photos/photo-pipeline';
 import { PhotoProcessor } from '../photos/photo-processor.service';
-import { OUTBOX_SYNC_TAG, type OutboxItem, ownerKey } from './outbox.model';
+import { finishIntakePhotos } from './intake-photos';
+import { isIntakeTarget, OUTBOX_SYNC_TAG, type OutboxItem, ownerKey } from './outbox.model';
 import {
   type DrainResult,
   type ItemLock,
@@ -44,7 +45,7 @@ export interface PreparingPhoto {
 }
 
 /** 'saved' once the photo is safely on the phone; otherwise why it could not be prepared. */
-export type AddPhotoOutcome = 'saved' | 'signed-out' | PipelineFailure;
+export type AddPhotoOutcome = 'saved' | 'signed-out' | 'storage' | PipelineFailure;
 
 export interface SentItem {
   readonly item: OutboxItem;
@@ -77,15 +78,15 @@ export class OutboxService {
   private readonly onlineSignal = signal(globalThis.navigator?.onLine ?? true);
 
   /** The signed-in person's items in the active workshop, oldest first. */
-  readonly items = this.itemsSignal.asReadonly();
-  readonly preparing = this.preparingSignal.asReadonly();
+  readonly items = computed(() => this.itemsSignal().filter((item) => item.state !== 'draft'));
+  readonly preparing = computed(() => this.preparingSignal().filter((item) => !isIntakeTarget(item.jobId)));
   readonly sending = this.sendingSignal.asReadonly();
   readonly sent$ = this.sentSubject.asObservable();
   readonly online = this.onlineSignal.asReadonly();
   /** True after the phone refused to store an item; it is held in memory until sent. */
   readonly storageWasRefused = this.storageRefused.asReadonly();
   readonly waitingCount = computed(
-    () => this.preparingSignal().length + this.itemsSignal().filter((item) => item.state === 'waiting').length,
+    () => this.preparing().length + this.itemsSignal().filter((item) => item.state === 'waiting').length,
   );
   readonly failedCount = computed(() => this.itemsSignal().filter((item) => item.state === 'failed').length);
   /** No Background Sync (every iPhone browser): uploads continue only while the app is open. */
@@ -134,6 +135,19 @@ export class OutboxService {
     });
   }
 
+  preparingFor(jobId: string): readonly PreparingPhoto[] {
+    return this.preparingSignal().filter((item) => item.jobId === jobId);
+  }
+
+  async finishDraft(owner: string, target: string, jobId?: string): Promise<void> {
+    await finishIntakePhotos(owner, target, jobId);
+    await this.refresh();
+    if (jobId) {
+      void this.registerBackgroundSync();
+      this.kick();
+    }
+  }
+
   forJob(jobId: string): readonly OutboxItem[] {
     return this.itemsSignal().filter((item) => item.jobId === jobId);
   }
@@ -156,13 +170,19 @@ export class OutboxService {
     }
     const id = newClientId();
     this.preparingSignal.update((list) => [...list, { id, jobId, photoKind }]);
+    let storing = false;
     try {
       const processed = await this.processor.capture(file, capturedAt, source);
       const [photo, preview] = await Promise.all([processed.photo.arrayBuffer(), processed.preview.arrayBuffer()]);
-      await this.store.add(
+      const draft = isIntakeTarget(jobId);
+      if (draft && this.owner() !== ownerKey(session.user.id, workshopId)) return 'signed-out';
+      // A draft has no server copy. Fail visibly if it cannot be stored durably.
+      storing = true;
+      await (draft ? indexedDbOutbox : this.store).add(
         {
           ...this.base(id, session.user.id, workshopId, jobId),
           kind: 'photo',
+          state: draft ? 'draft' : 'waiting',
           photoKind,
           sha256: processed.sha256,
           width: processed.width,
@@ -173,9 +193,10 @@ export class OutboxService {
         { photo, preview },
       );
       this.askForLastingStorage();
-      void this.registerBackgroundSync();
+      if (!draft) void this.registerBackgroundSync();
       return 'saved';
     } catch (error: unknown) {
+      if (storing) return 'storage';
       return error instanceof PhotoPipelineError ? error.reason : 'unreadable';
     } finally {
       this.preparingSignal.update((list) => list.filter((p) => p.id !== id));
@@ -208,7 +229,7 @@ export class OutboxService {
 
   async retry(id: string): Promise<void> {
     const item = await this.store.get(id);
-    if (item) {
+    if (item && item.state !== 'draft') {
       await this.store.update({ ...item, state: 'waiting', failure: null, nextAttemptAt: 0 });
       void this.registerBackgroundSync();
       await this.refresh();

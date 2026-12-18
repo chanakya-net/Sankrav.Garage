@@ -73,7 +73,8 @@ public sealed class DocumentSecurityAndRenderingTests
             "Inspect brake pads and discs",
             "Spare wheel and jack",
             "Light scratch on front bumper",
-            []);
+            [],
+            125_050);
         var model = new DocumentRenderModel(
             Guid.NewGuid(),
             DocumentKind.Intake,
@@ -102,6 +103,8 @@ public sealed class DocumentSecurityAndRenderingTests
         Assert.Contains(strings.NotAnInvoice, html, StringComparison.Ordinal);
         Assert.Contains(strings.ReceiptTitle, html, StringComparison.Ordinal);
         Assert.Contains("KL 07 AB 1234", html, StringComparison.Ordinal);
+        Assert.Contains(strings.RoughEstimateLabel, html, StringComparison.Ordinal);
+        Assert.Contains("₹1,250.50", html, StringComparison.Ordinal);
     }
 
     [Theory]

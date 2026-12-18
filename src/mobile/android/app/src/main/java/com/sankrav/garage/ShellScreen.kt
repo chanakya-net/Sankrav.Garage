@@ -108,7 +108,7 @@ internal fun AppShell(
                 val local = frame.content(region, state.destination == Destination.Jobs && fold == null)
                 CompositionLocalProvider(LocalAdaptiveLayout provides local, LocalJobSplit provides split.takeIf { frame.switchable }) {
                     when (state.destination) {
-                        Destination.Jobs -> JobDestination(state, workspace, features, queue, onAction)
+                        Destination.Jobs -> JobDestination(workspace, features, queue, onAction)
                         Destination.Alerts -> AlertsDestination(features, onAction)
                         Destination.Staff -> StaffDestination(workspace, features, snackbar)
                         Destination.Settings -> SettingsDestination(state, onAction, if (fold != null) local.primary else null)

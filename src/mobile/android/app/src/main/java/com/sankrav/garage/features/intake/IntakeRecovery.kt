@@ -7,6 +7,7 @@ import com.sankrav.garage.core.db.IntakeDraftStore
 import com.sankrav.garage.core.db.IntakeSubmitter
 import com.sankrav.garage.core.db.OperationState
 import com.sankrav.garage.core.db.OperationSummary
+import com.sankrav.garage.core.money.MoneyMath
 
 /**
  * What the intake shows when it binds to a membership. An unresolved Open job always comes first, found in the journal
@@ -57,6 +58,7 @@ private fun IntakeDraft.frozenAs(request: OpenJobRequest): IntakeDraft {
         requestedWork = intake?.requestedWork,
         belongings = intake?.belongings,
         existingDamage = intake?.existingDamage,
+        estimate = MoneyMath.rupeesInput(intake?.roughEstimatePaise),
         expectedHandover = request.expectedHandover,
     )
 }

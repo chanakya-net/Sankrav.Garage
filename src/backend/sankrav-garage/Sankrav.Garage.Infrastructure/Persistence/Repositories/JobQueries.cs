@@ -225,6 +225,9 @@ internal sealed class JobQueries(GarageDbContext dbContext)
                 .Select(c => c.Email)
                 .SingleOrDefaultAsync(cancellationToken)
             : null;
+        var hideEstimate = intake.RoughEstimatePaise.HasValue && scope.Role == WorkshopRole.Mechanic
+            && await dbContext.WorkshopDocumentSettings.AsNoTracking()
+                .AnyAsync(s => s.WorkshopId == scope.WorkshopId && s.HidePricesFromMechanics, cancellationToken);
         var allowed = job.IsClosed ? [] : JobStatusRules.AllowedTargets(job.WorkStatus, scope.Role);
         return new JobDetailDto(
             job.Id,
@@ -244,7 +247,7 @@ internal sealed class JobQueries(GarageDbContext dbContext)
             job.UpdatedAt,
             job.ExpectedHandover,
             workshop.TimeZone,
-            JobIntakeMapping.ToDto(intake.Details),
+            JobIntakeMapping.ToDto(hideEstimate ? intake.Details with { RoughEstimatePaise = null } : intake.Details),
             FindAssignee(assignees, job.AssignedMemberId),
             previousOdometer,
             notes,

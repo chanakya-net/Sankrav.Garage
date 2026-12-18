@@ -84,7 +84,11 @@ internal class OperationJournalTest {
 
         suspend fun draft(workspace: Workspace): IntakeDraft {
             val store = store()
-            val draft = store.open(workspace.scope).copy(customerId = "c1", vehicleId = "v1", complaint = " Brakes squeal ")
+            val draft =
+                store
+                    .open(
+                        workspace.scope,
+                    ).copy(customerId = "c1", vehicleId = "v1", complaint = " Brakes squeal ", estimate = "1250")
             assertTrue(store.save(draft))
             return store.load(workspace.scope)!!
         }
@@ -135,6 +139,32 @@ internal class OperationJournalTest {
             assertEquals(listOf(body), fixture.routes.requests.map { it.body!!.utf8() })
             assertTrue(fixture.operations.rows.isEmpty())
             assertNull(fixture.store().load(workspace.scope))
+        }
+
+    @Test
+    fun wakesUploadsOnlyAfterTheConfirmedDraftIsRetired() =
+        fixtureTest { fixture, workspace ->
+            val draft = fixture.draft(workspace)
+            val calls = mutableListOf<String>()
+            val submitter =
+                IntakeSubmitter(
+                    fixture.jobs,
+                    fixture.journal(),
+                    attachPhotos = { current, job ->
+                        assertEquals(draft.photoTarget, current.photoTarget)
+                        calls += job
+                        1
+                    },
+                    wakeOutbox = {
+                        assertNull(fixture.store().load(workspace.scope))
+                        calls += "wake"
+                    },
+                )
+            fixture.dropNextReply.set(true)
+            assertEquals(IntakeOutcome.Uncertain(), submitter.submit(workspace, draft))
+            assertTrue(calls.isEmpty())
+            assertTrue(submitter.submit(workspace, draft) is IntakeOutcome.Opened)
+            assertEquals(listOf("j1", "wake"), calls)
         }
 
     @Test

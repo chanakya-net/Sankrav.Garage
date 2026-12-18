@@ -229,6 +229,9 @@ public sealed class JobIntakeDtoValidator : AbstractValidator<JobIntakeDto>
     {
         RuleFor(x => x.OdometerKm).InclusiveBetween(0, JobIntakeDetails.MaxOdometerKm).When(x => x.OdometerKm.HasValue);
         RuleFor(x => x.FuelLevel).InclusiveBetween(0, JobIntakeDetails.MaxFuelLevel).When(x => x.FuelLevel.HasValue);
+        RuleFor(x => x.RoughEstimatePaise)
+            .InclusiveBetween(0L, Domain.Money.MoneyMath.MaxUnitPricePaise)
+            .When(x => x.RoughEstimatePaise.HasValue);
         RuleFor(x => x.Complaint).MaximumLength(JobIntakeDetails.TextMaxLength);
         RuleFor(x => x.RequestedWork).MaximumLength(JobIntakeDetails.TextMaxLength);
         RuleFor(x => x.Belongings).MaximumLength(JobIntakeDetails.TextMaxLength);
@@ -247,7 +250,8 @@ public static class JobIntakeMapping
                 dto.Complaint,
                 dto.RequestedWork,
                 dto.Belongings,
-                dto.ExistingDamage);
+                dto.ExistingDamage,
+                dto.RoughEstimatePaise);
 
     public static JobIntakeDto ToDto(JobIntakeDetails details)
     {
@@ -258,6 +262,7 @@ public static class JobIntakeMapping
             details.Complaint,
             details.RequestedWork,
             details.Belongings,
-            details.ExistingDamage);
+            details.ExistingDamage,
+            details.RoughEstimatePaise);
     }
 }

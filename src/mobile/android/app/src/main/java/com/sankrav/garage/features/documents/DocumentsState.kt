@@ -52,6 +52,7 @@ internal data class CreatedLink(
     val link: CreatedLinkDto,
     val token: String,
     val recorded: Set<String> = emptySet(),
+    val launchChooser: Boolean = false,
 ) {
     override fun toString() = "CreatedLink(redacted)"
 }

@@ -30,6 +30,7 @@ public sealed class SharedDocumentDomainTests
             "OdometerKm",
             "Photos",
             "RequestedWork",
+            "RoughEstimatePaise",
             "VehicleMakeModel",
             "VehicleRegistration",
             "Workshop",

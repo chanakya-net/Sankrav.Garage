@@ -44,9 +44,13 @@ internal fun DocumentsTab(
     job: JobDetailDto,
     host: DocumentsHost,
     images: coil3.ImageLoader,
+    waitingPhotos: Int = 0,
 ) {
     // Keyed on the whole job: a saved customer email changes the detail without a new revision.
-    LaunchedEffect(workspace.epoch, job) { model.bind(workspace, job, host) }
+    LaunchedEffect(workspace.epoch, job, waitingPhotos) {
+        model.bind(workspace, job, host)
+        model.uploads(waitingPhotos)
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.returned() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.stopChecks() }
     DisposableEffect(model) { onDispose { model.stopChecks() } }
@@ -68,7 +72,7 @@ internal fun DocumentsTab(
             }
 
             else -> {
-                DocumentsContent(model, state, images)
+                DocumentsContent(model, state, images, waitingPhotos)
             }
         }
         DocumentSheets(model, state, images)
@@ -96,6 +100,7 @@ private fun DocumentsContent(
     model: DocumentsModel,
     state: DocumentsState,
     images: coil3.ImageLoader,
+    waitingPhotos: Int,
 ) {
     val documents = state.documents ?: return
     Column(Modifier.fillMaxSize().testTag("job-documents")) {
@@ -106,7 +111,7 @@ private fun DocumentsContent(
         ) {
             item("status") { DocumentsStatus(model, state) }
             items(state.pending, key = { "pending-" + it.id }) { PendingReceipt(model, it) }
-            item("receipt") { ReceiptSection(model, state, images) }
+            item("receipt") { ReceiptSection(model, state, images, waitingPhotos) }
             item("versions") { SectionHeader(stringResource(R.string.documents_versions_title)) }
             if (documents.versions.isEmpty()) {
                 item("empty") { Text(stringResource(R.string.documents_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }

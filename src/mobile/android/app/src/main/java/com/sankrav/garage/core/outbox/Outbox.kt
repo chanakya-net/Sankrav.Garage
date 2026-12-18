@@ -248,7 +248,12 @@ internal class Outbox(
 
     override suspend fun leaveWorkspace(workspace: Workspace) = scheduler.cancel(workspace)
 
-    override suspend fun clearAccount(userId: String) = photos.clearTemporary(userId)
+    suspend fun clearDrafts() = withContext(Dispatchers.IO) { photos.clearDrafts() }
+
+    override suspend fun clearAccount(userId: String) {
+        photos.clearTemporary(userId)
+        clearDrafts()
+    }
 
     override suspend fun pendingWork(userId: String): PendingWork = store.counts(userId)
 

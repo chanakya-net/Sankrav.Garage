@@ -30,6 +30,7 @@ import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.InvitationLinks
 import com.sankrav.garage.features.documents.DocumentsModel
 import com.sankrav.garage.features.intake.IntakeModel
+import com.sankrav.garage.features.jobs.JobTab
 import com.sankrav.garage.features.jobs.JobsModel
 import com.sankrav.garage.features.notes.NotesModel
 import com.sankrav.garage.features.photos.PhotoPickerHost
@@ -78,7 +79,9 @@ internal class MainActivity : ComponentActivity() {
     private val jobs: JobsModel by viewModels {
         factory { JobsModel(services.jobs, services.customers, tabs::reset, notes::block, work::reload) }
     }
-    private val intake: IntakeModel by viewModels { factory { IntakeModel(services.customers, services.drafts, services.intake) } }
+    private val intake: IntakeModel by viewModels {
+        factory { IntakeModel(services.customers, services.drafts, services.intake, cleanup = services.outbox::clearDrafts) }
+    }
     private val garage: GarageModel by viewModels {
         factory {
             val app = services
@@ -171,7 +174,10 @@ private class FeatureHooks(
         shell.reset()
     }
 
-    override fun openJob(jobId: String) = jobs.openJob(jobId)
+    override fun openJob(jobId: String) {
+        jobs.openJob(jobId)
+        jobs.selectTab(JobTab.Documents)
+    }
 }
 
 private class StoredAppearance(

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpRect
@@ -36,6 +37,7 @@ import com.sankrav.garage.core.customers.CustomerSheetHost
 import com.sankrav.garage.features.intake.IntakeNavigation
 import com.sankrav.garage.features.intake.IntakeScreen
 import com.sankrav.garage.features.intake.IntakeState
+import com.sankrav.garage.features.intake.IntakeStep
 import com.sankrav.garage.features.intake.SubmitState
 import com.sankrav.garage.theme.Fold
 import com.sankrav.garage.theme.GarageTheme
@@ -138,12 +140,36 @@ internal class IntakeScreenTest {
     }
 
     @Test
+    fun detailsOnlyOfferNext() {
+        show(IntakeSamples.details(SubmitState.Idle))
+        compose.onNodeWithTag("open-job").assertDoesNotExist()
+        compose.onNodeWithTag("intake-next").assertTextContains("Next").performClick()
+        compose.runOnIdle { assertEquals(listOf("next"), actions.calls) }
+    }
+
+    @Test
+    fun estimateIsRequiredEvenWhenPhotosAreSkipped() {
+        show(IntakeSamples.details(SubmitState.Idle).copy(step = IntakeStep.Estimate))
+        compose.onNodeWithTag("rough-estimate").assertIsDisplayed()
+        compose.onNodeWithTag("open-job").assertIsNotEnabled()
+    }
+
+    @Test
+    fun estimateUsesTheFullFlatTabletWidth() {
+        size = DpSize(960.dp, 840.dp)
+        show(IntakeSamples.details(SubmitState.Idle).copy(step = IntakeStep.Estimate))
+        val button = compose.onNodeWithTag("open-job").fetchSemanticsNode().boundsInRoot
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(button.width > window.width * 0.8f)
+    }
+
+    @Test
     fun bookPostureKeepsSearchBesideTheForm() {
         size = DpSize(840.dp, 700.dp)
         show(IntakeSamples.details(SubmitState.Idle), posture = Fold(DpRect(416.dp, 0.dp, 424.dp, 700.dp), vertical = true))
         compose.onNodeWithTag("customer-search").assertIsDisplayed()
         compose.onNodeWithTag("intake-details-pane").assertIsDisplayed()
-        compose.onNodeWithTag("open-job").assertIsDisplayed()
+        compose.onNodeWithTag("intake-next").assertIsDisplayed()
         compose.onNodeWithTag("change-vehicle").assertDoesNotExist()
     }
 
@@ -163,7 +189,7 @@ internal class IntakeScreenTest {
     fun openJobStaysReachableAtDoubleText() {
         fontScale = 2f
         show(IntakeSamples.details(SubmitState.Idle))
-        compose.onNodeWithTag("open-job").assertIsDisplayed()
+        compose.onNodeWithTag("intake-next").assertIsDisplayed()
         compose.onNodeWithContentDescription("KA 01 AB 1234").assertIsDisplayed()
     }
 

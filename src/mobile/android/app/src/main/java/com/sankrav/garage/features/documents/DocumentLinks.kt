@@ -30,22 +30,40 @@ internal class DocumentLinks(
     }
 
     fun open(version: DocumentVersionDto) {
-        val documents = model.state.documents ?: return
-        val job = model.detail ?: return
-        if (!model.desk || model.state.busy) return
+        if (model.state.busy) return
+        val draft = defaults(version) ?: return
+        model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
+    }
+
+    /** The address shown when Share was tapped must still match after freezing the receipt. */
+    suspend fun offer(
+        version: DocumentVersionDto,
+        repo: DocumentRepository,
+        recipient: String?,
+    ) {
+        val draft = defaults(version) ?: return
+        if (draft.valid && draft.savedEmail == recipient) {
+            createLink(repo, draft, launchChooser = true)
+        } else {
+            model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
+        }
+    }
+
+    private fun defaults(version: DocumentVersionDto): LinkDraft? {
+        val documents = model.state.documents ?: return null
+        val job = model.detail ?: return null
+        if (!model.desk) return null
         val defaults = documents.linkDefaults
         val saved = job.customerEmail?.trim()?.takeIf { it.isNotEmpty() }
-        val draft =
-            LinkDraft(
-                version = version,
-                email = saved.orEmpty(),
-                savedEmail = saved,
-                saveToCustomer = !job.workStatus.workLocked,
-                days = defaults.linkDefaultDays.toString(),
-                deleteAfterDelivery = defaults.deleteAfterDeliveryDefault,
-                deleteDays = defaults.deleteAfterDeliveryDays.toString(),
-            )
-        model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
+        return LinkDraft(
+            version = version,
+            email = saved.orEmpty(),
+            savedEmail = saved,
+            saveToCustomer = !job.workStatus.workLocked,
+            days = defaults.linkDefaultDays.toString(),
+            deleteAfterDelivery = defaults.deleteAfterDeliveryDefault,
+            deleteDays = defaults.deleteAfterDeliveryDays.toString(),
+        )
     }
 
     fun edit(draft: LinkDraft) {
@@ -56,6 +74,14 @@ internal class DocumentLinks(
 
     fun create() {
         val draft = (model.state.sheet as? DocumentSheet.Share)?.draft ?: return
+        model.launchTask { repo -> createLink(repo, draft, launchChooser = false) }
+    }
+
+    private suspend fun createLink(
+        repo: DocumentRepository,
+        draft: LinkDraft,
+        launchChooser: Boolean,
+    ) {
         val job = model.detail ?: return
         if (!draft.valid || !model.desk) return
         // The job may have closed while the sheet was open; the customer record is then left alone.
@@ -67,23 +93,28 @@ internal class DocumentLinks(
                 deleteAfterDeliveryDays = if (draft.deleteAfterDelivery) draft.deleteDays.trim().toInt() else null,
                 saveEmailToCustomer = saveEmail,
             )
-        model.launchTask { repo ->
-            model.state = model.state.copy(error = null, notice = null, reconcileLinks = false)
-            val link =
-                try {
-                    repo.createLink(draft.version.id, request)
-                } catch (failure: GarageFailure) {
-                    if (!model.current(repo) || !uncertain(failure)) throw failure
-                    reconcile(repo, failure)
-                    return@launchTask
-                }
-            if (!model.current(repo)) return@launchTask
-            val created = CreatedLink(draft.version, link, UUID.randomUUID().toString())
-            val notice = R.string.documents_link_created
-            model.state = model.state.copy(sheet = DocumentSheet.Created(created), notice = notice, noticeArg = null)
-            if (saveEmail) model.host?.customerChanged?.invoke()
-            refreshQuietly(repo)
-        }
+        model.state = model.state.copy(error = null, notice = null, reconcileLinks = false)
+        val link =
+            try {
+                repo.createLink(draft.version.id, request)
+            } catch (failure: GarageFailure) {
+                if (!model.current(repo) || !uncertain(failure)) throw failure
+                reconcile(repo, failure)
+                return
+            }
+        if (!model.current(repo)) return
+        val created = CreatedLink(draft.version, link, UUID.randomUUID().toString(), launchChooser = launchChooser)
+        val notice = R.string.documents_link_created
+        model.state = model.state.copy(sheet = DocumentSheet.Created(created), notice = notice, noticeArg = null)
+        if (saveEmail) model.host?.customerChanged?.invoke()
+        refreshQuietly(repo)
+    }
+
+    fun takeChooser(token: String): Boolean {
+        val created = (model.state.sheet as? DocumentSheet.Created)?.created ?: return false
+        if (created.token != token || !created.launchChooser) return false
+        updateCreated(created.copy(launchChooser = false))
+        return true
     }
 
     /**

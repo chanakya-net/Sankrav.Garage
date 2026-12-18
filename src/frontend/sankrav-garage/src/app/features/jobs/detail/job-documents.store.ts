@@ -190,7 +190,10 @@ export const JobDocumentsStore = signalStore(
           );
           patchState(store, { preview: null, pendingRequestKey: null });
           store._toast.show('success', store._transloco.translate('documents.versionSaved', { version: version.version }));
-          store.reload();
+          if (version.jobId === store.jobId()) {
+            patchState(store, { versions: [version, ...store.versions().filter((v) => v.id !== version.id)] });
+            store.reload();
+          }
           return version;
         } catch (err: unknown) {
           if (err instanceof HttpErrorResponse && err.status === 409) {
@@ -226,7 +229,10 @@ export const JobDocumentsStore = signalStore(
         return null;
       }
       return trackRequest(store, store._problem, async () => {
+        const jobId = store.jobId();
+        const target = store.shareTarget();
         const created = await firstValueFrom(store._docs.createLink(documentId, body));
+        if (jobId !== store.jobId() || target !== store.shareTarget()) return null;
         patchState(store, { createdLink: created });
         onCustomerEmailUpdated();
         store.reload();

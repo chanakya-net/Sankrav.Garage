@@ -15,9 +15,10 @@ import com.sankrav.garage.core.outbox.OutboxItem
 /** `sankrav_garage.db` in the private database directory, excluded from backup and device transfer. */
 @Database(
     entities = [IntakeDraftEntity::class, PendingOperationEntity::class, OutboxItem::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
+        AutoMigration(from = 3, to = 4),
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3, spec = RetryDeadlineMigration::class),
     ],
