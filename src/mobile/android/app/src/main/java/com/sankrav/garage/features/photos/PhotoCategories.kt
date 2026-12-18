@@ -10,35 +10,38 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.sankrav.garage.R
-import com.sankrav.garage.core.ui.Action
+import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
-import com.sankrav.garage.core.ui.Style
 import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.theme.Scale
 
 /** The same selection filters the gallery and sets the destination for free capture and import. */
 @Composable
-internal fun CategoryChoices(
-    capture: PhotoCapture,
-    kinds: List<String?>? = null,
-    locked: Boolean = false,
-) {
+internal fun CategoryChoices(capture: PhotoCapture) {
     val colors = MaterialTheme.colorScheme
-    if (!locked) Text(stringResource(R.string.photos_choose_category), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.photos_choose_category), style = MaterialTheme.typography.titleMedium)
     FlowRow(
         modifier = Modifier.fillMaxWidth().testTag("photo-categories"),
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
@@ -46,13 +49,12 @@ internal fun CategoryChoices(
         Kind.entries.forEach { kind ->
             val selected = capture.filter == kind
             val label = stringResource(kind.label)
-            val count = kinds?.count { kind == Kind.All || kind.name == it }
             FilterChip(
                 selected = selected,
                 onClick = { capture.filter = kind },
                 modifier = Modifier.testTag("category-" + kind.name),
                 enabled = !capture.pickerOpen && !capture.choosing && (capture.camera || !capture.busy),
-                label = { Text(if (count == null) label else label + " · " + localizedCount(count.toLong())) },
+                label = { Text(label) },
                 colors =
                     FilterChipDefaults.filterChipColors(
                         selectedContainerColor = colors.primary,
@@ -71,6 +73,50 @@ internal fun CategoryChoices(
 }
 
 @Composable
+internal fun GalleryFilter(
+    capture: PhotoCapture,
+    kinds: List<String?>,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = if (capture.filter == Kind.All) R.string.ui_categories else capture.filter.label
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.ui_count, stringResource(R.string.ui_photos), localizedCount(kinds.size.toLong())),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag("photo-filter"),
+            enabled = !capture.busy && !capture.pickerOpen && !capture.choosing,
+        ) {
+            Text(stringResource(label))
+            Icon(painterResource(R.drawable.ic_expand_more), null)
+        }
+    }
+    if (open) {
+        GarageSheet(onDismiss = { open = false }, title = stringResource(R.string.photos_choose_category)) {
+            Kind.entries.forEach { kind ->
+                val count = kinds.count { kind == Kind.All || kind.name == it }
+                TextButton(
+                    onClick = {
+                        capture.filter = kind
+                        open = false
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("category-" + kind.name),
+                ) {
+                    Text(
+                        stringResource(R.string.ui_count, stringResource(kind.label), localizedCount(count.toLong())),
+                        Modifier.weight(1f),
+                    )
+                    if (capture.filter == kind) Icon(painterResource(R.drawable.ic_check), null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun CaptureOptions(
     task: PhotoTask,
     pick: () -> Unit,
@@ -78,33 +124,35 @@ internal fun CaptureOptions(
 ) {
     val capture = task.capture
     val enabled = !capture.busy && !capture.pickerOpen && !LocalBusy.current
+    var options by remember { mutableStateOf(false) }
     val camera = {
         task.dismissRemoval()
         capture.start(false)
     }
-    Column(Modifier.fillMaxWidth().padding(top = Scale.sm), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-        if (capture.filter == Kind.All) {
-            Text(stringResource(R.string.photos_category_later), style = MaterialTheme.typography.bodyMedium)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        FlowRow(horizontalArrangement = Arrangement.Center) {
+            TextButton(enabled = enabled, onClick = {
+                task.dismissRemoval()
+                capture.start(true)
+            }) { Text(stringResource(R.string.photos_guide_start)) }
+            TextButton(onClick = { options = true }) { Text(stringResource(R.string.photos_details_location)) }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            if (maxWidth >= Scale.compact && LocalDensity.current.fontScale <= 1.15f) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        BoxWithConstraints(Modifier.padding(horizontal = Scale.gap, vertical = Scale.sm).widthIn(max = Scale.form).fillMaxWidth()) {
+            if (maxWidth >= Scale.compact && LocalDensity.current.fontScale <= 1.3f) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                    CaptureButton(Modifier.weight(1f), enabled, camera)
                     GalleryButton(Modifier.weight(1f), enabled, pick)
+                    CaptureButton(Modifier.weight(1.3f), enabled, camera)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                    CaptureButton(Modifier.fillMaxWidth(), enabled, camera)
                     GalleryButton(Modifier.fillMaxWidth(), enabled, pick)
+                    CaptureButton(Modifier.fillMaxWidth(), enabled, camera)
                 }
             }
         }
-        Action(R.string.photos_guide_start, Style.Link, enabled) {
-            task.dismissRemoval()
-            capture.start(true)
-        }
-        location()
     }
+    if (options) GarageSheet(onDismiss = { options = false }, title = stringResource(R.string.photos_details_location)) { location() }
 }
 
 @Composable
@@ -118,7 +166,7 @@ private fun CaptureButton(
         modifier = modifier.heightIn(min = Scale.control).testTag("photo-camera"),
         enabled = enabled,
         contentPadding = PaddingValues(Scale.sm),
-        shape = Scale.corner,
+        shape = Scale.tile,
     ) {
         Icon(painterResource(R.drawable.ic_photo_camera), null, Modifier.size(Scale.icon))
         Text(stringResource(R.string.photos_take), Modifier.padding(start = Scale.sm))
@@ -131,14 +179,14 @@ private fun GalleryButton(
     enabled: Boolean,
     pick: () -> Unit,
 ) {
-    OutlinedButton(
+    FilledTonalButton(
         onClick = pick,
         modifier = modifier.heightIn(min = Scale.control).testTag("photo-picker"),
         enabled = enabled,
         contentPadding = PaddingValues(Scale.sm),
-        shape = Scale.corner,
+        shape = Scale.tile,
     ) {
         Icon(painterResource(R.drawable.ic_photo_gallery), null, Modifier.size(Scale.icon))
-        Text(stringResource(R.string.photos_gallery), Modifier.padding(start = Scale.sm))
+        Text(stringResource(R.string.ui_gallery), Modifier.padding(start = Scale.sm))
     }
 }

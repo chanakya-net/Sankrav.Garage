@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -20,9 +24,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -100,18 +109,25 @@ private fun WorkContent(
         ) {
             item("top") {
                 WorkNotice(model, state)
-                if (!state.stale) WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload)
+                if (!state.stale && rules == null) WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload)
             }
             if (rules == null) return@LazyColumn
             items(state.pending, key = { it.id }) { PendingCard(it, rules, model) }
             item("totals") {
-                WorkTotals(rules)
                 SectionHeader(stringResource(R.string.work_lines_title))
-                if (rules.canEdit) Action(R.string.work_add_line, enabled = state.writeable) { model.edit(ItemEditor()) }
-                if (rules.desk) {
-                    Action(R.string.work_favourites_title, Style.Link, onClick = model.favourites::open)
+                if (rules.work.lines.isEmpty()) Text(stringResource(R.string.work_no_lines), Modifier.padding(vertical = Scale.field))
+                if (rules.canEdit) {
+                    FilledTonalButton(
+                        onClick = { model.edit(ItemEditor()) },
+                        enabled = state.writeable && !LocalBusy.current,
+                        modifier = Modifier.widthIn(max = Scale.regionMin).fillMaxWidth().heightIn(min = Scale.target),
+                        shape = Scale.tile,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_add), null)
+                        Text(stringResource(R.string.work_add_line))
+                    }
                 }
-                if (rules.work.lines.isEmpty()) Text(stringResource(R.string.work_no_lines))
+                WorkSummary(model, state, rules)
             }
             items(rules.work.lines, key = { it.id }) { line -> WorkLine(line, rules, model) }
             item("estimates") { Estimates(rules, model) }
@@ -121,6 +137,26 @@ private fun WorkContent(
             if (rules.desk) item("handover") { Handover(rules, model) }
         }
     }
+}
+
+@Composable
+private fun WorkSummary(
+    model: WorkModel,
+    state: WorkState,
+    rules: WorkRules,
+) {
+    var show by rememberSaveable { mutableStateOf(false) }
+    if (rules.desk) WorkLink(R.string.work_favourites_title, onClick = model.favourites::open)
+    if (rules.seePrices && rules.work.lines.isEmpty()) {
+        TextButton(onClick = { show = !show }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.ui_cost), Modifier.weight(1f))
+            Icon(painterResource(if (show) R.drawable.ic_expand_more else R.drawable.ic_chevron_right), null)
+        }
+        if (show) WorkTotals(rules)
+    } else {
+        WorkTotals(rules)
+    }
+    if (!state.stale) WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload)
 }
 
 @Composable

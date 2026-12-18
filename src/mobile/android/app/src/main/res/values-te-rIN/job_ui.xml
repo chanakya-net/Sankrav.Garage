@@ -1,0 +1,16 @@
+<resources>
+    <string name="ui_overdue">గడువు ముగిసింది</string>
+    <string name="ui_upcoming">రాబోయేవి</string>
+    <string name="ui_undated">అప్పగించే తేదీ లేదు</string>
+    <string name="ui_details">పని వివరాలు</string>
+    <string name="ui_more">మరిన్ని</string>
+    <string name="ui_start">పని ప్రారంభించండి</string>
+    <string name="ui_gallery">గ్యాలరీ</string>
+    <string name="ui_categories">అన్ని వర్గాలు</string>
+    <string name="ui_photos">ఫోటోలు</string>
+    <string name="ui_split">విభజిత వీక్షణ</string>
+    <string name="ui_full">పూర్తి పని</string>
+    <string name="ui_count">%1$s · %2$s</string>
+    <string name="ui_next">తదుపరి</string>
+    <string name="ui_cost">ఖర్చు సారాంశం</string>
+</resources>

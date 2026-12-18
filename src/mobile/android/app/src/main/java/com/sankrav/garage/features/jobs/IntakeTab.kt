@@ -33,14 +33,12 @@ import com.sankrav.garage.core.ui.DateFieldText
 import com.sankrav.garage.core.ui.FieldSpec
 import com.sankrav.garage.core.ui.FuelGauge
 import com.sankrav.garage.core.ui.FuelGaugeText
-import com.sankrav.garage.core.ui.FuelReading
 import com.sankrav.garage.core.ui.GarageTextField
 import com.sankrav.garage.core.ui.KeyboardClearColumn
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.PrimaryButton
 import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.theme.FUEL_STEPS
-import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 
@@ -80,21 +78,23 @@ private fun IntakeSummary(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Scale.gap),
         verticalArrangement = Arrangement.spacedBy(Scale.gap),
     ) {
-        recorded.forEach { field ->
+        val readings = listOf(IntakeField.Odometer, IntakeField.Fuel)
+        recorded.filterNot { it in readings || it == IntakeField.Handover }.forEach { field ->
             Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-                Text(
-                    stringResource(field.label),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val text = values.display(field, locale).resolve()
-                if (field == IntakeField.Fuel) FuelReading(values.fuelLevel, text)
-                Text(
-                    text,
-                    style = if (field == IntakeField.Odometer) NumberType.body else MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Text(stringResource(field.label), style = MaterialTheme.typography.titleSmall)
+                Text(values.display(field, locale).resolve(), style = MaterialTheme.typography.bodyLarge)
             }
+        }
+        if (readings.any { it in recorded }) {
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                readings.filter { it in recorded }.forEach { field ->
+                    Column {
+                        Text(stringResource(field.label), style = MaterialTheme.typography.bodyMedium)
+                        Text(values.display(field, locale).resolve(), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+            HorizontalDivider()
         }
         if (blank.isNotEmpty()) {
             val names = blank.map { stringResource(it.label) }.joinToString(LIST_SEPARATOR)

@@ -22,7 +22,6 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -30,7 +29,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -145,6 +143,16 @@ internal class JobsScreenTest {
         waitFor("job-detail")
     }
 
+    private fun showHistory() {
+        compose.onNodeWithTag("tab-More").performClick()
+        compose.onNodeWithText(context.getString(R.string.jobs_detail_tabs_history)).performClick()
+    }
+
+    private fun details() {
+        compose.onNodeWithTag("job-options").performClick()
+        waitFor("dial")
+    }
+
     private fun resize(
         next: DpSize,
         hinge: Fold? = null,
@@ -160,22 +168,22 @@ internal class JobsScreenTest {
     fun identityRemainsPinnedWhileDetailsScrollOnPhoneAndFold() {
         open()
         openShownJob()
-        compose.onNodeWithTag("tab-History").performClick()
+        showHistory()
         waitFor("history")
-        val fixed = listOf("job-identity", "job-back", "job-edit-customer", "dial")
+        val fixed = listOf("job-identity", "job-back", "job-options")
         val bounds = fixed.map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
         val start =
             compose
-                .onNodeWithTag("tab-History")
+                .onNodeWithTag("tab-More")
                 .fetchSemanticsNode()
                 .boundsInRoot.top
         compose.onNodeWithTag("job-scroll").performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertTrue(
             compose
-                .onNodeWithTag("tab-History")
+                .onNodeWithTag("tab-More")
                 .fetchSemanticsNode()
-                .boundsInRoot.top < start,
+                .boundsInRoot.top == start,
         )
         assertEquals(
             bounds,
@@ -187,13 +195,13 @@ internal class JobsScreenTest {
                     .boundsInRoot
             },
         )
-        compose.onNodeWithText("Maruti Swift").assertIsDisplayed()
+        compose.onNodeWithText("Maruti Swift", substring = true).assertIsDisplayed()
         resize(unfolded)
         val pinned = compose.onNodeWithTag("job-identity").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithTag("job-scroll").performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertEquals(pinned, compose.onNodeWithTag("job-identity").fetchSemanticsNode().boundsInRoot)
-        compose.onNodeWithTag("dial").assertIsDisplayed()
+        compose.onNodeWithTag("job-options").assertIsDisplayed()
         compose.onNodeWithTag("tab-Intake").performClick()
         compose.onNodeWithTag("edit-intake").performScrollTo().performClick()
         waitFor("save-intake")
@@ -204,6 +212,7 @@ internal class JobsScreenTest {
     fun completedJobOffersOnlyReopenForManager() {
         open(role = "Manager", detailJson = shownDetail("WorkComplete", "\"InProgress\""))
         openShownJob()
+        details()
         compose.onNodeWithTag("move-InProgress").assertIsDisplayed()
         compose.onNodeWithTag("assign").assertDoesNotExist()
         compose.onNodeWithTag("delay").assertDoesNotExist()
@@ -216,6 +225,7 @@ internal class JobsScreenTest {
     fun staleServerMoveCannotLetAdviserReopenCompletedJob() {
         val fixture = open(role = "Adviser", detailJson = shownDetail("WorkComplete", "\"InProgress\""))
         openShownJob()
+        details()
         compose.onNodeWithTag("move-InProgress").assertDoesNotExist()
         compose.onNodeWithTag("assign").assertDoesNotExist()
         compose.runOnIdle { fixture.model.moveStatus(com.sankrav.garage.core.api.JobWorkStatus.InProgress) }
@@ -226,19 +236,19 @@ internal class JobsScreenTest {
     fun foldKeepsSelectionAndTab() {
         val fixture = open()
         openShownJob()
-        compose.onNodeWithTag("tab-History").performClick()
+        showHistory()
         waitFor("history")
         resize(unfolded)
         compose.onNodeWithTag("job-detail").assertIsDisplayed()
         compose.onNodeWithTag("job-list").assertIsDisplayed()
         compose.onNodeWithTag("job-" + SHOWN_JOB).assertIsSelected()
-        compose.onNodeWithTag("tab-History").assertIsSelected()
+        compose.onNodeWithTag("tab-More").assertIsSelected()
         compose.onNodeWithTag("job-back").assertDoesNotExist()
         resize(unfolded, Fold(DpRect(442.dp, 0.dp, 442.dp, 784.dp), vertical = true))
-        compose.onNodeWithTag("tab-History").assertIsSelected()
+        compose.onNodeWithTag("tab-More").assertIsSelected()
         resize(phone)
         compose.onNodeWithTag("job-back").assertIsDisplayed()
-        compose.onNodeWithTag("tab-History").assertIsSelected()
+        compose.onNodeWithTag("tab-More").assertIsSelected()
         assertEquals(SHOWN_JOB, fixture.model.state.value.selectedId)
         assertEquals(1, fixture.server.requests.count { it == "GET /api/jobs/" + SHOWN_JOB })
     }
@@ -247,17 +257,25 @@ internal class JobsScreenTest {
     fun newJobAndJobNumbersReadProperly() {
         open()
         val newJob = context.getString(R.string.jobs_new_job)
-        compose.onNodeWithTag("new-job").assert(hasContentDescription(newJob)).assertHasClickAction()
-        compose.onNodeWithText("#" + SHOWN_NUMBER).assertIsDisplayed()
+        val button = compose.onNodeWithTag("new-job").fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            button.top >=
+                compose
+                    .onNodeWithTag("job-list")
+                    .fetchSemanticsNode()
+                    .boundsInRoot.bottom,
+        )
+        compose.onNodeWithTag("new-job").assertTextContains(newJob).assertHasClickAction()
+        compose.onNodeWithText("#" + SHOWN_NUMBER, substring = true).assertIsDisplayed()
         openShownJob()
-        compose.onNodeWithText("#" + SHOWN_NUMBER).assertIsDisplayed()
+        compose.onNodeWithText("#" + SHOWN_NUMBER, substring = true).assertIsDisplayed()
     }
 
     @Test
     fun historyShowsFirstValuesPlainAndNamesTheZoneOnce() {
         open()
         openShownJob()
-        compose.onNodeWithTag("tab-History").performClick()
+        showHistory()
         waitFor("history")
         // The assignment was made from nobody: no struck-through Unassigned, just the new name.
         compose.onAllNodesWithText(context.getString(R.string.jobs_unassigned)).assertCountEquals(0)
@@ -306,6 +324,7 @@ internal class JobsScreenTest {
         compose.onNodeWithTag("new-job").assertDoesNotExist()
         compose.onNodeWithTag("mine-filter").assertDoesNotExist()
         openShownJob()
+        details()
         compose.onNodeWithTag("job-edit-customer").assertDoesNotExist()
     }
 
@@ -313,6 +332,7 @@ internal class JobsScreenTest {
     fun latestPermissionCanHideTheCustomerPencilForDeskStaff() {
         val fixture = open()
         openShownJob()
+        details()
         compose.onNodeWithTag("job-edit-customer").assertIsDisplayed()
         compose.runOnIdle {
             fixture.model.customerPermission(SHOWN_JOB, false)
@@ -326,6 +346,7 @@ internal class JobsScreenTest {
     fun jobPencilEditsCurrentCustomerAndReturnsToTheSameJobAfterFolding() {
         val fixture = open()
         openShownJob()
+        details()
         compose.onNodeWithTag("job-edit-customer").assertIsDisplayed().performClick()
         waitFor("customer-name")
         compose.onNodeWithTag("customer-name").assertTextContains("Current contact")
@@ -345,6 +366,7 @@ internal class JobsScreenTest {
     fun cancelAsksBeforeSending() {
         val fixture = open()
         openShownJob()
+        details()
         compose.onNodeWithTag("cancel-job").performClick()
         compose.onNodeWithText(context.getString(R.string.jobs_detail_confirm_cancel_title)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.jobs_detail_keep_job)).performClick()
@@ -370,7 +392,7 @@ internal class JobsScreenTest {
         shot("detail-2x")
         fontScale = 1f
         appearance = Appearance(mode = Brightness.Light)
-        compose.onNodeWithTag("tab-History").performClick()
+        showHistory()
         waitFor("history")
         shot("history")
         compose.onNodeWithTag("history").performTouchInput { swipeUp() }
@@ -388,7 +410,8 @@ internal class JobsScreenTest {
         resize(unfolded, Fold(DpRect(0.dp, 392.dp, 884.dp, 392.dp), vertical = false))
         shot("tabletop")
         resize(phone)
-        compose.onNodeWithTag("tab-History").performClick()
+        showHistory()
+        details()
         compose.onNodeWithTag("assign").performScrollTo().performClick()
         waitFor("assignees")
         compose.waitForIdle()

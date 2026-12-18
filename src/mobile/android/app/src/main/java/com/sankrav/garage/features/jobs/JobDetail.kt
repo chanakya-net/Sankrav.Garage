@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +27,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,10 +51,10 @@ import com.sankrav.garage.core.text.PhoneFormat
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.ErrorState
+import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.PlateBadge
-import com.sankrav.garage.core.ui.PlateSize
 import com.sankrav.garage.core.ui.PrimaryButton
 import com.sankrav.garage.core.ui.StatusLabel
 import com.sankrav.garage.core.ui.localizedCount
@@ -104,15 +108,22 @@ internal fun JobDetailPane(
     val job = detail.job
     when {
         job != null -> {
+            var expanded by rememberSaveable(job.id) { mutableStateOf(false) }
             Column(modifier.testTag("job-detail")) {
-                Identity(job, actions, state.mayEditCustomer)
-                CollapsingHeader(
-                    header = { DetailHeader(state, detail, job, actions) },
-                    body = { JobTabs(state, detail, job, tabs, actions) },
-                    modifier = Modifier.weight(1f).fillMaxWidth().testTag("job-scroll"),
-                    collapsed = detail.edit != null || detail.tab == JobTab.Notes,
-                    owner = job.id,
-                )
+                JobOverview(job, actions.back, detail.edit != null) { expanded = true }
+                detail.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
+                Box(Modifier.weight(1f).fillMaxWidth().testTag("job-scroll")) {
+                    JobTabs(state, detail, job, tabs, actions)
+                }
+                ProgressAction(state, detail, job, actions)
+            }
+            if (expanded) {
+                GarageSheet(onDismiss = { expanded = false }, title = stringResource(R.string.ui_details)) {
+                    PlateBadge(job.registrationNumber)
+                    StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus))
+                    ContactRow(job, actions, state.mayEditCustomer)
+                    DetailHeader(state, detail, job, actions)
+                }
             }
         }
 
@@ -178,44 +189,40 @@ private fun DetailHeader(
     }
 }
 
+private fun primaryMove(
+    job: JobDetailDto,
+    detail: DetailState,
+    canReopen: Boolean,
+): JobWorkStatus? {
+    if (detail.edit != null || job.workStatus.workLocked) return null
+    if (detail.tab != JobTab.Intake && detail.tab != JobTab.Work) return null
+    return statusMoves(job, canReopen).firstOrNull { it != JobWorkStatus.Cancelled }
+}
+
 @Composable
-private fun Identity(
+private fun ProgressAction(
+    state: JobsState,
+    detail: DetailState,
     job: JobDetailDto,
     actions: DetailActions,
-    canEditCustomer: Boolean,
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().testTag("job-identity")) {
-        val compact = maxHeight < Scale.short
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.sm),
-            verticalArrangement = Arrangement.spacedBy(if (compact) Scale.xs else Scale.sm),
-        ) {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
-                maxItemsInEachRow = if (compact) 2 else 1,
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    actions.back?.let {
-                        IconButton(onClick = it, modifier = Modifier.testTag("job-back")) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                        }
-                    }
-                    PlateBadge(job.registrationNumber, size = if (compact) PlateSize.Compact else PlateSize.Large)
-                }
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-                    verticalArrangement = Arrangement.spacedBy(Scale.xs),
-                    itemVerticalAlignment = Alignment.CenterVertically,
-                ) {
-                    JobNumber(job.jobNumber, NumberType.title, MaterialTheme.colorScheme.onSurface)
-                    StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus))
-                    if (job.delayReason.isDelay) StatusLabel(delay(job.delayReason).resolve(), Tone.Delay)
-                }
-            }
-            ContactRow(job, actions, canEditCustomer, compact)
+    val target = primaryMove(job, detail, state.canReopen) ?: return
+    val wait = secondsUntil(state.jobRetryAt)
+    val label =
+        if (job.workStatus == JobWorkStatus.Open && target == JobWorkStatus.InProgress) {
+            stringResource(R.string.ui_start)
+        } else {
+            stringResource(R.string.jobs_detail_move_to, stringResource(statusLabel(target)))
         }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Box(Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.sm), contentAlignment = Alignment.CenterEnd) {
+        PrimaryButton(
+            label,
+            { actions.move(target) },
+            Modifier.widthIn(max = Scale.form).fillMaxWidth().testTag("move-" + target.name),
+            enabled = !detail.sending && !LocalBusy.current && wait == 0L,
+            inProgress = detail.sending,
+        )
     }
 }
 
@@ -224,7 +231,6 @@ private fun ContactRow(
     job: JobDetailDto,
     actions: DetailActions,
     canEditCustomer: Boolean,
-    compact: Boolean,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Scale.gap),
@@ -235,7 +241,7 @@ private fun ContactRow(
             val customer = labelled(stringResource(R.string.jobs_detail_customer_at_intake), job.customerName)
             Text(
                 job.customerName,
-                maxLines = if (compact) 1 else 2,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.semantics { contentDescription = customer },
                 style = MaterialTheme.typography.titleMedium,
@@ -245,7 +251,7 @@ private fun ContactRow(
                 val vehicle = labelled(stringResource(R.string.jobs_detail_vehicle), it)
                 Text(
                     it,
-                    maxLines = if (compact) 1 else 2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { contentDescription = vehicle },
                     style = MaterialTheme.typography.bodyMedium,
@@ -342,7 +348,8 @@ private fun Actions(
     actions: DetailActions,
 ) {
     val moves = statusMoves(job, state.canReopen)
-    val forward = moves.filter { it != JobWorkStatus.Cancelled }
+    val primary = primaryMove(job, detail, state.canReopen)
+    val forward = moves.filter { it != JobWorkStatus.Cancelled && it != primary }
     // Inside the server's Retry-After every change waits, with the seconds left shown above the actions.
     val wait = secondsUntil(state.jobRetryAt)
     val enabled = !detail.sending && !LocalBusy.current && wait == 0L

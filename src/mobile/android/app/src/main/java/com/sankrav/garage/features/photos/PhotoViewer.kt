@@ -7,11 +7,14 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +23,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -27,6 +31,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
@@ -53,12 +58,13 @@ internal fun PhotoViewer(
     val close = task::closeViewer
     PhotoStage(
         close = close,
-        media = { Zoomable(task, photo) },
+        media = { androidx.compose.runtime.key(photo.id) { Zoomable(task, photo) } },
         actions = {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap),
                 verticalArrangement = Arrangement.spacedBy(Scale.sm),
             ) {
+                BrowsePhotos(task, photo)
                 if (photo.phoneClockLooksWrong) {
                     Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
                 }
@@ -200,4 +206,25 @@ internal fun clampPan(
     val dx = (scale - 1f) * bounds.width / 2f
     val dy = (scale - 1f) * bounds.height / 2f
     return Offset(offset.x.coerceIn(-dx, dx), offset.y.coerceIn(-dy, dy))
+}
+
+@Composable
+private fun BrowsePhotos(
+    task: PhotoTask,
+    photo: JobPhotoDto,
+) {
+    val filter = task.capture.filter
+    val list = task.saved.filter { filter == Kind.All || it.kind == filter.name }
+    val index = list.indexOfFirst { it.id == photo.id }
+    if (index < 0 || list.size < 2) return
+    val enabled = !task.deleting && !task.removing && !task.details
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(enabled = enabled && index > 0, onClick = { task.viewing = list[index - 1].id }) {
+            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+        }
+        Text(stringResource(R.string.photos_guide_step, (index + 1).toString(), list.size.toString()))
+        IconButton(enabled = enabled && index < list.lastIndex, onClick = { task.viewing = list[index + 1].id }) {
+            Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
+        }
+    }
 }

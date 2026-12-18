@@ -6,18 +6,21 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,10 +31,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -137,6 +144,19 @@ private fun locationControls(task: PhotoTask): @Composable () -> Unit {
     }
 }
 
+/** Blocked outbox items belong only to All. A failed upload stays actionable even when the server has a copy. */
+internal class GalleryContent(
+    saved: List<JobPhotoDto>,
+    local: List<OutboxItem>,
+    filter: Kind,
+) {
+    private val pending = local.filter { row -> saved.none { it.id == row.id } || row.state == OutboxState.FAILED }
+    val kinds = saved.map { it.kind } + pending.map { row -> row.photoKind.takeUnless { row.state == OutboxState.BLOCKED } }
+    val showFilter = kinds.isNotEmpty() || filter != Kind.All
+    val visible = saved.filter { filter == Kind.All || filter.name == it.kind }
+    val queued = pending.filter { filter == Kind.All || (it.state != OutboxState.BLOCKED && filter.name == it.photoKind) }
+}
+
 @Composable
 internal fun Gallery(
     task: PhotoTask,
@@ -146,40 +166,69 @@ internal fun Gallery(
     zone: String,
 ) {
     val capture = task.capture
-    val pending = local.filter { row -> task.saved.none { it.id == row.id } || row.state == OutboxState.FAILED }
-    // A blocked tile is shown only under All, so it counts only there.
-    val kinds = task.saved.map { it.kind } + pending.map { row -> row.photoKind.takeUnless { row.state == OutboxState.BLOCKED } }
     val filter = capture.filter
-    val visible = task.saved.filter { filter == Kind.All || filter.name == it.kind }
-    val queued = pending.filter { filter == Kind.All || (it.state != OutboxState.BLOCKED && filter.name == it.photoKind) }
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(Scale.hero),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(Scale.gap),
-        verticalArrangement = Arrangement.spacedBy(Scale.sm),
-        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-                CategoryChoices(capture, kinds, task.locked)
-                GalleryStatus(task)
-                if (queued.isEmpty() && visible.isEmpty() && !task.loading && task.problem == null) {
-                    val empty =
-                        if (filter == Kind.All) {
-                            stringResource(R.string.photos_empty)
-                        } else {
-                            stringResource(R.string.photos_category_empty, stringResource(filter.label))
-                        }
-                    Text(empty, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val content = GalleryContent(task.saved, local, filter)
+    val empty = content.queued.isEmpty() && content.visible.isEmpty() && !task.loading && task.problem == null
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= Scale.mediumBreakpoint
+        val columns = if (maxWidth < Scale.listPaneMin || LocalDensity.current.fontScale > 1.4f) 2 else 3
+        val compact = maxHeight < Scale.short
+        Column(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = if (wide) Scale.section else Scale.gap, vertical = Scale.sm),
+                verticalArrangement = Arrangement.spacedBy(Scale.sm),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) Scale.gap else Scale.sm),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column {
+                        GalleryStatus(task)
+                        if (content.showFilter) GalleryFilter(capture, content.kinds)
+                    }
+                }
+                if (empty) item(span = { GridItemSpan(maxLineSpan) }) { EmptyGallery(filter, compact, task.locked) }
+                items(content.queued, key = { "local-" + it.id }) { item -> PendingTile(task, item, zone) }
+                items(content.visible, key = { it.id }) { photo -> SavedTile(task, photo, wide) }
+                if (!task.locked && compact) {
+                    item(span = { GridItemSpan(maxLineSpan) }) { CaptureOptions(task, pick, location) }
                 }
             }
+            if (!task.locked && !compact) CaptureOptions(task, pick, location)
         }
-        items(queued, key = { "local-" + it.id }) { item -> PendingTile(task, item, zone) }
-        items(visible, key = { it.id }) { photo -> SavedTile(task, photo) }
-        if (!task.locked) {
-            item(key = "photo-actions", span = { GridItemSpan(maxLineSpan) }) {
-                CaptureOptions(task, pick, location)
+    }
+}
+
+@Composable
+private fun EmptyGallery(
+    filter: Kind,
+    compact: Boolean,
+    locked: Boolean,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = if (compact) Scale.gap else Scale.hero),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Scale.sm),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_photo_camera),
+            null,
+            Modifier.size(Scale.control),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val label =
+            if (filter == Kind.All) {
+                stringResource(R.string.photos_empty)
+            } else {
+                stringResource(R.string.photos_category_empty, stringResource(filter.label))
             }
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        if (!locked && filter == Kind.All) {
+            Text(
+                stringResource(R.string.photos_category_later),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -204,18 +253,19 @@ private fun GalleryStatus(task: PhotoTask) {
 private fun SavedTile(
     task: PhotoTask,
     photo: JobPhotoDto,
+    wide: Boolean,
 ) {
     val kind = kindLabel(photo.kind)
-    Card(Modifier.clickable { task.viewing = photo.id }) {
+    Column(Modifier.clickable { task.viewing = photo.id }) {
         AsyncImage(
             model = imageUrl(photo.previewUrl),
             imageLoader = task.processor.images,
             contentDescription = kind,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            modifier = Modifier.fillMaxWidth().aspectRatio(if (wide) 1.5f else 1f).clip(Scale.tile),
             onError = { task.broken() },
         )
-        Column(Modifier.padding(Scale.sm)) {
+        Column(Modifier.padding(vertical = Scale.xs)) {
             Text(kind, style = MaterialTheme.typography.labelLarge)
             if (photo.locationSource == "None") {
                 Text(stringResource(R.string.photos_no_location_short), style = MaterialTheme.typography.bodySmall)

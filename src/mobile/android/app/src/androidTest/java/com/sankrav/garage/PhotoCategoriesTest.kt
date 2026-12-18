@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
@@ -59,7 +60,10 @@ internal class PhotoCategoriesTest {
         )
     private var picks = 0
 
-    private fun render(locked: Boolean = false) {
+    private fun render(
+        locked: Boolean = false,
+        items: List<OutboxItem> = listOf(pending),
+    ) {
         photos.bind(ws, SHOWN_JOB, locked)
         val task = checkNotNull(photos.task)
         compose.setGarageContent {
@@ -70,7 +74,7 @@ internal class PhotoCategoriesTest {
             DeviceConfigurationOverride(config) {
                 GarageTheme(appearance) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        Gallery(task, listOf(pending), { picks++ }, {}, "Asia/Kolkata")
+                        Gallery(task, items, { picks++ }, {}, "Asia/Kolkata")
                     }
                 }
             }
@@ -78,12 +82,22 @@ internal class PhotoCategoriesTest {
     }
 
     @Test
-    fun categoriesComeBeforeMatchingPhotosAndActionsEvenWhenEmpty() {
+    fun emptyGalleryHasNoCategoryClutter() {
+        render(items = emptyList())
+        compose.onNodeWithTag("photo-filter").assertDoesNotExist()
+        compose.onNodeWithText("No photos yet.").assertIsDisplayed()
+        compose.onNodeWithTag("photo-camera").assertIsDisplayed()
+        compose.onNodeWithTag("photo-picker").assertIsDisplayed()
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun filterPrecedesPendingPhotosAndActionsStayBelow() {
         render()
-        Kind.entries.forEach { compose.onNodeWithTag("category-" + it.name).assertIsDisplayed() }
+        compose.onNodeWithTag("category-Damage").assertDoesNotExist()
         val top =
             compose
-                .onNodeWithTag("photo-categories")
+                .onNodeWithTag("photo-filter")
                 .fetchSemanticsNode()
                 .boundsInRoot.bottom
         val tile = compose.onNodeWithText("Waiting").fetchSemanticsNode().boundsInRoot
@@ -94,10 +108,12 @@ internal class PhotoCategoriesTest {
                 .fetchSemanticsNode()
                 .boundsInRoot.top >= tile.bottom,
         )
-        compose.onNodeWithTag("category-Damage").performClick()
+        compose.onNodeWithTag("photo-filter").performClick()
+        compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertIsDisplayed()
         shot("damage")
-        compose.onNodeWithTag("category-FuelGauge").performClick()
+        compose.onNodeWithTag("photo-filter").performClick()
+        compose.onNodeWithTag("category-FuelGauge").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertDoesNotExist()
         compose.onNodeWithText("No photos in Fuel gauge yet.").assertIsDisplayed()
         compose.onNodeWithTag("photo-picker").performClick()
@@ -108,7 +124,12 @@ internal class PhotoCategoriesTest {
             large = true
             size = DpSize(320.dp, 800.dp)
         }
-        compose.onNodeWithTag("category-Other").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("photo-filter").performClick()
+        compose
+            .onNodeWithTag("category-Other")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         shot("large")
         compose.runOnIdle { size = DpSize(800.dp, 780.dp) }
         compose.onNodeWithTag("photo-camera").assertIsDisplayed().performClick()
@@ -122,7 +143,8 @@ internal class PhotoCategoriesTest {
     @Test
     fun completedJobAllowsFilteringButNoNewPhotos() {
         render(locked = true)
-        compose.onNodeWithTag("category-Damage").performClick()
+        compose.onNodeWithTag("photo-filter").performClick()
+        compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertIsDisplayed()
         compose.onNodeWithTag("photo-camera").assertDoesNotExist()
         compose.onNodeWithTag("photo-picker").assertDoesNotExist()

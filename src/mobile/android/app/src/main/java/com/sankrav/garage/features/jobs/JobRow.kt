@@ -2,42 +2,41 @@ package com.sankrav.garage.features.jobs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDelayReason
 import com.sankrav.garage.core.api.JobSummaryDto
 import com.sankrav.garage.core.api.JobWorkStatus
 import com.sankrav.garage.core.text.JobStatus
+import com.sankrav.garage.core.text.PlateFormat
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.core.text.WorkshopDates
-import com.sankrav.garage.core.ui.PlateBadge
-import com.sankrav.garage.core.ui.StatusLabel
 import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 import com.sankrav.garage.theme.toneColors
 import java.time.Instant
 import java.time.LocalDate
+import java.time.format.TextStyle
 import java.util.Locale
 
 /** What one Job Book row says beyond the job itself, worked out in the workshop's time zone. */
@@ -102,11 +101,46 @@ internal fun statusTone(status: JobWorkStatus): Tone =
         else -> Tone.Neutral
     }
 
-/**
- * One job in the Job Book. The plate leads so staff find the car at arm's length; status sits at the end of the same
- * line. A leading accent marks overdue or ageing jobs, and a softer one delayed jobs. No card: rows sit on the page
- * separated by dividers, and the selected row in two-pane mode takes the secondary container tone.
- */
+internal enum class DeadlineSection(
+    val label: Int,
+) {
+    Overdue(R.string.ui_overdue),
+    Upcoming(R.string.ui_upcoming),
+    Undated(R.string.ui_undated),
+    Complete(R.string.jobs_status_work_complete),
+    Delivered(R.string.jobs_status_delivered),
+    Cancelled(R.string.jobs_status_cancelled),
+}
+
+internal fun deadlineSection(
+    job: JobSummaryDto,
+    zone: String,
+    now: Instant,
+): DeadlineSection =
+    when (job.workStatus) {
+        JobWorkStatus.Delivered -> {
+            DeadlineSection.Delivered
+        }
+
+        JobWorkStatus.Cancelled -> {
+            DeadlineSection.Cancelled
+        }
+
+        JobWorkStatus.WorkComplete -> {
+            DeadlineSection.Complete
+        }
+
+        else -> {
+            val status = JobStatus.fromRaw(job.workStatus.name)
+            val date = job.expectedHandover
+            when {
+                date == null -> DeadlineSection.Undated
+                status != null && WorkshopDates.isHandoverOverdue(date.toString(), status, zone, now) -> DeadlineSection.Overdue
+                else -> DeadlineSection.Upcoming
+            }
+        }
+    }
+
 @Composable
 internal fun JobRow(
     job: JobSummaryDto,
@@ -116,86 +150,71 @@ internal fun JobRow(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val accent = facts.accent?.let { toneColors(it).accent }
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .then(if (selected) Modifier.background(scheme.secondaryContainer) else Modifier)
-                .drawBehind { if (accent != null) drawRect(accent, size = Size(Scale.accentBar.toPx(), size.height)) }
-                .selectable(selected = selected, role = Role.Button, onClick = onClick)
-                .padding(start = Scale.gap, end = Scale.gap, top = Scale.field, bottom = Scale.field),
-        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+    val large = LocalDensity.current.fontScale >= LARGE_TEXT
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (selected) Modifier.background(scheme.secondaryContainer) else Modifier)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .padding(horizontal = Scale.gap, vertical = Scale.cardPad),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        RowHeading(job)
-        CustomerLine(job.customerName, job.makeModel)
-        RowMeta(job, facts)
-    }
-}
-
-/** Plate, job number and status on one line; at large text sizes the status moves under the plate instead of wrapping. */
-@Composable
-private fun RowHeading(job: JobSummaryDto) {
-    val number = @Composable {
-        JobNumber(job.jobNumber, NumberType.small, MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    val label = @Composable { StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus)) }
-    if (LocalDensity.current.fontScale >= LARGE_TEXT) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-            verticalArrangement = Arrangement.spacedBy(Scale.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlateBadge(job.registrationNumber)
-            number()
-            label()
-        }
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            PlateBadge(job.registrationNumber)
-            Box(Modifier.weight(1f)) { number() }
-            label()
-        }
-    }
-}
-
-@Composable
-private fun CustomerLine(
-    name: String,
-    vehicle: String?,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val quiet =
-        MaterialTheme.typography.bodyLarge
-            .toSpanStyle()
-            .copy(color = scheme.onSurfaceVariant)
-    val line =
-        buildAnnotatedString {
-            withStyle(SpanStyle(color = scheme.onSurface)) { append(name) }
-            if (!vehicle.isNullOrBlank()) {
-                append(GAP)
-                withStyle(quiet) { append(vehicle) }
+        if (!large) DateColumn(job.expectedHandover, facts)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+            if (large) facts.due?.let { Text(it.resolve()) }
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    PlateFormat.group(job.registrationNumber),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(end = Scale.sm),
+                )
+                Text(
+                    status(job.workStatus).resolve(),
+                    color = toneColors(statusTone(job.workStatus)).content,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
+            job.makeModel?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(job.customerName, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                JobNumber(job.jobNumber, NumberType.small, scheme.onSurfaceVariant)
+            }
+            if (facts.delayed) MetaText(delay(job.delayReason).resolve(), toneColors(Tone.Warning).content)
+            facts.ageingText?.let { MetaText(it.resolve(), toneColors(Tone.Danger).content) }
         }
-    Text(line, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
-private fun RowMeta(
-    job: JobSummaryDto,
+private fun DateColumn(
+    date: LocalDate?,
     facts: RowFacts,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    val warn = toneColors(Tone.Warning).content
-    val danger = toneColors(Tone.Danger).content
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Scale.field), verticalArrangement = Arrangement.spacedBy(Scale.none)) {
-        if (facts.delayed) MetaText(delay(job.delayReason).resolve(), warn)
-        facts.ageingText?.let { MetaText(it.resolve(), danger) }
-        facts.due?.let { MetaText(it.resolve(), if (facts.overdue) danger else scheme.onSurfaceVariant) }
-        val assignee = job.assignee?.displayName ?: TextValue.Resource(R.string.jobs_unassigned).resolve()
-        MetaText(assignee, scheme.onSurfaceVariant)
-        MetaText(facts.opened.resolve(), scheme.onSurfaceVariant)
+    val color = if (facts.overdue) toneColors(Tone.Danger).content else MaterialTheme.colorScheme.onSurface
+    val spoken = facts.due?.resolve()
+    Column(
+        Modifier
+            .width(Scale.target)
+            .padding(end = Scale.sm)
+            .then(if (spoken != null) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(date?.dayOfMonth?.toString() ?: "–", style = MaterialTheme.typography.titleLarge, color = color)
+        if (date != null) {
+            Text(
+                date.month.getDisplayName(TextStyle.SHORT, currentLocale()),
+                style = MaterialTheme.typography.bodyMedium,
+                color = color,
+            )
+        }
     }
+    VerticalDivider(Modifier.height(Scale.target))
+    androidx.compose.foundation.layout
+        .Spacer(Modifier.width(Scale.field))
 }
 
 @Composable
@@ -206,5 +225,4 @@ private fun MetaText(
     Text(text, style = MaterialTheme.typography.bodySmall, color = color)
 }
 
-private const val GAP = "  "
 private const val LARGE_TEXT = 1.5f
