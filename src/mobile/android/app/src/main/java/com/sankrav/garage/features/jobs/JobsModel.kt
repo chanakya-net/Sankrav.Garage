@@ -85,17 +85,18 @@ internal class JobsModel(
     /** Called by the route with the active workspace. A new epoch starts from nothing. */
     fun bind(next: Workspace) {
         if (workspace?.epoch == next.epoch && state.value.epoch == next.epoch) return
-        val pending = state.value.selectedId.takeIf { workspace == null }
+        // A job opened before the first bind (a notification tap on a cold start) keeps the tab it was opened on.
+        val pending = state.value.detail?.takeIf { workspace == null }
         cancelAll()
         workspace = next
         mutable.value =
             JobsState(
                 epoch = next.epoch,
                 role = next.role,
-                detail = pending?.let { DetailState(it, loading = true, history = Load.Loading) },
+                detail = pending?.let { DetailState(it.jobId, loading = true, history = Load.Loading, tab = it.tab) },
             )
         book.load()
-        pending?.let(::loadJob)
+        pending?.jobId?.let(::loadJob)
     }
 
     fun search(text: String) = book.search(text)

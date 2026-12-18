@@ -223,7 +223,25 @@ public static class TenantPolicyManifest
         new(
             "staff_alerts",
             TableTenantCategory.WorkshopData,
-            PolicyNames: ["staff_alerts_workshop_isolation"],
+            PolicyNames: ["staff_alerts_workshop_isolation", "staff_alerts_push_scan"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "device_push_tokens",
+            TableTenantCategory.WorkshopData,
+            PolicyNames:
+            [
+                "device_push_tokens_select",
+                "device_push_tokens_insert",
+                "device_push_tokens_update",
+                "device_push_tokens_delete",
+            ],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
+            "push_deliveries",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["push_deliveries_workshop_isolation", "push_deliveries_dispatch_scan"],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(

@@ -18,7 +18,9 @@ using Sankrav.Garage.Application.Features.Photos.Abstractions;
 using Sankrav.Garage.Application.Features.Work.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Documents;
+using Sankrav.Garage.Application.Features.Push.Abstractions;
 using Sankrav.Garage.Infrastructure.Notifications;
+using Sankrav.Garage.Infrastructure.Notifications.Push;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Garage.Infrastructure.Persistence.Repositories;
 using Sankrav.Garage.Infrastructure.RateLimiting;
@@ -35,6 +37,10 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        // First of all hosted services (they start in registration order; the API host registers its own workers
+        // after this call): when the guard refuses the database role, startup fails before any worker has run a query.
+        services.AddHostedService<RuntimeRoleGuard>();
+
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -62,6 +68,7 @@ public static class DependencyInjection
         AddOptions(services, configuration);
         AddServices(services);
         AddPhotoStorage(services, configuration);
+        AddPush(services, configuration);
         return services;
     }
 
@@ -123,7 +130,6 @@ public static class DependencyInjection
         services.AddHostedService<DocumentLinkCleanupWorker>();
         services.AddSingleton<ApprovalExpiry>();
         services.AddHostedService<ApprovalExpiryWorker>();
-        services.AddHostedService<RuntimeRoleGuard>();
     }
 
     // Registered by concrete type, not a factory, so Wolverine can build handlers without service location.
@@ -147,6 +153,27 @@ public static class DependencyInjection
         {
             services.AddSingleton<IPhotoBlobStore, DisabledPhotoBlobStore>();
             services.AddSingleton<IDocumentBlobStore, DisabledDocumentBlobStore>();
+        }
+    }
+
+    // Phones can always register; pushes are sent (and the dispatcher runs) only when Firebase is configured.
+    private static void AddPush(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<PushOptions>()
+            .Bind(configuration.GetSection(PushOptions.SectionName))
+            .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<PushOptions>, PushOptionsValidator>();
+        services.AddScoped<IPushBindingPersistence, PushBindingPersistence>();
+        services.AddScoped<PushDispatchStore>();
+        services.AddSingleton<PushDispatcher>();
+        if (PushOptions.IsFirebaseConfiguredIn(configuration))
+        {
+            services.AddSingleton<IPushSender, FirebasePushSender>();
+            services.AddHostedService<PushDispatchWorker>();
+        }
+        else
+        {
+            services.AddSingleton<IPushSender, DisabledPushSender>();
         }
     }
 

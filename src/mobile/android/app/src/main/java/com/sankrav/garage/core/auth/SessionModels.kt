@@ -127,6 +127,9 @@ internal interface SessionParticipant {
 
     /** Best-effort remote cleanup with the outgoing bearer, run before the session is revoked. */
     suspend fun revokeRemote(bearer: String) = Unit
+
+    /** As [revokeRemote] with the bearer, for participants that must also know whose session [outgoing] was. */
+    suspend fun revokeRemote(outgoing: Credentials) = revokeRemote(outgoing.access)
 }
 
 /** No usable session remains. The shell already shows Sign In. */

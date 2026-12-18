@@ -189,6 +189,9 @@ services:
         DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
       PhotoStorage__CreateContainerIfNotExists: "true"
       PhotoStorage__EmulatorPublicBlobEndpoint: http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}/devstoreaccount1
+      # Push notifications (FCM HTTP v1). Both empty = off: phones can register, nothing is sent.
+      Push__Firebase__ProjectId: ${GARAGE_FIREBASE_PROJECT_ID:-}
+      Push__Firebase__ServiceAccountJson: ${GARAGE_FIREBASE_SERVICE_ACCOUNT_JSON:-}
     ports:
       - "127.0.0.1:${GARAGE_API_PORT:-8080}:8080"
     healthcheck:

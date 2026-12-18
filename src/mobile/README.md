@@ -72,10 +72,39 @@ Every other flavour and build type is compiled with `FLAG_SECURE` regardless of 
   create estimates and collect decisions. Only staff actions can retry unconfirmed work changes. The Work tab also
   saves completion summaries and delivers jobs. Work complete locks edits for every role. To change a bill,
   an Owner or Manager must reopen the job before staff can enter a new completion summary.
-- Customers answer approval requests in the web page. Browsing and sharing documents and viewing alerts belong to
-  Stage 3.
+- Customers answer approval requests in the web page. Stage 3 adds documents, alerts and push.
 
 See [Stage 2 verification](verification/stage-02.md) for the test scenarios and remaining device checks.
+
+## Stage 3 documents, alerts and push
+
+- **Documents** is the last job tab. Desk roles choose the receipt language and photos, preview the receipt and save
+  a frozen version. A lost reply leaves a pending receipt that only an explicit retry resends, with the same key,
+  revision, language and photo order. Each version can open or print its PDF, and the app checks again while a PDF is
+  still being prepared. Share link emails the access code to the customer and hands the link to the share sheet or
+  the clipboard. The app records a share only after a target was chosen. Links can be resent or revoked while live.
+- **Alerts** lists approval answers, expired or locked requests and failed approval emails for the signed-in person.
+  The navigation badge counts unread alerts. Opening an alert marks it read and opens the job's Work tab. Without
+  working push the list refreshes every minute while the app is in the foreground.
+- **Staff** appears only for Owners. It covers invitations, roles and removal, the ageing threshold, shared document
+  link defaults, approval link lifetime and hidden prices, and workshop favourites.
+
+Push is optional per flavour. Set all four values in private Gradle settings, or none:
+
+```properties
+staging.firebase.appId=1:<sender>:android:<app>
+staging.firebase.apiKey=<web API key from the Firebase Android app>
+staging.firebase.projectId=<project id>
+staging.firebase.senderId=<sender>
+```
+
+The build fails when only some are set. Without them the app never contacts Firebase and Alerts keeps polling.
+There is no `google-services.json` and no Google Services plugin. The server needs `GARAGE_FIREBASE_PROJECT_ID` and
+`GARAGE_FIREBASE_SERVICE_ACCOUNT_JSON` (see the [backend README](../backend/sankrav-garage/README.md)). Push messages
+carry only random binding and alert IDs; the app reads the alert from the API before it shows anything.
+Firebase, Google Play services and Protocol Buffers notices are in Settings → Library licenses.
+
+See [Stage 3 verification](verification/stage-03.md) for results and the checks that still need real hardware.
 
 ## Quality rules and static guardrails
 

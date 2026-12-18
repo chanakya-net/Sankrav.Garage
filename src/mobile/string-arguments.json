@@ -117,6 +117,37 @@
   "photos_ask_kind_title_many": [
     "count"
   ],
+  "documents_choose_photos": [
+    "count",
+    "total"
+  ],
+  "documents_version_saved": [
+    "version"
+  ],
+  "documents_share_version_title": [
+    "version"
+  ],
+  "documents_ends_on": [
+    "date"
+  ],
+  "documents_code_resent": [
+    "email"
+  ],
+  "alerts_title": [
+    "count"
+  ],
+  "alerts_kind_approval_sent_by_mechanic": [
+    "version"
+  ],
+  "alerts_kind_approval_request_expired": [
+    "version"
+  ],
+  "alerts_kind_answer_flagged": [
+    "version"
+  ],
+  "staff_confirm_remove_message": [
+    "name"
+  ],
   "shell_user_role": [
     "name",
     "role"
@@ -159,5 +190,24 @@
   ],
   "photos_category_empty": [
     "category"
+  ],
+  "documents_photo_position": [
+    "position"
+  ],
+  "documents_locked_until": [
+    "time"
+  ],
+  "alerts_customer_comment": [
+    "comment"
+  ],
+  "staff_invitation_expires": [
+    "date"
+  ],
+  "staff_you": [
+    "name"
+  ],
+  "alerts_kind_approval_answered_unversioned": [
+    "approved",
+    "declined"
   ]
 }

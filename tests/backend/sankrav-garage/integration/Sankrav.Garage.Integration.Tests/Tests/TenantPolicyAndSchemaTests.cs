@@ -139,7 +139,7 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         await using (var superFactory = new GarageApiFactory(db, useMigratorRole: true, requireRestrictedRuntimeRole: true))
         {
-            Assert.Throws<InvalidOperationException>(() => superFactory.CreateClient());
+            AssertStartupRefusedByRoleGuard(superFactory);
         }
 
         // Grant schema CREATE to the non-superuser runtime role and verify RuntimeRoleGuard refuses startup.
@@ -150,7 +150,22 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         }
 
         await using var ddlFactory = new GarageApiFactory(db, useMigratorRole: false, requireRestrictedRuntimeRole: true);
-        Assert.Throws<InvalidOperationException>(() => ddlFactory.CreateClient());
+        AssertStartupRefusedByRoleGuard(ddlFactory);
+    }
+
+    /// <summary>
+    /// The guard's InvalidOperationException fails host startup. WebApplicationFactory usually rethrows it, but when the
+    /// failed app tears its host down first, its deferred host surfaces an ObjectDisposedException instead (a race in
+    /// the test host, seen under CPU load). Either way startup must fail, and the logged cause must be the guard's.
+    /// </summary>
+    private static void AssertStartupRefusedByRoleGuard(GarageApiFactory factory)
+    {
+        var thrown = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+        Assert.True(thrown is InvalidOperationException or ObjectDisposedException, thrown.GetType().FullName);
+        Assert.Contains(factory.LogSink.Events, e =>
+            e.MessageTemplate.Text == "Hosting failed to start"
+            && e.Properties.TryGetValue("ExceptionTypes", out var types)
+            && types.ToString().Contains(nameof(InvalidOperationException), StringComparison.Ordinal));
     }
 
     private static async Task AssertFailClosedReadsAsync(NpgsqlConnection runtime)

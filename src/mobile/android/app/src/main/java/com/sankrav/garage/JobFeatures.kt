@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.ImageLoader
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.api.JobDelayReason
 import com.sankrav.garage.core.api.JobWorkStatus
@@ -17,6 +18,9 @@ import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.outbox.Outbox
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxType
+import com.sankrav.garage.features.documents.DocumentsHost
+import com.sankrav.garage.features.documents.DocumentsModel
+import com.sankrav.garage.features.documents.DocumentsTab
 import com.sankrav.garage.features.jobs.JobTab
 import com.sankrav.garage.features.jobs.JobTabSlot
 import com.sankrav.garage.features.jobs.JobsModel
@@ -37,12 +41,15 @@ internal class JobFeatures(
     val photos: PhotosModel,
     val notes: NotesModel,
     val work: WorkModel,
+    val documents: DocumentsModel,
     val outbox: Outbox,
+    val images: () -> ImageLoader,
 ) {
     fun reset() {
         photos.reset()
         notes.reset()
         work.reset()
+        documents.reset()
     }
 
     fun open(
@@ -67,6 +74,8 @@ internal fun observeEvidence(
         val queue by rows.collectAsStateWithLifecycle(emptyList())
         val scope = rememberCoroutineScope()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            // Back from a PDF viewer or the print service, whichever screen is showing: its read access ends.
+            tabs.documents.revokeGrants()
             scope.launch { tabs.wake() }
             if (jobs.state.value.epoch == workspace.epoch) jobs.refreshJob()
         }
@@ -141,6 +150,16 @@ internal fun JobDestination(
                 )
             },
             JobTabSlot(JobTab.Notes) { scope -> NotesTab(tabs.notes, scope.workspace, scope.job, queue) },
+            JobTabSlot(JobTab.Documents) { scope ->
+                val refresh = { if (jobs.state.value.selectedId == scope.job.id) jobs.openJob(scope.job.id) }
+                // A saved customer email leaves the job revision as it was, so Work reads its contact flags itself.
+                val customer = {
+                    refresh()
+                    if (tabs.work.matches(scope.workspace, scope.job)) tabs.work.contactsChanged()
+                }
+                val host = DocumentsHost(refresh, jobs::applyCurrent, { jobs.loseAccess(scope.job.id) }, customer)
+                DocumentsTab(tabs.documents, scope.workspace, scope.job, host, tabs.images())
+            },
         )
     JobsRoute(jobs, workspace, onNewJob = { onAction(ShellAction.NewJob) }, tabs = slots)
 }

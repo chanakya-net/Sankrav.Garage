@@ -79,6 +79,7 @@ internal fun AppShell(
 ) {
     NoteConfirmation(features.tabs.notes, snackbar)
     val queue = observeEvidence(workspace, features, !state.offline)
+    ObserveAlerts(workspace, features, onAction)
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(Scale.none) }
     Column(Modifier.fillMaxSize()) {
@@ -93,12 +94,15 @@ internal fun AppShell(
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold?.below(barHeight), density.fontScale, navigation = true)
             val region = contentRegion(layout)
-            ShellNavigation(layout, Destination.visibleTo(workspace.role), state.destination, onAction)
+            val unread = features.shell.alerts.state.unread
+            ShellNavigation(layout, Destination.visibleTo(workspace.role), state.destination, unread, onAction)
             Box(Modifier.pane(region).testTag("task")) {
                 val local = layout.within(region)
                 CompositionLocalProvider(LocalAdaptiveLayout provides local) {
                     when (state.destination) {
                         Destination.Jobs -> JobDestination(state, workspace, features, queue, onAction)
+                        Destination.Alerts -> AlertsDestination(features, onAction)
+                        Destination.Staff -> StaffDestination(workspace, features, snackbar)
                         Destination.Settings -> SettingsDestination(state, onAction, if (fold != null) local.primary else null)
                     }
                 }
@@ -179,6 +183,7 @@ private fun ShellNavigation(
     layout: AdaptiveLayout,
     destinations: List<Destination>,
     selected: Destination,
+    unread: Int,
     onAction: (ShellAction) -> Unit,
 ) {
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -199,7 +204,7 @@ private fun ShellNavigation(
                             NavigationBarItem(
                                 selected = destination == selected,
                                 onClick = { onAction(ShellAction.Navigate(destination)) },
-                                icon = { Icon(painterResource(destination.icon), null) },
+                                icon = { DestinationIcon(destination, unread) },
                                 label = { Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.testTag("nav-" + destination.name),
                             )
@@ -220,7 +225,7 @@ private fun ShellNavigation(
                             NavigationRailItem(
                                 selected = destination == selected,
                                 onClick = { onAction(ShellAction.Navigate(destination)) },
-                                icon = { Icon(painterResource(destination.icon), null) },
+                                icon = { DestinationIcon(destination, unread) },
                                 label = { Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 modifier = Modifier.testTag("nav-" + destination.name),
                             )

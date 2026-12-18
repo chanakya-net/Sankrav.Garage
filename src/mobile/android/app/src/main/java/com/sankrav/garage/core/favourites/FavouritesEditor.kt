@@ -32,26 +32,71 @@ internal fun FavouritesEditor(model: FavouriteModel) {
             SectionHeader(stringResource(R.string.work_favourites_title))
             val ready = favouriteStatus(model)
             CompositionLocalProvider(LocalBusy provides (state.busy || !ready)) {
-                when {
-                    state.editing != null -> {
-                        ItemFields(state.editing, ItemOptions(favourite = true, setPrices = true), model::edit)
-                        Action(R.string.work_save_favourite, enabled = state.editing.valid(true, true), onClick = model::save)
-                    }
-
-                    state.removing != null -> {
-                        Text(stringResource(R.string.work_remove_favourite_confirm))
-                        Text(state.removing.description)
-                        Action(R.string.work_remove_favourite, onClick = model::remove)
-                    }
-
-                    else -> {
-                        if (ready) FavouriteList(model)
-                    }
-                }
+                if (!favouriteChange(model) && ready) FavouriteList(model)
             }
-            Action(R.string.work_cancel, Style.Link, onClick = model::dismiss)
+            DismissAction(model)
         }
     }
+}
+
+/**
+ * Screen 16: the list sits on the page and stays there; Add, Edit and Remove open a sheet over it. Dismissing the
+ * sheet returns to the list, so the section is never left blank.
+ */
+@Composable
+internal fun FavouritesPane(model: FavouriteModel) {
+    val state = model.state
+    val changing = state.editing != null || state.removing != null
+    // While a sheet is open it shows the status; the page keeps only the list behind it.
+    val ready = !changing && favouriteStatus(model)
+    // Adds to the screen's own busy state rather than replacing it.
+    val outer = LocalBusy.current
+    CompositionLocalProvider(LocalBusy provides (outer || !ready)) {
+        if (!state.listUnavailable) FavouriteList(model)
+    }
+    if (!changing) return
+    key(state.editing != null) {
+        GarageSheet(onDismiss = model::dismiss, modifier = Modifier.testTag("favourite-sheet")) {
+            SectionHeader(stringResource(R.string.work_favourites_title))
+            val sheetReady = favouriteStatus(model)
+            CompositionLocalProvider(LocalBusy provides (outer || state.busy || !sheetReady)) { favouriteChange(model) }
+            DismissAction(model)
+        }
+    }
+}
+
+/**
+ * Cancel follows [FavouriteModel.dismiss], not the screen's busy state: it stays usable during a Retry-After or an
+ * unrelated request, and is off only while this sheet's own write is in flight.
+ */
+@Composable
+private fun DismissAction(model: FavouriteModel) {
+    CompositionLocalProvider(LocalBusy provides !model.state.dismissible) {
+        Action(R.string.work_cancel, Style.Link, onClick = model::dismiss)
+    }
+}
+
+/** The edit form or the removal confirmation; false when neither is open. */
+@Composable
+private fun favouriteChange(model: FavouriteModel): Boolean {
+    val state = model.state
+    when {
+        state.editing != null -> {
+            ItemFields(state.editing, ItemOptions(favourite = true, setPrices = true), model::edit)
+            Action(R.string.work_save_favourite, enabled = state.editing.valid(true, true), onClick = model::save)
+        }
+
+        state.removing != null -> {
+            Text(stringResource(R.string.work_remove_favourite_confirm))
+            Text(state.removing.description)
+            Action(R.string.work_remove_favourite, onClick = model::remove)
+        }
+
+        else -> {
+            return false
+        }
+    }
+    return true
 }
 
 @Composable

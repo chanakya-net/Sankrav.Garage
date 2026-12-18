@@ -19,12 +19,15 @@ internal enum class Destination(
     @param:DrawableRes val icon: Int,
 ) {
     Jobs(R.string.nav_jobs, R.drawable.ic_job_book),
+    Alerts(R.string.nav_alerts, R.drawable.ic_notifications),
+    Staff(R.string.nav_staff, R.drawable.ic_group),
     Settings(R.string.nav_settings, R.drawable.preferences),
     ;
 
     fun visibleTo(role: WorkshopRole): Boolean =
         when (this) {
-            Jobs, Settings -> role != WorkshopRole.Unknown
+            Jobs, Alerts, Settings -> role != WorkshopRole.Unknown
+            Staff -> role == WorkshopRole.Owner
         }
 
     companion object {

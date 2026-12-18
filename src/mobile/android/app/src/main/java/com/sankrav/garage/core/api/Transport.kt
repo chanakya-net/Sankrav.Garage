@@ -4,6 +4,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
 import okio.BufferedSink
+import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -14,6 +15,7 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.QueryMap
+import retrofit2.http.Streaming
 import retrofit2.http.Url
 
 /** A request body. Later stages add multipart evidence alongside JSON; every body must stay one-shot. */
@@ -58,6 +60,15 @@ internal class EmptyBody : RequestBody() {
 }
 
 internal interface Routes {
+    /** A binary download read straight from the socket. A plain call, so a cancelled caller can cancel it from any thread. */
+    @Streaming
+    @GET
+    fun download(
+        @Url path: String,
+        @Header("Authorization") authorization: String?,
+        @QueryMap query: Map<String, String>,
+    ): Call<ResponseBody>
+
     @GET
     suspend fun get(
         @Url path: String,

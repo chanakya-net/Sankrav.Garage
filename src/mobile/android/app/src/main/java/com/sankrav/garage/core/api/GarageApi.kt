@@ -1,6 +1,9 @@
 package com.sankrav.garage.core.api
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonElement
@@ -8,9 +11,11 @@ import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.ResponseBody
+import retrofit2.Call
 import retrofit2.Response
 import retrofit2.Retrofit
 import java.io.IOException
+import java.io.InputStream
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -152,6 +157,63 @@ internal class GarageApi(
         } catch (_: IllegalArgumentException) {
             throw ProtocolFailure()
         }
+
+    /**
+     * Streams a binary 200 response (a PDF) to [read] straight from the socket, never holding the body in memory.
+     * [read] runs on the IO dispatcher and must consume the stream before returning. Any other status, a body of another
+     * media type or a declared length over [maxBytes] fails before a byte is read. Cancelling the caller cancels the HTTP
+     * call, which is thread-safe and never blocks; the body is closed only by the thread reading it.
+     */
+    suspend fun <T> stream(
+        call: ApiCall,
+        mediaType: String,
+        maxBytes: Long,
+        read: (InputStream) -> T,
+    ): T {
+        require(call.verb == Verb.Get && call.path.matches(ALLOWED_PATH) && !call.path.startsWith(API_PREFIX)) { "Invalid download" }
+        val request = reads.getValue(call.deadline).download(call.path, call.token?.let { "Bearer $it" }, call.query)
+        return coroutineScope {
+            val reading = async(Dispatchers.IO) { receive(request, mediaType, maxBytes, read) }
+            try {
+                reading.await()
+            } catch (cancelled: CancellationException) {
+                request.cancel()
+                throw cancelled
+            }
+        }
+    }
+
+    private fun <T> receive(
+        request: Call<ResponseBody>,
+        mediaType: String,
+        maxBytes: Long,
+        read: (InputStream) -> T,
+    ): T {
+        val response =
+            try {
+                request.execute()
+            } catch (error: IOException) {
+                throw downloadFailure(request, error)
+            }
+        if (!response.isSuccessful) throw problem(response, clock)
+        val body = response.body() ?: throw ProtocolFailure()
+        return body.use {
+            val type = it.contentType()
+            val accepted = type != null && "${type.type}/${type.subtype}" == mediaType && it.contentLength() <= maxBytes
+            if (response.code() != HTTP_OK || !accepted) throw ProtocolFailure()
+            try {
+                read(it.byteStream())
+            } catch (error: IOException) {
+                throw downloadFailure(request, error)
+            }
+        }
+    }
+
+    /** A read broken by [Call.cancel] is the caller's cancellation, not a network fault. */
+    private fun downloadFailure(
+        request: Call<ResponseBody>,
+        error: IOException,
+    ): Exception = if (request.isCanceled) CancellationException("Download cancelled") else NetworkFailure(error)
 
     suspend fun exchange(call: ApiCall): ApiResponse =
         withContext(Dispatchers.IO) {

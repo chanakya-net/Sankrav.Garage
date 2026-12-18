@@ -15,6 +15,15 @@ public static class PostgresSessionSettings
     public const string ApprovalExpiryCutoffSetting = "app.approval_expiry_cutoff";
     public const string ApprovalEmailStaleCutoffSetting = "app.approval_email_stale_cutoff";
 
+    /// <summary>Lets a registration see and replace this installation's earlier binding in any workshop.</summary>
+    public const string PushInstallationIdSetting = "app.push_installation_id";
+
+    /// <summary>Lets a registration see and replace another binding holding the same FCM token, in any workshop.</summary>
+    public const string PushTokenHashSetting = "app.push_token_hash";
+
+    /// <summary>Lets the push dispatcher list which workshops have alerts to plan or pushes due, across workshops.</summary>
+    public const string PushDispatchCutoffSetting = "app.push_dispatch_cutoff";
+
     public static async Task SetLocalConfigAsync(
         this DbContext dbContext,
         string settingName,

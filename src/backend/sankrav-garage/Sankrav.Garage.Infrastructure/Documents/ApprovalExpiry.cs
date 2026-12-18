@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Features.Approvals.Abstractions;
+using Sankrav.Garage.Infrastructure.Hosting;
 
 namespace Sankrav.Garage.Infrastructure.Documents;
 
@@ -40,29 +41,13 @@ public sealed partial class ApprovalExpiryWorker(ApprovalExpiry expiry, ILogger<
 {
     private static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval);
-        try
-        {
-            do
-            {
-                try
-                {
-                    await expiry.RunOnceAsync(stoppingToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    LogFailed(logger, ex.GetType().Name);
-                }
-            }
-            while (await timer.WaitForNextTickAsync(stoppingToken));
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Graceful host shutdown.
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        PeriodicWork.RunAsync(
+            Interval,
+            runAtStart: true,
+            expiry.RunOnceAsync,
+            ex => LogFailed(logger, ex.GetType().Name),
+            stoppingToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Approval expiry run failed ({ExceptionType}); retries next run.")]
     private static partial void LogFailed(ILogger logger, string exceptionType);

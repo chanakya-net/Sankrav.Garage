@@ -79,9 +79,16 @@ internal fun IntakeRoute(
     LaunchedEffect(model, state.finished) { model.takeFinished()?.let(finished) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.flush() }
     val snacks = remember { SnackbarHostState() }
-    val snack = state.snack?.let { textOf(it) }
-    LaunchedEffect(model, snack) {
-        if (snack != null && model.takeSnack() != null) snacks.showSnackbar(snack)
+    val pending = state.snack
+    val snack = pending?.let { textOf(it) }
+    LaunchedEffect(model, pending) {
+        // Clear only after showing: clearing first changes the key and cancels the snackbar it just started.
+        if (pending == null || snack == null) return@LaunchedEffect
+        try {
+            snacks.showSnackbar(snack)
+        } finally {
+            model.snackShown(pending)
+        }
     }
     val close = { if (model.leave()) onClose() }
     IntakeScreen(

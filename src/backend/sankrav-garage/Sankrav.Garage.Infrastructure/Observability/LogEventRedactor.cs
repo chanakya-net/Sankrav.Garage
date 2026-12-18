@@ -18,6 +18,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         "authorization", "cookie", "code", "otp", "token", "password", "passwd",
         "secret", "apikey", "privatekey", "connectionstring", "refresh", "link",
 
+        // Push:Firebase:ServiceAccountJson holds a whole service-account key (with its private_key).
+        "serviceaccountjson",
+
         // The two identity-check answers on the approval page.
         "phonedigits", "jobnumber",
     ];
@@ -81,6 +84,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         result = QuerySecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = KeyValueSecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = DocumentSharePathPattern().Replace(result, "$1" + MaskedSentinel);
+        result = PrivateKeyBlockPattern().Replace(result, MaskedSentinel);
 
         if (_maskPersonalData)
         {
@@ -248,6 +252,12 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
 
     [GeneratedRegex(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b", RegexOptions.CultureInvariant)]
     private static partial Regex EmailPattern();
+
+    // A PEM private key anywhere in text (a service-account key JSON keeps it as one string with escaped newlines).
+    [GeneratedRegex(
+        @"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)",
+        RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex PrivateKeyBlockPattern();
 
     // /d/{token} share links and /a/{token} approval links.
     [GeneratedRegex(@"(?i)(/[da]/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]

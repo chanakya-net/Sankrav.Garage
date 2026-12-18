@@ -26,7 +26,11 @@ internal class SessionCleanup(
     suspend fun pendingWork(userId: String): PendingWork =
         participants.fold(PendingWork()) { total, participant -> total + participant.pendingWork(userId) }
 
-    /** Durably removes credentials and the account's local data. Returns false and stays locked on failure. */
+    /**
+     * Durably removes credentials and the account's local data. Returns false and stays locked on failure. Sign In
+     * shows as soon as this returns, so participants clear local state here and leave anything that waits on the
+     * network (push unregistration, server deletes) to background work or [SessionParticipant.revokeRemote].
+     */
     suspend fun clean(userId: String): Boolean {
         ledger.cleanupUser = userId
         ledger.show(SessionState.Locked(LockReason.SigningOut))
@@ -71,7 +75,7 @@ internal class SessionCleanup(
 
     /** Best effort: participants first (push deletion), then revoke with the outgoing bearer and refresh token. */
     private suspend fun revoke(outgoing: Credentials) {
-        for (participant in participants) succeeds { participant.revokeRemote(outgoing.access) }
+        for (participant in participants) succeeds { participant.revokeRemote(outgoing) }
         succeeds {
             val payload = garageJson.encodeToJsonElement(SignOutRequest.serializer(), SignOutRequest(outgoing.refresh))
             api.sendNoContent(Verb.Post, "auth/sign-out", outgoing.access, payload)

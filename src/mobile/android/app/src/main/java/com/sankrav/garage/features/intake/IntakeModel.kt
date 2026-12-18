@@ -434,6 +434,11 @@ internal class IntakeModel(
         mutable.value = mutable.value.copy(snack = message)
     }
 
+    /** Clears [message] once shown, leaving a newer message in place. */
+    fun snackShown(message: TextValue) {
+        if (mutable.value.snack === message) mutable.value = mutable.value.copy(snack = null)
+    }
+
     /** Hands over a confirmation for the snackbar once. */
     fun takeSnack(): TextValue? {
         val message = mutable.value.snack ?: return null

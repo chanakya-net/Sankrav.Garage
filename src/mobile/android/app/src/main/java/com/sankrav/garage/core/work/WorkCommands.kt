@@ -163,7 +163,7 @@ internal class WorkCommands(
                 CommandType.Estimate -> "$job/estimates" to R.string.work_estimate_created
                 CommandType.Completion -> "$job/completion" to R.string.work_completed
                 CommandType.WorkEntry -> "$job/lines/${target.substringAfter('/')}/entries" to R.string.work_used_recorded
-                CommandType.OpenJob -> return null
+                CommandType.OpenJob, CommandType.IntakeReceipt -> return null
             }
         return WorkCommand(Verb.Post, path, operation.body, notice, operation)
     }

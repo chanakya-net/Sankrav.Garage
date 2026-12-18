@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217185114_WorkshopCreationKeys";
+    public override string LastMigrationId => "20261217234232_PushNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -512,6 +512,80 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_customer_changes_workshop_customer_at");
 
                 b.ToTable("customer_changes");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DevicePushBinding", b =>
+            {
+                b.Property<Guid>("BindingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("binding_id");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("InstallationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("installation_id");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("platform");
+
+                b.Property<Guid>("SessionFamilyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("session_family_id");
+
+                b.Property<Guid>("StaffUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("staff_user_id");
+
+                b.Property<string>("Token")
+                    .IsRequired()
+                    .HasMaxLength(4096)
+                    .HasColumnType("character varying(4096)")
+                    .HasColumnName("token");
+
+                b.Property<byte[]>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("bytea")
+                    .HasColumnName("token_hash");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.HasKey("BindingId")
+                    .HasName("pk_device_push_tokens");
+
+                b.HasIndex("InstallationId")
+                    .IsUnique()
+                    .HasDatabaseName("ux_device_push_tokens_installation");
+
+                b.HasIndex("SessionFamilyId")
+                    .HasDatabaseName("ix_device_push_tokens_session_family");
+
+                b.HasIndex("StaffUserId")
+                    .HasDatabaseName("ix_device_push_tokens_staff_user");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique()
+                    .HasDatabaseName("ux_device_push_tokens_token_hash");
+
+                b.HasIndex("WorkshopId", "MemberId")
+                    .HasDatabaseName("ix_device_push_tokens_workshop_member");
+
+                b.ToTable("device_push_tokens");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
@@ -1465,6 +1539,69 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("job_photos");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.PushDelivery", b =>
+            {
+                b.Property<Guid>("WorkshopId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("workshop_id");
+
+                b.Property<Guid>("AlertId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("alert_id");
+
+                b.Property<Guid>("BindingId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("binding_id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("MemberId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("member_id");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("outcome");
+
+                b.Property<DateTimeOffset?>("SentAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("sent_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.HasKey("WorkshopId", "AlertId", "BindingId")
+                    .HasName("pk_push_deliveries");
+
+                b.HasIndex("WorkshopId", "NextAttemptAt")
+                    .HasDatabaseName("ix_push_deliveries_due")
+                    .HasFilter("status = 'Pending'");
+
+                b.HasIndex("WorkshopId", "UpdatedAt")
+                    .HasDatabaseName("ix_push_deliveries_sending")
+                    .HasFilter("status = 'Sending'");
+
+                b.ToTable("push_deliveries");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffAlert", b =>
             {
                 b.Property<Guid>("Id")
@@ -1510,6 +1647,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("member_id");
 
+                b.Property<bool>("PushPending")
+                    .HasColumnType("boolean")
+                    .HasColumnName("push_pending");
+
                 b.Property<DateTimeOffset?>("ReadAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("read_at");
@@ -1524,6 +1665,13 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_staff_alerts");
+
+                b.HasAlternateKey("WorkshopId", "Id")
+                    .HasName("ak_staff_alerts_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "CreatedAt")
+                    .HasDatabaseName("ix_staff_alerts_push_pending")
+                    .HasFilter("push_pending");
 
                 b.HasIndex("WorkshopId", "JobId")
                     .HasDatabaseName("ix_staff_alerts_workshop_job");
@@ -2306,6 +2454,17 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_customer_changes_member");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DevicePushBinding", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MemberId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_device_push_tokens_member");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.DocumentLink", b =>
             {
                 b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
@@ -2535,6 +2694,17 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasPrincipalKey("WorkshopId", "Id")
                     .OnDelete(DeleteBehavior.Restrict)
                     .HasConstraintName("fk_job_photos_removed_by");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.PushDelivery", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.StaffAlert", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "AlertId")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_push_deliveries_staff_alerts");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffAlert", b =>

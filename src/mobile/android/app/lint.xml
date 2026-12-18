@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- firebase-messaging 26 deprecates onNewToken in favour of register() and onRegistered(), which the service
+         implements. The Lint check predates that API; the compiler rejects the deprecated override. -->
+    <issue id="MissingFirebaseInstanceTokenRefresh">
+        <ignore path="src/main/java/com/sankrav/garage/core/notifications/GarageMessagingService.kt" />
+    </issue>
+</lint>

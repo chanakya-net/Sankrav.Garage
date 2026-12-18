@@ -12,7 +12,9 @@ public sealed record StaffAlertDetails(
 
 /// <summary>
 /// An in-app alert for one staff member about one job. The app checks for unread alerts when it opens and
-/// every minute while it is open. There are no push notifications in this stage.
+/// every minute while it is open. A new alert is also pushed to the member's registered Android phones
+/// (Stage 3, S3-05): `PushPending` is written with the alert, so only a committed alert is ever pushed, and the
+/// push dispatcher clears it once it has planned the pushes. The push carries only the alert and binding IDs.
 /// </summary>
 public sealed class StaffAlert
 {
@@ -33,6 +35,9 @@ public sealed class StaffAlert
     public Guid? ApprovalId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ReadAt { get; private set; }
+
+    /// <summary>True until the push dispatcher has planned this alert's pushes (set on every new alert).</summary>
+    public bool PushPending { get; private set; }
 
     public static StaffAlert Create(
         Guid workshopId,
@@ -57,8 +62,12 @@ public sealed class StaffAlert
             RequestId = details.RequestId,
             ApprovalId = details.ApprovalId,
             CreatedAt = now,
+            PushPending = true,
         };
     }
 
     public void MarkRead(DateTimeOffset now) => ReadAt ??= now;
+
+    /// <summary>The dispatcher has recorded one push per binding of the member (or decided none is due).</summary>
+    public void MarkPushPlanned() => PushPending = false;
 }

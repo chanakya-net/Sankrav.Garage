@@ -154,6 +154,8 @@ public sealed partial class AuthPersistence
                     .SetProperty(s => s.RevocationReason, revokeReason),
                 CancellationToken.None);
 
+        // Signed out: the family's phones stop receiving pushes now (the dispatcher would refuse them anyway).
+        await PushBindingCleanup.DeleteForFamilyAsync(dbContext, session.FamilyId, CancellationToken.None);
         await tx.CommitAsync(CancellationToken.None);
     }
 
@@ -248,6 +250,11 @@ public sealed partial class AuthPersistence
         // Persist consumption of the old session under the session's own refresh-hash/user scope first,
         // then switch app.workshop_id to the successor's workshop before inserting the new session row.
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (successor.WorkshopId != session.WorkshopId)
+        {
+            // Switched workshop: pushes for the old workshop stop; the phone registers again for the new one.
+            await PushBindingCleanup.DeleteFamilyOutsideWorkshopAsync(dbContext, session.FamilyId, successor.WorkshopId, cancellationToken);
+        }
 
         await dbContext.SetLocalConfigAsync(
             PostgresSessionSettings.WorkshopIdSetting,
@@ -277,6 +284,7 @@ public sealed partial class AuthPersistence
                     .SetProperty(s => s.RevokedAt, now)
                     .SetProperty(s => s.RevocationReason, "refresh-reuse"),
                 CancellationToken.None);
+        await PushBindingCleanup.DeleteForFamilyAsync(dbContext, familyId, CancellationToken.None);
     }
 
     private Task<List<WorkshopSummaryDto>> QueryActiveWorkshopsAsync(

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Abstractions.Storage;
 using Sankrav.Garage.Application.Features.Photos.Abstractions;
+using Sankrav.Garage.Infrastructure.Hosting;
 
 namespace Sankrav.Garage.Infrastructure.Storage;
 
@@ -86,23 +87,13 @@ public sealed partial class OrphanPhotoCleanupWorker(OrphanPhotoCleanup cleanup,
 {
     private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval);
-        do
-        {
-            try
-            {
-                await cleanup.RunOnceAsync(stoppingToken);
-            }
-            catch (Exception ex) when (ex is PhotoStorageUnavailableException or InvalidOperationException
-                or Npgsql.NpgsqlException or TimeoutException)
-            {
-                LogFailed(logger, ex.GetType().Name);
-            }
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        PeriodicWork.RunAsync(
+            Interval,
+            runAtStart: true,
+            cleanup.RunOnceAsync,
+            ex => LogFailed(logger, ex.GetType().Name),
+            stoppingToken);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Photo cleanup run failed ({ExceptionType}); it retries next run")]
     private static partial void LogFailed(ILogger logger, string exceptionType);

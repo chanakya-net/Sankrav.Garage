@@ -19,6 +19,8 @@
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.29.2" />
     <PackageVersion Include="BCrypt.Net-Next" Version="4.2.1" />
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
+    <!-- FCM HTTP v1 sends with a service-account OAuth token (Apache-2.0). -->
+    <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
     <PackageVersion Include="MailKit" Version="5.0.0" />
     <!-- IdentityModel's transitive minimum predates the GHSA-jhxf-6qff-p2jg fix. -->
     <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
