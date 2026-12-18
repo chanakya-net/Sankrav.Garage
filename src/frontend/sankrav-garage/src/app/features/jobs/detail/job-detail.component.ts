@@ -89,7 +89,7 @@ export class JobDetailComponent {
 
   /** Bound from the `:id` route parameter. */
   readonly id = input.required<string>();
-  /** `?photos=intake` right after a job opens: start on the photo prompts. */
+  readonly share = input<string | undefined>();
   readonly photos = input<string | undefined>();
 
   private readonly auth = inject(AuthService);
@@ -120,13 +120,16 @@ export class JobDetailComponent {
   protected readonly guidedPhotos = linkedSignal(() => this.photos() === 'intake');
   /** Opens on Photos when the intake prompts start; dropping the query parameter afterwards keeps the tab. */
   protected readonly tab = linkedSignal<string | undefined, JobTab>({
-    source: this.photos,
-    computation: (photos, previous) => (photos === 'intake' ? 'photos' : (previous?.value ?? 'intake')),
+    source: () => this.share() === 'intake' ? 'share' : this.photos(),
+    computation: (mode, previous) => {
+      if (mode === 'share') return 'documents';
+      return mode === 'intake' ? 'photos' : (previous?.value ?? 'intake');
+    },
   });
-  /** Photos of this job still on the phone, including those being prepared (notes show in the Notes tab). */
+  /** Failed photos stay on the Photos tab for retry, but cannot delay a receipt. */
   protected readonly waitingHere = computed(
     () =>
-      this.outbox.forJob(this.id()).filter((item) => item.kind === 'photo').length +
+      this.outbox.forJob(this.id()).filter((item) => item.kind === 'photo' && item.state === 'waiting').length +
       this.outbox.preparing().filter((p) => p.jobId === this.id()).length,
   );
   protected readonly editForm = createIntakeForm();
@@ -170,6 +173,17 @@ export class JobDetailComponent {
     if (job && this.store.canEditIntake()) {
       this.editForm.reset(formFromJob(job));
       this.store.startEditing();
+    }
+  }
+
+  protected selectTab(tab: JobTab): void {
+    this.tab.set(tab);
+    if (tab !== 'documents') this.endIntakeShare();
+  }
+
+  protected endIntakeShare(): void {
+    if (this.share() === 'intake') {
+      void this.router.navigate([], { queryParams: { share: null }, queryParamsHandling: 'merge', replaceUrl: true });
     }
   }
 

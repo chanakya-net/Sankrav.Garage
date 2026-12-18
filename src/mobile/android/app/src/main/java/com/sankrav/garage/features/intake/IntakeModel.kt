@@ -47,6 +47,7 @@ internal class IntakeModel(
     private val drafts: IntakeDraftStore,
     private val submitter: IntakeSubmitter,
     private val clock: Clock = Clock.systemUTC(),
+    private val cleanup: suspend () -> Unit = {},
 ) : ViewModel(),
     IntakeActions {
     private val mutable = MutableStateFlow(IntakeState())
@@ -62,7 +63,6 @@ internal class IntakeModel(
     private var dirty = false
     private val saving = Mutex()
 
-    /** What the customer and vehicle sheets call, or null before [start]. */
     val sheetHandler: CustomerSheetHandler?
         get() = editor
 
@@ -154,7 +154,6 @@ internal class IntakeModel(
         editor?.editCustomer(customer)
     }
 
-    /** Tapping a vehicle selects it with its owner and continues to the intake details. */
     override fun pick(
         customer: CustomerDto,
         vehicle: VehicleDto,
@@ -182,13 +181,22 @@ internal class IntakeModel(
                     makeModel = vehicle.makeModel,
                     lastOdometerKm = vehicle.lastOdometerKm,
                 )
-            mutable.value = mutable.value.copy(draft = draft, step = IntakeStep.Details, restored = false, submit = SubmitState.Idle)
+            val changed = base.vehicleId != null && base.vehicleId != vehicle.id
+            val form = mutable.value.form
+            mutable.value =
+                mutable.value.copy(
+                    draft = draft,
+                    step = IntakeStep.Details,
+                    form = if (changed) form.copy(estimate = "") else form,
+                    restored = false,
+                    submit = SubmitState.Idle,
+                )
             dirty = true
             persist()
+            if (changed && !dirty) clearOldPhotos()
         }
     }
 
-    /** Odometer in whole kilometres: digits only, at most 9,999,999. */
     override fun setOdometer(text: String) {
         val digits = text.filter { it in '0'..'9' }
         if (digits.length > IntakeForm.ODOMETER_DIGITS) return
@@ -201,6 +209,23 @@ internal class IntakeModel(
         field: IntakeText,
         value: String,
     ) = edit { it.with(field, value) }
+
+    override fun setEstimate(value: String) {
+        if (mutable.value.step == IntakeStep.Estimate) edit { it.copy(estimate = value) }
+    }
+
+    override fun next() {
+        val state = mutable.value
+        if (!state.canAdvance) return
+        val next =
+            when (state.step) {
+                IntakeStep.Photos -> IntakeStep.Estimate
+                IntakeStep.Estimate -> return
+                else -> IntakeStep.Photos
+            }
+        flush()
+        mutable.value = state.copy(step = next, restored = false)
+    }
 
     override fun setHandover(date: LocalDate?) = edit { it.copy(handover = date) }
 
@@ -260,11 +285,11 @@ internal class IntakeModel(
         return true
     }
 
-    /** System back: from the details to the picker. False when the intake itself should close, keeping the draft. */
     fun back(): Boolean {
         flush()
-        if (mutable.value.step != IntakeStep.Details || mutable.value.frozen) return false
-        mutable.value = mutable.value.copy(step = IntakeStep.Pick)
+        val state = mutable.value
+        if (state.frozen || state.step == IntakeStep.Pick) return false
+        mutable.value = state.copy(step = IntakeStep.entries[state.step.ordinal - 1])
         return true
     }
 
@@ -288,6 +313,16 @@ internal class IntakeModel(
             // Another unresolved Open job of this membership comes next; it is shown instead of a new draft.
             if (fresh == null) return@launch load(target)
             mutable.value = IntakeState(loading = false, draft = fresh, search = mutable.value.search)
+            clearOldPhotos()
+        }
+    }
+
+    private suspend fun clearOldPhotos() {
+        try {
+            cleanup()
+        } catch (_: GarageFailure) {
+            // Startup also removes unreferenced files.
+            snack(LOCAL_FAILURE)
         }
     }
 
@@ -337,34 +372,7 @@ internal class IntakeModel(
 
     private fun settle(outcome: IntakeOutcome) {
         val now = mutable.value
-        mutable.value =
-            when (outcome) {
-                is IntakeOutcome.Opened -> {
-                    // Same workspace, so the server's search cooldown still holds for the next intake.
-                    val search = CustomerSearch(retryAt = now.search.retryAt)
-                    IntakeState(loading = false, finished = IntakeFinished(outcome.job.id, guidedCapture = true), search = search)
-                }
-
-                is IntakeOutcome.Uncertain -> {
-                    now.copy(submit = SubmitState.Uncertain, retryAt = outcome.retryAt)
-                }
-
-                is IntakeOutcome.Rejected -> {
-                    val submit =
-                        if (outcome.keyReused) {
-                            SubmitState.KeyReused(
-                                reviewed = false,
-                            )
-                        } else {
-                            SubmitState.Failed(failureText(outcome.failure))
-                        }
-                    now.copy(submit = submit, retryAt = outcome.failure.retryAt)
-                }
-
-                IntakeOutcome.Incomplete, is IntakeOutcome.Blocked -> {
-                    now.copy(submit = SubmitState.Idle, step = IntakeStep.Pick)
-                }
-            }
+        mutable.value = now.settled(outcome)
         mutable.value.retryAt?.let(::cooldown)
         if (outcome is IntakeOutcome.Opened) {
             dirty = false
@@ -439,14 +447,12 @@ internal class IntakeModel(
         if (mutable.value.snack === message) mutable.value = mutable.value.copy(snack = null)
     }
 
-    /** Hands over a confirmation for the snackbar once. */
     fun takeSnack(): TextValue? {
         val message = mutable.value.snack ?: return null
         mutable.value = mutable.value.copy(snack = null)
         return message
     }
 
-    /** Lists [customer] alone under its phone number, as a search for it would. */
     private fun show(
         customer: CustomerDto,
         openVehicle: Boolean,

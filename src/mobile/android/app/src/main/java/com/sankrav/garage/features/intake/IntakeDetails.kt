@@ -62,7 +62,7 @@ internal data class DetailsChrome(
     val topBar: (@Composable () -> Unit)? = null,
 )
 
-/** Screen 9: the selected vehicle, the readings, and Open job pinned above the keyboard. */
+/** The selected vehicle, the readings, and Next pinned above the keyboard. */
 @Composable
 internal fun DetailsPane(
     state: IntakeState,
@@ -98,10 +98,10 @@ internal fun DetailsPane(
             )
         }
         PrimaryButton(
-            text = stringResource(if (state.submit == SubmitState.Uncertain) R.string.intake_retry_open else R.string.intake_open_job),
-            onClick = actions::submit,
-            modifier = Modifier.fillMaxWidth().padding(Scale.gap).testTag("open-job"),
-            enabled = state.canSubmit && wait == 0L,
+            text = stringResource(if (state.frozen) R.string.intake_retry_open else R.string.intake_next),
+            onClick = if (state.frozen) actions::submit else actions::next,
+            modifier = Modifier.fillMaxWidth().padding(Scale.gap).testTag(if (state.frozen) "open-job" else "intake-next"),
+            enabled = (state.canAdvance || state.canSubmit) && wait == 0L,
             inProgress = state.submit == SubmitState.Sending,
             progressLabel = stringResource(R.string.app_loading),
         )
@@ -110,7 +110,7 @@ internal fun DetailsPane(
 
 /** The vehicle being booked in: plate first, then who brought it. */
 @Composable
-private fun Summary(
+internal fun Summary(
     draft: IntakeDraft,
     unnamed: Boolean,
     canChange: Boolean,
@@ -152,7 +152,7 @@ private fun Summary(
 
 /** An unresolved submission always shows first; the restored-draft notice only when nothing is unresolved. */
 @Composable
-private fun SubmitNotice(
+internal fun SubmitNotice(
     state: IntakeState,
     actions: IntakeActions,
     onJobBook: () -> Unit,

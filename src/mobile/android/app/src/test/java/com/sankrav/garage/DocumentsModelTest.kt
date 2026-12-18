@@ -27,6 +27,97 @@ internal class DocumentsModelTest {
     private fun JobsHarness.bodies(path: String) = requests(path).filter { it.method == "POST" }.map { checkNotNull(it.body).utf8() }
 
     @Test
+    fun intakeShareWaitsForUploadsAndOffersTheNewVersionWithoutSendingAnEmail() {
+        val reads = AtomicInteger()
+        val before = "[" + savedPhotoJson(PHOTO_2) + "]"
+        val after = "[" + savedPhotoJson(PHOTO_1) + "," + savedPhotoJson(PHOTO_2) + "]"
+        JobsHarness { request ->
+            when (route(request)) {
+                "GET /api/jobs/$JOB_ID/documents" -> json(200, documentsJson(""))
+                "GET /api/jobs/$JOB_ID/photos" -> json(200, if (reads.getAndIncrement() == 0) before else after)
+                "POST /api/jobs/$JOB_ID/documents" -> json(201, versionJson(language = "kn-IN", photoCount = 1))
+                else -> null
+            }
+        }.use { h ->
+            val docs = documentsModel(h)
+            h.act { docs.bind(h.workspace, detail().copy(customerEmail = null), documentsHost()) }
+            h.waitFor { !docs.state.busy && docs.state.documents != null }
+            h.act {
+                docs.uploads(1)
+                docs.setLanguage("kn-IN")
+                docs.togglePhoto(PHOTO_2)
+                docs.shareReceipt()
+            }
+            assertTrue(h.bodies("/api/jobs/$JOB_ID/documents").isEmpty())
+            h.act { docs.uploads(0) }
+            h.waitFor { !docs.state.busy && docs.state.receipt != null }
+            assertEquals("kn-IN", docs.state.receipt?.language)
+            assertEquals(listOf(PHOTO_1), docs.state.receipt?.selected)
+            h.act { docs.shareReceipt() }
+            h.waitFor { !docs.state.busy && docs.state.sheet is DocumentSheet.Share }
+            assertTrue(h.bodies("/api/jobs/$JOB_ID/documents").single().contains(PHOTO_1))
+            assertNull(docs.links.shareToken())
+            h.done(docs)
+        }
+    }
+
+    @Test
+    fun rejectedLinkLeavesTheSavedReceiptAvailableWithoutAnotherVersion() {
+        JobsHarness { request ->
+            when (route(request)) {
+                "GET /api/jobs/$JOB_ID/documents" -> json(200, documentsJson())
+                "GET /api/jobs/$JOB_ID/photos" -> json(200, "[" + savedPhotoJson(PHOTO_1) + "," + savedPhotoJson(PHOTO_2) + "]")
+                "POST /api/jobs/$JOB_ID/documents" -> json(201, versionJson())
+                "POST /api/documents/$DOC_ID/links" -> json(400, """{"code":"Document.InvalidEmail"}""")
+                else -> null
+            }
+        }.use { h ->
+            val docs = documentsModel(h)
+            val job = detail().copy(customerEmail = "ravi@example.test")
+            h.act { docs.bind(h.workspace, job, documentsHost()) }
+            h.waitFor { !docs.state.busy && docs.state.documents != null }
+            h.act { docs.shareReceipt() }
+            h.waitFor { !docs.state.busy && docs.state.error != null }
+            val version = requireNotNull(docs.state.documents).versions.single()
+            assertEquals(DOC_ID, version.id)
+            h.act {
+                docs.shareReceipt()
+                assertTrue(!docs.state.busy)
+                docs.links.open(version)
+            }
+            assertTrue(docs.state.sheet is DocumentSheet.Share)
+            assertEquals(1, h.bodies("/api/jobs/$JOB_ID/documents").size)
+            h.done(docs)
+        }
+    }
+
+    @Test
+    fun intakeShareUsesSavedEmailAndLaunchesTheChooserOnce() {
+        JobsHarness { request ->
+            when (route(request)) {
+                "GET /api/jobs/$JOB_ID/documents" -> json(200, documentsJson())
+                "GET /api/jobs/$JOB_ID/photos" -> json(200, "[" + savedPhotoJson(PHOTO_1) + "," + savedPhotoJson(PHOTO_2) + "]")
+                "POST /api/jobs/$JOB_ID/documents" -> json(201, versionJson())
+                "POST /api/documents/$DOC_ID/links" -> json(201, createdLinkJson())
+                else -> null
+            }
+        }.use { h ->
+            val docs = documentsModel(h)
+            h.act { docs.bind(h.workspace, detail().copy(customerEmail = "ravi@example.test"), documentsHost()) }
+            h.waitFor { !docs.state.busy && docs.state.documents != null }
+            h.act { docs.shareReceipt() }
+            h.waitFor { !docs.state.busy && docs.state.sheet is DocumentSheet.Created }
+            assertTrue(h.bodies("/api/documents/$DOC_ID/links").single().contains("ravi@example.test"))
+            h.act {
+                val token = requireNotNull(docs.links.shareToken())
+                assertTrue(docs.links.takeChooser(token))
+                assertTrue(!docs.links.takeChooser(token))
+            }
+            h.done(docs)
+        }
+    }
+
+    @Test
     fun lostReceiptReplyKeepsTheKeyAndPhotoOrderForAnExplicitRetry() {
         val sends = AtomicInteger()
         JobsHarness { request ->

@@ -54,8 +54,10 @@ internal fun documentsJson(versions: String = "") =
 internal fun versionJson(
     ready: Boolean = true,
     links: String = "",
+    language: String = "hi-IN",
+    photoCount: Int = 2,
 ) = """
-    {"id":"$DOC_ID","jobId":"$JOB_ID","kind":"Intake","version":1,"language":"hi-IN","photoCount":2,"pdfReady":$ready,
+    {"id":"$DOC_ID","jobId":"$JOB_ID","kind":"Intake","version":1,"language":"$language","photoCount":$photoCount,"pdfReady":$ready,
     "createdAt":"2026-12-16T04:30:00Z","createdByName":"Asha","links":[$links]}
     """.trimIndent()
 

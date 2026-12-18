@@ -15,6 +15,7 @@ export interface WorkshopSummaryDto {
   readonly name: string;
   readonly role: WorkshopRole;
   readonly memberId: string;
+  readonly timeZone?: string | null;
 }
 
 export interface AuthSessionResponse {

@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">కంపెనీ మరియు మోడల్ చాలా పొడవుగా ఉంది.</string>
     <string name="error_workshop_invalid_job_ageing_days">పాత జాబ్ హెచ్చరిక రోజులు 1 నుండి 365 మధ్య ఉండాలి.</string>
     <string name="error_customer_invalid_email">సరైన ఇమెయిల్ చిరునామాను నమోదు చేయండి.</string>
+    <string name="intake_rough_estimate">అంచనా ఖర్చు</string>
+    <string name="intake_next">తర్వాత</string>
+    <string name="intake_estimate_hint">వాహన స్వీకరణ రసీదులో కనిపిస్తుంది. తుది బిల్లు మారవచ్చు.</string>
+    <string name="intake_share_receipt">వాహన స్వీకరణ రసీదును పంచుకోండి</string>
+    <string name="intake_staged">ఈ పరికరంలో సేవ్ అయింది</string>
     <string name="intake_title">జాబ్ తెరవండి</string>
-    <string name="intake_subtitle">కస్టమర్, వాహనం మాత్రమే అవసరం. మిగిలినవి ఇప్పుడు లేదా తర్వాత నింపండి.</string>
+    <string name="intake_subtitle">ఫోటోలు ఐచ్ఛికం. జాబ్ తెరవడానికి అంచనా ఖర్చు నమోదు చేయండి.</string>
     <string name="intake_step_customer">కస్టమర్ మరియు వాహనం</string>
     <string name="intake_step_intake">ఇన్‌టేక్ వివరాలు</string>
     <string name="intake_search_label">కస్టమర్‌ను వెతకండి</string>

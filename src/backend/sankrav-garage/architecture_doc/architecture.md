@@ -42,6 +42,12 @@ Scope: `src/backend/sankrav-garage/`. Commands and local setup: [README](README.
 
 ## Job Book (Stage 2)
 
+- **Opening estimate.** A fresh `POST /api/jobs` requires `intake.roughEstimatePaise` in whole paise, from zero
+  through the existing unit-price ceiling. Missing values are rejected after the request key claim so pre-upgrade
+  jobs can still replay. The nullable column preserves older jobs. The estimate is fixed at opening, appears on
+  the receipt and never contributes to work, approval or billing totals. Hiding prices from mechanics redacts
+  this amount in job and document reads and blocks priced receipt PDFs.
+
 - **Revision gate**: every change to a job's status, intake, lines or assignment names `expectedRevision`. `JobPersistence.ChangeJobAsync` is the only write path: it locks the row, then checks the revision, then applies the Domain change and writes the `job_events` row in the same transaction. A stale revision answers `409 Job.RevisionConflict` with `current` (the job as it is now). Notes are the only job write without a revision and never raise it. `JobRevisionGatePolicyTests` (reflection) and `EveryJobChangingRoute_RefusesAStaleRevisionAndChangesNothing` (integration) walk the routes to prove it.
 - **Status rules**: `Domain/Jobs/JobStatusRules` is the single table of allowed moves and roles. Delivery is not a status move: it goes through `Job.Deliver`, which needs a completion summary (Stage 5).
 - **Request keys**: `RequestFingerprint` (Application) hashes the request content; `RequestKeyLedger` (Infrastructure) claims `(workshop_id, scope, key)` with `INSERT … ON CONFLICT DO NOTHING` inside the caller's transaction. A retry with the same content replays the stored result; different content is refused. Later stages reuse both pieces.

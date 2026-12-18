@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">Make and model is too long.</string>
     <string name="error_workshop_invalid_job_ageing_days">Ageing alert days must be between 1 and 365.</string>
     <string name="error_customer_invalid_email">Enter a valid email address.</string>
+    <string name="intake_rough_estimate">Rough estimate</string>
+    <string name="intake_next">Next</string>
+    <string name="intake_estimate_hint">Shown on the intake receipt. The final bill may differ.</string>
+    <string name="intake_share_receipt">Share intake receipt</string>
+    <string name="intake_staged">Saved on this device</string>
     <string name="intake_title">Open a job</string>
-    <string name="intake_subtitle">Only the customer and vehicle are needed. Fill the rest now or later.</string>
+    <string name="intake_subtitle">Photos are optional. Enter a rough estimate to open the job.</string>
     <string name="intake_step_customer">Customer and vehicle</string>
     <string name="intake_step_intake">Intake details</string>
     <string name="intake_search_label">Find customer</string>

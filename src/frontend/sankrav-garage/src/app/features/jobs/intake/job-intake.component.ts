@@ -11,6 +11,7 @@ import {
 } from '@sankrav.garage/ui';
 import { EMPTY_INTAKE_FORM } from '../../../core/jobs/intake-draft.storage';
 import { PlateComponent } from '../../../shared/plate.component';
+import { JobPhotosComponent } from '../detail/job-photos.component';
 import { CustomerPickerComponent } from './customer-picker.component';
 import { IntakeFieldsComponent } from './intake-fields.component';
 import { createIntakeForm, readIntakeForm } from './intake-form';
@@ -29,6 +30,7 @@ import { JobIntakeStore } from './job-intake.store';
     PlateComponent,
     IbPageHeaderComponent,
     CustomerPickerComponent,
+    JobPhotosComponent,
     IntakeFieldsComponent,
     LucideArrowLeft,
     LucideCheck,
@@ -37,11 +39,17 @@ import { JobIntakeStore } from './job-intake.store';
   providers: [JobIntakeStore],
 })
 export class JobIntakeComponent {
+  protected readonly steps = ['intake.stepCustomer', 'intake.stepIntake', 'jobs.detail.tabs.photos', 'intake.roughEstimate'];
   protected readonly store = inject(JobIntakeStore);
   protected readonly form = createIntakeForm(this.store.form());
 
   constructor() {
     this.store.formChanged(this.form.valueChanges.pipe(map(() => readIntakeForm(this.form))));
+  }
+
+  protected stepIndex(): number {
+    if (!this.store.hasVehicle()) return 0;
+    return this.store.step() === 'details' ? 1 : this.store.step() === 'photos' ? 2 : 3;
   }
 
   protected stepClass(active: boolean): string {
@@ -52,7 +60,6 @@ export class JobIntakeComponent {
   }
 
   protected startOver(): void {
-    this.store.startOver();
-    this.form.reset(EMPTY_INTAKE_FORM, { emitEvent: false });
+    if (this.store.startOver()) this.form.reset(EMPTY_INTAKE_FORM, { emitEvent: false });
   }
 }

@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">कंपनी आणि मॉडेल खूप मोठे आहे.</string>
     <string name="error_workshop_invalid_job_ageing_days">जुन्या जॉबच्या सूचनेचे दिवस 1 ते 365 दरम्यान असावेत.</string>
     <string name="error_customer_invalid_email">वैध ईमेल पत्ता प्रविष्ट करा.</string>
+    <string name="intake_rough_estimate">अंदाजे खर्च</string>
+    <string name="intake_next">पुढे</string>
+    <string name="intake_estimate_hint">वाहन स्वीकारल्याच्या पावतीवर दिसेल. अंतिम बिल वेगळे असू शकते.</string>
+    <string name="intake_share_receipt">वाहन स्वीकारल्याची पावती शेअर करा</string>
+    <string name="intake_staged">या डिव्हाइसवर जतन केले</string>
     <string name="intake_title">जॉब उघडा</string>
-    <string name="intake_subtitle">फक्त ग्राहक आणि गाडी आवश्यक. बाकी आता किंवा नंतर भरा.</string>
+    <string name="intake_subtitle">फोटो ऐच्छिक आहेत. जॉब उघडण्यासाठी अंदाजे खर्च भरा.</string>
     <string name="intake_step_customer">ग्राहक आणि गाडी</string>
     <string name="intake_step_intake">इनटेक तपशील</string>
     <string name="intake_search_label">ग्राहक शोधा</string>

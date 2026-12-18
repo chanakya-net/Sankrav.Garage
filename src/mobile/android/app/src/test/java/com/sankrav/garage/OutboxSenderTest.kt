@@ -58,6 +58,14 @@ internal class OutboxSenderTest {
     private fun JobsHarness.sender() = OutboxSender(GarageApi(server.url("/api/").toString(), "test"), session, files)
 
     @Test
+    fun onlyActivePhotosForThisJobDelaySharing() {
+        val photos = OutboxState.entries.map { row.copy(itemType = OutboxType.PHOTO, state = it) }
+        val queue = photos + row + row.copy(itemType = OutboxType.PHOTO, jobId = "other")
+        assertEquals(3, queue.uploadingPhotos(JOB_ID))
+        assertEquals(0, photos.filter { it.state == OutboxState.FAILED || it.state == OutboxState.BLOCKED }.uploadingPhotos(JOB_ID))
+    }
+
+    @Test
     fun retryLadderRetainsIdentityAndHonoursLongerServerDeadlines() {
         val retry = ApiFailure(429, "RateLimit.Exceeded", retryAt = Instant.ofEpochMilli(800_000))
         val limited = row.afterFailure(retry, 100)

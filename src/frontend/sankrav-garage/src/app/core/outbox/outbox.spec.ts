@@ -1,5 +1,6 @@
 import { readRememberedSession, writeRememberedSession } from '../auth/remembered-session.store';
 import type { StoredAuthSession } from '../auth/session-record';
+import { finishIntakePhotos } from './intake-photos';
 import { fetchTransport } from './fetch-transport';
 import { withMemoryFallback } from './memory-fallback.store';
 import { type OutboxTransport, type SendResult, WorkNotifier, backoffMs, classify, drainOutbox } from './outbox-sender';
@@ -42,6 +43,27 @@ function heldServer() {
 }
 
 describe('Phone queue: storage', () => {
+  it('keeps staged intake photos private until confirmation and clears abandoned drafts on sign-out', async () => {
+    const draft = photoItem('p1', { jobId: 'intake:key', state: 'draft' });
+    await indexedDbOutbox.add(draft, FILES);
+    await indexedDbOutbox.add({ ...draft, id: 'p2', owner: 'u2:w1', userId: 'u2' }, FILES);
+    await indexedDbOutbox.add({ ...draft, id: 'p3', jobId: 'intake:other' }, FILES);
+    const send = vi.fn(async () => ok);
+    await drainOutbox(OWNER, { store: indexedDbOutbox, transport: { send } }, true);
+    expect(send).not.toHaveBeenCalled();
+
+    await finishIntakePhotos(OWNER, draft.jobId, 'confirmed');
+    expect(await indexedDbOutbox.get('p1')).toMatchObject({ jobId: 'confirmed', state: 'waiting' });
+    expect((await indexedDbOutbox.get('p2'))?.state).toBe('draft');
+    expect((await indexedDbOutbox.get('p3'))?.state).toBe('draft');
+    await finishIntakePhotos(OWNER, 'intake:other');
+    expect(await indexedDbOutbox.files('p3')).toBeNull();
+    expect(await indexedDbOutbox.files('p2')).not.toBeNull();
+    await finishIntakePhotos(null);
+    expect(await indexedDbOutbox.files('p2')).toBeNull();
+    expect(await indexedDbOutbox.files('p1')).not.toBeNull();
+  });
+
   it('keeps items per person and workshop, with the photo bytes stored apart', async () => {
     await indexedDbOutbox.add(photoItem('p1'), FILES);
     await indexedDbOutbox.add({ ...photoItem('p2'), owner: 'u2:w1', userId: 'u2' }, FILES);

@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">કંપની અને મોડેલ ખૂબ લાંબું છે.</string>
     <string name="error_workshop_invalid_job_ageing_days">જૂના જૉબની ચેતવણીના દિવસ 1 થી 365 વચ્ચે હોવા જોઈએ.</string>
     <string name="error_customer_invalid_email">માન્ય ઇમેઇલ સરનામું દાખલ કરો.</string>
+    <string name="intake_rough_estimate">અંદાજિત ખર્ચ</string>
+    <string name="intake_next">આગળ</string>
+    <string name="intake_estimate_hint">વાહન સ્વીકારની રસીદ પર દેખાશે. અંતિમ બિલ અલગ હોઈ શકે છે.</string>
+    <string name="intake_share_receipt">વાહન સ્વીકારની રસીદ શેર કરો</string>
+    <string name="intake_staged">આ ઉપકરણ પર સાચવ્યું</string>
     <string name="intake_title">જૉબ ખોલો</string>
-    <string name="intake_subtitle">ફક્ત ગ્રાહક અને વાહન જરૂરી છે. બાકીનું હમણાં અથવા પછી ભરો.</string>
+    <string name="intake_subtitle">ફોટા વૈકલ્પિક છે. કામ શરૂ કરવા અંદાજિત ખર્ચ દાખલ કરો.</string>
     <string name="intake_step_customer">ગ્રાહક અને વાહન</string>
     <string name="intake_step_intake">ઇનટેક વિગતો</string>
     <string name="intake_search_label">ગ્રાહક શોધો</string>

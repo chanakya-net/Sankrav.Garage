@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sankrav.Garage.Api.Controllers;
 using Sankrav.Garage.Application.Abstractions.Documents;
+using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Customers.Contracts;
+using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Documents.Contracts;
 using Sankrav.Garage.Application.Features.Jobs.Contracts;
 using Sankrav.Garage.Domain.Enums;
@@ -87,6 +89,59 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         Assert.DoesNotContain("ravi.updated@example.com", allLogs, StringComparison.OrdinalIgnoreCase);
     }
 
+    private static async Task<JobDetailDto> OpenWithEstimateAsync(HttpClient client)
+    {
+        var customer = await GarageActors.CreateCustomerAsync(client, "Ravi Kumar", "+91 90000 11111");
+        var vehicle = await GarageActors.CreateVehicleAsync(client, customer.Id, "KL07AB1234");
+        var request = GarageActors.OpenRequest(customer, vehicle);
+        var missing = request with { Intake = request.Intake! with { RoughEstimatePaise = null } };
+        var denied = await client.PostAsJsonAsync("/api/jobs", missing, GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+        var opened = await client.PostAsJsonAsync("/api/jobs", request, GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
+        var job = await GarageActors.ReadAsync<JobDetailDto>(opened);
+        Assert.Equal(125_050, job.Intake.RoughEstimatePaise);
+        var changed = request with { Intake = request.Intake! with { RoughEstimatePaise = 125_051 } };
+        var conflict = await client.PostAsJsonAsync("/api/jobs", changed, GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        var invalid = request with { RequestKey = Guid.NewGuid(), Intake = request.Intake! with { RoughEstimatePaise = -1 } };
+        var rejected = await client.PostAsJsonAsync("/api/jobs", invalid, GarageApiFactory.JsonOptions);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        return job;
+    }
+
+    [Fact]
+    public async Task HiddenPricesAlsoProtectTheOpeningEstimateAndReceiptPdf()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
+        var actors = new GarageActors(factory);
+        var owner = await actors.CreateOwnerWithWorkshopAsync("Owner", "intake-owner@g.in", "Apex Motors");
+        var job = await OpenWithEstimateAsync(owner.Client);
+        var mechanic = await actors.AddStaffAsync(owner, "Manu", "intake-mech@g.in", WorkshopRole.Mechanic);
+        var path = $"/api/jobs/{job.Id}";
+        var created = await owner.Client.PostAsJsonAsync(
+            $"{path}/documents",
+            new CreateDocumentRequest(DocumentKind.Intake, job.Revision, Guid.NewGuid(), "en-IN", []),
+            GarageApiFactory.JsonOptions);
+        var version = await GarageActors.ReadAsync<DocumentVersionDto>(created);
+        Assert.Equal(125_050, version.Content!.RoughEstimatePaise);
+        await WorkCalls.AssignAsync(owner.Client, job.Id, mechanic.MemberId);
+        await WorkCalls.HidePricesFromMechanicsAsync(owner.Client);
+        var detail = await GarageActors.ReadAsync<JobDetailDto>(await mechanic.Client.GetAsync(path));
+        Assert.Null(detail.Intake.RoughEstimatePaise);
+        var list = await GarageActors.ReadAsync<JobDocumentsDto>(await mechanic.Client.GetAsync($"{path}/documents"));
+        Assert.Null(Assert.Single(list.Versions).Content!.RoughEstimatePaise);
+        var pdf = await mechanic.Client.GetAsync($"/api/documents/{version.Id}/pdf");
+        Assert.Equal(HttpStatusCode.Forbidden, pdf.StatusCode);
+
+        await using var services = factory.Services.CreateAsyncScope();
+        var documents = services.ServiceProvider.GetRequiredService<IDocumentPersistence>();
+        var scope = new WorkshopScope(owner.Workshop.Id, mechanic.MemberId, WorkshopRole.Mechanic);
+        var priced = await documents.LoadDocumentForPdfAsync(scope, version.Id, CancellationToken.None);
+        Assert.Equal("Line.PricesHidden", priced.FirstError.Code);
+    }
+
     [Fact]
     public async Task FrozenVersions_KeepChosenPhotosAfterJobPhotoDeleteAndHandleRetriesAndConflicts()
     {
@@ -94,7 +149,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
         var actors = new GarageActors(factory);
         var owner = await actors.CreateOwnerWithWorkshopAsync("Owner", "doc-owner2@g.in", "Apex Motors");
-        var job = await GarageActors.OpenJobAsync(owner.Client, "Ravi Kumar", "KL07AB1234");
+        var job = await OpenWithEstimateAsync(owner.Client);
 
         var p1 = Guid.NewGuid();
         var p2 = Guid.NewGuid();
@@ -109,6 +164,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.OK, previewResp.StatusCode);
         var preview = await GarageActors.ReadAsync<DocumentPreviewDto>(previewResp);
+        Assert.Equal(125_050, preview.Content.RoughEstimatePaise);
         Assert.Equal(2, preview.Photos.Count);
         Assert.DoesNotContain(preview.Photos, p => p.SourcePhotoId == p3);
 
@@ -136,6 +192,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.OK, editResp.StatusCode);
         var editedJob = await GarageActors.ReadAsync<JobDetailDto>(editResp);
+        Assert.Equal(125_050, editedJob.Intake.RoughEstimatePaise);
 
         // Stale revision is refused with 409.
         var stale = await owner.Client.PostAsJsonAsync(

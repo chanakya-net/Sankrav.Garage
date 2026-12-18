@@ -46,7 +46,7 @@ internal class WorkRepository(
             if (retry) {
                 journal.retry(workspace.scope, op.id, sendOnce) { true } ?: throw ProtocolFailure()
             } else {
-                journal.submit(workspace.scope, op, sendOnce) { true }
+                journal.submit(workspace.scope, op, sendOnce, { true })
             }
         }
     }

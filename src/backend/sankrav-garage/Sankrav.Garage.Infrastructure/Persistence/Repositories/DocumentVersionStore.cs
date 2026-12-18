@@ -133,10 +133,15 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
         var versionDtos = await LoadJobVersionsWithLinksAsync(scope.WorkshopId, jobId, now, cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
-        // A mechanic who cannot see prices sees that estimates and summaries exist, not their priced content.
+        // Preserve version metadata while removing all prices, including the opening estimate.
         if (scope.Role == WorkshopRole.Mechanic && settings?.HidePricesFromMechanics == true)
         {
-            versionDtos = versionDtos.Select(v => v with { Estimate = null, Completion = null }).ToArray();
+            versionDtos = versionDtos.Select(v => v with
+            {
+                Content = v.Content is null ? null : v.Content with { RoughEstimatePaise = null },
+                Estimate = null,
+                Completion = null,
+            }).ToArray();
         }
 
         return new JobDocumentsDto(jobId, DocumentLanguages.Default, DocumentLinkStore.ToSettingsDto(settings), versionDtos);
@@ -166,10 +171,10 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             return GarageErrors.Document.NotFound;
         }
 
-        // Defence in depth: the document list already drops priced content for a mechanic who cannot see prices, so
-        // the PDF of an estimate or a completion summary is refused too, even when its ID is known.
-        if (version.Kind is DocumentKind.Estimate or DocumentKind.Completion
-            && scope.Role == WorkshopRole.Mechanic
+        // A frozen PDF cannot be redacted. Older intake receipts without a price remain available.
+        var content = DeserializeContent(version);
+        if (scope.Role == WorkshopRole.Mechanic
+            && (version.Kind is DocumentKind.Estimate or DocumentKind.Completion || content.Intake?.RoughEstimatePaise != null)
             && await dbContext.WorkshopDocumentSettings
                 .AsNoTracking()
                 .AnyAsync(s => s.WorkshopId == scope.WorkshopId && s.HidePricesFromMechanics, cancellationToken))
@@ -184,7 +189,7 @@ internal sealed class DocumentVersionStore(GarageDbContext dbContext, DatabaseLo
             .OrderBy(p => p.SortOrder)
             .ToListAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new LoadedDocumentForPdf(version, DeserializeContent(version), photos);
+        return new LoadedDocumentForPdf(version, content, photos);
     }
 
     public async Task<LoadedDocumentForPdf?> LoadDocumentForBackgroundPdfAsync(

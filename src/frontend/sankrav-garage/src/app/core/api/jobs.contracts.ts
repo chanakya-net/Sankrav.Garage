@@ -117,6 +117,7 @@ export interface JobIntakeDto {
   readonly requestedWork: string | null;
   readonly belongings: string | null;
   readonly existingDamage: string | null;
+  readonly roughEstimatePaise?: number | null;
 }
 
 export interface JobAssigneeDto {

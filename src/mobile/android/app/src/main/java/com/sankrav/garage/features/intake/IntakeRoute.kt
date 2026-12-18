@@ -49,10 +49,9 @@ import com.sankrav.garage.theme.Fold
 import com.sankrav.garage.theme.PaneMode
 import com.sankrav.garage.theme.Scale
 
-/** Emitted exactly once per confirmed intake. Stage 2 connects [guidedCapture] to the camera. */
+/** Emitted exactly once per confirmed intake. */
 internal data class IntakeFinished(
     val jobId: String,
-    val guidedCapture: Boolean,
 )
 
 /**
@@ -65,6 +64,7 @@ internal fun IntakeRoute(
     workspace: Workspace,
     onClose: () -> Unit,
     onFinished: (IntakeFinished) -> Unit,
+    photos: @Composable (String, () -> Unit) -> Unit,
 ) {
     if (workspace.role !in DESK_ROLES) {
         // Mechanics cannot open jobs (the server refuses too); never show them customer data here.
@@ -92,6 +92,7 @@ internal fun IntakeRoute(
     }
     val close = { if (model.leave()) onClose() }
     IntakeScreen(
+        photos = photos,
         state = state,
         actions = model,
         navigation =
@@ -129,10 +130,19 @@ internal fun IntakeScreen(
     navigation: IntakeNavigation,
     modifier: Modifier = Modifier,
     posture: Fold? = null,
+    photos: @Composable (String, () -> Unit) -> Unit = { _, _ -> },
 ) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
-            IntakePanes(Modifier.weight(1f), posture) { layout ->
+            val finishing = state.step == IntakeStep.Photos || state.step == IntakeStep.Estimate
+            IntakePanes(controlsFit = !finishing, modifier = Modifier.weight(1f), posture = posture) { layout ->
+                if (finishing) {
+                    BackHandler(onBack = navigation.onBack)
+                    Box(Modifier.region(layout.primary).imePadding()) {
+                        IntakeFinishPane(state, actions, navigation, photos)
+                    }
+                    return@IntakePanes
+                }
                 val companion = layout.companion.takeIf { layout.mode != PaneMode.Single }
                 BackHandler(onBack = if (companion != null) navigation.onClose else navigation.onBack)
                 val detailsOnly = companion == null && state.step == IntakeStep.Details && state.selected

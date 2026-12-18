@@ -1,7 +1,11 @@
 import type { PhotoEvidence, PhotoKind } from '../photos/photo-evidence';
 
 /** Uploading is not stored: an app closed mid-send leaves the item Waiting, and sending again is safe. */
-export type OutboxState = 'waiting' | 'failed';
+export type OutboxState = 'waiting' | 'failed' | 'draft';
+
+export function isIntakeTarget(id: string): boolean {
+  return id.startsWith('intake:');
+}
 
 interface OutboxBase {
   readonly id: string;

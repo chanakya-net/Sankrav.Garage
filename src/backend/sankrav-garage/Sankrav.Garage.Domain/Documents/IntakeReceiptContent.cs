@@ -43,7 +43,8 @@ public sealed record IntakeReceiptContentV1(
     string? RequestedWork,
     string? Belongings,
     string? ExistingDamage,
-    IReadOnlyList<DocumentPhotoSnapshot> Photos)
+    IReadOnlyList<DocumentPhotoSnapshot> Photos,
+    long? RoughEstimatePaise = null)
 {
     public const int CurrentSchemaVersion = 1;
 
@@ -86,6 +87,7 @@ public sealed record IntakeReceiptContentV1(
             intake.RequestedWork,
             intake.Belongings,
             intake.ExistingDamage,
-            photoSnapshots);
+            photoSnapshots,
+            intake.RoughEstimatePaise);
     }
 }

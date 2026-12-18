@@ -11,7 +11,7 @@ import kotlinx.serialization.SerializationException
 import java.time.Instant
 
 internal sealed interface IntakeOutcome {
-    /** Opened (201) or replayed (200). The draft and record are already retired; open guided capture once. */
+    /** Opened (201) or replayed (200). The draft and record are already retired; the staged photos now belong to the confirmed job. */
     data class Opened(
         val job: JobDetailDto,
         val replayed: Boolean,
@@ -53,6 +53,8 @@ internal data class PendingIntake(
 internal class IntakeSubmitter(
     private val jobs: JobRepository,
     private val journal: OperationJournal,
+    private val attachPhotos: suspend (IntakeDraft, String) -> Int = { _, _ -> 0 },
+    private val wakeOutbox: suspend () -> Unit = {},
 ) {
     /**
      * Sends the draft, or the identical frozen body when an earlier attempt is unresolved. Refuses ([IntakeOutcome.Blocked])
@@ -75,13 +77,17 @@ internal class IntakeSubmitter(
                 ?: draft.toOpenJobRequest()?.let(JobRepository::freeze)
                 ?: return IntakeOutcome.Incomplete
         val frozen = garageJson.decodeFromString(OpenJobRequest.serializer(), body)
+        var attached = 0
         val submission =
             journal.submit(
                 scope,
                 NewOperation(draft.requestKey, CommandType.OpenJob, null, body, draft.summary()),
                 send = { jobs.open(workspace, it) },
                 accept = { sent -> matches(frozen, sent) },
+                onCommit = { sent -> attached = attachPhotos(draft, sent.value.id) },
             )
+        // WorkManager must only see the new targets after the journal transaction commits.
+        if (submission is Submission.Confirmed && attached > 0) wakeOutbox()
         return when (submission) {
             is Submission.Confirmed -> IntakeOutcome.Opened(submission.value.value, submission.value.replayed)
             is Submission.Uncertain -> IntakeOutcome.Uncertain(submission.retryAt)

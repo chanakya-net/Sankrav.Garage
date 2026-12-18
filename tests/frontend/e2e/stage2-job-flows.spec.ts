@@ -85,6 +85,46 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
   test('flow 1: open a job at intake with shared-phone matches, new customer and vehicle', async ({ page }) => {
     await signedInPhone(page);
     const jobPosts: Record<string, unknown>[] = [];
+    const uploads: string[] = [];
+    const versions: Record<string, unknown>[] = [];
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'share', {
+        value: async (data: ShareData) => { document.body.dataset['sharedUrl'] = data.url; },
+      });
+    });
+    await page.route('**/api/jobs/j1/photos/*', async (route) => {
+      expect(jobPosts).toHaveLength(1);
+      const id = route.request().url().split('/').pop() ?? '';
+      uploads.push(id);
+      await route.fulfill({ status: 201, json: { id, kind: 'FuelGauge' } });
+    });
+    await page.route('**/api/jobs/j1/photos', (route) => route.fulfill({
+      json: uploads.map((id) => ({ id, kind: 'FuelGauge', previewUrl: '/favicon.ico' })),
+    }));
+    await page.route('**/api/jobs/j1/documents', async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({ json: {
+          versions, defaultLanguage: 'en-IN',
+          linkDefaults: { linkDefaultDays: 30, deleteAfterDeliveryDefault: true, deleteAfterDeliveryDays: 7 },
+        } });
+        return;
+      }
+      expect(json(route)['photoIds']).toEqual(uploads);
+      const receipt = {
+        id: 'doc1', jobId: 'j1', kind: 'Intake', version: 1, language: 'en-IN', createdByName: 'Asha',
+        createdAt: '2026-12-16T05:00:00Z', pdfReady: true, links: [],
+      };
+      versions.push(receipt);
+      await route.fulfill({ status: 201, json: receipt });
+    });
+    await page.route('**/api/documents/doc1/links', async (route) => {
+      expect(json(route)['recipientEmail']).toBe('anu@example.com');
+      await route.fulfill({ status: 201, json: {
+        id: 'link1', documentId: 'doc1', url: 'https://garage.local/d/receipt', endsAt: '2027-01-15T05:05:00Z',
+        link: { id: 'link1', recipientEmailMasked: 'a•••@e•••.com', codeEmailStatus: 'Sent' },
+      } });
+    });
+    await page.route('**/api/document-links/link1/shared', (route) => route.fulfill({ status: 204 }));
 
     await page.route('**/api/customers?**', async (route) => {
       const term = new URL(route.request().url()).searchParams.get('search') ?? '';
@@ -106,7 +146,10 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
       jobPosts.push(json(route));
       await route.fulfill({ status: 201, json: jobDetail() });
     });
-    await page.route('**/api/jobs/j1', (route) => route.fulfill({ json: jobDetail() }));
+    await page.route('**/api/jobs/j1', (route) => route.fulfill({ json: jobDetail({
+      customerEmail: 'anu@example.com',
+      intake: { ...jobPosts[0]['intake'] as object },
+    }) }));
 
     await page.goto('/app/jobs');
     await expect(page.getByTestId('new-job-button')).toContainText('പുതിയ ജോലി');
@@ -135,26 +178,50 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await page.getByTestId('new-vehicle-make').fill('Hyundai i20');
     await page.getByTestId('save-vehicle').click();
 
-    // Intake: numeric odometer, fuel gauge, complaint. Nothing else blocks opening.
+    // Intake details lead to optional photos and the required estimate.
     await expect(page.getByTestId('intake-selection')).toContainText('Anu Kumar');
     await expect(page.getByTestId('intake-odometer')).toHaveAttribute('inputmode', 'numeric');
     await page.getByTestId('intake-odometer').fill('30500');
     await page.getByTestId('fuel-gauge').locator('[data-step="3"]').click();
     await page.getByTestId('intake-complaint').fill('Brake noise');
     await expectNoHorizontalOverflow(page);
+    await page.getByTestId('intake-next').click();
+    await expect(page.getByTestId('photo-guide')).toBeVisible();
+    const jpeg = await page.evaluate(() => document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]);
+    await page.getByTestId('photo-camera-input').setInputFiles({
+      name: 'intake.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64'),
+    });
+    await expect(page.getByTestId('photo-tile-draft')).toBeVisible();
+    expect(uploads).toHaveLength(0);
+    await expectNoHorizontalOverflow(page);
+    await page.getByTestId('intake-next').click();
+    await expect(page.getByTestId('open-job')).toBeDisabled();
+    await page.getByTestId('rough-estimate').fill('1250.50');
+    expect(jobPosts).toHaveLength(0);
     await page.getByTestId('open-job').click();
-
-    // The job opens on the intake photo prompts (stage 3).
-    await expect(page).toHaveURL(/\/app\/jobs\/j1\?photos=intake$/);
+    await expect(page).toHaveURL(/\/app\/jobs\/j1\?share=intake$/);
     await expect(page.getByTestId('job-number')).toContainText('1042');
     await expectNoHorizontalOverflow(page);
     expect(jobPosts).toHaveLength(1);
     expect(jobPosts[0]).toMatchObject({
       customerId: 'c3',
       vehicleId: 'v3',
-      intake: { odometerKm: 30500, fuelLevel: 3, complaint: 'Brake noise' },
+      intake: { odometerKm: 30500, fuelLevel: 3, complaint: 'Brake noise', roughEstimatePaise: 125050 },
     });
     expect(typeof jobPosts[0]['requestKey']).toBe('string');
+    await expect(page.getByTestId('share-intake')).toBeEnabled();
+    expect(uploads).toHaveLength(1);
+    await expect(page.getByTestId('job-documents')).toContainText('₹1,250.50');
+    expect(versions).toHaveLength(0);
+    await page.getByTestId('share-intake').click();
+    await expect(page.locator('body')).toHaveAttribute('data-shared-url', 'https://garage.local/d/receipt');
+    await expect(page).toHaveURL(/\/app\/jobs\/j1$/);
+    await expect(page.getByTestId('create-receipt-card')).toBeHidden();
+    await page.getByTestId('share-link-panel').getByRole('button', { name: 'അടയ്ക്കുക' }).click();
+    await page.getByTestId('open-share-panel').click();
+    await expect(page.getByTestId('create-receipt-card')).toBeVisible();
+    expect(versions).toHaveLength(1);
+    await expectNoHorizontalOverflow(page);
   });
 
   test('flow 2: a lost reply is retried with the same request key and opens one job', async ({ page }) => {
@@ -182,13 +249,16 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await page.getByTestId('pick-vehicle').first().click();
     await page.getByTestId('intake-odometer').fill('41000');
     await expect(page.getByTestId('odometer-warning')).toBeVisible(); // lower than last visit: warning only
+    await page.getByTestId('intake-next').click();
+    await page.getByTestId('intake-next').click();
+    await page.getByTestId('rough-estimate').fill('800');
     await page.getByTestId('open-job').click();
     await expect(page.getByTestId('open-job')).toBeEnabled();
     await expect(page).toHaveURL(/\/app\/jobs\/new$/);
     await expectNoHorizontalOverflow(page);
 
     await page.getByTestId('open-job').click();
-    await expect(page).toHaveURL(/\/app\/jobs\/j1\?photos=intake$/);
+    await expect(page).toHaveURL(/\/app\/jobs\/j1\?share=intake$/);
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(jobsByKey.size).toBe(1);

@@ -31,6 +31,7 @@ internal class IntakeDurabilityTest {
     private fun unresolvedAfterSignOut(fixture: IntakeFixture): String {
         val model = started(fixture)
         fixture.pickRavi(model)
+        fixture.onMain { model.enterEstimate() }
         fixture.onMain { model.setText(IntakeText.Complaint, "Brakes") }
         fixture.dropNextJobReply.set(true)
         fixture.onMain { model.submit() }

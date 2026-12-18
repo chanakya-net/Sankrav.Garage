@@ -15,6 +15,7 @@ internal class IntakeCooldownTest {
         onMain { model.start(workspace) }
         model.await { !it.loading }
         pickRavi(model)
+        onMain { model.enterEstimate() }
         return model
     }
 

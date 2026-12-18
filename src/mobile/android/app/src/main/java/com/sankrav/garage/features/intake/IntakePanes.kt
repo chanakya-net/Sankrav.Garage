@@ -36,6 +36,7 @@ import com.sankrav.garage.theme.resolveLayout
  */
 @Composable
 internal fun IntakePanes(
+    controlsFit: Boolean,
     modifier: Modifier = Modifier,
     posture: Fold? = null,
     content: @Composable BoxWithConstraintsScope.(AdaptiveLayout) -> Unit,
@@ -61,7 +62,7 @@ internal fun IntakePanes(
                     )
                 }
             }
-        val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold, density.fontScale, navigation = false)
+        val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold, density.fontScale, controlsFit, navigation = false)
         CompositionLocalProvider(LocalAdaptiveLayout provides layout.shift(left - safeLeft, top - safeTop)) {
             content(layout)
         }

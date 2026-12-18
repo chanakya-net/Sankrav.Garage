@@ -52,15 +52,6 @@ internal data class ShellNotice(
     val text: TextValue,
 )
 
-/**
- * Raised once per confirmed intake that asked for guided capture. Stage 2 opens the camera for [jobId] and then
- * dispatches [ShellAction.CaptureHandled]; it is dropped when the workspace changes.
- */
-internal data class GuidedCapture(
-    val jobId: String,
-    val epoch: Long,
-)
-
 internal sealed interface ShellAction {
     data object OpenPreferences : ShellAction
 
@@ -94,8 +85,6 @@ internal sealed interface ShellAction {
         val id: Long,
     ) : ShellAction
 
-    data object CaptureHandled : ShellAction
-
     data object Back : ShellAction
 
     data class UpdateAppearance(
@@ -113,7 +102,6 @@ internal data class GarageState(
     val switcher: Boolean = false,
     val signOut: SignOutPrompt? = null,
     val notice: ShellNotice? = null,
-    val capture: GuidedCapture? = null,
     val retrying: Boolean = false,
     val offline: Boolean = false,
 ) {

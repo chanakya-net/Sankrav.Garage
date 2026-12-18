@@ -44,6 +44,7 @@ internal class IntakeModelTest {
                 first.setFuel(4)
             }
             fixture.dropNextJobReply.set(true)
+            fixture.onMain { first.enterEstimate() }
             fixture.onMain { first.submit() }
             first.await { it.submit == SubmitState.Uncertain }
             fixture.onMain {
@@ -71,7 +72,7 @@ internal class IntakeModelTest {
                 second.submit()
             }
             second.await { it.finished != null }
-            assertEquals(IntakeFinished("j1", guidedCapture = true), fixture.onMain { second.takeFinished() })
+            assertEquals(IntakeFinished("j1"), fixture.onMain { second.takeFinished() })
             assertNull(fixture.onMain { second.takeFinished() })
             assertNull(fixture.onMain { first.takeFinished() })
             assertEquals(1, fixture.committed.size)
@@ -92,6 +93,7 @@ internal class IntakeModelTest {
             }
             val model = fixture.started()
             fixture.picked(model)
+            fixture.onMain { model.enterEstimate() }
             fixture.onMain { model.submit() }
             model.await { it.submit == SubmitState.Sending }
             assertFalse(fixture.onMain { model.back() || model.leave() })
@@ -102,11 +104,42 @@ internal class IntakeModelTest {
         }
 
     @Test
+    fun detailsAndPhotosNeverPostAndBackRetainsTheEstimate() =
+        intakeTest { fixture ->
+            val model = fixture.started()
+            fixture.picked(model)
+            fixture.onMain {
+                model.submit()
+                model.next()
+                assertEquals(IntakeStep.Photos, model.state.value.step)
+                model.submit()
+                model.next()
+                assertEquals(IntakeStep.Estimate, model.state.value.step)
+                model.submit()
+                model.setEstimate("12.345")
+                assertFalse(model.state.value.canSubmit)
+                model.submit()
+                model.setEstimate("1250.50")
+                assertTrue(model.back())
+                assertEquals(IntakeStep.Photos, model.state.value.step)
+                assertFalse(model.state.value.canSubmit)
+                model.next()
+                assertEquals(125050L, model.state.value.form.amount)
+                assertTrue(model.state.value.canSubmit)
+            }
+            assertEquals(0, fixture.count("POST /api/jobs"))
+            fixture.onMain { model.submit() }
+            model.await { it.finished != null }
+            assertTrue(fixture.bodies("POST /api/jobs").single().contains("\"roughEstimatePaise\":125050"))
+        }
+
+    @Test
     fun doubleTapOpensOneJob() =
         intakeTest { fixture ->
             val model = fixture.started()
             fixture.picked(model)
             fixture.onMain {
+                model.enterEstimate()
                 model.submit()
                 model.submit()
             }
@@ -125,6 +158,7 @@ internal class IntakeModelTest {
                 model.state.value.draft!!
                     .requestKey
             fixture.committed[key] = "{}"
+            fixture.onMain { model.enterEstimate() }
             fixture.onMain { model.submit() }
             model.await { it.submit == SubmitState.KeyReused(reviewed = false) }
             fixture.onMain { model.startOver() }
@@ -213,7 +247,7 @@ internal class IntakeModelTest {
             fixture.picked(model)
             fixture.onMain { model.setOdometer("41000") }
             assertEquals(42_000, model.state.value.odometerBelowLast)
-            assertTrue(model.state.value.canSubmit)
+            assertTrue(model.state.value.canAdvance)
             fixture.onMain { model.setOdometer("12345678") }
             assertEquals("41000", model.state.value.form.odometer)
             fixture.onMain { model.setOdometer("43000") }
@@ -226,7 +260,7 @@ internal class IntakeModelTest {
             val model = fixture.started()
             fixture.picked(model)
             fixture.onMain { model.setText(IntakeText.ExistingDamage, "x".repeat(IntakeForm.MAX_TEXT) + "  ") }
-            assertTrue(model.state.value.canSubmit)
+            assertTrue(model.state.value.canAdvance)
             fixture.onMain { model.setText(IntakeText.ExistingDamage, "x".repeat(IntakeForm.MAX_TEXT + 1)) }
             assertFalse(model.state.value.canSubmit)
             fixture.onMain { model.submit() }

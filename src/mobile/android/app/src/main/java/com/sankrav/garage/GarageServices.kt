@@ -90,7 +90,16 @@ internal class GarageServices(
     val journal by lazy {
         OperationJournal(database.operations(), database.drafts(), KeystoreAead(JOURNAL_KEY), RoomTransactor(database))
     }
-    val intake by lazy { IntakeSubmitter(jobs, journal) }
+    val intake by lazy {
+        IntakeSubmitter(
+            jobs,
+            journal,
+            attachPhotos = { draft, job ->
+                database.outbox().attach(draft.scope.ownerKey, draft.scope.memberId, draft.photoTarget, job)
+            },
+            wakeOutbox = outbox::wake,
+        )
+    }
 
     /**
      * Recovers interrupted operations, then restores a remembered session. Runs once per process in the services' scope;

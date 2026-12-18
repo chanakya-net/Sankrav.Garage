@@ -95,7 +95,7 @@
       [options]="tabOptions()"
       [value]="tab()"
       [ariaLabel]="'jobs.detail.tabsLabel' | transloco"
-      (valueChange)="tab.set($event)" />
+      (valueChange)="selectTab($event)" />
 
     @switch (tab()) {
       @case ('intake') {
@@ -157,7 +157,8 @@
       }
       @case ('documents') {
         <div class="garage-list min-w-0 p-3 sm:p-4">
-          <app-job-documents [job]="job" [canShare]="store.isDesk()" />
+          <app-job-documents [job]="job" [canShare]="store.isDesk()" [afterIntake]="share() === 'intake'"
+                             [waitingPhotos]="waitingHere()" (receiptSaved)="endIntakeShare()" />
         </div>
       }
       @case ('notes') {

@@ -189,7 +189,7 @@ internal class PhotoTask(
     }
 
     fun load() {
-        if (!foreground || lost || deleting) return
+        if (jobId.startsWith("intake:") || !foreground || lost || deleting) return
         renewal?.cancel()
         read?.cancel()
         read =
@@ -288,11 +288,14 @@ internal class PhotoTask(
         discard: Boolean,
     ) {
         if (lost || item.jobId != jobId || !item.belongsTo(workspace.scope)) return
+        deleting = discard
         scope.launch {
             try {
                 if (discard) services.outbox.discard(workspace, item.id) else services.outbox.retry(workspace, item.id)
             } catch (failure: GarageFailure) {
                 report(failure)
+            } finally {
+                deleting = false
             }
         }
     }

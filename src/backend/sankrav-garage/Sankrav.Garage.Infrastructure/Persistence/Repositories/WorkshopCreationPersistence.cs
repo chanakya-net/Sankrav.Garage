@@ -114,7 +114,7 @@ public sealed partial class WorkshopPersistence
         var workshops = await QueryActiveWorkshopsAsync(user.Id, cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
-        var active = new WorkshopSummaryDto(workshop.Id, workshop.Name, member.Role, member.Id);
+        var active = new WorkshopSummaryDto(workshop.Id, workshop.Name, member.Role, member.Id, workshop.TimeZone);
         return new CreateWorkshopPersistenceResult(
             workshop,
             new SessionIssueResult(user, session, active, workshops),

@@ -30,6 +30,7 @@ internal class PhotoQueue(
         stored {
             // Process-wide startup runs once, before any worker can claim. No prior lease can still be live.
             store.dao.reclaim(Long.MAX_VALUE)
+            clearDrafts()
             val photos = store.dao.photos()
             files.sweep(photos)
             for (row in photos) {
@@ -168,6 +169,16 @@ internal class PhotoQueue(
         val removed = stored { store.dao.abandon(item.id, item.ownerKey, item.memberId) }
         if (removed == 1 || stored { store.dao.find(item.id) } == null) files.remove(item)
     }
+
+    suspend fun clearDrafts() =
+        lock.withLock {
+            stored {
+                for (row in store.dao.orphanDrafts()) {
+                    store.dao.delete(row)
+                    files.remove(row)
+                }
+            }
+        }
 
     /** Temporary captures are not durable evidence. Keep only completed, atomically staged input for recovery. */
     suspend fun clearTemporary(userId: String) =

@@ -35,6 +35,7 @@ internal class IntakeSummaryTest {
     private fun IntakeFixture.lostOpenThenSignOut() {
         val model = started()
         pickRavi(model)
+        onMain { model.enterEstimate() }
         onMain { model.setText(IntakeText.Complaint, "Brakes squeal") }
         dropNextJobReply.set(true)
         onMain { model.submit() }
@@ -129,6 +130,7 @@ internal class IntakeSummaryTest {
         IntakeFixture().use { fixture ->
             val model = fixture.started()
             fixture.pickRavi(model)
+            fixture.onMain { model.enterEstimate() }
             fixture.dropNextJobReply.set(true)
             fixture.onMain { model.submit() }
             model.await { it.submit == SubmitState.Uncertain }

@@ -31,6 +31,12 @@
             <svg lucideSkipForward [size]="18" aria-hidden="true"></svg>
             <span>{{ 'photos.guide.skip' | transloco }}</span>
           </button>
+          @if (draft()) {
+            <button ibButton variant="secondary" type="button" class="col-span-2" data-testid="photo-gallery" (click)="gallery.click()">
+              <svg lucideImages [size]="18" aria-hidden="true"></svg>
+              <span>{{ 'photos.gallery' | transloco }}</span>
+            </button>
+          }
         </div>
       </section>
     } @else if (guided()) {
@@ -105,7 +111,9 @@
               <div class="relative aspect-square overflow-hidden rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"
                    [attr.data-testid]="'photo-tile-' + tile.item.state">
                 <app-outbox-thumb [itemId]="tile.item.id" />
-                @if (tile.item.state === 'failed') {
+                @if (tile.item.state === 'draft') {
+                  <span class="garage-photo-badge">{{ 'intake.staged' | transloco }}</span>
+                } @else if (tile.item.state === 'failed') {
                   <span class="garage-photo-badge garage-photo-badge--danger">
                     <svg lucideTriangleAlert [size]="12" aria-hidden="true"></svg>
                     {{ 'photos.state.Failed' | transloco }}
@@ -122,7 +130,11 @@
                   </span>
                 }
               </div>
-              @if (tile.item.state === 'failed') {
+              @if (tile.item.state === 'draft') {
+                <button ibButton variant="ghost" size="sm" type="button" (click)="outbox.discard(tile.item.id)">
+                  {{ 'photos.discard' | transloco }}
+                </button>
+              } @else if (tile.item.state === 'failed') {
                 <p class="text-xs text-[var(--ib-danger-fg)]">{{ failureText(tile.item) }}</p>
                 <div class="flex gap-1">
                   @if (!readOnly()) {

@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">നിർമ്മാതാവും മോഡലും വളരെ ദൈർഘ്യമേറിയതാണ്.</string>
     <string name="error_workshop_invalid_job_ageing_days">പഴകിയ ജോലി മുന്നറിയിപ്പ് ദിവസങ്ങൾ 1 മുതൽ 365 വരെ ആയിരിക്കണം.</string>
     <string name="error_customer_invalid_email">സാധുവായ ഇമെയിൽ വിലാസം നൽകുക.</string>
+    <string name="intake_rough_estimate">ഏകദേശ ചെലവ്</string>
+    <string name="intake_next">അടുത്തത്</string>
+    <string name="intake_estimate_hint">വാഹനം സ്വീകരിച്ച രസീതിൽ കാണിക്കും. അന്തിമ ബിൽ വ്യത്യാസപ്പെടാം.</string>
+    <string name="intake_share_receipt">വാഹനം സ്വീകരിച്ച രസീത് പങ്കിടുക</string>
+    <string name="intake_staged">ഈ ഉപകരണത്തിൽ സൂക്ഷിച്ചു</string>
     <string name="intake_title">ജോലി തുറക്കുക</string>
-    <string name="intake_subtitle">ഉപഭോക്താവും വാഹനവും മാത്രമേ നിർബന്ധമുള്ളൂ. ബാക്കി ഇപ്പോഴോ പിന്നീടോ പൂരിപ്പിക്കുക.</string>
+    <string name="intake_subtitle">ഫോട്ടോകൾ നിർബന്ധമല്ല. ജോലി തുറക്കാൻ ഏകദേശ ചെലവ് നൽകുക.</string>
     <string name="intake_step_customer">ഉപഭോക്താവും വാഹനവും</string>
     <string name="intake_step_intake">ഇൻടേക്ക് വിശദാംശങ്ങൾ</string>
     <string name="intake_search_label">ഉപഭോക്താവിനെ തിരയുക</string>

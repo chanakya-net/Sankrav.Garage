@@ -23,6 +23,7 @@ internal data class IntakeDraftEntity(
     @ColumnInfo(name = "existing_damage") val existingDamage: String?,
     @ColumnInfo(name = "expected_handover") val expectedHandover: String?,
     @ColumnInfo(name = "updated_at_epoch_ms") val updatedAtEpochMs: Long,
+    @ColumnInfo(name = "estimate") val estimate: String? = null,
 )
 
 /** True once anything was chosen or typed. Untouched drafts are not worth a sign-out warning. */

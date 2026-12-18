@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideDownload,
@@ -19,7 +19,9 @@ import {
 } from '@sankrav.garage/ui';
 import type { CreateDocumentLinkRequest, DocumentLinkDto, DocumentVersionDto } from '../../../core/api/documents.contracts';
 import type { JobDetailDto } from '../../../core/api/jobs.contracts';
+import { AuthService } from '../../../core/auth/auth.service';
 import { NATIVE_LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from '../../../core/i18n/language.constants';
+import { formatRupees } from '../../../core/money/money';
 import { LocalizationService } from '../../../core/i18n/localization.service';
 import { formatWorkshopShort, formatWorkshopTime } from '../../../core/jobs/job-presentation';
 import { JobDetailStore } from './job-detail.store';
@@ -49,25 +51,45 @@ import { JobDocumentsStore } from './job-documents.store';
 })
 export class JobDocumentsComponent {
   protected readonly store = inject(JobDocumentsStore);
+  private readonly destroy = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
+  protected readonly firstReceipt = computed(() =>
+    this.afterIntake() && !this.store.versions().some((version) => version.kind === 'Intake'),
+  );
   private readonly jobDetail = inject(JobDetailStore);
   private readonly localization = inject(LocalizationService);
   private readonly transloco = inject(TranslocoService);
   private readonly confirm = inject(IbConfirmService);
 
+  protected readonly rupees = formatRupees;
   readonly job = input.required<JobDetailDto>();
+  readonly afterIntake = input(false);
+  readonly receiptSaved = output<void>();
+  protected readonly quickShare = signal<string | null>(null);
+  readonly waitingPhotos = input(0);
   readonly canShare = input<boolean>(false);
 
+  protected readonly shareDisabled = computed(() =>
+    this.store.busy() || this.store.loading() || this.waitingPhotos() > 0 || !this.store.jobId() || !!this.store.errorMessage(),
+  );
   protected readonly canCreate = computed(() => this.canShare() && this.job().workStatus !== 'WorkComplete');
   protected readonly canSaveEmailToCustomer = computed(() => this.jobDetail.canEditCustomer());
   protected readonly languageOptions = computed<readonly IbSelectOption<string>[]>(() =>
     SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: NATIVE_LANGUAGE_NAMES[code] })),
   );
 
+  private readonly loadId = computed(() => this.afterIntake() && this.waitingPhotos() > 0 ? null : this.job().id);
+
   constructor() {
     effect(() => {
-      const id = this.job().id;
-      untracked(() => this.store.load(id));
+      const id = this.loadId();
+      if (id) untracked(() => this.store.load(id));
     });
+  }
+
+  protected closeShare(): void {
+    this.quickShare.set(null);
+    this.store.closeSharePanel();
   }
 
   protected isPhotoSelected(photoId: string): boolean {
@@ -124,9 +146,38 @@ export class JobDocumentsComponent {
     await this.store.requestPreview(this.job().revision);
   }
 
-  protected async saveReceipt(): Promise<void> {
-    if (!this.canCreate()) return;
-    await this.store.createVersion(this.job().revision, () => this.jobDetail.reload());
+  protected async saveReceipt(share = false): Promise<void> {
+    if (!this.canCreate() || (share && this.shareDisabled())) return;
+    const job = this.job();
+    const email = job.customerEmail?.trim();
+    const member = this.auth.activeWorkshop()?.memberId;
+    const current = () => !this.destroy.destroyed && this.job().id === job.id && this.auth.activeWorkshop()?.memberId === member;
+    const version = await this.store.createVersion(job.revision, () => this.jobDetail.reload());
+    if (!version || !current() || version.jobId !== job.id || version.kind !== 'Intake') return;
+    this.receiptSaved.emit();
+    if (!share) return;
+    this.quickShare.set(version.id);
+    this.store.openSharePanel(version);
+    if (!email || email !== this.job().customerEmail?.trim()) return;
+    await this.shareNewReceipt(version.id, email, current);
+  }
+
+  private async shareNewReceipt(documentId: string, email: string, current: () => boolean): Promise<void> {
+    const defaults = this.store.linkDefaults();
+    const link = await this.store.createLink(documentId, {
+      recipientEmail: email,
+      expiresInDays: defaults.linkDefaultDays,
+      deleteAfterDeliveryDays: defaults.deleteAfterDeliveryDefault ? defaults.deleteAfterDeliveryDays : null,
+      saveEmailToCustomer: false,
+    }, () => this.jobDetail.reload());
+    if (!current() || !link || link.documentId !== documentId || this.store.createdLink()?.id !== link.id) return;
+    if (!navigator.share || document.hidden) return;
+    try {
+      await navigator.share({ url: link.url });
+      if (current()) await this.store.recordLinkShared({ linkId: link.id, channel: 'share' });
+    } catch {
+      // Cancellation or expired user activation leaves Share and Copy available in the open panel.
+    }
   }
 
   protected async createLink(version: DocumentVersionDto, request: CreateDocumentLinkRequest): Promise<void> {

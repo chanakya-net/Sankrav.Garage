@@ -56,6 +56,7 @@ import com.sankrav.garage.features.auth.AuthRoute
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeRoute
 import com.sankrav.garage.features.jobs.JobsModel
+import com.sankrav.garage.features.photos.IntakePhotos
 import com.sankrav.garage.features.staff.StaffModel
 import com.sankrav.garage.features.workshop.WorkshopModel
 import com.sankrav.garage.features.workshop.WorkshopSelectionRoute
@@ -268,6 +269,7 @@ private fun ActiveContent(
         AdaptiveFrame(fold) {
             IntakeRoute(
                 model = features.intake,
+                photos = { target, next -> IntakePhotos(features.tabs.photos, workspace, target, next) },
                 workspace = workspace,
                 onClose = { onAction(ShellAction.CloseIntake) },
                 onFinished = { onAction(ShellAction.IntakeDone(it)) },

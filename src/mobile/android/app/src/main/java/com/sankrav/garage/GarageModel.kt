@@ -83,7 +83,6 @@ internal class GarageModel(
             ShellAction.DismissSignOut -> mutable.update { it.copy(signOut = null) }
             ShellAction.Retry -> retry()
             is ShellAction.NoticeShown -> mutable.update { if (it.notice?.id == action.id) it.copy(notice = null) else it }
-            ShellAction.CaptureHandled -> mutable.update { it.copy(capture = null) }
             ShellAction.Back -> back()
             is ShellAction.UpdateAppearance -> updateAppearance(action)
         }
@@ -105,7 +104,6 @@ internal class GarageModel(
                     intake = false,
                     switcher = false,
                     signOut = null,
-                    capture = current.capture?.takeIf { it.epoch == epoch },
                     retrying = false,
                 )
             }
@@ -121,16 +119,13 @@ internal class GarageModel(
 
     private fun intakeDone(action: ShellAction.IntakeDone) {
         val state = mutable.value
-        val workspace = state.workspace ?: return
-        if (!state.intake) return
+        if (state.workspace == null || !state.intake) return
         hooks.openJob(action.finished.jobId)
-        val capture = if (action.finished.guidedCapture) GuidedCapture(action.finished.jobId, workspace.epoch) else null
         mutable.update {
             it.copy(
                 intake = false,
                 destination = Destination.Jobs,
                 notice = ShellNotice(++notices, TextValue.Resource(R.string.shell_job_opened)),
-                capture = capture ?: it.capture,
             )
         }
     }

@@ -60,7 +60,10 @@ private Gradle settings. A blank value disables remote previews. Development use
 Sign in, owner registration with email verification, password reset and workshop invitations (App Link or pasted
 link) lead to workshop setup or selection, then the shell: the active workshop, the person and their role, Sign out,
 a switcher when there is more than one membership, and the Job book and Settings destinations. New job opens intake as
-a full-screen task; a confirmed intake opens the job. Preferences are reachable before sign-in.
+a full-screen task. After selecting the vehicle, tap Next on intake details, take or skip photos, and tap Next.
+Enter the rough estimate in rupees and tap Open job. Documents offers Share intake receipt. Review the email,
+language and photos before tapping Share. The customer needs the emailed code and the link shared through your
+chosen app. The rough estimate does not change billing or approval totals. Preferences are reachable before sign-in.
 
 Invitation links verify as Android App Links only for the configured HTTPS `garageHost` of each flavour
 (`https://<host>/accept-invitation?token=…`); unconfigured builds use a reserved `.invalid` host. Publish

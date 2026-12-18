@@ -2,6 +2,7 @@ package com.sankrav.garage.features.intake
 
 import androidx.annotation.StringRes
 import com.sankrav.garage.R
+import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.text.FuelText
 import com.sankrav.garage.core.text.IndianNumber
 import com.sankrav.garage.core.text.TextValue
@@ -33,7 +34,8 @@ internal fun recordedReadings(
                         ?.let(TextValue::Literal)
             } +
             listOf(R.string.intake_expected_handover to form.handover?.let { TextValue.Literal(WorkshopDates.formatDate(it, locale)) })
-    val recorded = rows.mapNotNull { (label, value) -> value?.let { label to it } }
+    val estimate = form.amount?.let { R.string.intake_rough_estimate to TextValue.Literal(MoneyMath.formatRupees(it)) }
+    val recorded = listOfNotNull(estimate) + rows.mapNotNull { (label, value) -> value?.let { label to it } }
     return RecordedReadings(recorded, rows.filter { it.second == null }.map { it.first })
 }
 

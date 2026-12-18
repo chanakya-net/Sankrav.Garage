@@ -105,6 +105,7 @@ export class JobPhotosComponent {
   readonly canRemove = input(false);
   readonly readOnly = input(false);
   /** Started from intake: walk through the prompts. */
+  readonly draft = input(false);
   readonly guided = input(false);
   readonly guidedDone = output<void>();
 
@@ -121,6 +122,8 @@ export class JobPhotosComponent {
         return 'photos.tooLarge';
       case 'unsupported':
         return 'photos.unsupported';
+      case 'storage':
+        return 'photos.storageFailed';
       case 'unreadable':
         return 'photos.unreadable';
       default:
@@ -154,7 +157,9 @@ export class JobPhotosComponent {
     () => this.preparing().length + this.localItems().filter((i) => i.state === 'waiting').length,
   );
   protected readonly failed = computed(() => this.localItems().filter((i) => i.state === 'failed').length);
-  private readonly preparing = computed(() => this.outbox.preparing().filter((p) => p.jobId === this.jobId()));
+  private readonly preparing = computed(() =>
+    this.draft() ? this.outbox.preparingFor(this.jobId()) : this.outbox.preparing().filter((p) => p.jobId === this.jobId()),
+  );
 
   protected readonly tiles = computed<readonly Tile[]>(() => {
     const sending = this.outbox.sending();
@@ -192,7 +197,7 @@ export class JobPhotosComponent {
         this.problem.set(null);
         this.step.set(0);
         this.folder.set('All');
-        this.store.load(jobId);
+        if (!this.draft()) this.store.load(jobId);
       });
     });
   }

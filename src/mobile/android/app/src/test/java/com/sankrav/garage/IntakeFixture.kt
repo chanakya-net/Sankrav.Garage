@@ -155,6 +155,12 @@ internal class IntakeFixture : AutoCloseable {
     }
 }
 
+internal fun IntakeModel.enterEstimate() {
+    next()
+    next()
+    setEstimate("1250.50")
+}
+
 /** Searches by the shared phone and picks Ravi's car from the settled results, as a person would. */
 internal fun IntakeFixture.pickRavi(model: IntakeModel): CustomerDto {
     onMain { model.search("98450") }

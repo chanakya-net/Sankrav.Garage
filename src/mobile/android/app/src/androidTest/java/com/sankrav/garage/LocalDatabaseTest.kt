@@ -15,6 +15,9 @@ import com.sankrav.garage.core.db.OperationState
 import com.sankrav.garage.core.db.OperationSummary
 import com.sankrav.garage.core.db.RoomTransactor
 import com.sankrav.garage.core.db.Submission
+import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.OutboxState
+import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.core.storage.KeystoreAead
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -81,6 +84,36 @@ internal class LocalDatabaseTest {
             assertTrue(journal().entries(first.copy(memberId = "replacement")).isEmpty())
             assertNotNull(drafts.load(other))
             assertEquals(1, database.operations().countAccount(MemberScope.accountPrefix("user-1")))
+        }
+
+    @Test
+    fun onlyConfirmedJobsReleaseIntakePhotosToWorkers() =
+        runTest {
+            val drafts = IntakeDraftStore(database.drafts(), database.operations())
+            val draft = drafts.open(first).copy(vehicleId = "v1", estimate = "1250")
+            assertTrue(drafts.save(draft))
+            assertEquals("1250", drafts.load(first)?.estimate)
+            val dao = database.outbox()
+            val row =
+                OutboxItem("photo", first.ownerKey, first.memberId, draft.photoTarget, OutboxType.PHOTO, OutboxState.WAITING, 1)
+            dao.insert(row)
+            assertTrue(dao.orphanDrafts().isEmpty())
+            assertTrue(dao.due(first.ownerKey, first.memberId, 2, 1).isEmpty())
+            assertNull(dao.next(first.ownerKey, first.memberId))
+            val operation = NewOperation(draft.requestKey, CommandType.OpenJob, null, "{}")
+            val result = journal().submit(first, operation, { throw NetworkFailure(SocketTimeoutException()) }, { true })
+            assertEquals(Submission.Uncertain(), result)
+            LocalDataCleanup(database.drafts(), database.operations()).clearAccount(first.userId)
+            assertTrue(dao.orphanDrafts().isEmpty())
+            assertTrue(dao.due(first.ownerKey, first.memberId, 2, 1).isEmpty())
+            journal().submit(
+                first,
+                operation,
+                { "confirmed" },
+                { true },
+                { dao.attach(first.ownerKey, first.memberId, draft.photoTarget, it) },
+            )
+            assertEquals("confirmed", dao.due(first.ownerKey, first.memberId, 2, 1).single().jobId)
         }
 
     @Test

@@ -247,8 +247,13 @@
     <string name="error_vehicle_invalid_make_model">ಕಂಪನಿ ಮತ್ತು ಮಾದರಿ ತುಂಬಾ ಉದ್ದವಾಗಿದೆ.</string>
     <string name="error_workshop_invalid_job_ageing_days">ಹಳೆಯ ಕೆಲಸದ ಎಚ್ಚರಿಕೆ ದಿನಗಳು 1 ರಿಂದ 365 ರೊಳಗಿರಬೇಕು.</string>
     <string name="error_customer_invalid_email">ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.</string>
+    <string name="intake_rough_estimate">ಅಂದಾಜು ವೆಚ್ಚ</string>
+    <string name="intake_next">ಮುಂದೆ</string>
+    <string name="intake_estimate_hint">ವಾಹನ ಸ್ವೀಕೃತಿ ರಸೀದಿಯಲ್ಲಿ ಕಾಣಿಸುತ್ತದೆ. ಅಂತಿಮ ಬಿಲ್ ಬೇರೆಯಾಗಿರಬಹುದು.</string>
+    <string name="intake_share_receipt">ವಾಹನ ಸ್ವೀಕೃತಿ ರಸೀದಿ ಹಂಚಿಕೊಳ್ಳಿ</string>
+    <string name="intake_staged">ಈ ಸಾಧನದಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ</string>
     <string name="intake_title">ಕೆಲಸ ತೆರೆಯಿರಿ</string>
-    <string name="intake_subtitle">ಗ್ರಾಹಕ ಮತ್ತು ವಾಹನ ಮಾತ್ರ ಅಗತ್ಯ. ಉಳಿದವನ್ನು ಈಗ ಅಥವಾ ನಂತರ ತುಂಬಿ.</string>
+    <string name="intake_subtitle">ಫೋಟೋಗಳು ಐಚ್ಛಿಕ. ಕೆಲಸ ತೆರೆಯಲು ಅಂದಾಜು ವೆಚ್ಚ ನಮೂದಿಸಿ.</string>
     <string name="intake_step_customer">ಗ್ರಾಹಕ ಮತ್ತು ವಾಹನ</string>
     <string name="intake_step_intake">ಇನ್‌ಟೇಕ್ ವಿವರಗಳು</string>
     <string name="intake_search_label">ಗ್ರಾಹಕರನ್ನು ಹುಡುಕಿ</string>

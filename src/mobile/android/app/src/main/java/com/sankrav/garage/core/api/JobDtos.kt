@@ -12,6 +12,7 @@ internal data class JobIntakeDto(
     val requestedWork: String? = null,
     val belongings: String? = null,
     val existingDamage: String? = null,
+    val roughEstimatePaise: Long? = null,
 )
 
 @Serializable
