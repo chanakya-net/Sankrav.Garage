@@ -7,14 +7,15 @@ plugins {
     alias(libs.plugins.room) apply false
 }
 
-// Limit fixes for transitive tooling advisories to Android Lint's isolated classpath.
-val lintGuava = libs.versions.lintGuava.get()
+// The app, KSP, benchmark and lint graphs all resolve Guava through transitive dependencies.
+val guava = libs.versions.guava.get()
 val lintCrypto = libs.versions.lintCrypto.get()
 subprojects {
-    configurations.matching { it.name == "androidLintTool" }.configureEach {
+    configurations.configureEach {
+        val isLint = name == "androidLintTool"
         resolutionStrategy.eachDependency {
-            if (requested.group == "com.google.guava" && requested.name == "guava") useVersion(lintGuava)
-            if (requested.group == "org.bouncycastle") useVersion(lintCrypto)
+            if (requested.group == "com.google.guava" && requested.name == "guava") useVersion(guava)
+            if (isLint && requested.group == "org.bouncycastle") useVersion(lintCrypto)
         }
     }
 }

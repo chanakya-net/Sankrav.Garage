@@ -1,7 +1,7 @@
 [versions]
 camera = "1.7.0"
 coil = "3.7.0"
-lintGuava = "33.8.0-jre"
+guava = "33.8.0-jre"
 lintCrypto = "1.87"
 benchmarkWire = "6.4.5"
 agp = "9.5.3"

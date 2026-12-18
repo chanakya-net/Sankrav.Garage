@@ -1,6 +1,5 @@
 import type { Routes } from '@angular/router';
 import { authGuard, deskRoleGuard, guestGuard, ownerGuard, workshopRequiredGuard } from './core/auth/auth.guards';
-import { AppShellComponent } from './features/shell/app-shell.component';
 
 // Sign-in, sign-up and setup screens are loaded on first visit, so a signed-in person never downloads them.
 export const routes: Routes = [
@@ -31,7 +30,7 @@ export const routes: Routes = [
   },
   {
     path: 'app',
-    component: AppShellComponent,
+    loadComponent: () => import('./features/shell/app-shell.component').then((m) => m.AppShellComponent),
     canActivate: [workshopRequiredGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'jobs' },

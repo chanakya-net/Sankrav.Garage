@@ -1,0 +1,252 @@
+name: Native mobile
+run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+"on":
+  # Always report the gate on PRs, even when native jobs are out of scope.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/mobile.yml
+      - .gitignore
+      - "**/.gitignore"
+      - "scripts/quality/mobile*"
+      - scripts/quality/mobile/**
+      - .github/scripts/**
+      - src/mobile/**
+      - src/backend/sankrav-garage/**
+      - scripts/mobile/**
+      - src/frontend/shared/**
+      - src/frontend/sankrav-garage/public/icons/**
+      - src/frontend/sankrav-garage/public/assets/i18n/**
+      - tests/contracts/**
+      - package.json
+      - bun.lock
+      - "!**/*.md"
+  # Scheduled and manual runs have no diff base and validate all Android jobs.
+  schedule:
+    - cron: "47 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-26.04
+    outputs:
+      mobile_checks: ${{ steps.detect.outputs.mobile_checks }}
+      mobile_android: ${{ steps.detect.outputs.mobile_android }}
+      base: ${{ steps.detect.outputs.base }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          detect=.github/scripts/detect-changed-projects.sh
+          base=""
+          case "$EVENT" in
+            pull_request) base="HEAD^1" ;;
+            push) base="$BEFORE" ;;
+          esac
+          if [[ -n "$base" ]] && sha="$(git rev-parse --verify "$base^{commit}" 2>/dev/null)"; then
+            echo "base=$sha" >>"$GITHUB_OUTPUT"
+            git -c core.quotePath=false diff --no-renames --name-only "$sha" HEAD | "$detect" >>"$GITHUB_OUTPUT"
+          else
+            "$detect" --all >>"$GITHUB_OUTPUT"
+          fi
+
+  checks:
+    name: Shared mobile checks
+    needs: changes
+    if: ${{ needs.changes.outputs.mobile_checks == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/quality/mobile/scan.sh
+        env:
+          BASE_SHA: ${{ needs.changes.outputs.base }}
+      - name: Collect Android dependency locks
+        if: needs.changes.outputs.mobile_android == 'true'
+        run: python3 scripts/quality/mobile/android/reports.py collect-locks "$RUNNER_TEMP/locks"
+      - name: Scan pinned Gradle tools and dependencies
+        if: needs.changes.outputs.mobile_android == 'true'
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: fs
+          scan-ref: ${{ runner.temp }}/locks
+          scanners: vuln
+          format: json
+          output: ${{ runner.temp }}/dependencies.json
+          severity: HIGH,CRITICAL
+          list-all-pkgs: true
+      - name: Verify vulnerability scan coverage
+        if: needs.changes.outputs.mobile_android == 'true'
+        run: python3 scripts/quality/mobile/android/reports.py vulnerabilities "$RUNNER_TEMP/dependencies.json"
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime, development, unknown
+          allow-licenses: AGPL-3.0-only, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1, Zlib, CC0-1.0, 0BSD, Unicode-3.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --no-install playwright install --with-deps chromium
+      - run: bash .github/scripts/test-delivery-contracts.sh
+      - run: bun run check:mobile
+
+  android:
+    name: Android checks
+    needs: changes
+    if: ${{ needs.changes.outputs.mobile_android == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env:
+      MOBILE_ANDROID_TOOLS: "24.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Cache Gradle distribution and dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            gradle-${{ runner.os }}-${{ runner.arch }}-checks-${{
+              hashFiles('src/mobile/android/**/*.gradle.kts', 'src/mobile/android/**/*.lockfile', 'src/mobile/android/gradle/**')
+            }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-checks-
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - name: Use JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >>"$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >>"$GITHUB_PATH"
+      - name: Select Android command-line tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmdline-tools;$MOBILE_ANDROID_TOOLS"
+          echo "$ANDROID_HOME/cmdline-tools/$MOBILE_ANDROID_TOOLS/bin" >>"$GITHUB_PATH"
+      - run: bun install --frozen-lockfile
+      - run: bun run check:android
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: android-diagnostics
+          path: artifacts/mobile/android.json
+          if-no-files-found: error
+
+  android_devices:
+    name: Android ${{ matrix.api }}
+    needs: changes
+    if: ${{ needs.changes.outputs.mobile_android == 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      MOBILE_ANDROID_TOOLS: "24.0"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: "33"
+            image: google_apis
+          - api: "37.2"
+            image: google_apis_ps16k
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Cache Gradle distribution and dependencies
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            gradle-${{ runner.os }}-${{ runner.arch }}-devices-${{
+              hashFiles('src/mobile/android/**/*.gradle.kts', 'src/mobile/android/**/*.lockfile', 'src/mobile/android/gradle/**')
+            }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ runner.arch }}-devices-
+      - name: Use JDK 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >>"$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >>"$GITHUB_PATH"
+      - name: Select Android command-line tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmdline-tools;$MOBILE_ANDROID_TOOLS"
+          echo "$ANDROID_HOME/cmdline-tools/$MOBILE_ANDROID_TOOLS/bin" >>"$GITHUB_PATH"
+      - name: Run all transition tests
+        run: bash scripts/quality/mobile/android/emulator.sh "${{ matrix.api }}" "${{ matrix.image }}"
+      - name: Upload Android test results on failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-test-results-${{ matrix.api }}
+          path: |
+            src/mobile/android/app/build/outputs/androidTest-results/connected/
+            src/mobile/android/app/build/reports/androidTests/connected/
+          if-no-files-found: ignore
+
+  dev_apk:
+    needs: android
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && (vars.TOFU_DEV_GARAGE_HOSTNAME != '' || vars.GARAGE_DEV_WEB_HOST != '' || vars.RELEASE_DEPLOYMENTS_ENABLED == 'true')
+    uses: ./.github/workflows/dev-apk.yml
+    with:
+      hostname: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME || vars.GARAGE_DEV_WEB_HOST }}
+
+  validate:
+    name: Mobile validation
+    if: always()
+    needs: [changes, checks, android, android_devices]
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Reject failed, cancelled or unexpectedly skipped jobs
+        env:
+          DETECTION: ${{ needs.changes.result }}
+          CHECKS_SELECTED: ${{ needs.changes.outputs.mobile_checks }}
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          ANDROID_SELECTED: ${{ needs.changes.outputs.mobile_android }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          ANDROID_DEVICES_RESULT: ${{ needs.android_devices.result }}
+        run: |
+          set -euo pipefail
+          [[ "$DETECTION" == success ]] || exit 1
+          require_result() {
+            echo "$1 selected=$2 result=$3" >>"$GITHUB_STEP_SUMMARY"
+            [[ "$2:$3" == true:success || "$2:$3" == false:skipped ]] || exit 1
+          }
+          require_result checks "$CHECKS_SELECTED" "$CHECKS_RESULT"
+          require_result Android "$ANDROID_SELECTED" "$ANDROID_RESULT"
+          require_result AndroidDevices "$ANDROID_SELECTED" "$ANDROID_DEVICES_RESULT"

@@ -39,7 +39,8 @@ internal class CustomerEditorTest {
 
         fun awaitResult(): CustomerResult {
             sheet.await { it == null }
-            return results.last()
+            // finish closes the sheet immediately before invoking the result callback on main.
+            return fixture.onMain { results.last() }
         }
 
         override fun close() = scope.cancel()

@@ -34,12 +34,15 @@ WORKDIR /app
 
 RUN rm -f /usr/bin/pebble \
     && apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates libgssapi-krb5-2 \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl jq postgresql-client libgssapi-krb5-2 \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
-        libc-bin libc-gconv-modules-extra libc6 \
+        libc-bin libc-gconv-modules-extra libc6 login.defs passwd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build --chown=$APP_UID:$APP_UID /out/efbundle /app/efbundle
+
+COPY --chmod=755 scripts/db/apply-dev-migration.sh /app/
+COPY scripts/db/post-migration-runtime-grants.sql scripts/db/check-dev-privileges.sql /app/
 
 USER $APP_UID
 

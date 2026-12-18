@@ -168,6 +168,8 @@ public sealed class AuthAndSessionIntegrationTests(SharedPostgresFixture postgre
         using var client = factory.CreateClient();
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
 
         var response = await client.GetAsync("/__test/force-error");
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);

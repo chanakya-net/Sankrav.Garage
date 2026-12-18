@@ -1,0 +1,44 @@
+name: Android dev APK
+"on":
+  workflow_call:
+    inputs:
+      hostname:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+
+      - run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >>"$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >>"$GITHUB_PATH"
+      - name: Select Android command-line tools
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmdline-tools;24.0"
+          echo "$ANDROID_HOME/cmdline-tools/24.0/bin" >>"$GITHUB_PATH"
+
+      - name: Build phone APK for the public Garage endpoint
+        env:
+          GARAGE_HOSTNAME: ${{ inputs.hostname }}
+          PHOTO_STORAGE_ACCOUNT: ${{ vars.TOFU_DEV_PHOTO_STORAGE_ACCOUNT_NAME }}
+        run: bun run android:dev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Sankrav-Garage-dev
+          path: artifacts/mobile/Sankrav-Garage-dev.apk
+          if-no-files-found: error
+          overwrite: true
