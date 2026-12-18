@@ -1,0 +1,42 @@
+name: Dev OIDC smoke test
+run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number || github.ref_name }}"
+
+"on":
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: garage-oidc
+  cancel-in-progress: false
+
+jobs:
+  plan_identity:
+    permissions:
+      contents: read
+      id-token: write
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      STATE_ACCOUNT: ${{ vars.AZURE_STATE_STORAGE_ACCOUNT_NAME }}
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ENVIRONMENT: ${{ vars.TOFU_DEV_CONTAINER_APP_ENV_NAME }}
+      POSTGRES_SERVER: ${{ vars.TOFU_DEV_POSTGRES_SERVER_NAME }}
+    steps:
+      - name: Sign in to Azure with the Dev plan identity
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_PLAN }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify access to the new subscription and Dev state
+        run: |
+          set -euo pipefail
+          test "$(az account show --query id -o tsv)" = "$SUBSCRIPTION_ID"
+          az group show --name "$RESOURCE_GROUP" -o none
+          az postgres flexible-server show --resource-group "$RESOURCE_GROUP" --name "$POSTGRES_SERVER" -o none
+          az containerapp env show --resource-group "$RESOURCE_GROUP" --name "$ENVIRONMENT" -o none
+          az storage blob show --account-name "$STATE_ACCOUNT" --container-name tfstate-garage-dev --name dev.tfstate \
+            --auth-mode login -o none

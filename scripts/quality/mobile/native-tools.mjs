@@ -38,7 +38,7 @@ export function runAndroid(result) {
   // Require evidence from this invocation even when earlier Gradle outputs exist.
   for (const name of reports.keys()) rmSync(folder + name, { force: true });
   const tasks = existsSync('src/mobile/android/benchmark/build.gradle.kts') ? [...gradle, ':benchmark:assemble'] : gradle;
-  const status = run('./gradlew', tasks, { cwd: 'src/mobile/android' });
+  const status = run('./gradlew', ['-Pdevelopment.garageHost=10.0.2.2', ...tasks], { cwd: 'src/mobile/android' });
   const missing = [];
   for (const [name, tool] of reports) {
     if (!existsSync(folder + name)) {

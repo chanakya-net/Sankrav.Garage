@@ -1,3 +1,5 @@
 <router-outlet />
-<ib-confirm-host />
-<ib-toast-host [closeLabel]="'app.close' | transloco" />
+@defer (on immediate) {
+  <ib-confirm-host />
+  <ib-toast-host [closeLabel]="'app.close' | transloco" />
+}

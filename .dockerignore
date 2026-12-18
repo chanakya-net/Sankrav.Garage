@@ -25,3 +25,8 @@
 **/secrets.json
 **/*.pfx
 **/*.p12
+
+.tofu
+artifacts
+src/mobile
+**/Internal/Generated

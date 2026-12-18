@@ -284,3 +284,5 @@ crash.*.log
 # Python bytecode
 __pycache__/
 *.pyc
+
+/src/mobile/android/dev-host.local

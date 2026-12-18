@@ -44,20 +44,13 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 
-        var connectionString = configuration.GetConnectionString("GarageDatabase");
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException("ConnectionStrings:GarageDatabase must be configured.");
-        }
-
-        var normalizedConnectionString = EnforcePoolBudget(connectionString);
-        var dataSource = new NpgsqlDataSourceBuilder(normalizedConnectionString).Build();
+        var builder = GarageDataSource.Builder(configuration);
 
         services.AddSingleton(TimeProvider.System);
-        services.AddSingleton(dataSource);
-        services.AddDbContext<GarageDbContext>(options =>
+        services.AddSingleton(_ => builder.Build());
+        services.AddDbContext<GarageDbContext>((provider, options) =>
             options
-                .UseNpgsql(dataSource, npgsql =>
+                .UseNpgsql(provider.GetRequiredService<NpgsqlDataSource>(), npgsql =>
                 {
                     npgsql.MigrationsAssembly(typeof(GarageDbContext).Assembly.FullName);
                     npgsql.CommandTimeout(15);

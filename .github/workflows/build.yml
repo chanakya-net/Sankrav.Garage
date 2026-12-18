@@ -1,0 +1,397 @@
+name: Build
+"on":
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/scripts/**
+      - .github/workflows/build.yml
+      - .github/workflows/dev-apk.yml
+      - .github/workflows/deploy-dev.yml
+      - src/backend/sankrav-garage/**
+      - src/frontend/**
+      - tests/backend/**
+      - tests/frontend/**
+      - global.json
+      - Directory.*
+      - .editorconfig
+      - Sankrav.Garage.slnx
+      - package.json
+      - bun.lock
+      - scripts/quality/SourceSizeAnalyzer.cs
+      - scripts/db/**
+      - docker-compose.yml
+      - .dockerignore
+      - scripts/mobile/build-dev-apk.sh
+      - src/mobile/**
+      - "!**/*.md"
+  push:
+    branches: [main]
+    paths:
+      - .github/scripts/**
+      - .github/workflows/build.yml
+      - .github/workflows/dev-apk.yml
+      - .github/workflows/deploy-dev.yml
+      - src/backend/sankrav-garage/**
+      - src/frontend/**
+      - tests/backend/**
+      - tests/frontend/**
+      - global.json
+      - Directory.*
+      - .editorconfig
+      - Sankrav.Garage.slnx
+      - package.json
+      - bun.lock
+      - scripts/quality/SourceSizeAnalyzer.cs
+      - scripts/db/**
+      - docker-compose.yml
+      - .dockerignore
+      - scripts/mobile/build-dev-apk.sh
+      - src/mobile/**
+      - "!**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-26.04
+    outputs:
+      garage_backend: ${{ steps.detect.outputs.garage_backend }}
+      garage_web: ${{ steps.detect.outputs.garage_web }}
+      images: ${{ steps.detect.outputs.images }}
+      release_images: ${{ steps.detect.outputs.release_images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          detect=.github/scripts/detect-changed-projects.sh
+          base=""
+          case "$EVENT" in
+            pull_request) base="HEAD^1" ;;
+            push) base="$BEFORE" ;;
+          esac
+          if [[ -n "$base" ]] && sha="$(git rev-parse --verify "$base^{commit}" 2>/dev/null)"; then
+            echo "base=$sha" >>"$GITHUB_OUTPUT"
+            git -c core.quotePath=false diff --no-renames --name-only "$sha" HEAD | "$detect" >>"$GITHUB_OUTPUT"
+          else
+            "$detect" --all >>"$GITHUB_OUTPUT"
+          fi
+
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/test-delivery-contracts.sh
+
+  backend_analysis:
+    needs: changes
+    if: needs.changes.outputs.garage_backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet build Sankrav.Garage.slnx -c Release
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.garage_backend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      RunAnalyzers: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore Sankrav.Garage.slnx
+      - name: Generate Wolverine handlers
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__GarageDatabase: Host=localhost;Database=codegen;Username=codegen
+          Jwt__SigningKey: build-time-codegen-only-signing-key-not-for-runtime-use
+          Documents__AccessCodeHmacKey: build-time-codegen-only-document-hmac-key-32chars
+        run: dotnet run --project src/backend/sankrav-garage/Sankrav.Garage.Api --no-launch-profile --no-restore -c Release -- codegen write
+      - run: dotnet build Sankrav.Garage.slnx --no-restore -c Release
+      - run: dotnet test --solution Sankrav.Garage.slnx --no-build -c Release
+        env:
+          GARAGE_PREGENERATED_HANDLERS: "1"
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.garage_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Build without Angular warnings
+        shell: bash
+        run: |
+          FORCE_COLOR=0 bun run build:frontend 2>&1 | tee "$RUNNER_TEMP/angular-build.log"
+          if grep -Fq '[WARNING]' "$RUNNER_TEMP/angular-build.log"; then exit 1; fi
+      - run: CI=true FORCE_COLOR=0 bun run test:frontend
+
+  web_e2e:
+    needs: changes
+    if: needs.changes.outputs.garage_web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - run: bunx --no-install playwright install --with-deps chromium
+      - run: bun run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-failure
+          path: |
+            **/playwright-report/
+            **/test-results/
+
+  dev_apk:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.TOFU_DEV_GARAGE_HOSTNAME != '' || vars.GARAGE_DEV_WEB_HOST != '' || vars.RELEASE_DEPLOYMENTS_ENABLED == 'true')
+    uses: ./.github/workflows/dev-apk.yml
+    with:
+      hostname: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME || vars.GARAGE_DEV_WEB_HOST }}
+
+  images:
+    name: Build and scan ${{ matrix.image.name }} image
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.images != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build pull-request image
+        env:
+          DOCKERFILE: ${{ matrix.image.dockerfile }}
+          IMAGE_TAG: ${{ matrix.image.tag }}
+        run: |
+          docker build \
+            --file "${DOCKERFILE}" \
+            --tag "${IMAGE_TAG}:${GITHUB_SHA}" \
+            .
+
+      - name: Test the migration bundle, runtime grants and isolation on PostgreSQL 17
+        if: matrix.image.name == 'migrate'
+        env:
+          IMAGE_TAG: ${{ matrix.image.tag }}
+        run: bash .github/scripts/test-migration-image.sh "$IMAGE_TAG:$GITHUB_SHA"
+
+      - name: Scan pull-request image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ matrix.image.tag }}:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+  # The single gate every release job depends on. A project job that did not
+  # run because its project is unchanged counts as passing.
+  validate:
+    name: Build and test application
+    needs:
+      - changes
+      - contracts
+      - backend_analysis
+      - backend
+      - web
+      - web_e2e
+      - dev_apk
+      - images
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Require every selected validation to pass
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          CONTRACTS_RESULT: ${{ needs.contracts.result }}
+          PROJECT_RESULTS: >-
+            ${{ needs.backend_analysis.result }}
+            ${{ needs.backend.result }}
+            ${{ needs.web.result }}
+            ${{ needs.web_e2e.result }}
+            ${{ needs.dev_apk.result }}
+            ${{ needs.images.result }}
+        run: |
+          set -euo pipefail
+
+          if [ "${CHANGES_RESULT}" != success ] || [ "${CONTRACTS_RESULT}" != success ]; then
+            echo "Change detection (${CHANGES_RESULT}) and contract tests (${CONTRACTS_RESULT}) must both succeed."
+            exit 1
+          fi
+
+          for result in ${PROJECT_RESULTS}; do
+            case "${result}" in
+              success | skipped) ;;
+              *)
+                echo "A project validation job finished as ${result}."
+                exit 1
+                ;;
+            esac
+          done
+
+  publish_images:
+    name: Publish and scan ${{ matrix.image.name }} image
+    needs: [changes, validate]
+    if: >-
+      !cancelled() && needs.validate.result == 'success' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      needs.changes.outputs.release_images != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.release_images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Login to GHCR
+        uses: docker/login-action@abd2ef45e78c5afb21d64d4ca52ee8550d9572c7 # v4.5.1
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+
+      - name: Resolve lowercase registry path
+        id: image_path
+        env:
+          IMAGE_NAME: ${{ matrix.image.name }}
+        run: echo "path=ghcr.io/${GITHUB_REPOSITORY,,}/$IMAGE_NAME" >>"$GITHUB_OUTPUT"
+
+      # No layer cache: every source change rebuilds the expensive layers, and moving the unchanged
+      # ones through the Actions cache took longer than building the image from scratch.
+      - name: Build and push image
+        id: image
+        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+        with:
+          context: .
+          file: ${{ matrix.image.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.image_path.outputs.path }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Capture immutable image reference
+        id: reference
+        env:
+          IMAGE_PATH: ${{ steps.image_path.outputs.path }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          IMAGE_NAME: ${{ matrix.image.name }}
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          image_ref="$IMAGE_PATH@$IMAGE_DIGEST"
+          printf 'image=%s\n' "$image_ref" >>"$GITHUB_OUTPUT"
+          jq -n --arg name "$IMAGE_NAME" --arg image "$image_ref" '{($name): $image}' >"$IMAGE_NAME.json"
+
+      - name: Scan published digest
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ${{ steps.reference.outputs.image }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Record scanned digest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-image-${{ matrix.image.name }}
+          path: ${{ matrix.image.name }}.json
+          overwrite: true
+          if-no-files-found: error
+
+  publish_manifest:
+    name: Record the Dev release manifest
+    needs: publish_images
+    # Scoped validation can skip ancestor jobs even when the publish matrix succeeds.
+    if: "!cancelled() && github.ref == 'refs/heads/main' && needs.publish_images.result == 'success'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dev-image-*
+          merge-multiple: true
+          path: dev-images
+
+      - name: Assemble the manifest
+        run: |
+          bash .github/scripts/dev-release-manifest.sh write dev-release.json dev-images/*.json
+          {
+            printf '## Dev publish run %s\n\n' "$GITHUB_RUN_ID"
+            jq -r '.images[] | "- `" + . + "`"' dev-release.json
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dev-release-${{ github.run_attempt }}
+          path: dev-release.json
+          overwrite: true
+          if-no-files-found: error

@@ -10,7 +10,7 @@ export PATH="$ANDROID_HOME/cmdline-tools/${MOBILE_ANDROID_TOOLS:-latest}/bin:$AN
 
 # Build while the system image downloads, but finish before the emulator boots so they never compete for the CPU.
 build_log="$ANDROID_AVD_HOME/build.log"
-(cd src/mobile/android && ./gradlew :app:assembleDevelopmentDebug :app:assembleDevelopmentDebugAndroidTest) >"$build_log" 2>&1 &
+(cd src/mobile/android && ./gradlew -Pdevelopment.garageHost=10.0.2.2 :app:assembleDevelopmentDebug :app:assembleDevelopmentDebugAndroidTest) >"$build_log" 2>&1 &
 build=$!
 sdkmanager --install emulator "$image"
 printf 'no\n' | avdmanager create avd --name garage --package "$image" --device pixel_6
@@ -26,7 +26,7 @@ for _ in {1..120}; do
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
     adb shell input keyevent 82
     status=0
-    (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest) || status=$?
+    (cd src/mobile/android && ./gradlew -Pdevelopment.garageHost=10.0.2.2 :app:connectedDevelopmentDebugAndroidTest) || status=$?
     # Gradle prints only a path to its report, so this also runs after a failure to name the failing tests.
     python3 scripts/quality/mobile/android/reports.py connected
     exit "$status"

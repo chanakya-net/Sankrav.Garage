@@ -46,7 +46,7 @@ RUN rm -f /usr/bin/pebble \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libgssapi-krb5-2 curl \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --only-upgrade \
-        libc-bin libc-gconv-modules-extra libc6 \
+        libc-bin libc-gconv-modules-extra libc6 login.defs passwd \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/publish ./

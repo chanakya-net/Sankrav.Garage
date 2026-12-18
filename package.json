@@ -14,6 +14,7 @@
     "check:mobile": "node --test scripts/quality/mobile/*.test.mjs && bun run check:mobile-assets",
     "check:mobile-assets": "node --test scripts/quality/mobile-assets.test.mjs && bun scripts/quality/mobile-assets.mjs --check",
     "check:android": "node scripts/quality/mobile/check.mjs android",
+    "android:dev": "bash scripts/mobile/build-dev-apk.sh",
     "android:local": "node scripts/mobile/android-local.mjs"
   },
   "devDependencies": {

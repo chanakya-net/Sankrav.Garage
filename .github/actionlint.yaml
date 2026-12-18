@@ -1,0 +1,5 @@
+# GitHub-hosted runner labels added after actionlint's built-in catalogue.
+# https://github.com/actions/runner-images#available-images
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

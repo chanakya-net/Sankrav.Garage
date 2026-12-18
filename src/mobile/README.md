@@ -5,6 +5,18 @@ unfolded tablets, and book/tabletop foldable postures. Read the [architecture gu
 for foldable ownership, security, and static-analysis guardrails. See [verification](verification/README.md) for
 distribution and baseline profile checks.
 
+## Install the cloud dev APK
+
+With JDK 21 and the Android SDK configured, run `bun run android:dev` from the repository root. The script uses
+`GARAGE_HOSTNAME`, the ignored `src/mobile/android/dev-host.local`, or the Azure CLI to discover the shared
+environment domain. The first successful discovery saves the public web host for Android Studio. Set
+`PHOTO_STORAGE_ACCOUNT` if using a different account. HTTPS requests go to the public proxy under `/api/`.
+
+Install `artifacts/mobile/Sankrav-Garage-dev.apk` on Android 13 or newer. Cloud builds use `com.sankrav.garage.dev.cloud`
+and local Docker builds use `com.sankrav.garage.dev`. Download the same artifact from a configured main Build,
+manual Native mobile run or a successful dev app deployment. CI debug keys can differ between runs. A signature
+mismatch requires reinstalling the cloud app, which deletes its unsynced local data. Sync first.
+
 ## Run locally
 
 Install Android Studio with the Android SDK and emulator. Android uses JDK 21, the checked-in Gradle wrapper, and the
@@ -32,7 +44,7 @@ python3 scripts/quality/mobile/android/reports.py connected
 To try the app against the local Docker API, start an emulator or connect a device and run `bun run android:local` from
 the repository root. It builds, forwards the ports, installs and starts the app. Run it again after a device restart.
 
-On Android 16 and earlier emulators, a plain `development` build reaches the host Garage API at
+On Android 16 and earlier emulators, `-Pdevelopment.garageHost=10.0.2.2` reaches the host Garage API at
 `http://10.0.2.2:8080/api/` with no port forwarding. Android 17 blocks apps from that address. There, and on USB devices,
 pass `-Pdevelopment.garageHost=127.0.0.1` and forward the port with `adb reverse tcp:8080 tcp:8080` before launching. Override the port with `-Pdevelopment.garagePort=<port>` for a separate
 stack. Set `staging.garageHost` or `production.garageHost` to the corresponding HTTPS DNS name in private Gradle

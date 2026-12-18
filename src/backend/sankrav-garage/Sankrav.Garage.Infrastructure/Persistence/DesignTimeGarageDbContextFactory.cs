@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -7,13 +8,20 @@ public sealed class DesignTimeGarageDbContextFactory : IDesignTimeDbContextFacto
 {
     public GarageDbContext CreateDbContext(string[] args)
     {
-        var connectionString =
-            Environment.GetEnvironmentVariable("ConnectionStrings__GarageDatabase")
-            ?? Environment.GetEnvironmentVariable("GARAGE_DESIGN_CONNECTION_STRING")
+        var configuration = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+        var fallback = Environment.GetEnvironmentVariable("GARAGE_DESIGN_CONNECTION_STRING")
             ?? "Host=localhost;Port=5432;Database=sankrav_garage;Username=garage_migrator;Password=design-time-only";
+        var source = GarageDataSource.Builder(configuration, fallback);
 
         var options = new DbContextOptionsBuilder<GarageDbContext>()
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsAssembly(typeof(GarageDbContext).Assembly.FullName))
+            .UseNpgsql(source.ConnectionString, npgsql =>
+            {
+                npgsql.MigrationsAssembly(typeof(GarageDbContext).Assembly.FullName);
+                if (configuration.GetValue<bool>("Database:UseEntraAuth"))
+                {
+                    npgsql.ConfigureDataSource(builder => GarageDataSource.ConfigureEntra(builder, configuration));
+                }
+            })
             .UseSnakeCaseNamingConvention()
             .Options;
 

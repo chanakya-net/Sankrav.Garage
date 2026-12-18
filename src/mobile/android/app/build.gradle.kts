@@ -9,6 +9,11 @@ plugins {
     alias(libs.plugins.room)
 }
 
+val devWebHost = providers.environmentVariable("GARAGE_HOSTNAME")
+    .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("dev-host.local")).asText.map { it.trim() })
+    .orElse("10.0.2.2").get()
+val devPhotoHost = "sankravgaragedevphotos.blob.core.windows.net"
+
 fun garageHost(environment: String): String {
     val host = providers.gradleProperty("$environment.garageHost").orElse("$environment.invalid").get()
     val uri = URI("https://$host/api/")
@@ -39,7 +44,8 @@ fun trustedHosts(
     val photoPort = if (flavor.name == "development") providers.gradleProperty("development.photoPort").orElse("10010").get().toInt() else 0
     require(photoPort in 0..65535 && (photoPort != 0 || flavor.name != "development"))
     flavor.buildConfigField("int", "EMULATOR_PHOTO_PORT", photoPort.toString())
-    val photoHost = providers.gradleProperty("${flavor.name}.photoHost").orElse("").get()
+    val defaultPhotos = if (flavor.name == "development" && localOrigin.isEmpty()) devPhotoHost else ""
+    val photoHost = providers.gradleProperty("${flavor.name}.photoHost").orElse(defaultPhotos).get()
     require(photoHost.isEmpty() || URI("https://$photoHost/").host == photoHost) { "Invalid ${flavor.name}.photoHost" }
     flavor.buildConfigField("String", "PHOTO_HOST", "\"$photoHost\"")
     flavor.manifestPlaceholders["invitationHost"] = host
@@ -93,14 +99,21 @@ android {
     productFlavors {
         create("development") {
             dimension = "environment"
-            applicationIdSuffix = ".dev"
-            val host = providers.gradleProperty("development.garageHost").orElse("10.0.2.2").get()
-            require(host in setOf("10.0.2.2", "127.0.0.1")) { "Invalid development.garageHost. Use 10.0.2.2 or 127.0.0.1." }
-            val port = providers.gradleProperty("development.garagePort").orElse("8080").get().toInt()
-            require(port in 1..65535) { "Invalid development.garagePort" }
-            buildConfigField("String", "GARAGE_API", "\"http://$host:$port/api/\"")
-            // Local invitation emails link to the web app on the host; they can only be pasted.
-            trustedHosts(this, "development.invalid", "http://localhost:4100")
+            val host = providers.gradleProperty("development.garageHost").orElse(devWebHost).get()
+            if (host in setOf("10.0.2.2", "127.0.0.1")) {
+                applicationIdSuffix = ".dev"
+                val port = providers.gradleProperty("development.garagePort").orElse("8080").get().toInt()
+                require(port in 1..65535) { "Invalid development.garagePort" }
+                buildConfigField("String", "GARAGE_API", "\"http://$host:$port/api/\"")
+                trustedHosts(this, "development.invalid", "http://localhost:4100")
+            } else {
+                // Keep cloud sessions and offline evidence separate from the local Docker install.
+                applicationIdSuffix = ".dev.cloud"
+                require(host.matches(Regex("(garage|sankrav-garage-dev-web)([.][a-z0-9-]+)+[.][a-z]{2,63}")))
+                require(URI("https://$host/").host == host)
+                buildConfigField("String", "GARAGE_API", "\"https://$host/api/\"")
+                trustedHosts(this, host, "")
+            }
             pushConfig(this)
         }
         create("staging") {

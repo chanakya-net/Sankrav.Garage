@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+detect=.github/scripts/detect-changed-projects.sh
+check() {
+  local output
+  output="$(printf '%s\n' "$1" | "$detect")"
+  grep -qx "garage_backend=$2" <<<"$output"
+  grep -qx "garage_web=$3" <<<"$output"
+  grep -qx "mobile_checks=$4" <<<"$output"
+  grep -qx "mobile_android=$4" <<<"$output"
+  for key in images release_images; do
+    sed -n "s/^$key=//p" <<<"$output" |
+      jq -e --arg names "$5" 'map(.name) | join(",") == $names' >/dev/null
+  done
+}
+check src/backend/sankrav-garage/New.cs true false true api,migrate
+check scripts/db/new.sql true false false api,migrate
+check src/frontend/shared/ui/fonts/new.ttf false true true web
+check tests/frontend/e2e/new.ts false true false web
+check src/mobile/android/test.kt false false true ''
+check src/mobile/README.md false false false ''
+check .github/scripts/new.sh true true true api,migrate,web
+"$detect" --all | sed -n 's/^images=//p' | jq -r '.[].dockerfile' | while read -r file; do test -f "$file"; done

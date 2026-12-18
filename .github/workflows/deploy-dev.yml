@@ -1,0 +1,185 @@
+name: Infra and App Deployment
+run-name: "${{ github.workflow }} · ${{ inputs.action }} · ${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+
+# Deploys to Dev by hand from main. Images come from the latest verified Build runs (build.yml).
+"on":
+  workflow_dispatch:
+    inputs:
+      action:
+        description: >-
+          deploy-dev-all applies infrastructure and deploys both apps from this main commit.
+          The checkboxes only apply to deploy-dev-apps.
+        required: true
+        default: deploy-dev-apps
+        type: choice
+        options:
+          - deploy-dev-all
+          - apply-dev-infrastructure
+          - deploy-dev-apps
+      garage_api:
+        description: Garage API (deploy-dev-apps; runs the garage database migrations first)
+        type: boolean
+        default: false
+      garage_web:
+        description: Garage web app (deploy-dev-apps)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-deployment
+  cancel-in-progress: false
+
+env:
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+
+jobs:
+  contracts:
+    if: github.ref == 'refs/heads/main' && vars.RELEASE_DEPLOYMENTS_ENABLED == 'true'
+    name: Test delivery helpers and workflow contracts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test delivery helpers and workflow contracts
+        run: bash .github/scripts/test-delivery-contracts.sh
+
+
+  prepare_dev:
+    name: Verify the selected Dev release
+    needs: contracts
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      (inputs.action == 'deploy-dev-apps' || inputs.action == 'deploy-dev-all') &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+      review_name: ${{ steps.review.outputs.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select the full release or the ticked apps
+        id: apps
+        env:
+          ACTION: ${{ inputs.action }}
+          GARAGE_API: ${{ inputs.garage_api }}
+          GARAGE_WEB: ${{ inputs.garage_web }}
+        run: |
+          set -euo pipefail
+          if [[ "$ACTION" == deploy-dev-all ]]; then
+            echo "apps=garage-api garage-web" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          apps=()
+          [[ "$GARAGE_API" != true ]] || apps+=(garage-api)
+          [[ "$GARAGE_WEB" != true ]] || apps+=(garage-web)
+          if ((${#apps[@]} == 0)); then
+            echo "Tick at least one app to deploy." >&2
+            exit 1
+          fi
+          printf 'apps=%s\n' "${apps[*]}" >>"$GITHUB_OUTPUT"
+
+      - name: Resolve verified images and check anonymous pulls
+        id: images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUIRE_DISPATCH_COMMIT: ${{ inputs.action == 'deploy-dev-all' }}
+          GHCR_PUBLIC: ${{ vars.GHCR_PUBLIC }}
+          RELEASE_APPS: ${{ steps.apps.outputs.apps }}
+        run: |
+          set -euo pipefail
+          if [[ "$GHCR_PUBLIC" != true ]]; then
+            echo "Make the selected GHCR packages public and set GHCR_PUBLIC=true." >&2
+            exit 1
+          fi
+          read -r -a apps <<<"$RELEASE_APPS"
+          bash .github/scripts/resolve-dev-release.sh resolved-release.json "${apps[@]}"
+          export DOCKER_CONFIG
+          DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          for image in $(jq -r '.images[]' resolved-release.json); do
+            docker pull --platform linux/amd64 "$image"
+          done
+
+      - name: Verify Dev approval gate and write release summary
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_APPS: ${{ steps.apps.outputs.apps }}
+        run: bash .github/scripts/review-dev-release.sh resolved-release.json
+
+  infra:
+    name: Review Dev infrastructure
+    needs: [contracts, prepare_dev]
+    if: >-
+      !cancelled() && needs.contracts.result == 'success' &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
+      (inputs.action == 'apply-dev-infrastructure' ||
+       (inputs.action == 'deploy-dev-all' && needs.prepare_dev.result == 'success'))
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/infra-apply.yml
+
+  dev:
+    name: ${{ needs.prepare_dev.outputs.review_name || 'Deploy apps to Dev' }}
+    needs: [prepare_dev, infra]
+    if: >-
+      !cancelled() &&
+      github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      (inputs.action == 'deploy-dev-apps' ||
+       (inputs.action == 'deploy-dev-all' && needs.infra.result == 'success')) &&
+      vars.RELEASE_DEPLOYMENTS_ENABLED == 'true' &&
+      needs.prepare_dev.result == 'success' &&
+      vars.AZURE_RESOURCE_GROUP != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    outputs:
+      web_host: ${{ steps.host.outputs.name }}
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Azure login with Dev deploy identity
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID_DEPLOY }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Migrate, reconcile grants and release the verified digests
+        env:
+          GARAGE_HOSTNAME: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME }}
+          IMAGES: ${{ needs.prepare_dev.outputs.images }}
+        run: bash .github/scripts/deploy-dev-release.sh
+      - name: Read the deployed web endpoint for Android
+        id: host
+        run: |
+          host="$(az containerapp show -g "$RESOURCE_GROUP" -n sankrav-garage-dev-web --query properties.configuration.ingress.fqdn -o tsv)"
+          [[ "$host" == sankrav-garage-dev-web.*.azurecontainerapps.io ]]
+          echo "name=$host" >>"$GITHUB_OUTPUT"
+
+  dev_apk:
+    needs: dev
+    if: "!cancelled() && needs.dev.result == 'success' && vars.RELEASE_DEPLOYMENTS_ENABLED == 'true'"
+    uses: ./.github/workflows/dev-apk.yml
+    with:
+      hostname: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME || needs.dev.outputs.web_host }}
