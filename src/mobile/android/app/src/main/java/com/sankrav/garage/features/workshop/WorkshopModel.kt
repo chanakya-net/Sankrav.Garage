@@ -53,6 +53,7 @@ internal enum class SetupOutcome {
 /** [selecting] is the workshop being activated; every other row is disabled until the session settles. */
 internal data class WorkshopUiState(
     val busy: Boolean = false,
+    val needsVerification: Boolean = false,
     val selecting: String? = null,
     val error: TextValue? = null,
     val switchError: TextValue? = null,
@@ -100,11 +101,10 @@ internal class WorkshopModel(
     private val verifyOwner: suspend (OwnerAction) -> Unit = { throw ProtocolFailure() },
 ) : ViewModel() {
     val form = SetupForm()
-    private val mutable = MutableStateFlow(WorkshopUiState(outcome = resumedOutcome()))
+    private val mutable = MutableStateFlow(WorkshopUiState(outcome = resumedOutcome(), needsVerification = !session.ownerVerified))
     val state: StateFlow<WorkshopUiState> = mutable.asStateFlow()
     private var attempt = 0L
     private var setupOwner: String? = null
-    val needsVerification get() = !session.ownerVerified
 
     /** Creates the first workshop for the setup state at [epoch]; the nested session activates it. */
     fun create(
@@ -122,8 +122,8 @@ internal class WorkshopModel(
         if (errors.isNotEmpty()) return
         val userId = setupUser() ?: return
         setupOwner = userId
-        if (needsVerification) {
-            if (requiredKey == null) guideSetup(epoch)
+        if (!session.ownerVerified) {
+            if (requiredKey == null) guideSetup(epoch) else ownerRetry()
             return
         }
         val ticket = ++attempt
@@ -152,6 +152,12 @@ internal class WorkshopModel(
                     cooldownUntil = cooldown(failure),
                 )
             }
+        }
+    }
+
+    private fun ownerRetry() {
+        mutable.update {
+            it.copy(busy = false, needsVerification = !session.ownerVerified, error = TextValue.Resource(R.string.sso_owner_retry))
         }
     }
 
@@ -228,7 +234,11 @@ internal class WorkshopModel(
             setupOwner = null
             form.clear()
         }
-        mutable.value = WorkshopUiState(outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing)
+        mutable.value =
+            WorkshopUiState(
+                outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing,
+                needsVerification = !session.ownerVerified,
+            )
         if (!signedOut) resumeVerifiedAction()
     }
 
@@ -265,13 +275,15 @@ internal class WorkshopModel(
                     }
                     pending
                 } catch (_: GarageFailure) {
-                    if (ticket == attempt) mutable.value = WorkshopUiState(outcome = SetupOutcome.Unconfirmed)
+                    if (ticket == attempt) mutable.update { it.copy(busy = false, outcome = SetupOutcome.Unconfirmed) }
                     return@launch
                 }
             if (ticket != attempt) return@launch
             if (request != null) {
                 form.restore(request)
-                mutable.value = WorkshopUiState(outcome = SetupOutcome.Unconfirmed, retry = true)
+                mutable.update { it.copy(busy = false, outcome = SetupOutcome.Unconfirmed, retry = true) }
+            } else if (requiredKey != null) {
+                ownerRetry()
             } else {
                 mutable.update { it.copy(busy = false) }
             }

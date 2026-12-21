@@ -96,17 +96,34 @@ internal class AuthRepository(
             val deadline = minOf(reply.expiresAt, clock.instant().plusSeconds(MAX_AGE))
             val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), shared, previous, owner)
             store.write(PENDING, garageJson.encodeToString(PendingLogin.serializer(), pending))
-            expiry =
-                scope.launch {
-                    delay(Duration.between(clock.instant(), deadline).toMillis() + 1)
-                    try {
-                        mutex.withLock { store.write(PENDING, "") }
-                    } catch (_: StorageFailure) {
-                        // The local deadline is also enforced before every exchange.
-                    }
-                }
+            expiry = expireAfter(Duration.between(clock.instant(), deadline), owner)
             reply.signInUrl
         }
+
+    /** Retain only a one-shot message after expiry. The verifier and action must not survive the deadline. */
+    private fun expireAfter(
+        remaining: Duration,
+        owner: OwnerAction?,
+    ) = scope.launch {
+        delay(remaining.toMillis() + 1)
+        try {
+            mutex.withLock {
+                if (store.read(PENDING) == null) return@withLock
+                store.write(PENDING, "")
+                owner?.let { store.write(EXPIRED, it.retryMessage()) }
+            }
+        } catch (_: StorageFailure) {
+            // The local deadline is also enforced before every exchange.
+        }
+    }
+
+    private fun OwnerAction.retryMessage() = if (requestKey != null) "owner-retry" else "restart"
+
+    private suspend fun takeExpired(): String? {
+        val message = store.read(EXPIRED) ?: return null
+        store.write(EXPIRED, "")
+        return message
+    }
 
     fun code(link: String?): String? =
         link
@@ -123,7 +140,7 @@ internal class AuthRepository(
         val digest = encode(MessageDigest.getInstance("SHA-256").digest(code.encodeToByteArray()))
         val pending =
             mutex.withLock {
-                val raw = store.read(PENDING) ?: return null
+                val raw = store.read(PENDING) ?: return takeExpired()
                 val login = api.decode<PendingLogin>(raw)
                 // Re-delivery of the initial return must not spend the follow-up MFA attempt.
                 if (login.owner?.priorReturnDigest == digest) return null
@@ -133,15 +150,18 @@ internal class AuthRepository(
         // Cold restore may have no credentials. Explicit logout erases PENDING, a new family supersedes the attempt.
         if (current != null && pending.previousSession != current) return "restart"
         if (current == null && session.state.value !is SessionState.SignedOut) return "restart"
-        if (pending.expires <= clock.millis() || !code.matches(TOKEN) ||
-            pending.shared != shared() || pending.installationId != store.read(INSTALLATION)
-        ) {
-            return null
-        }
+        if (!validAttempt(pending, code)) return pending.owner?.retryMessage()
         val body = AppComplete(pending.attempt, code, pending.verifier, pending.installationId)
         val result = api.send<AppCompleted>(Verb.Post, "identity/app/complete", null, jsonOf(body)).value
         return accept(result, pending, current, digest, guide)
     }
+
+    private suspend fun validAttempt(
+        pending: PendingLogin,
+        code: String,
+    ): Boolean =
+        pending.expires > clock.millis() && code.matches(TOKEN) &&
+            pending.shared == shared() && pending.installationId == store.read(INSTALLATION)
 
     private suspend fun accept(
         result: AppCompleted,
@@ -150,6 +170,7 @@ internal class AuthRepository(
         digest: String,
         guide: (suspend (OwnerAction) -> Unit)?,
     ): String? {
+        if (pending.expires <= clock.millis()) return pending.owner?.retryMessage() ?: "restart"
         if (result.outcome == "second-factor-needed" && pending.owner == null && !result.userId.isNullOrBlank() && guide != null) {
             guide(OwnerAction(result.userId, priorReturnDigest = digest))
             return null
@@ -158,23 +179,24 @@ internal class AuthRepository(
             val credentials = result.session ?: throw ProtocolFailure()
             val owner = pending.owner
             if (owner != null && !owner.matches(credentials)) return "access-denied"
-            if (pending.expires <= clock.millis() || pending.installationId != store.read(INSTALLATION)) return "restart"
+            if (pending.installationId != store.read(INSTALLATION)) return "restart"
             session.install(credentials, remember = !pending.shared, expectedLogin = current.orEmpty(), ownerAction = owner)
         }
         return result.outcome
     }
 
-    suspend fun cancel(): OwnerAction? =
+    suspend fun cancel(): String? =
         mutex.withLock {
-            val raw = store.read(PENDING)
+            val raw = store.read(PENDING) ?: return takeExpired()
             clear()
-            raw?.let { api.decode<PendingLogin>(it).owner }
+            api.decode<PendingLogin>(raw).owner?.retryMessage()
         }
 
     private suspend fun clear() {
         expiry?.cancel()
         expiry = null
         store.write(PENDING, "")
+        store.write(EXPIRED, "")
     }
 
     private fun validatePortal(value: String): String {
@@ -197,6 +219,7 @@ internal class AuthRepository(
     companion object {
         const val SHARED = "garage-shared"
         const val PENDING = "garage-login"
+        const val EXPIRED = "garage-login-expired"
         private const val PORTAL = "garage-portal"
         const val INSTALLATION = "garage-installation"
 
