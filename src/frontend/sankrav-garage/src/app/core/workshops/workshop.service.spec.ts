@@ -47,6 +47,7 @@ describe('WorkshopService', () => {
       },
     };
 
+    auth.applySession({ ...response.session, ownerVerified: true, activeWorkshop: null, workshops: [] });
     const createPromise = firstValueFrom(service.createWorkshop({ name: 'Apex', phone: '999', address: 'Road 1' }));
     http.expectOne('/api/workshops').flush(response);
     await createPromise;
@@ -71,6 +72,14 @@ describe('WorkshopService', () => {
     const invitePromise = firstValueFrom(service.inviteStaff('w1', 'ravi@g.in', 'Mechanic'));
     http.expectOne('/api/workshops/w1/invitations').flush({ id: 'i1', email: 'ravi@g.in', role: 'Mechanic' });
     expect((await invitePromise).id).toBe('i1');
+
+    const previous = { ...response.session, familyId: 'before' };
+    auth.applySession(previous);
+    const stale = firstValueFrom(service.createWorkshop({ name: 'Another', address: 'Second', phone: '222' }));
+    auth.applySession({ ...response.session, familyId: 'after' });
+    http.expectOne('/api/workshops').flush(response);
+    await expect(stale).rejects.toThrow();
+    expect(auth.session()?.familyId).toBe('after');
 
     const listInvPromise = firstValueFrom(service.listInvitations('w1'));
     http.expectOne('/api/workshops/w1/invitations').flush([]);

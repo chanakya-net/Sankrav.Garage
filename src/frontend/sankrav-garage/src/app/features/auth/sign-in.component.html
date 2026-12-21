@@ -18,6 +18,9 @@
     </div>
   } @else if (path === 'choose-workshop') {
     <header class="ib-auth-header"><h1>{{ 'auth.choose' | transloco }}</h1></header>
+    @if (outcome()) {
+      <p role="alert" class="ib-auth-alert">{{ 'auth.unavailable' | transloco }}</p>
+    }
     <div class="ib-auth-body">
       @for (workshop of auth.workshops(); track workshop.workshopId) {
         <button ibButton variant="secondary" [disabled]="busy()" (click)="choose(workshop.workshopId)">
@@ -64,7 +67,7 @@
         </button>
       }
       @if (auth.session() && mode() !== 'app') {
-        @if (outcome() === 'second-factor-needed') {
+        @if (owner() || outcome() === 'second-factor-needed') {
           <a class="ib-auth-link" [routerLink]="auth.activeWorkshop() ? '/app/jobs' : '/sign-in'">{{ 'staff.cancel' | transloco }}</a>
         }
         <button ibButton variant="ghost" (click)="auth.signOut()">{{ 'app.signOut' | transloco }}</button>

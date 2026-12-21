@@ -48,38 +48,104 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: button }).click();
 }
 
-test('first use creates a workshop, a second factor refusal forces a fresh start', async ({ page }) => {
-  let forceFresh = false;
-  await identity(page, () => ({ outcome: 'signed-in', session: { ...session, activeWorkshop: null, workshops: [] } }),
-    (body) => { forceFresh = body.forceFresh === true; });
-  await page.route('**/api/workshops', (route) => forceFresh
-    ? route.fulfill({ status: 201, json: { workshop: { id: 'w1' }, session } })
-    : route.fulfill({ status: 403, json: { code: 'second-factor-needed' } }));
+const setupSession = { ...session, activeWorkshop: null, workshops: [], ownerVerified: false };
+const verified = { ...session, ownerVerified: true };
+const workshopInput = { name: 'Apex Motors', phone: '+919876543210', address: '42 Ring Road' };
+
+async function fillWorkshop(page: Page) {
+  await expect(page).toHaveURL(/\/workshop-setup$/);
+  await page.locator('#workshop-name').fill(workshopInput.name);
+  await page.locator('#workshop-phone').fill(workshopInput.phone);
+  await page.locator('#workshop-address').fill(workshopInput.address);
+}
+
+async function create(page: Page) {
+  await page.getByRole('button', { name: 'Create workshop' }).click();
+}
+
+for (const fallback of [false, true]) {
+  test('one Create tap completes guided Owner verification, proactive=' + !fallback, async ({ page }) => {
+    let guided = false;
+    const calls: string[] = [];
+    await identity(page, () => ({ outcome: 'signed-in', session: { ...setupSession, ownerVerified: fallback || guided } }),
+      (body) => {
+        expect(body.forceFresh).toBe(false);
+        expect(body.sharedDevice).toBe(false);
+        guided = body.requireMfa === true;
+      });
+    await page.route('**/api/workshops', (route) => {
+      const payload = route.request().postDataJSON();
+      expect(payload).toMatchObject(workshopInput);
+      expect(payload.requestKey).toMatch(/^[a-f0-9-]{36}$/);
+      calls.push(payload.requestKey);
+      return guided ? route.fulfill({ status: 201, json: { workshop: { id: 'w1' }, session: verified } })
+        : route.fulfill({ status: 403, json: { code: 'second-factor-needed' } });
+    });
+    await signIn(page);
+    await fillWorkshop(page);
+    if (!fallback) await expect(page.getByText(/As the workshop owner/)).toBeVisible();
+    await create(page);
+    await expect(page).toHaveURL(/\/app\/jobs$/, { timeout: 12_000 });
+    expect(calls.length).toBe(fallback ? 2 : 1);
+    expect(new Set(calls).size).toBe(1);
+    expect(await page.evaluate(() => sessionStorage.getItem('garage.workshop-setup-draft'))).toBeNull();
+  });
+}
+
+for (const outcome of ['restart', 'unavailable', 'second-factor-needed']) {
+  test('Owner flow keeps editable details without automatic resubmission after ' + outcome, async ({ page }) => {
+    let starts = 0;
+    await identity(page, () => starts === 1 ? { outcome: 'signed-in', session: setupSession } : { outcome, userId: 'u1' },
+      () => { starts++; });
+    await signIn(page);
+    await fillWorkshop(page);
+    await create(page);
+    await expect(page.getByText(/Your workshop details are still here/)).toBeVisible({ timeout: 12_000 });
+    await expect(page.locator('#workshop-phone')).toHaveValue(workshopInput.phone);
+    await page.locator('#workshop-name').fill('Editable');
+    expect(starts).toBe(2);
+  });
+}
+
+test('a strong sign-in for a different user cannot create a workshop from a pending action', async ({ page }) => {
+  let guided = false;
+  let writes = 0;
+  await identity(page, () => ({ outcome: 'signed-in', session: guided ?
+    { ...setupSession, ownerVerified: true, user: { ...session.user, id: 'another-user' } } : setupSession }),
+    (body) => { guided = body.requireMfa === true; });
+  await page.route('**/api/workshops', (route) => { writes++; return route.abort(); });
   await signIn(page);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    await expect(page).toHaveURL(/\/workshop-setup$/);
-    const name = page.locator('input[formcontrolname="name"]');
-    const phone = page.locator('input[formcontrolname="phone"]');
-    const address = page.locator('textarea[formcontrolname="address"]');
-    if (attempt === 0) {
-      await name.fill('Apex Motors');
-      await phone.fill('+919876543210');
-      await address.fill('42 Ring Road');
-    } else {
-      await expect(name).toHaveValue('Apex Motors');
-      await expect(phone).toHaveValue('+919876543210');
-      await expect(address).toHaveValue('42 Ring Road');
-    }
-    await page.getByRole('button', { name: 'Create workshop' }).click();
-    if (attempt === 0) {
-      await expect(page.getByRole('heading', { name: 'Two-step verification needed' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Manage Sankrav Account' })).toHaveAttribute('href', portal + '/Account/Security');
-      await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    }
-  }
-  await expect(page).toHaveURL(/\/app\/jobs$/);
-  await expect(page.getByText('No open jobs yet')).toBeVisible();
+  await fillWorkshop(page);
+  await create(page);
+  await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible({ timeout: 12_000 });
+  expect(writes).toBe(0);
   expect(await page.evaluate(() => sessionStorage.getItem('garage.workshop-setup-draft'))).toBeNull();
+});
+
+test('a sole Owner is stepped up once without an extra tap or credential prompt', async ({ page }) => {
+  const starts: object[] = [];
+  await identity(page, () => starts.length === 1 ? { outcome: 'second-factor-needed', userId: 'u1' }
+    : { outcome: 'signed-in', session: verified }, (body) => starts.push(body));
+  await signIn(page);
+  await expect(page).toHaveURL(/\/app\/jobs$/, { timeout: 12_000 });
+  expect(starts).toHaveLength(2);
+  expect(starts[1]).toMatchObject({ forceFresh: false, requireMfa: true });
+});
+
+test('an Owner selection survives the Account round trip', async ({ page }) => {
+  const mechanic = { ...workshop, workshopId: 'w2', name: 'Other', role: 'Mechanic' };
+  const workshops = [workshop, mechanic];
+  let guided = false;
+  await identity(page, () => ({ outcome: 'signed-in', session: { ...setupSession, workshops, ownerVerified: guided } }),
+    (body) => { guided = body.requireMfa === true; });
+  await page.route('**/api/auth/refresh', (route) => {
+    expect(guided).toBe(true);
+    expect(route.request().postDataJSON().workshopId).toBe('w1');
+    return route.fulfill({ json: { ...verified, workshops } });
+  });
+  await signIn(page);
+  await page.getByRole('button', { name: /Apex Motors.*Owner/ }).click();
+  await expect(page).toHaveURL(/\/app\/jobs$/, { timeout: 12_000 });
 });
 
 test('shared phone forces fresh sign-in, clears before logout and retries offline with only a revocation token', async ({ page }) => {
@@ -207,4 +273,77 @@ test('a refused Owner invitation asks for the original email after enrolment', a
   await page.goto('/join#inv-owner');
   await expect(page.getByText('Reopen the invitation in your email to continue.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue', exact: true })).toHaveCount(0);
+});
+
+test('membership changed during verification requires an explicit choice', async ({ page }) => {
+  let guided = false;
+  let switches = 0;
+  const other = { ...workshop, memberId: 'm2', workshopId: 'w2', name: 'Other', role: 'Mechanic' };
+  await identity(page, () => ({ outcome: 'signed-in', session: {
+    ...setupSession, ownerVerified: guided, workshops: [
+      guided ? { ...workshop, memberId: 'replacement', role: 'Adviser' } : workshop, other,
+    ],
+  } }), (body) => { guided = body.requireMfa === true; });
+  await page.route('**/api/auth/refresh', (route) => { switches++; return route.abort(); });
+  await signIn(page);
+  await page.getByRole('button', { name: /Apex Motors.*Owner/ }).click();
+  await expect(page.getByRole('button', { name: /Apex Motors.*Adviser/ })).toBeVisible({ timeout: 12_000 });
+  expect(switches).toBe(0);
+});
+
+test('an existing membership on return blocks a second workshop creation', async ({ page }) => {
+  let guided = false;
+  let writes = 0;
+  await identity(page, () => ({ outcome: 'signed-in', session: guided ? verified : setupSession }),
+    (body) => { guided = body.requireMfa === true; });
+  await page.route('**/api/workshops', (route) => { writes++; return route.abort(); });
+  await signIn(page);
+  await fillWorkshop(page);
+  await create(page);
+  await expect(page.getByRole('button', { name: /Apex Motors.*Owner/ })).toBeVisible({ timeout: 12_000 });
+  expect(writes).toBe(0);
+});
+
+test('shared invitation steps up the selected Owner membership and returns to the join choices', async ({ page }) => {
+  let starts = 0;
+  let refreshes = 0;
+  const other = { ...workshop, memberId: 'm2', workshopId: 'w2', name: 'Other', role: 'Mechanic' };
+  const workshops = [other, workshop];
+  await identity(page, () => {
+    if (starts === 1) return { outcome: 'joined', userId: session.user.id, workshopId: workshop.workshopId };
+    return { outcome: 'signed-in', session: { ...setupSession, workshops, ownerVerified: starts === 3 } };
+  }, (body) => {
+    if (++starts === 3) expect(body).toMatchObject({ requireMfa: true, sharedDevice: true, forceFresh: true });
+  });
+  await page.route('**/api/auth/refresh', (route) => {
+    refreshes++;
+    expect(route.request().postDataJSON().workshopId).toBe('w1');
+    return route.fulfill({ json: { ...verified, workshops } });
+  });
+  await page.goto('/sign-in');
+  await page.getByLabel('Shared phone').check();
+  await page.goto('/join#step-up');
+  await expect(page.getByRole('link', { name: 'Continue on the web' })).toBeVisible({ timeout: 20_000 });
+  expect(starts).toBe(3);
+  expect(refreshes).toBe(1);
+});
+
+test('a late session change cannot silently complete another workshop creation', async ({ page }) => {
+  let writes = 0;
+  let guided = false;
+  await identity(page, () => {
+    const initial = { ...setupSession, familyId: 'original' };
+    return { outcome: 'signed-in', session: guided ? { ...initial, ownerVerified: true, familyId: 'new' } : initial };
+  }, (body) => { guided = body.requireMfa === true; });
+  await page.addInitScript(() => {
+    if (location.pathname !== '/sign-in' || !location.search) return;
+    const value = sessionStorage.getItem('garage.auth.session.temporary');
+    if (value) sessionStorage.setItem('garage.auth.session.temporary', JSON.stringify({ ...JSON.parse(value), familyId: 'another' }));
+  });
+  await page.route('**/api/workshops', (route) => { writes++; return route.abort(); });
+  await signIn(page);
+  await fillWorkshop(page);
+  await create(page);
+  await expect(page.getByText(/Your workshop details are still here/)).toBeVisible({ timeout: 12_000 });
+  expect(writes).toBe(0);
 });

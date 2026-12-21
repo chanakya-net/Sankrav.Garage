@@ -141,6 +141,9 @@
       }
     </header>
 
+    @if (switchFailed()) {
+      <p class="ib-auth-alert ib-auth-alert--danger" role="alert">{{ 'auth.unavailable' | transloco }}</p>
+    }
     <app-outbox-bar />
 
     <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-6 pb-28 sm:px-6 md:py-8 md:pb-12">

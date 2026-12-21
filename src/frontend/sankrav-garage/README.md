@@ -8,6 +8,13 @@ The standalone development server is useful for UI work and tests with simulated
 
 For service-worker API isolation and shared-phone security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
+### Creating a workshop
+
+Enter the workshop details and press **Create workshop** once. If verification is required, Sankrav
+Account opens in the same tab. Set up the authenticator or complete its challenge, save the recovery
+codes if offered, then continue to Garage. The workshop opens automatically. Cancelling returns to
+the editable form. Sign out to remove saved details from the phone.
+
 ## Commands
 
 Run using Bun (never `npm` or `yarn`):

@@ -15,19 +15,34 @@ export interface Joined {
   workshopId: string;
 }
 
+export type OwnerAction =
+  | { kind: 'create'; requestKey: string }
+  | { kind: 'select'; workshopId: string; memberId: string; joined?: boolean }
+  | { kind: 'sign-in'; joined?: Joined };
+
+export interface OwnerAttempt {
+  previousFamily?: string;
+  action: OwnerAction;
+  userId: string;
+  expires: number;
+  shared: boolean;
+}
+
 type Result =
   | ({ outcome: 'joined' } & Joined)
-  | { outcome: Refusal }
+  | { outcome: Refusal; userId?: string }
   | { outcome: 'app-return'; returnUrl: string }
   | { outcome: 'signed-in'; session: AuthSessionResponse };
 type Mode = 'web' | 'app' | 'join';
 interface Attempt {
+  owner?: OwnerAttempt;
   joined?: Joined;
   tabSecret: string;
   mode: Mode;
   remember: boolean;
 }
 export interface StartOptions {
+  owner?: OwnerAttempt;
   joined?: Joined;
   mode: Mode;
   entry?: string | null;
@@ -61,6 +76,19 @@ function validEntry(mode: Mode, value?: string | null): boolean {
   return mode !== 'join' || /^[A-Za-z0-9_-]{1,1024}$/.test(value ?? '');
 }
 
+interface AppBinding {
+  forceFresh: boolean;
+  sharedDevice: boolean;
+  requireMfa?: boolean;
+}
+
+function requestFlags(options: StartOptions, bind: AppBinding | null, afterSignOut: boolean) {
+  const sharedDevice = options.shared || !!bind?.sharedDevice;
+  const forceFresh = afterSignOut || !!options.forceFresh || sharedDevice || !!bind?.forceFresh;
+  const requireMfa = options.owner || bind?.requireMfa ? true : undefined;
+  return { sharedDevice, forceFresh, requireMfa };
+}
+
 function encode(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
@@ -85,18 +113,18 @@ export class IdentityNavigation {
     const afterSignOut = await this.signOuts.beforeLogin();
     const { csrf, accountPortal } = await this.bootstrap();
     const bind = mode === 'app'
-      ? await this.post<{ forceFresh: boolean; sharedDevice: boolean }>('app/bind', { attempt: entry }, csrf)
+      ? await this.post<AppBinding>('app/bind', { attempt: entry }, csrf)
       : null;
     const tabSecret = encode(crypto.getRandomValues(new Uint8Array(32)));
     const tabDigest = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tabSecret))));
     const remember = !shared && !!options.remember;
-    sessionStorage.setItem(KEY, JSON.stringify({ tabSecret, mode, remember, joined: options.joined }));
+    sessionStorage.setItem(KEY, JSON.stringify({ tabSecret, mode, remember, joined: options.joined, owner: options.owner }));
     try {
       // An invitation is bound to the session which has just proved the invited address.
-      const sharedDevice = shared || !!bind?.sharedDevice;
-      const forceFresh = afterSignOut || !!options.forceFresh || sharedDevice || !!bind?.forceFresh;
       const returnPage = mode === 'app' ? '/app-return' : '/app';
-      const body = mode === 'join' ? { tabDigest, handoff: entry } : { tabDigest, returnPage, forceFresh, sharedDevice };
+      const body = mode === 'join' ? { tabDigest, handoff: entry } : {
+        tabDigest, returnPage, ...requestFlags(options, bind, afterSignOut),
+      };
       const path = mode === 'join' ? 'invitation' : 'start';
       const { navigationUrl } = await this.post<{ navigationUrl: string }>(path, body, csrf, mode === 'join' && shared);
       return safeNavigation(navigationUrl, accountPortal);
@@ -120,6 +148,15 @@ export class IdentityNavigation {
     }
     if (mode !== 'join' && result.outcome === 'joined') throw new Error('Unexpected invitation');
     return { result, remember, mode, joined };
+  }
+
+  pendingOwner(): OwnerAttempt | null {
+    try {
+      const attempt = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Attempt | null;
+      return attempt?.mode === 'web' ? attempt.owner ?? null : null;
+    } catch {
+      return null;
+    }
   }
 
   pendingMode(): Mode {

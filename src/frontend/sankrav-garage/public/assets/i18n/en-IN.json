@@ -38,7 +38,7 @@
     "web": "Continue on the web",
     "openApp": "Open the Sankrav Garage app",
     "choose": "Choose a workshop",
-    "ownerHint": "Owners need two-step verification. Set up an authenticator in your Sankrav Account, then return here and continue.",
+    "ownerHint": "As the workshop owner, you’ll need two-step verification to protect your business.",
     "manage": "Manage Sankrav Account",
     "pending": "Signing out of your Sankrav Account on this device is in progress.",
     "shared": "Shared phone",
@@ -53,7 +53,8 @@
     "restart": "Start again",
     "wrong-tab": "This sign-in belongs to another tab",
     "reopenInvite": "Reopen the invitation in your email to continue.",
-    "retryApp": "Return to the app and start again."
+    "retryApp": "Return to the app and start again.",
+    "ownerRetry": "We couldn’t finish verification. Your workshop details are still here. Try again."
   },
   "workshop": {
     "setupTitle": "Set up your workshop",
