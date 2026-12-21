@@ -1,7 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { extractProblemCode } from '../../core/api/problem-error';
+import { HttpErrorResponse } from '@angular/common/http';
+import { TranslocoService } from '@jsverse/transloco';
+import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
 import { AuthStorage } from '../../core/auth/auth.storage';
 import { AuthService } from '../../core/auth/auth.service';
 import { isSharedPhone } from '../../core/auth/shared-phone';
@@ -14,6 +16,7 @@ const ATTEMPT_MS = 5 * 60_000;
 /** A guided sign-in and its operation use the same single-use tab binding. A draft alone cannot start a write. */
 @Injectable({ providedIn: 'root' })
 export class OwnerVerification {
+  private readonly transloco = inject(TranslocoService);
   private readonly auth = inject(AuthService);
   private readonly storage = inject(AuthStorage);
   private readonly identity = inject(IdentityNavigation);
@@ -83,7 +86,7 @@ export class OwnerVerification {
         await this.router.navigateByUrl('/choose-workshop', { replaceUrl: true });
         return;
       }
-      await this.resumeCreation(owner.userId, action.requestKey);
+      if (!await this.resumeCreation(owner.userId, action.requestKey)) return;
     } else if (action.kind === 'select') {
       await this.resumeSelection(action.workshopId, action.memberId);
       if (action.joined) return;
@@ -94,11 +97,20 @@ export class OwnerVerification {
     await this.router.navigateByUrl(this.auth.activeWorkshop() ? '/app/jobs' : fallback, { replaceUrl: true });
   }
 
-  private async resumeCreation(userId: string, requestKey: string): Promise<void> {
+  private async resumeCreation(userId: string, requestKey: string): Promise<boolean> {
     const draft = readSetup(userId);
     if (!draft || draft.requestKey !== requestKey) throw new Error('Draft changed');
-    await firstValueFrom(this.workshops.createWorkshop(draft));
-    discardSetup();
+    try {
+      await firstValueFrom(this.workshops.createWorkshop(draft));
+      discardSetup();
+      return true;
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse) || this.auth.user()?.id !== userId) throw error;
+      const message = error.status === 503 ? this.transloco.translate('auth.unavailable')
+        : extractProblemMessage(error, this.transloco);
+      await this.router.navigateByUrl('/workshop-setup', { replaceUrl: true, info: { createError: message } });
+      return false;
+    }
   }
 
   private async resumeSelection(workshopId: string, memberId: string): Promise<void> {
@@ -117,6 +129,9 @@ export class OwnerVerification {
     if (owner.action.kind === 'select') {
       if (!this.auth.session()) await this.auth.bootstrapSession();
       if (this.auth.user()?.id !== owner.userId) return false;
+      if (this.auth.activeWorkshop()) {
+        return this.router.navigateByUrl('/app/jobs', { replaceUrl: true, info: { switchCancelled: true } });
+      }
       const destination = this.auth.workshops().length ? '/choose-workshop' : '/workshop-setup';
       return this.router.navigateByUrl(destination, { replaceUrl: true });
     }

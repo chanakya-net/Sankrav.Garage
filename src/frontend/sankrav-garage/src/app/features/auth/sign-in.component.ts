@@ -74,11 +74,6 @@ export class SignInComponent {
     this.mode.set(mode);
     this.busy.set(true);
     try {
-      const owner = this.owner();
-      if (owner && mode === 'web' && owner.action.kind !== 'create') {
-        await this.verification.begin(owner.userId, owner.action, this.remember());
-        return;
-      }
       const navigation = await this.identity.start({
         mode, entry: takeEntry(), shared: this.shared(),
         remember: this.remember(),
@@ -104,6 +99,7 @@ export class SignInComponent {
 
   private async failed(reason: Refusal): Promise<void> {
     const owner = this.owner();
+    this.owner.set(null);
     if (owner && await this.verification.interrupted(owner)) return;
     await this.refused(reason);
   }

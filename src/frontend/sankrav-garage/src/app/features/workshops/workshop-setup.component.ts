@@ -43,7 +43,9 @@ export class WorkshopSetupComponent {
     const draft = user && readSetup(user.id);
     if (draft) {
       this.form.patchValue(draft);
-      if (history.state?.interrupted) this.errorMessage.set(this.transloco.translate('auth.ownerRetry'));
+      const info = this.router.currentNavigation()?.extras.info as { createError?: string } | undefined;
+      if (info?.createError) this.errorMessage.set(info.createError);
+      else if (history.state?.interrupted) this.errorMessage.set(this.transloco.translate('auth.ownerRetry'));
     }
   }
 

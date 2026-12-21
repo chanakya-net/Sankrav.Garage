@@ -1,5 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TranslocoService } from '@jsverse/transloco';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
@@ -14,7 +15,9 @@ describe('Pending Owner work belongs to one verified person and one attempt', ()
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
-    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({ providers: [
+      provideRouter([]), provideHttpClient(), provideHttpClientTesting(), { provide: TranslocoService, useValue: {} },
+    ] });
   });
 
   it('uses the same key on a retry but never replays an old operation on edited details', () => {
