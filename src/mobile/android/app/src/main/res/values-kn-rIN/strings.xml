@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">ಸಲ್ಲಿಸಲಾಗಿದೆ</string>
     <string name="staff_delivery_cancelled">ರದ್ದಾಗಿದೆ</string>
     <string name="sso_owner_retry">ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ನಿಮ್ಮ ಕಾರ್ಯಾಗಾರದ ವಿವರಗಳು ಇಲ್ಲಿಯೇ ಇವೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+    <string name="sso_switch_cancelled">ಕಾರ್ಯಾಗಾರ ಬದಲಾವಣೆ ರದ್ದಾಗಿದೆ. ನೀವು ಇನ್ನೂ ಹಿಂದಿನ ಕಾರ್ಯಾಗಾರದಲ್ಲಿದ್ದೀರಿ.</string>
     <string name="back">ಹಿಂದಿನದು</string>
     <string name="font_licenses">ಫಾಂಟ್ ಪರವಾನಗಿಗಳು</string>
     <string name="palette_default">ಡೀಫಾಲ್ಟ್</string>

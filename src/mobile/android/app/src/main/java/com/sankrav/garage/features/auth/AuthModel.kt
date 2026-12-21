@@ -76,7 +76,7 @@ internal class AuthModel(
     }
 
     suspend fun verifyOwner(action: OwnerAction) {
-        val url = auth.start(forceFresh = false, owner = action)
+        val url = auth.beginOwner(action) ?: return
         mutable.update { it.copy(message = null, retryAt = null) }
         launches.send(url)
     }
@@ -142,6 +142,7 @@ internal class AuthModel(
             "access-denied" -> R.string.sso_denied
             "second-factor-needed" -> R.string.sso_second
             "owner-retry" -> R.string.sso_owner_retry
+            "switch-cancelled" -> R.string.sso_switch_cancelled
             "unavailable" -> R.string.sso_unavailable
             else -> R.string.sso_restart
         }

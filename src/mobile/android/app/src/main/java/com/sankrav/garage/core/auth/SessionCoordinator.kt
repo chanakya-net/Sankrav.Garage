@@ -50,10 +50,13 @@ internal class SessionCoordinator(
 
     fun takeOwnerAction(): OwnerAction? = continuation.getAndSet(null)?.takeIf { ownerVerified && it.userId == userId }
 
-    fun ownerSelection(id: String): OwnerAction? {
+    fun ownerSelection(
+        id: String,
+        refused: Boolean = false,
+    ): OwnerAction? {
         val current = ledger.credentials ?: return null
         val target = current.workshops.firstOrNull { it.workshopId == id } ?: return null
-        if (target.role != WorkshopRole.Owner || current.ownerVerified) return null
+        if (!refused && (target.role != WorkshopRole.Owner || current.ownerVerified)) return null
         return OwnerAction(current.user.id, workshopId = id, memberId = target.memberId)
     }
 

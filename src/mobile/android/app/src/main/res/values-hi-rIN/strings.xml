@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">भेजने के लिए दिया गया</string>
     <string name="staff_delivery_cancelled">रद्द</string>
     <string name="sso_owner_retry">पुष्टि पूरी नहीं हो सकी। आपकी वर्कशॉप की जानकारी यहाँ सुरक्षित है। फिर से कोशिश करें।</string>
+    <string name="sso_switch_cancelled">वर्कशॉप बदलना रद्द हुआ। आप अभी पिछली वर्कशॉप में हैं।</string>
     <string name="back">पिछला</string>
     <string name="font_licenses">फ़ॉन्ट लाइसेंस</string>
     <string name="palette_default">डिफॉल्ट</string>

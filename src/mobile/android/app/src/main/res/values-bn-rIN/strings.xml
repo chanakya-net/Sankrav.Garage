@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">জমা দেওয়া হয়েছে</string>
     <string name="staff_delivery_cancelled">বাতিল</string>
     <string name="sso_owner_retry">যাচাই সম্পূর্ণ হয়নি। আপনার ওয়ার্কশপের তথ্য এখানেই আছে। আবার চেষ্টা করুন।</string>
+    <string name="sso_switch_cancelled">ওয়ার্কশপ বদলানো বাতিল হয়েছে। আপনি এখনও আগের ওয়ার্কশপে আছেন।</string>
     <string name="back">পূর্ববর্তী</string>
     <string name="font_licenses">ফন্ট লাইসেন্স</string>
     <string name="palette_default">ডিফল্ট</string>

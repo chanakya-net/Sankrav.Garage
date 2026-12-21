@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">સબમિટ કર્યું</string>
     <string name="staff_delivery_cancelled">રદ કર્યું</string>
     <string name="sso_owner_retry">ચકાસણી પૂરી થઈ શકી નથી. તમારી વર્કશોપની વિગતો અહીં જ છે. ફરી પ્રયાસ કરો.</string>
+    <string name="sso_switch_cancelled">વર્કશોપ બદલવાનું રદ થયું. તમે હજી અગાઉની વર્કશોપમાં છો.</string>
     <string name="back">પાછળ</string>
     <string name="font_licenses">ફૉન્ટ લાઇસન્સ</string>
     <string name="palette_default">ડિફૉલ્ટ</string>

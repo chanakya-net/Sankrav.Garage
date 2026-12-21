@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">సమర్పించబడింది</string>
     <string name="staff_delivery_cancelled">రద్దయింది</string>
     <string name="sso_owner_retry">ధృవీకరణ పూర్తి కాలేదు. మీ వర్క్‌షాప్ వివరాలు ఇక్కడే ఉన్నాయి. మళ్లీ ప్రయత్నించండి.</string>
+    <string name="sso_switch_cancelled">వర్క్‌షాప్ మార్పు రద్దయింది. మీరు ఇంకా పాత వర్క్‌షాప్‌లోనే ఉన్నారు.</string>
     <string name="back">మునుపటి</string>
     <string name="font_licenses">ఫాంట్ లైసెన్స్‌లు</string>
     <string name="palette_default">డీఫాల్ట్</string>

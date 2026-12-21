@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">சமர்ப்பிக்கப்பட்டது</string>
     <string name="staff_delivery_cancelled">ரத்து செய்யப்பட்டது</string>
     <string name="sso_owner_retry">சரிபார்ப்பை முடிக்க முடியவில்லை. பணிமனை விவரங்கள் இங்கேயே உள்ளன. மீண்டும் முயலவும்.</string>
+    <string name="sso_switch_cancelled">பணிமனை மாற்றம் ரத்தானது. நீங்கள் இன்னும் முந்தைய பணிமனையில் இருக்கிறீர்கள்.</string>
     <string name="back">முந்தையது</string>
     <string name="font_licenses">எழுத்துரு உரிமங்கள்</string>
     <string name="palette_default">இயல்புநிலை</string>
