@@ -126,7 +126,7 @@ internal class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (tabOpen) {
+        if (tabOpen && !isInMultiWindowMode && !isChangingConfigurations) {
             tabOpen = false
             auth.cancel()
         }

@@ -35,6 +35,8 @@ internal class ApiFailure(
     val lineIds: List<String> = emptyList(),
     val retryAt: Instant? = null,
 ) : GarageFailure("Garage request failed") {
+    val identityUnavailable: Boolean get() = status == 503 && code == "Identity.Unavailable"
+
     /** Decodes [current] when present. Callers reload instead when this returns null. */
     inline fun <reified T> currentAs(): T? =
         current?.let {

@@ -30,6 +30,18 @@ internal class WorkshopRepository(
             api.decode<WorkshopProfileRequest>(body)
         }
 
+    /** A known MFA refusal is editable. It is never confused with an ambiguous workshop creation. */
+    suspend fun ownerDraft(epoch: Long): WorkshopProfileRequest? =
+        setupLock.withLock {
+            val user = setupUser(epoch)
+            val raw = store.read(OWNER_DRAFT) ?: return@withLock null
+            val draft = api.decode<OwnerDraft>(raw)
+            setupUser(epoch)
+            if (draft.user == user && draft.expires > System.currentTimeMillis()) return@withLock draft.request
+            store.write(OWNER_DRAFT, "")
+            null
+        }
+
     /** Freeze the exact JSON before the first write. An empty membership list cannot rule out a delayed POST. */
     suspend fun create(
         epoch: Long,
@@ -46,6 +58,7 @@ internal class WorkshopRepository(
                 // A stale form must redisplay the saved details before staff can explicitly retry.
                 throw ProtocolFailure()
             }
+            store.write(OWNER_DRAFT, "")
             val body = prior ?: freeze(name, phone, address).also { store.write(slot, it) }
             val response = attempt(epoch, body, slot, fresh = prior == null)
             if (response.session.user.id != user || response.workshop.id.isBlank() ||
@@ -77,6 +90,11 @@ internal class WorkshopRepository(
         try {
             send(epoch, body)
         } catch (failure: ApiFailure) {
+            if (fresh && failure.code == "second-factor-needed") {
+                val expires = System.currentTimeMillis() + DRAFT_LIFETIME_MS
+                val draft = OwnerDraft(setupUser(epoch), api.decode<WorkshopProfileRequest>(body), expires)
+                store.write(OWNER_DRAFT, garageJson.encodeToString(draft))
+            }
             if (fresh && failure.unserved()) store.write(slot, "")
             throw failure
         } catch (failure: NetworkFailure) {
@@ -96,7 +114,7 @@ internal class WorkshopRepository(
 
     private fun ApiFailure.unserved() =
         (status in 400..499 && status !in setOf(408, 425) && code != KEY_CONFLICT) ||
-            (status == 503 && code == "RateLimit.Unavailable")
+            identityUnavailable || (status == 503 && code == "RateLimit.Unavailable")
 
     /** A conflict proves a prior commit. A removed creator can start fresh after checking their memberships. */
     suspend fun reconcile(
@@ -139,7 +157,16 @@ internal class WorkshopRepository(
 
     private fun slot(user: String) = "workshop-create-" + UUID.nameUUIDFromBytes(user.encodeToByteArray())
 
+    @kotlinx.serialization.Serializable
+    private class OwnerDraft(
+        val user: String,
+        val request: WorkshopProfileRequest,
+        val expires: Long,
+    )
+
     companion object {
+        const val OWNER_DRAFT = "workshop-owner-draft"
+        private const val DRAFT_LIFETIME_MS = 900_000L
         const val KEY_CONFLICT = "Workshop.RequestKeyReused"
     }
 }

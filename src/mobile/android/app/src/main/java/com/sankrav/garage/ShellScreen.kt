@@ -306,14 +306,13 @@ private fun SettingsDestination(
     features: FeatureModels,
     region: DpRect?,
 ) {
-    val account by features.auth.state.collectAsStateWithLifecycle()
     val appearance = state.appearance ?: return
     Box(if (region != null) Modifier.pane(region) else Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         SettingsScreen(
             appearance = appearance,
             update = { onAction(ShellAction.UpdateAppearance(it)) },
             dismiss = { onAction(ShellAction.Navigate(Destination.start)) },
-            account = { PortalButton(account.portal, devices = true) },
+            account = { PortalButton(features.auth, devices = true) },
         )
     }
 }
@@ -332,7 +331,7 @@ private fun contentRegion(layout: AdaptiveLayout): DpRect {
 }
 
 /** The fold in the coordinates of content that starts [offset] below the window content's top. */
-private fun Fold.below(offset: Dp) = copy(bounds = DpRect(bounds.left, bounds.top - offset, bounds.right, bounds.bottom - offset))
+internal fun Fold.below(offset: Dp) = copy(bounds = DpRect(bounds.left, bounds.top - offset, bounds.right, bounds.bottom - offset))
 
 @Composable
 private fun NoteConfirmation(

@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">મિકેનિકે એસ્ટિમેટ મંજૂરી માટે મોકલ્યો</string>
     <string name="alerts_kind_approval_request_expired_unversioned">એસ્ટિમેટની મંજૂરી લિંક જવાબ વગર સમાપ્ત થઈ</string>
     <string name="alerts_kind_answer_flagged_unversioned">આ જવાબ તપાસો: એસ્ટિમેટનો જવાબ આવ્યો, પણ કંઈક અસામાન્ય લાગે છે</string>
+    <string name="sso_shared_confirm">શેર કરેલો ફોન ચાલુ કરવાથી આ ફોન પર સૌનું ન મોકલેલું કામ, ફોટા અને ડ્રાફ્ટ કાઢી નાખવામાં આવશે. આગળ વધવું છે?</string>
 </resources>

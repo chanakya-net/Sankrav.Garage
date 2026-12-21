@@ -329,7 +329,7 @@ internal class StaffModel(
         when (failure) {
             is ApiFailure -> {
                 val limited = failure.status == TOO_MANY || failure.code?.startsWith(RATE_LIMIT) == true
-                !limited && (failure.status >= SERVER_ERROR || failure.status in UNCERTAIN)
+                !limited && !failure.identityUnavailable && (failure.status >= SERVER_ERROR || failure.status in UNCERTAIN)
             }
 
             is NetworkFailure -> {

@@ -321,6 +321,18 @@ internal class StaffModelTest {
     }
 
     @Test
+    fun identityOutageRejectsInviteWithoutAnUncertainWrite() {
+        val reply = limited(503, "Identity.Unavailable")
+        owner { request -> if (route(request) == "POST /api/workshops/$WORKSHOP_A/invitations") reply else null }.use { h ->
+            val (model, reads) = h.inviteWith(reply)
+            assertFalse(model.state.inviteUnconfirmed)
+            assertEquals(1, reads)
+            assertEquals(R.string.sso_unavailable, model.state.error)
+            h.done(model)
+        }
+    }
+
+    @Test
     fun uncertainInviteWaitsOutRetryAfterBeforeCheckingTheList() {
         val reply = limited(502, "Internal.Unexpected")
         owner { request -> if (route(request) == "POST /api/workshops/$WORKSHOP_A/invitations") reply else null }.use { h ->

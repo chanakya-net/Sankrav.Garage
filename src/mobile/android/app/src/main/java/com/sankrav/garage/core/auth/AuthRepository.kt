@@ -1,5 +1,6 @@
 package com.sankrav.garage.core.auth
 
+import com.sankrav.garage.core.api.AccountBootstrap
 import com.sankrav.garage.core.api.AppComplete
 import com.sankrav.garage.core.api.AppCompleted
 import com.sankrav.garage.core.api.AppStart
@@ -57,9 +58,19 @@ internal class AuthRepository(
 
     suspend fun shared(): Boolean = store.read(SHARED) == "true"
 
-    suspend fun shared(value: Boolean) = store.write(SHARED, value.toString())
+    suspend fun shared(value: Boolean) =
+        mutex.withLock {
+            clear()
+            if (value) session.enableSharedPhone() else store.write(SHARED, "false")
+        }
 
-    suspend fun portal(): String? = store.read(PORTAL)?.let(::validatePortal)
+    /** Resolve on demand so simply receiving an unsolicited link never initiates a network request. */
+    suspend fun portal(): String {
+        store.read(PORTAL)?.let { return validatePortal(it) }
+        val address = validatePortal(api.get<AccountBootstrap>("identity/bootstrap", null).accountPortal)
+        store.write(PORTAL, address)
+        return address
+    }
 
     suspend fun start(forceFresh: Boolean): String =
         mutex.withLock {
@@ -69,7 +80,8 @@ internal class AuthRepository(
             val installation = store.read(INSTALLATION) ?: UUID.randomUUID().toString().also { store.write(INSTALLATION, it) }
             val verifier = encode(ByteArray(RANDOM_BYTES).also { SecureRandom().nextBytes(it) })
             val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
-            val request = AppStart(challenge, installation, shared || forceFresh || pendingLogout.value)
+            val needsNewSession = session.signOuts.beforeLogin()
+            val request = AppStart(challenge, installation, shared || forceFresh || needsNewSession, shared)
             val reply = api.send<AppStarted>(Verb.Post, "identity/app/start", null, jsonOf(request)).value
             if (!reply.attempt.matches(TOKEN) || reply.signInUrl != "$origin/app-sign-in?attempt=${reply.attempt}") throw ProtocolFailure()
             if (!reply.expiresAt.isAfter(clock.instant()) || previous != session.loginId) throw ProtocolFailure()
@@ -79,7 +91,7 @@ internal class AuthRepository(
             store.write(PENDING, garageJson.encodeToString(PendingLogin.serializer(), pending))
             expiry =
                 scope.launch {
-                    delay(Duration.between(clock.instant(), deadline).toMillis())
+                    delay(Duration.between(clock.instant(), deadline).toMillis() + 1)
                     try {
                         mutex.withLock { store.write(PENDING, "") }
                     } catch (_: StorageFailure) {
@@ -103,7 +115,11 @@ internal class AuthRepository(
                 clear()
                 api.decode<PendingLogin>(raw)
             }
-        if (pending.expires <= clock.millis() || !code.matches(TOKEN) || pending.previousSession != session.loginId ||
+        val current = session.loginId
+        // Cold restore may have no credentials. Explicit logout erases PENDING, a new family supersedes the attempt.
+        if (current != null && pending.previousSession != current) return "restart"
+        if (current == null && session.state.value !is SessionState.SignedOut) return "restart"
+        if (pending.expires <= clock.millis() || !code.matches(TOKEN) ||
             pending.shared != shared() || pending.installationId != store.read(INSTALLATION)
         ) {
             return null
@@ -112,7 +128,7 @@ internal class AuthRepository(
         val result = api.send<AppCompleted>(Verb.Post, "identity/app/complete", null, jsonOf(body)).value
         if (result.outcome == "signed-in") {
             val credentials = result.session ?: throw ProtocolFailure()
-            session.install(credentials, remember = !pending.shared, expectedLogin = pending.previousSession.orEmpty())
+            session.install(credentials, remember = !pending.shared, expectedLogin = current.orEmpty())
         }
         return result.outcome
     }

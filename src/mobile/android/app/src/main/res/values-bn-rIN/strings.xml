@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">একজন মেকানিক অনুমোদনের জন্য একটি এস্টিমেট পাঠিয়েছেন</string>
     <string name="alerts_kind_approval_request_expired_unversioned">এস্টিমেটের অনুমোদন লিঙ্ক উত্তর ছাড়াই মেয়াদোত্তীর্ণ হয়েছে</string>
     <string name="alerts_kind_answer_flagged_unversioned">এই উত্তরটি দেখুন: এস্টিমেটের উত্তর এসেছে, কিন্তু কিছু অস্বাভাবিক লাগছে</string>
+    <string name="sso_shared_confirm">শেয়ার করা ফোন চালু করলে এই ফোনে সবার না পাঠানো কাজ, ছবি ও খসড়া মুছে যাবে। চালিয়ে যাবেন?</string>
 </resources>

@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मैकेनिक ने एस्टिमेट मंज़ूरी के लिए भेजा</string>
     <string name="alerts_kind_approval_request_expired_unversioned">एस्टिमेट का मंज़ूरी लिंक बिना जवाब के एक्सपायर हो गया</string>
     <string name="alerts_kind_answer_flagged_unversioned">यह जवाब जाँचें: एस्टिमेट का जवाब आया, पर कुछ अजीब लग रहा है</string>
+    <string name="sso_shared_confirm">साझा फ़ोन चालू करने पर इस फ़ोन से सभी के न भेजे गए काम, फ़ोटो और ड्राफ़्ट मिट जाएँगे। जारी रखें?</string>
 </resources>

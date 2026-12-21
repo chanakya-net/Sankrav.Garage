@@ -84,7 +84,10 @@ internal class FoldableTransitionTest {
         compose.onNodeWithTag("companion").assertDoesNotExist()
         compose.waitUntil(5_000) { !features.auth.state.value.busy }
         val initial = features.auth.state.value.shared
-        if (!initial) compose.onNodeWithTag("shared-phone").performClick()
+        if (!initial) {
+            compose.onNodeWithTag("shared-phone").performClick()
+            compose.onNodeWithTag("confirm-shared").performClick()
+        }
         compose.waitUntil(5_000) { features.auth.state.value.shared && !features.auth.state.value.busy }
         resize(large)
         compose.onNodeWithTag("companion").assertIsDisplayed()

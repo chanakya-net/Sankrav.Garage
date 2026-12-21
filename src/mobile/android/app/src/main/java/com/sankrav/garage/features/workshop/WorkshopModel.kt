@@ -103,6 +103,7 @@ internal class WorkshopModel(
     val state: StateFlow<WorkshopUiState> = mutable.asStateFlow()
     private var attempt = 0L
     private var setupOwner: String? = null
+    private var switchOwner: String? = null
 
     /** Creates the first workshop for the setup state at [epoch]; the nested session activates it. */
     fun create(epoch: Long) {
@@ -162,6 +163,7 @@ internal class WorkshopModel(
     ) {
         if (mutable.value.busy || workshopId == activeId) return
         val ticket = ++attempt
+        val login = session.loginId
         mutable.update { it.copy(busy = true, selecting = workshopId, error = null) }
         viewModelScope.launch {
             try {
@@ -169,7 +171,9 @@ internal class WorkshopModel(
                 if (ticket == attempt) mutable.update { it.copy(busy = false, selecting = null) }
             } catch (failure: GarageFailure) {
                 // The previous workspace resumed under a new epoch, so this message outlives the reset.
+                if (login != session.loginId) return@launch
                 val second = failure is ApiFailure && failure.code == "second-factor-needed"
+                switchOwner = login.takeIf { second }
                 mutable.update {
                     it.copy(busy = false, selecting = null, switchError = if (second) null else failureText(failure), secondFactor = second)
                 }
@@ -177,7 +181,10 @@ internal class WorkshopModel(
         }
     }
 
-    fun dismissSecondFactor() = mutable.update { it.copy(secondFactor = false) }
+    fun dismissSecondFactor() {
+        switchOwner = null
+        mutable.update { it.copy(secondFactor = false) }
+    }
 
     fun switchErrorShown() {
         mutable.update { it.copy(switchError = null) }
@@ -203,7 +210,12 @@ internal class WorkshopModel(
             setupOwner = null
             form.clear()
         }
-        mutable.value = WorkshopUiState(outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing)
+        if (signedOut || session.loginId != switchOwner) switchOwner = null
+        mutable.value =
+            WorkshopUiState(
+                outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing,
+                secondFactor = switchOwner != null,
+            )
         val setup = session.state.value as? SessionState.NeedsWorkshopSetup
         if (!signedOut && setup != null) restorePending(setup.epoch)
     }
@@ -214,7 +226,13 @@ internal class WorkshopModel(
         viewModelScope.launch {
             val request =
                 try {
-                    workshops.pending(epoch)
+                    val pending = workshops.pending(epoch)
+                    val draft = if (pending == null) workshops.ownerDraft(epoch) else null
+                    if (ticket == attempt && draft != null) {
+                        form.restore(draft)
+                        setupOwner = setupUser()
+                    }
+                    pending
                 } catch (_: GarageFailure) {
                     if (ticket == attempt) mutable.value = WorkshopUiState(outcome = SetupOutcome.Unconfirmed)
                     return@launch
@@ -289,14 +307,16 @@ internal class WorkshopModel(
     private fun ambiguous(failure: Exception): Boolean =
         when (failure) {
             is NetworkFailure -> failure.mayHaveReachedServer
-            is ApiFailure -> failure.status in UNCERTAIN_STATUSES || (failure.status >= SERVER_ERROR && failure.code != UNAVAILABLE_CODE)
+            is ApiFailure -> failure.status in UNCERTAIN_STATUSES || (failure.status >= SERVER_ERROR && !failure.unserved())
             is ProtocolFailure, is StorageFailure -> true
             else -> false
         }
 
+    private fun ApiFailure.unserved() = identityUnavailable || code == UNAVAILABLE_CODE
+
     private fun cooldown(failure: Exception): Instant? {
         val api = failure as? ApiFailure ?: return null
-        if (api.status != TOO_MANY && api.code != UNAVAILABLE_CODE) return null
+        if (api.status != TOO_MANY && !api.unserved()) return null
         return api.retryAt ?: clock.instant().plus(DEFAULT_COOLDOWN)
     }
 

@@ -20,7 +20,6 @@ import java.time.Instant
 internal data class AuthUiState(
     val busy: Boolean = true,
     val shared: Boolean = false,
-    val portal: String? = null,
     val message: Int? = null,
     val retryAt: Instant? = null,
 )
@@ -41,8 +40,7 @@ internal class AuthModel(
         viewModelScope.launch {
             try {
                 val shared = auth.shared()
-                val portal = auth.portal()
-                mutable.update { it.copy(shared = shared, portal = portal) }
+                mutable.update { it.copy(shared = shared) }
             } catch (_: GarageFailure) {
                 mutable.update { it.copy(message = R.string.auth_session_not_saved) }
             } finally {
@@ -51,13 +49,19 @@ internal class AuthModel(
         }
     }
 
+    suspend fun portal() = auth.portal()
+
     suspend fun resume() = auth.resume()
 
     fun setShared(value: Boolean) {
         if (state.value.busy) return
         runTask {
-            auth.shared(value)
-            mutable.update { it.copy(shared = value) }
+            try {
+                auth.shared(value)
+            } finally {
+                val current = auth.shared()
+                mutable.update { it.copy(shared = current) }
+            }
         }
     }
 
@@ -65,8 +69,7 @@ internal class AuthModel(
         if (state.value.busy || state.value.retryAt?.isAfter(Instant.now()) == true) return
         runTask {
             val url = auth.start(forceFresh)
-            val portal = auth.portal()
-            mutable.update { it.copy(message = null, portal = portal) }
+            mutable.update { it.copy(message = null) }
             launches.send(url)
         }
     }

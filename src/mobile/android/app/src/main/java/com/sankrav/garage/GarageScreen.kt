@@ -32,9 +32,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -164,17 +167,22 @@ internal fun WindowContent(
     }
     SwitchFailureNotice(features.workshop, snackbar)
     val workspace = state.workspace
-    Box(Modifier.fillMaxSize()) {
-        when {
-            state.preferences -> Preferences(state, onAction, fold)
-            workspace != null -> ActiveContent(state, workspace, onAction, features, fold, snackbar)
-            else -> SessionContent(state, onAction, features, fold)
-        }
-        if (workspace == null || state.intake) {
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
+    val density = LocalDensity.current
+    var offset by remember { mutableStateOf(Scale.none) }
+    Column(Modifier.fillMaxSize()) {
+        Box(Modifier.onSizeChanged { offset = with(density) { it.height.toDp() } }) { AccountStatus(features) }
+        val adjusted = fold?.below(offset)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            when {
+                state.preferences -> Preferences(state, onAction, adjusted)
+                workspace != null -> ActiveContent(state, workspace, onAction, features, adjusted, snackbar)
+                else -> SessionContent(state, onAction, features, adjusted)
+            }
+            if (workspace == null || state.intake) {
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
+            }
         }
     }
-    AccountStatus(features)
     val auth by features.auth.state.collectAsStateWithLifecycle()
     SignOutDialog(state.signOut, onAction, auth.shared)
 }
@@ -202,7 +210,9 @@ private fun AccountStatus(features: FeatureModels) {
     val paused by features.auth.paused.collectAsStateWithLifecycle()
     val deadline = paused ?: return
     LaunchedEffect(deadline) {
-        delay(Duration.between(Instant.now(), deadline).toMillis().coerceAtLeast(1_000))
+        do {
+            delay((Duration.between(Instant.now(), deadline).toMillis() + 1).coerceAtLeast(1_000))
+        } while (deadline.isAfter(Instant.now()))
         features.auth.resume()
     }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {

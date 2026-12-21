@@ -31,7 +31,7 @@ import java.time.Instant
  */
 internal class SessionCoordinator(
     private val api: GarageApi,
-    store: SecretStore,
+    private val store: SecretStore,
     private val background: CoroutineScope,
     private val clock: Clock = Clock.systemUTC(),
     scheduleSignOut: () -> Unit = {},
@@ -55,6 +55,16 @@ internal class SessionCoordinator(
     /** Registers local cleanup before [restore] runs. */
     fun register(participant: SessionParticipant) = cleanup.register(participant)
 
+    /** The destructive switch requires explicit confirmation while signed out. Block reuse until cleanup succeeds. */
+    suspend fun enableSharedPhone() =
+        detached {
+            mutex.withLock {
+                if (ledger.credentials != null || ledger.cleanupUser != null) throw StorageFailure()
+                store.write(AuthRepository.SHARED, "true")
+                if (!cleanup.clean(RememberedSession.UNKNOWN_ACCOUNT)) throw StorageFailure()
+            }
+        }
+
     /** Startup: finish interrupted sign-out cleanup, then resume a remembered session once. */
     suspend fun restore() =
         detached {
@@ -69,7 +79,7 @@ internal class SessionCoordinator(
             mutex.withLock {
                 val locked = ledger.state.value as? SessionState.Locked ?: return@withLock
                 when (locked.reason) {
-                    LockReason.LogoutIncomplete -> ledger.cleanupUser?.let { cleanup.clean(it) } ?: ledger.signedOut()
+                    LockReason.LogoutIncomplete -> ledger.cleanupUser?.let { cleanup.retry(it) } ?: ledger.signedOut()
                     LockReason.Unavailable -> if (ledger.unverified && ledger.credentials != null) verifyGuarded() else restoreGuarded()
                     LockReason.Switching, LockReason.SigningOut -> Unit
                 }
@@ -92,9 +102,7 @@ internal class SessionCoordinator(
             if (!SessionRules.isUsable(response, clock.instant())) throw ProtocolFailure()
             val previous = ledger.credentials
             val leaving = ledger.workspace
-            if (previous != null && previous.user.id != response.user.id && !cleanup.clean(previous.user.id)) {
-                throw StorageFailure()
-            }
+            prepareLogin(previous, response.user.id)
             val next = Credentials.from(response, remember, ledger.nextGeneration())
             try {
                 if (remember) vault.commit(next) else vault.clear()
@@ -103,13 +111,24 @@ internal class SessionCoordinator(
                 throw failure
             }
             paused.value = null
-            signOuts.pending.value = false
+            if (expectedLogin != null) signOuts.loggedIn()
             ledger.credentials = next
             ledger.unverified = false
             ledger.restored = true
             leaving?.let { cleanup.leave(it) }
             if (expectedEpoch == null || ledger.epoch == expectedEpoch) ledger.publish(next)
             if (previous != null && previous.sessionId != next.sessionId) cleanup.removeBindingsLater(previous)
+        }
+    }
+
+    private suspend fun prepareLogin(
+        previous: Credentials?,
+        user: String,
+    ) {
+        if (previous == null) {
+            cleanup.prepareSharedLogin()
+        } else if (previous.user.id != user && !cleanup.clean(previous.user.id)) {
+            throw StorageFailure()
         }
     }
 
@@ -228,7 +247,7 @@ internal class SessionCoordinator(
         }
 
     private fun pauseIfNeeded(failure: GarageFailure) {
-        if (failure is ApiFailure && failure.status == UNAVAILABLE && failure.code != "RateLimit.Unavailable") {
+        if (failure is ApiFailure && failure.status == UNAVAILABLE && (failure.code == null || failure.code == "Identity.Unavailable")) {
             paused.value = failure.retryAt ?: clock.instant().plusSeconds(RETRY_SECONDS)
         }
     }

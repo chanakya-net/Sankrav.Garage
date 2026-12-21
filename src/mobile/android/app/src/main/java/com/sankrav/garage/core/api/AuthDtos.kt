@@ -72,10 +72,16 @@ internal class SignOutRequest(
 )
 
 @Serializable
+internal class AccountBootstrap(
+    val accountPortal: String,
+)
+
+@Serializable
 internal class AppStart(
     val challenge: String,
     val installationId: String,
     val forceFresh: Boolean,
+    val sharedDevice: Boolean,
     val channel: String = "android",
 )
 
