@@ -1,6 +1,6 @@
 # Sankrav Garage Backend — Architecture
 
-Scope: `src/backend/sankrav-garage/`. Commands and local setup: [README](README.md). Frontend peer: [Frontend Architecture](../../frontend/sankrav-garage/architecture_doc/architecture.md).
+Scope: `src/backend/sankrav-garage/`. Commands and local setup: [README](../README.md). Frontend peer: [Frontend Architecture](../../../frontend/sankrav-garage/architecture_doc/architecture.md).
 
 ## Dependency Boundaries
 
