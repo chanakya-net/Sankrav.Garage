@@ -15,6 +15,8 @@ using Sankrav.Identity.Contracts;
 
 namespace Sankrav.Garage.Integration.Tests.Infrastructure;
 
+internal enum BrowserFlow { Web, App, SharedApp }
+
 /// <summary>Only the remote account service is simulated. Browser attempts, CSRF, admission and storage run in Garage.</summary>
 public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolClient, IProductIdentityClient, IInvitationClient
 {
@@ -58,8 +60,16 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     public async Task<HttpResponseMessage> CompleteAsync(
         GarageApiFactory factory, string name, string email, string? handoff = null, bool mfa = true)
     {
+        using var browser = await BrowserAsync(factory);
+        var (tabSecret, path) = await StartAsync(browser, name, email, handoff, mfa);
+        await CallbackAsync(browser, path);
+        return await browser.PostAsJsonAsync("/api/identity/complete", new { tabSecret });
+    }
+
+    internal static async Task<HttpClient> BrowserAsync(GarageApiFactory factory)
+    {
         ArgumentNullException.ThrowIfNull(factory);
-        using var browser = factory.CreateClient(new WebApplicationFactoryClientOptions
+        var browser = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri(Origin),
             AllowAutoRedirect = false,
@@ -67,25 +77,40 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
         browser.DefaultRequestHeaders.Add("Origin", Origin);
         var bootstrap = await browser.GetFromJsonAsync<JsonElement>("/api/identity/bootstrap");
         browser.DefaultRequestHeaders.Add("X-CSRF", bootstrap.GetProperty("csrf").GetString());
+        return browser;
+    }
+
+    internal async Task<(string Secret, string Callback)> StartAsync(
+        HttpClient browser, string name, string email, string? handoff = null, bool mfa = true, BrowserFlow flow = BrowserFlow.Web)
+    {
         var tabSecret = RandomToken();
         var tabDigest = Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(tabSecret)));
+        var returnPage = flow == BrowserFlow.Web ? "/app" : "/app-return";
+        var sharedDevice = flow == BrowserFlow.SharedApp;
         using var start = handoff == null
-            ? await browser.PostAsJsonAsync("/api/identity/start", new { tabDigest, returnPage = "/app" })
+            ? await browser.PostAsJsonAsync("/api/identity/start", new { tabDigest, returnPage, sharedDevice })
             : await browser.PostAsJsonAsync("/api/identity/invitation", new { tabDigest, handoff });
         Assert.Equal(HttpStatusCode.OK, start.StatusCode);
         var data = await start.Content.ReadFromJsonAsync<JsonElement>();
         var query = QueryHelpers.ParseQuery(new Uri(data.GetProperty("navigationUrl").GetString()!).Query);
         var code = RandomToken();
         var now = clock.GetUtcNow().ToUnixTimeSeconds();
-        Subject = _subjects.GetOrAdd(email, _ => Guid.NewGuid().ToString("D"));
-        Sid = RandomToken();
-        _codes[code] = new IdentityResult(Issuer, "garage-web-local", Subject, Sid, now, now + 300, query["nonce"].ToString(),
+        var subject = _subjects.GetOrAdd(email, _ => Guid.NewGuid().ToString("D"));
+        var sid = RandomToken();
+        Subject = subject;
+        Sid = sid;
+        _codes[code] = new IdentityResult(Issuer, "garage-web-local", subject, sid, now, now + 300, query["nonce"].ToString(),
             now, mfa ? ["password", "totp", "mfa"] : ["password"], Revision, email, true, Name: name);
         var path = $"/api/identity/callback?state={query["state"]}&iss={Uri.EscapeDataString(Issuer)}&code={code}";
+        return (tabSecret, path);
+    }
+
+    internal static async Task CallbackAsync(HttpClient browser, string path)
+    {
         using var callback = await browser.GetAsync(path);
         Assert.Equal(HttpStatusCode.SeeOther, callback.StatusCode);
         Assert.Equal("/sign-in?complete=1", callback.Headers.Location?.OriginalString);
-        return await browser.PostAsJsonAsync("/api/identity/complete", new { tabSecret });
+        Assert.True(callback.Headers.CacheControl?.NoStore);
     }
 
     public async Task<string> HandoffAsync(GarageApiFactory factory, string email)
