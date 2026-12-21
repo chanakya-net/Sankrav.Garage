@@ -60,11 +60,12 @@ internal sealed record AdmissionProof(IdentityResult Account, Confirmation Statu
 internal sealed record CheckedAccount(AdmissionProof? Proof, Outcome? Refusal);
 
 internal sealed class AccountCheck(
-    IOptions<IdentityClientOptions> options, IdentitySettings settings, IProductIdentityClient client, TimeProvider clock)
+    IOptions<IdentityClientOptions> options, IdentitySettings settings,
+    IProductIdentityClient client, TimeProvider clock, AccountInbox inbox)
 {
-    internal async Task<CheckedAccount> CheckAsync(IdentityResult id, CancellationToken ct)
+    internal async Task<CheckedAccount> CheckAsync(IdentityResult id, CancellationToken ct, bool joining = false)
     {
-        if (settings.AdmissionPaused)
+        if (settings.AdmissionPaused || (joining && !await inbox.ReadyForGrantAsync(client, ct)))
         {
             return new(null, Outcome.Unavailable);
         }

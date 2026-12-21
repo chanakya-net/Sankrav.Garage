@@ -6,10 +6,12 @@ using Sankrav.Identity.Contracts;
 namespace Sankrav.Garage.Infrastructure.Identity;
 
 
-internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient client, TimeProvider clock)
+internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient client, TimeProvider clock, AccountInbox inbox)
 {
     private const string Link = "LinkEstablished";
     private const string Protection = "ProtectedBusinessHistoryEstablished";
+
+    internal Task<bool> ReadyAsync(CancellationToken ct) => inbox.ReadyForGrantAsync(client, ct);
 
     internal Task QueueLinkAsync(Guid id, CancellationToken ct) => QueueAsync(id, Link, ct);
 

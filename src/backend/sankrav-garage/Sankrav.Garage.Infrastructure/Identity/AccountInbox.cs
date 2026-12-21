@@ -128,6 +128,30 @@ internal sealed class AccountInbox(
         return false;
     }
 
+    // Account omits delivery of a sign-out to its origin but reserves its stream position.
+    // Reconcile one short page before new business authority, without waiting for the next worker tick.
+    internal async Task<bool> ReadyForGrantAsync(IProductIdentityClient client, CancellationToken ct)
+    {
+        var prior = await db.Set<EventStream>().AsNoTracking().SingleOrDefaultAsync(e => e.Issuer == state.Issuer, ct);
+        if (prior is null || !prior.Uncertain || prior.Quarantined)
+        {
+            return prior?.Quarantined != true;
+        }
+
+        try
+        {
+            var page = await client.ReadSnapshotAsync(new SnapshotRequest(prior.Position, 32), ct);
+            await ReconcilePageAsync(prior, page, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested && (ProviderCall.Transient(ex) || ProviderCall.Permanent(ex)))
+        {
+            return false;
+        }
+
+        // Another replica may have advanced the cursor while the snapshot was in flight.
+        return !await db.Set<EventStream>().AnyAsync(s => s.Issuer == state.Issuer && (s.Uncertain || s.Quarantined), ct);
+    }
+
     internal async Task RepairAsync(IProductIdentityClient client, CancellationToken ct)
     {
         for (var page = 0; page < 3; page++)
@@ -155,6 +179,11 @@ internal sealed class AccountInbox(
         }
 
         var page = await client.ReadSnapshotAsync(new SnapshotRequest(prior.Position, 500), ct);
+        return await ReconcilePageAsync(prior, page, ct);
+    }
+
+    private async Task<bool> ReconcilePageAsync(EventStream prior, Snapshot page, CancellationToken ct)
+    {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var stream = await state.LockAsync(null, ct);
         if (stream.Position != prior.Position || stream.Quarantined)
