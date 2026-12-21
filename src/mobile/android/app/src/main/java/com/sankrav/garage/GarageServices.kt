@@ -51,9 +51,8 @@ internal class GarageServices(
                     clearPdfs()
                     notifier.createChannels()
                     push.start()
-                    outbox.start()
-                    session.register(sharedCleanup)
                     sharedCleanup.clearSharedWork()
+                    outbox.start()
                 }
             },
             restore = { session.restore() },
@@ -65,6 +64,7 @@ internal class GarageServices(
         SessionCoordinator(api, secrets, scope, scheduleSignOut = { SignOutWorker.enqueue(app) }).apply {
             register(LocalDataCleanup(database.drafts(), database.operations()))
             register(pdfs)
+            register(sharedCleanup)
         }
     }
     val photos by lazy { PhotoProcessor(app) }

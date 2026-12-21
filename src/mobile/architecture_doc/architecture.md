@@ -33,13 +33,17 @@ losing in-progress state:
   The Custom Tab URL must exactly match the configured Garage HTTPS origin, app sign-in path and expected attempt.
   A cold or warm `/app-return/android` link must have a raw 43-character code fragment. The app removes the
   stored attempt under a mutex before one `identity/app/complete` call. Duplicate, expired and unsolicited links
-  cannot create a session. A browser close cancels the pending attempt. The account portal opens in the browser.
+  cannot create a session. A browser close cancels the pending attempt. The account portal opens in the browser. When the saved portal origin is absent, tapping the link
+  requests the Garage bootstrap endpoint. Receiving an unsolicited app link cannot trigger this request.
 - **Session continuity.** On a temporary service failure, the app keeps the current refresh token and drafts,
   respects Retry-After and probes session health without replaying a write. A server refusal of an Owner scope
   keeps the current session. The user can enable an authenticator in account security and explicitly sign in afresh.
+  Fresh authentication is independent of the shared-device flag. On an Owner refusal, the editable setup draft
+  stays encrypted for up to fifteen minutes, bound to the staff ID, through the browser round trip.
 - **Central sign-out.** Local sign-out clears credentials and push bindings before network cleanup. Only an
   encrypted revocation capability survives offline. WorkManager retries its delivery over a connected network.
-  The screen reports central sign-out as pending. Shared-phone mode forces fresh authentication, keeps the
+  The screen reports central sign-out as pending. Before another sign-in the app tries to flush queued
+  revocations and forces fresh authentication even when the server has accepted the sign-out for processing. Shared-phone mode forces fresh authentication, keeps the
   session in memory and clears local evidence, drafts and the operation journal at sign-out.
 - **State owners.** `GarageModel` renders `SessionState` (restoring, signed out, setup, selection, active, locked)
   and owns the destination, the intake task, the switcher, sign-out counts and lock retry. Each flow has one model in

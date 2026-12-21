@@ -25,6 +25,15 @@ internal class SessionCleanup(
         participants += participant
     }
 
+    suspend fun prepareSharedLogin() {
+        if (!vault.shared()) return
+        for (participant in participants) participant.prepareSharedLogin()
+    }
+
+    suspend fun retry(userId: String) {
+        if (clean(userId)) signOuts.recover()
+    }
+
     suspend fun pendingWork(userId: String): PendingWork =
         participants.fold(PendingWork()) { total, participant -> total + participant.pendingWork(userId) }
 
@@ -113,7 +122,7 @@ internal class SessionCleanup(
         }
         succeeds {
             val payload = garageJson.encodeToJsonElement(SignOutRequest.serializer(), SignOutRequest(outgoing.refresh))
-            api.sendNoContent(Verb.Post, "auth/sign-out", outgoing.access, payload)
+            api.send<SignOutReceipt>(Verb.Post, "auth/sign-out", outgoing.access, payload)
         }
     }
 

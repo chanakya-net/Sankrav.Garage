@@ -5,8 +5,10 @@ import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.ProtocolFailure
 import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.LockReason
 import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
+import com.sankrav.garage.core.auth.SessionParticipant
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.features.auth.AuthModel
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +19,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -64,6 +67,10 @@ internal class AuthModelTest {
         routes =
             PathRoutes { request ->
                 when (route(request)) {
+                    "GET /api/identity/bootstrap" -> {
+                        json(200, """{"accountPortal":"https://accounts.example.in"}""")
+                    }
+
                     START -> {
                         json(
                             200,
@@ -186,6 +193,7 @@ internal class AuthModelTest {
             auth.shared(true)
             repository().start(false)
             assertEquals("true", routes.requests.single().field("forceFresh"))
+            assertEquals("true", routes.requests.single().field("sharedDevice"))
             auth.complete(code)
             assertFalse(session.remembered)
             assertFalse(store.values.containsKey(RememberedSession.CREDENTIAL))
@@ -265,6 +273,108 @@ internal class AuthModelTest {
             }
             assertEquals(1, routes.count("GET /api/auth/me"))
             assertEquals(0, routes.count(SIGN_OUT))
+        }
+
+    @Test
+    fun portalBeforeSignInUsesBootstrapAndDoesNotStartAnAttempt() =
+        runTest {
+            assertEquals("https://accounts.example.in", repository().portal())
+            assertEquals("https://accounts.example.in", repository().portal())
+            assertEquals("GET /api/identity/bootstrap", route(routes.requests.single()))
+        }
+
+    @Test
+    fun ownerReauthenticationDoesNotEnableSharedDeviceMode() =
+        runTest {
+            session.restore()
+            repository().start(true)
+            assertEquals("true", routes.requests.single().field("forceFresh"))
+            assertEquals("false", routes.requests.single().field("sharedDevice"))
+        }
+
+    @Test
+    fun coldSharedOwnerReturnUsesThePendingAttemptEvenThoughTheOldFamilyIsGone() =
+        runTest {
+            session.restore()
+            val auth = repository()
+            var cleared = 0
+            var prepared = 0
+            session.register(
+                object : SessionParticipant {
+                    override suspend fun clearAccount(userId: String) {
+                        cleared++
+                    }
+
+                    override suspend fun prepareSharedLogin() {
+                        prepared++
+                    }
+                },
+            )
+            auth.shared(true)
+            assertEquals(1, cleared)
+            auth.start(false)
+            auth.complete(code)
+            assertEquals(1, prepared)
+            auth.start(true)
+            session = SessionCoordinator(api, store, scope)
+            session.restore()
+            assertNull(session.loginId)
+            assertEquals("signed-in", repository().complete(code))
+            assertFalse(session.remembered)
+        }
+
+    @Test
+    fun retryAfterFailedLocalSignOutSchedulesTheRestoredRevocation() =
+        runTest {
+            var scheduled = 0
+            session = SessionCoordinator(api, store, scope, scheduleSignOut = { scheduled++ })
+            session.restore()
+            val auth = repository()
+            auth.start(false)
+            auth.complete(code)
+            store.failWrites = true
+            session.signOut()
+            assertEquals(LockReason.LogoutIncomplete, (session.state.value as SessionState.Locked).reason)
+            store.failWrites = false
+            session.retry()
+            assertTrue(session.state.value is SessionState.SignedOut)
+            assertEquals(1, scheduled)
+        }
+
+    @Test
+    fun temporaryPdfAndStorageFailuresNeverPauseTheAccount() =
+        runTest {
+            session.restore()
+            repository().start(false)
+            repository().complete(code)
+            val epoch = (session.state.value as SessionState.Active).workspace.epoch
+            for (problem in listOf("Document.PdfNotReady", "Photo.StorageUnavailable")) {
+                try {
+                    session.read<Unit>(epoch) { throw ApiFailure(503, problem) }
+                } catch (failure: ApiFailure) {
+                    assertEquals(problem, failure.code)
+                }
+                assertNull(session.paused.value)
+            }
+        }
+
+    @Test
+    fun pendingLogoutIsDrainedBeforeFreshLoginEvenAfterAProcessRestart() =
+        runBlocking {
+            session.signOuts.enqueue("old-login")
+            session = SessionCoordinator(api, store, scope)
+            session.restore()
+            repository().start(false)
+            assertEquals(listOf(SIGN_OUT, START), routes.requests.map(::route))
+            assertEquals("true", routes.requests.last().field("forceFresh"))
+            assertEquals("false", routes.requests.last().field("sharedDevice"))
+            session = SessionCoordinator(api, store, scope)
+            session.restore()
+            repository().start(false)
+            assertEquals("true", routes.requests.last().field("forceFresh"))
+            repository().complete(code)
+            repository().start(false)
+            assertEquals("false", routes.requests.last().field("forceFresh"))
         }
 
     private fun RecordedRequest.field(key: String) =

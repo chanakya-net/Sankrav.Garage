@@ -1,7 +1,9 @@
 package com.sankrav.garage.core.auth
 
 import android.content.Context
+import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.db.GarageDatabase
+import com.sankrav.garage.core.db.stored
 import com.sankrav.garage.core.storage.SecretStore
 import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.Dispatchers
@@ -16,13 +18,16 @@ internal class SharedPhoneCleanup(
 ) : SessionParticipant {
     override suspend fun clearAccount(userId: String) {
         store.write(AuthRepository.PENDING, "")
+        store.write(WorkshopRepository.OWNER_DRAFT, "")
         clearSharedWork()
     }
+
+    override suspend fun prepareSharedLogin() = clearSharedWork()
 
     suspend fun clearSharedWork() {
         if (store.read(AuthRepository.SHARED) != "true") return
         withContext(Dispatchers.IO) {
-            database.clearAllTables()
+            stored { database.clearAllTables() }
             val files = File(context.filesDir, "outbox")
             if (files.exists() && !files.deleteRecursively()) throw StorageFailure()
             val slots = context.noBackupFilesDir.listFiles() ?: throw StorageFailure()

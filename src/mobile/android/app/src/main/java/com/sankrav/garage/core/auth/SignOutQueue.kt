@@ -17,13 +17,15 @@ import com.sankrav.garage.core.api.Verb
 import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.api.jsonOf
 import com.sankrav.garage.core.storage.SecretStore
+import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
 @Serializable
-private class SignOutReceipt(
+internal class SignOutReceipt(
     val centralSignOut: String,
 )
 
@@ -38,16 +40,37 @@ internal class SignOutQueue(
     val pending = MutableStateFlow(false)
 
     suspend fun recover() {
-        if (storage.withLock { read().isNotEmpty() }) {
-            pending.value = true
-            schedule()
-        }
+        val retry =
+            storage.withLock {
+                val queued = read().isNotEmpty()
+                pending.value = queued || store.read(FRESH) != null
+                queued
+            }
+        if (retry) schedule()
     }
 
     suspend fun enqueue(token: String) =
         storage.withLock {
+            store.write(FRESH, "true")
             write(read() + token)
             pending.value = true
+        }
+
+    /** Even a successfully submitted revocation is asynchronous at Account. The next login must get a new SID. */
+    suspend fun beforeLogin(): Boolean {
+        val queued = storage.withLock { read().isNotEmpty() }
+        if (queued && withTimeoutOrNull(FLUSH_LIMIT_MS) { drain() } != true) schedule()
+        return queued || pending.value || storage.withLock { store.read(FRESH) != null }
+    }
+
+    suspend fun loggedIn() =
+        storage.withLock {
+            try {
+                if (read().isEmpty()) store.write(FRESH, "")
+            } catch (_: StorageFailure) {
+                // Keeping the marker forces a conservative fresh authentication on the next start.
+            }
+            pending.value = false
         }
 
     suspend fun send() {
@@ -79,6 +102,8 @@ internal class SignOutQueue(
 
     companion object {
         private val REJECTED = setOf(400, 401, 403, 410)
+        private const val FLUSH_LIMIT_MS = 3_000L
+        private const val FRESH = "garage-logout-fresh"
         private const val KEY = "garage-revocations"
     }
 }

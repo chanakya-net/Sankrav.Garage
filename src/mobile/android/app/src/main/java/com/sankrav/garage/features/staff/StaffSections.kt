@@ -110,7 +110,7 @@ private fun Invitations(model: StaffModel) {
     val locale = LocalConfiguration.current.locales[0]
     SectionHeader(stringResource(R.string.staff_pending_invitations))
     pending.forEach { invitation ->
-        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("staff-invitation")) {
+        Column(Modifier.fillMaxWidth().testTag("staff-invitation")) {
             Text(invitation.maskedEmail.orEmpty(), style = MaterialTheme.typography.bodyLarge)
             val status =
                 when (invitation.deliveryState.lowercase()) {

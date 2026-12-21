@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">A mechanic sent an estimate for approval</string>
     <string name="alerts_kind_approval_request_expired_unversioned">An estimate approval link expired without an answer</string>
     <string name="alerts_kind_answer_flagged_unversioned">Check this answer: an estimate was answered, but something looks unusual</string>
+    <string name="sso_shared_confirm">Turning on shared phone deletes unsent work, photos and drafts for everyone on this phone. Continue?</string>
 </resources>

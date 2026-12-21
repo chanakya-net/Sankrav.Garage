@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">మెకానిక్ ఎస్టిమేట్‌ను ఆమోదం కోసం పంపారు</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ఎస్టిమేట్ ఆమోద లింక్ సమాధానం లేకుండానే గడువు ముగిసింది</string>
     <string name="alerts_kind_answer_flagged_unversioned">ఈ సమాధానం చూడండి: ఎస్టిమేట్‌కి సమాధానం వచ్చింది, కానీ ఏదో అసాధారణంగా ఉంది</string>
+    <string name="sso_shared_confirm">షేర్ చేసే ఫోన్ ఆన్ చేస్తే ఈ ఫోన్‌లో అందరి పంపని పని, ఫోటోలు, డ్రాఫ్ట్‌లు తొలగిపోతాయి. కొనసాగించాలా?</string>
 </resources>

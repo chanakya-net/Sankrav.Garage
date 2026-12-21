@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">ಮೆಕಾನಿಕ್ ಎಸ್ಟಿಮೇಟ್ ಅನ್ನು ಒಪ್ಪಿಗೆಗಾಗಿ ಕಳುಹಿಸಿದ್ದಾರೆ</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ಎಸ್ಟಿಮೇಟ್‌ನ ಒಪ್ಪಿಗೆ ಲಿಂಕ್ ಉತ್ತರವಿಲ್ಲದೆ ಅವಧಿ ಮುಗಿದಿದೆ</string>
     <string name="alerts_kind_answer_flagged_unversioned">ಈ ಉತ್ತರ ಪರಿಶೀಲಿಸಿ: ಎಸ್ಟಿಮೇಟ್‌ಗೆ ಉತ್ತರ ಬಂದಿದೆ, ಆದರೆ ಏನೋ ವಿಚಿತ್ರವಾಗಿದೆ</string>
+    <string name="sso_shared_confirm">ಹಂಚಿದ ಫೋನ್ ಆನ್ ಮಾಡಿದರೆ ಈ ಫೋನ್‌ನಲ್ಲಿರುವ ಎಲ್ಲರ ಕಳುಹಿಸದ ಕೆಲಸ, ಫೋಟೋ ಮತ್ತು ಕರಡು ಅಳಿಯುತ್ತದೆ. ಮುಂದುವರಿಯಬೇಕೇ?</string>
 </resources>

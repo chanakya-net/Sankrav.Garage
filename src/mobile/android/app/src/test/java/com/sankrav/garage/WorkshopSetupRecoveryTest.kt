@@ -348,6 +348,37 @@ internal class WorkshopSetupRecoveryTest {
         assertEquals(listOf(WORKSHOP_A), (state as SessionState.NeedsWorkshopSelection).account.workshops.map { it.workshopId })
     }
 
+    @Test
+    fun ownerDraftSurvivesAColdSignInWithoutBecomingAnUncertainWrite() {
+        start { json(403, """{"code":"second-factor-needed"}""") }
+        val first = model()
+        first.create(setupEpoch())
+        pollUntil { first.state.value.secondFactor }
+        session = SessionCoordinator(api, store, scope)
+        runBlocking {
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a2", "r2", "s2")), false)
+        }
+        val restored = WorkshopModel(WorkshopRepository(api, session, store), session, SavedStateHandle())
+        restored.reset()
+        pollUntil { !restored.state.value.busy }
+        assertEquals("Shree Ganesh Motors", restored.form.name)
+        assertEquals("Hubballi", restored.form.address)
+        assertEquals(SetupOutcome.Editing, restored.state.value.outcome)
+        assertEquals(1, routes.count("POST /api/workshops"))
+    }
+
+    @Test
+    fun unavailableProtectionLeavesSetupEditableAndDoesNotReadMemberships() {
+        start { json(503, """{"code":"Identity.Unavailable"}""") }
+        val model = model()
+        model.create(setupEpoch())
+        pollUntil { model.state.value.error != null }
+        assertEquals(SetupOutcome.Editing, model.state.value.outcome)
+        assertEquals(0, routes.count("GET /api/auth/me"))
+        assertEquals("Hubballi", model.form.address)
+        assertTrue(store.values.isEmpty())
+    }
+
     private fun iso(instant: Instant) = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(instant.atOffset(ZoneOffset.UTC))
 
     private fun user() = """{"id":"$USER","displayName":"Asha","email":"asha@example.test","emailVerified":true}"""

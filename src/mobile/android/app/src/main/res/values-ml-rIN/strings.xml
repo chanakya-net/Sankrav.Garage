@@ -741,4 +741,5 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">ഒരു മെക്കാനിക്ക് എസ്റ്റിമേറ്റ് അംഗീകാരത്തിന് അയച്ചു</string>
     <string name="alerts_kind_approval_request_expired_unversioned">എസ്റ്റിമേറ്റിന്റെ അംഗീകാര ലിങ്ക് മറുപടിയില്ലാതെ കാലഹരണപ്പെട്ടു</string>
     <string name="alerts_kind_answer_flagged_unversioned">ഈ മറുപടി പരിശോധിക്കുക: എസ്റ്റിമേറ്റിന് മറുപടി ലഭിച്ചു, പക്ഷേ എന്തോ അസാധാരണമായി തോന്നുന്നു</string>
+    <string name="sso_shared_confirm">ഫോൺ പങ്കിടൽ ഓണാക്കിയാൽ ഈ ഫോണിലുള്ള എല്ലാവരുടെയും അയയ്ക്കാത്ത ജോലി, ചിത്രങ്ങൾ, ഡ്രാഫ്റ്റുകൾ എന്നിവ മായും. തുടരണോ?</string>
 </resources>
