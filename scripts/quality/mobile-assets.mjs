@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { chromium } from '@playwright/test';
+import { createRequire } from 'node:module';
 import { writeIcons } from './mobile-assets-icons.mjs';
 import { writeStrings } from './mobile-assets-strings.mjs';
 import { writeTokens } from './mobile-assets-theme.mjs';
 
+// Resolve from the Bun workspace so local runs and CI use its pinned browser version.
+const require = createRequire(new URL('../../src/package.json', import.meta.url));
+const { chromium } = require('@playwright/test');
 const check = process.argv.includes('--check');
 const androidRoot = 'src/mobile/android/app/src/main';
 const read = (path) => readFileSync(path, 'utf8');
