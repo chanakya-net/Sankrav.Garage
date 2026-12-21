@@ -154,7 +154,7 @@ public sealed class PushDispatchIntegrationTests(SharedPostgresFixture postgres,
             "/api/auth/sign-out",
             new SignOutRequest(leaving.Session.RefreshToken),
             GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.NoContent, signOut.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, signOut.StatusCode);
 
         Assert.Equal(0L, await PushCalls.BindingCountAsync(db, "true"));
         Assert.Equal(0, await PushCalls.DispatchAsync(factory));

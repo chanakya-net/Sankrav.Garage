@@ -64,7 +64,7 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
         await using var context = new GarageDbContext(dbOptions);
         await using (var tx = await context.Database.BeginTransactionAsync())
         {
-            var seeded = Domain.Entities.StaffUser.CreateWithEmail("Reload", "reload@g.in", "h", true, DateTimeOffset.UtcNow);
+            var seeded = Domain.Entities.StaffUser.FromAccount("Reload", "reload@g.in", DateTimeOffset.UtcNow);
             context.StaffUsers.Add(seeded);
             await context.SaveChangesAsync();
 
@@ -117,22 +117,7 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        using var anon = factory.CreateClient();
-        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Asha", "edge@garage.in"));
-        var ver = await factory.EmailSender.WaitForVerificationAsync();
-
-        // Wrong verification code increments attempts and returns 400
-        var badVerify = await anon.PostAsJsonAsync(
-            "/api/auth/verify-email",
-            new VerifyEmailRequest("edge@garage.in", "000000", "EdgePass123!"));
-        Assert.Equal(HttpStatusCode.BadRequest, badVerify.StatusCode);
-
-        // Correct verification succeeds
-        var okVerify = await anon.PostAsJsonAsync(
-            "/api/auth/verify-email",
-            new VerifyEmailRequest("edge@garage.in", ver.Code, "EdgePass123!"));
-        var session = (await okVerify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
-
+        var session = await factory.Accounts.SignInAsync(factory, "Asha", "edge@garage.in");
         using var ownerClient = GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken);
         var wsResp = await ownerClient.PostAsJsonAsync(
             "/api/workshops",
@@ -160,29 +145,14 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
             GarageApiFactory.JsonOptions);
         Assert.Single(listInv!);
 
-        // Existing registered user accepts invitation while signed in (and mismatched user gets 403)
-        await anon.PostAsJsonAsync("/api/auth/register", new RegisterRequest("Mgr", "existing@garage.in"));
-        var mgrVer = await factory.EmailSender.WaitForVerificationAsync();
-        var mgrSession = (await (await anon.PostAsJsonAsync(
-            "/api/auth/verify-email",
-            new VerifyEmailRequest("existing@garage.in", mgrVer.Code, "MgrPass123!")))
-            .Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        var mgr = await factory.Accounts.SignInAsync(factory, "Mgr", "existing@garage.in");
+        var forwarded = await factory.Accounts.HandoffAsync(factory, "existing@garage.in");
+        using var wrong = await factory.Accounts.CompleteAsync(factory, "Asha", "edge@garage.in", forwarded);
+        await SyntheticAccounts.AssertDeniedAsync(wrong);
 
-        Assert.True(factory.EmailSender.Invitations.TryDequeue(out var invMail));
-
-        // Wrong signed-in user trying to accept gets 403
-        var wrongAccept = await scopedOwner.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(invMail!.InvitationToken));
-        Assert.Equal(HttpStatusCode.Forbidden, wrongAccept.StatusCode);
-
-        // Matching signed-in user succeeds
-        using var mgrClient = GarageApiFactory.WithBearer(factory.CreateClient(), mgrSession.AccessToken);
-        var okAccept = await mgrClient.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(invMail.InvitationToken));
-        Assert.Equal(HttpStatusCode.OK, okAccept.StatusCode);
-        var mgrScoped = (await okAccept.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        var handoff = await factory.Accounts.HandoffAsync(factory, "existing@garage.in");
+        var mgrScoped = await factory.Accounts.SignInAsync(factory, "Mgr", "existing@garage.in", handoff);
+        Assert.Equal(mgr.User.Id, mgrScoped.User.Id);
         Assert.Equal(WorkshopRole.Manager, mgrScoped.ActiveWorkshop?.Role);
     }
 }

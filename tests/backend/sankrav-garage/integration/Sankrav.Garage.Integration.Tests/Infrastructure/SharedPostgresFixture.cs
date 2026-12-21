@@ -15,7 +15,7 @@ using Npgsql;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Infrastructure.Persistence;
-using Sankrav.Garage.Infrastructure.Security;
+using Sankrav.Identity.Client;
 using Serilog.Core;
 using Serilog.Events;
 using Testcontainers.PostgreSql;
@@ -191,60 +191,15 @@ public sealed class GarageIntegrationFixtureDefinition
 
 public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
 {
-    private readonly SemaphoreSlim _verificationSignal = new(0);
-    private readonly SemaphoreSlim _resetSignal = new(0);
     private readonly SemaphoreSlim _documentCodeSignal = new(0);
     private readonly SemaphoreSlim _approvalRequestSignal = new(0);
     private readonly SemaphoreSlim _approvalDecisionSignal = new(0);
 
-    public ConcurrentQueue<VerificationEmailMessage> Verifications { get; } = new();
-    public ConcurrentQueue<PasswordResetEmailMessage> PasswordResets { get; } = new();
-    public ConcurrentQueue<StaffInvitationEmailMessage> Invitations { get; } = new();
     public ConcurrentQueue<DocumentAccessCodeEmailMessage> DocumentAccessCodes { get; } = new();
     public ConcurrentQueue<ApprovalRequestEmailMessage> ApprovalRequests { get; } = new();
     public ConcurrentQueue<ApprovalDecisionEmailMessage> ApprovalDecisions { get; } = new();
     public bool SimulateOutage { get; set; }
 
-    public Task<VerificationEmailMessage> WaitForVerificationAsync(int timeoutMs = 5000) =>
-        WaitForAsync(Verifications, _verificationSignal, timeoutMs, "verification");
-
-    public Task<PasswordResetEmailMessage> WaitForPasswordResetAsync(int timeoutMs = 5000) =>
-        WaitForAsync(PasswordResets, _resetSignal, timeoutMs, "password-reset");
-
-    public Task SendEmailVerificationAsync(VerificationEmailMessage message, CancellationToken cancellationToken)
-    {
-        if (SimulateOutage)
-        {
-            throw new InvalidOperationException("Simulated SMTP outage");
-        }
-
-        Verifications.Enqueue(message);
-        _verificationSignal.Release();
-        return Task.CompletedTask;
-    }
-
-    public Task SendPasswordResetAsync(PasswordResetEmailMessage message, CancellationToken cancellationToken)
-    {
-        if (SimulateOutage)
-        {
-            throw new InvalidOperationException("Simulated SMTP outage");
-        }
-
-        PasswordResets.Enqueue(message);
-        _resetSignal.Release();
-        return Task.CompletedTask;
-    }
-
-    public Task SendStaffInvitationAsync(StaffInvitationEmailMessage message, CancellationToken cancellationToken)
-    {
-        if (SimulateOutage)
-        {
-            throw new InvalidOperationException("Simulated SMTP outage");
-        }
-
-        Invitations.Enqueue(message);
-        return Task.CompletedTask;
-    }
     public Task<ApprovalRequestEmailMessage> WaitForApprovalRequestAsync(int timeoutMs = 5000) =>
         WaitForAsync(ApprovalRequests, _approvalRequestSignal, timeoutMs, "approval request");
 
@@ -315,8 +270,6 @@ public sealed class RecordingAuthEmailSender : IAuthEmailSender, IDisposable
 
     public void Dispose()
     {
-        _verificationSignal.Dispose();
-        _resetSignal.Dispose();
         _documentCodeSignal.Dispose();
         _approvalRequestSignal.Dispose();
         _approvalDecisionSignal.Dispose();
@@ -344,12 +297,14 @@ public sealed class GarageApiFactory(
 
     public RecordingAuthEmailSender EmailSender { get; } = new();
     public RecordingPushSender PushSender { get; } = new();
+    public SyntheticAccounts Accounts { get; } = new(timeProvider ?? TimeProvider.System);
     public CapturingLogSink LogSink { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         builder.UseEnvironment("Development");
+        builder.UseSetting("GarageIdentity:DisableWorker", "true");
 
         var conn = useMigratorRole ? database.MigratorConnectionString : database.RuntimeConnectionString;
         builder.UseSetting("ConnectionStrings:GarageDatabase", conn);
@@ -378,8 +333,12 @@ public sealed class GarageApiFactory(
             services.AddSingleton<IAuthEmailSender>(EmailSender);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(PushSender);
-            services.RemoveAll<IPasswordHashing>();
-            services.AddSingleton<IPasswordHashing>(_ => new BcryptPasswordHashing(workFactor: 4));
+            services.RemoveAll<IIdentityProtocolClient>();
+            services.RemoveAll<IProductIdentityClient>();
+            services.RemoveAll<IInvitationClient>();
+            services.AddSingleton<IIdentityProtocolClient>(Accounts);
+            services.AddSingleton<IProductIdentityClient>(Accounts);
+            services.AddSingleton<IInvitationClient>(Accounts);
             services.AddSingleton<ILogEventSink>(LogSink);
             services.AddTransient<IStartupFilter, TestPeerStartupFilter>();
             if (timeProvider is not null)

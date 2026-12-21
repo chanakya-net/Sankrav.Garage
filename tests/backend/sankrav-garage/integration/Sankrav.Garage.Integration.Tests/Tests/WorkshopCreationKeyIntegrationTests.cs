@@ -239,13 +239,13 @@ public sealed class WorkshopCreationKeyIntegrationTests(SharedPostgresFixture po
     }
 
     [Fact]
-    public async Task Migration_IsAdditiveOnADatabaseWithData_AndKeysWorkAfterIt()
+    public async Task AccountCutover_RefusesCredentialRollback_AndPreservesWorkshopKeys()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
         var existing = await new GarageActors(factory).CreateOwnerWithWorkshopAsync("Asha", "asha@upgrade.in", "Old Motors");
 
-        // Step back to the previous migration (dropping only the new table), then upgrade over the existing rows.
+        // Rolling back through the credential cutover must leave the current schema and workshop data intact.
         var options = new DbContextOptionsBuilder<GarageDbContext>()
             .UseNpgsql(db.MigratorConnectionString, npgsql => npgsql.MigrationsAssembly(typeof(GarageDbContext).Assembly.FullName))
             .UseSnakeCaseNamingConvention()
@@ -253,13 +253,11 @@ public sealed class WorkshopCreationKeyIntegrationTests(SharedPostgresFixture po
         await using (var context = new GarageDbContext(options))
         {
             var migrator = context.GetService<IMigrator>();
-            await migrator.MigrateAsync("20261217101319_EstimatesWorkAndHandover");
-            Assert.DoesNotContain("20261217185114_WorkshopCreationKeys", await context.Database.GetAppliedMigrationsAsync());
-            await migrator.MigrateAsync();
+            await Assert.ThrowsAsync<NotSupportedException>(() => migrator.MigrateAsync("20261217101319_EstimatesWorkAndHandover"));
+            Assert.Contains("20261217185114_WorkshopCreationKeys", await context.Database.GetAppliedMigrationsAsync());
             Assert.Empty(await context.Database.GetPendingMigrationsAsync());
         }
 
-        NpgsqlConnection.ClearAllPools();
         var still = await existing.Client.GetAsync($"/api/workshops/{existing.Workshop.Id}");
         Assert.Equal(HttpStatusCode.OK, still.StatusCode);
 

@@ -15,15 +15,8 @@ namespace Sankrav.Garage.Api.Unit.Tests;
 public sealed class SecurityAndObservabilityTests
 {
     [Fact]
-    public void PasswordHashing_And_OpaqueTokens_AreSecureAndConstantTime()
+    public void OpaqueTokens_AreSecureAndConstantTime()
     {
-        var hasher = new BcryptPasswordHashing(workFactor: 4);
-        var hash = hasher.Hash("MySecretPass123!");
-        Assert.True(hasher.Verify("MySecretPass123!", hash));
-        Assert.False(hasher.Verify("WrongPass", hash));
-        Assert.False(hasher.Verify("", hash));
-        Assert.False(hasher.Verify("MySecretPass123!", "not-a-valid-bcrypt-salt"));
-
         var tokens = new OpaqueTokenPrimitives();
         var t1 = tokens.CreateToken();
         var t2 = tokens.CreateToken();
@@ -38,10 +31,6 @@ public sealed class SecurityAndObservabilityTests
         var code = tokens.CreateNumericCode(6);
         Assert.Equal(6, code.Length);
         Assert.All(code, ch => Assert.True(char.IsAsciiDigit(ch)));
-        var userId = Guid.NewGuid();
-        var h1 = tokens.HashVerificationCode(userId, VerificationPurpose.EmailVerification, code);
-        var h2 = tokens.HashVerificationCode(userId, VerificationPurpose.PasswordReset, code);
-        Assert.NotEqual(h1, h2);
     }
 
     [Fact]
@@ -55,7 +44,7 @@ public sealed class SecurityAndObservabilityTests
             AccessTokenMinutes = 15,
         });
 
-        var issuer = new JwtAccessTokenIssuer(options);
+        var issuer = new JwtAccessTokenIssuer(options, NSubstitute.Substitute.For<ISignOutTokens>());
         var now = new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero);
         var sid = Guid.NewGuid();
         var uid = Guid.NewGuid();

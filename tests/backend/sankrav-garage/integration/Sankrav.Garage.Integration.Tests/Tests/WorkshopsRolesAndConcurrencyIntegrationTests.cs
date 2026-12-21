@@ -17,23 +17,19 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        var ownerASession = await RegisterAndVerifyAsync(factory, "Asha", "asha@garage-a.in", "OwnerPass123!");
+        var ownerASession = await factory.Accounts.SignInAsync(factory, "Asha", "asha@garage-a.in");
         var (workshopA, ownerAScoped) = await CreateWorkshopAsync(factory, ownerASession.AccessToken, "Apex Motors");
-        var ownerBSession = await RegisterAndVerifyAsync(factory, "Vikram", "vikram@garage-b.in", "OwnerPass123!");
+        var ownerBSession = await factory.Accounts.SignInAsync(factory, "Vikram", "vikram@garage-b.in");
         var (_, ownerBScoped) = await CreateWorkshopAsync(factory, ownerBSession.AccessToken, "Metro Auto");
 
         using var ownerAClient = GarageApiFactory.WithBearer(factory.CreateClient(), ownerAScoped.AccessToken);
         var inviteToken = await InviteStaffAsync(factory, ownerAClient, workshopA.Id, "ravi@garage-a.in", WorkshopRole.Mechanic);
 
-        using var phone2 = factory.CreateClient();
-        var raviSession = await AcceptInvitationAsync(phone2, inviteToken, "Ravi", "MechPass123!");
+        var raviSession = await factory.Accounts.SignInAsync(factory, "Ravi", "ravi@garage-a.in", inviteToken);
         Assert.Equal(WorkshopRole.Mechanic, raviSession.ActiveWorkshop?.Role);
 
-        // Reusing the same invitation fails with 409
-        var reuseInv = await phone2.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(inviteToken, "Other", "OtherPass123!"));
-        Assert.Equal(HttpStatusCode.Conflict, reuseInv.StatusCode);
+        using var replay = await factory.Accounts.CompleteAsync(factory, "Other", "other@garage-a.in", inviteToken);
+        await SyntheticAccounts.AssertDeniedAsync(replay);
 
         // Mechanic allowed on mechanic endpoints, refused 403 on owner-only endpoints
         using var raviClient = GarageApiFactory.WithBearer(factory.CreateClient(), raviSession.AccessToken);
@@ -65,13 +61,12 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        var ownerInit = await RegisterAndVerifyAsync(factory, "Asha", "asha@imm.in", "OwnerPass123!");
+        var ownerInit = await factory.Accounts.SignInAsync(factory, "Asha", "asha@imm.in");
         var (workshop, ownerScoped) = await CreateWorkshopAsync(factory, ownerInit.AccessToken, "Apex Motors");
         using var ownerClient = GarageApiFactory.WithBearer(factory.CreateClient(), ownerScoped.AccessToken);
 
         var inviteToken = await InviteStaffAsync(factory, ownerClient, workshop.Id, "ravi@imm.in", WorkshopRole.Mechanic);
-        using var phone2 = factory.CreateClient();
-        var raviSession = await AcceptInvitationAsync(phone2, inviteToken, "Ravi", "MechPass123!");
+        var raviSession = await factory.Accounts.SignInAsync(factory, "Ravi", "ravi@imm.in", inviteToken);
         var raviMemberId = raviSession.ActiveWorkshop!.MemberId;
 
         using var raviClient = GarageApiFactory.WithBearer(factory.CreateClient(), raviSession.AccessToken);
@@ -81,10 +76,7 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         Assert.Equal(HttpStatusCode.OK, promoteResp.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await raviClient.GetAsync($"/api/workshops/{workshop.Id}")).StatusCode);
 
-        var raviSignIn = await phone2.PostAsJsonAsync(
-            "/api/auth/sign-in",
-            new SignInRequest("ravi@imm.in", "MechPass123!", workshop.Id));
-        var raviAdviser = (await raviSignIn.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        var raviAdviser = await factory.Accounts.SignInAsync(factory, "Ravi", "ravi@imm.in");
         Assert.Equal(WorkshopRole.Adviser, raviAdviser.ActiveWorkshop?.Role);
 
         using var raviAdviserClient = GarageApiFactory.WithBearer(factory.CreateClient(), raviAdviser.AccessToken);
@@ -121,21 +113,7 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
             $"/api/workshops/{workshopId}/invitations",
             new InviteStaffRequest(email, role));
         Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
-        var mail = DequeueForEmail(factory.EmailSender.Invitations, email);
-        return mail.InvitationToken;
-    }
-
-    private static async Task<AuthSessionResponse> AcceptInvitationAsync(
-        HttpClient client,
-        string token,
-        string displayName,
-        string password)
-    {
-        var resp = await client.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(token, displayName, password));
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        return (await resp.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        return await factory.Accounts.HandoffAsync(factory, email);
     }
 
     [Fact]
@@ -144,7 +122,7 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        var owner1Init = await RegisterAndVerifyAsync(factory, "Owner One", "owner1@race.in", "RacePass123!");
+        var owner1Init = await factory.Accounts.SignInAsync(factory, "Owner One", "owner1@race.in");
         var (workshop, owner1Session) = await CreateWorkshopAsync(factory, owner1Init.AccessToken, "Race Motors");
         var owner1MemberId = owner1Session.ActiveWorkshop!.MemberId;
 
@@ -153,13 +131,8 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
             $"/api/workshops/{workshop.Id}/invitations",
             new InviteStaffRequest("owner2@race.in", WorkshopRole.Owner));
         Assert.Equal(HttpStatusCode.Created, inviteResp.StatusCode);
-        Assert.True(factory.EmailSender.Invitations.TryDequeue(out var invMail));
-
-        using var anon = factory.CreateClient();
-        var acceptResp = await anon.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(invMail!.InvitationToken, "Owner Two", "RacePass123!"));
-        var owner2Session = await acceptResp.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions);
+        var handoff = await factory.Accounts.HandoffAsync(factory, "owner2@race.in");
+        var owner2Session = await factory.Accounts.SignInAsync(factory, "Owner Two", "owner2@race.in", handoff);
         var owner2MemberId = owner2Session!.ActiveWorkshop!.MemberId;
 
         using var owner2Client = GarageApiFactory.WithBearer(factory.CreateClient(), owner2Session.AccessToken);
@@ -201,14 +174,13 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        var owner1Init = await RegisterAndVerifyAsync(factory, "Owner One", "lock1@race.in", "RacePass123!");
+        var owner1Init = await factory.Accounts.SignInAsync(factory, "Owner One", "lock1@race.in");
         var (workshop, owner1Session) = await CreateWorkshopAsync(factory, owner1Init.AccessToken, "Lock Motors");
         var owner1MemberId = owner1Session.ActiveWorkshop!.MemberId;
 
         using var owner1Client = GarageApiFactory.WithBearer(factory.CreateClient(), owner1Session.AccessToken);
         var inviteToken = await InviteStaffAsync(factory, owner1Client, workshop.Id, "lock2@race.in", WorkshopRole.Owner);
-        using var anon = factory.CreateClient();
-        var owner2Session = await AcceptInvitationAsync(anon, inviteToken, "Owner Two", "RacePass123!");
+        var owner2Session = await factory.Accounts.SignInAsync(factory, "Owner Two", "lock2@race.in", inviteToken);
         var owner2MemberId = owner2Session.ActiveWorkshop!.MemberId;
 
         // Owner 1 concurrently tries to demote Owner 2 AND demote Owner 1 (self):
@@ -254,7 +226,7 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
 
-        var init = await RegisterAndVerifyAsync(factory, "Multi", "multi@garage.in", "MultiPass123!");
+        var init = await factory.Accounts.SignInAsync(factory, "Multi", "multi@garage.in");
         var (wsA, sessionA) = await CreateWorkshopAsync(factory, init.AccessToken, "Garage Alpha");
         var (wsB, sessionB) = await CreateWorkshopAsync(factory, sessionA.AccessToken, "Garage Beta");
 
@@ -273,60 +245,6 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         Assert.Equal(HttpStatusCode.Forbidden, (await alphaClient.GetAsync($"/api/workshops/{wsB.Id}")).StatusCode);
     }
 
-    private static async Task<AuthSessionResponse> RegisterAndVerifyAsync(
-        GarageApiFactory factory,
-        string displayName,
-        string email,
-        string password)
-    {
-        using var client = factory.CreateClient();
-        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(displayName, email));
-        Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
-
-        var verification = await WaitForVerificationForEmailAsync(factory, email);
-        var verify = await client.PostAsJsonAsync(
-            "/api/auth/verify-email",
-            new VerifyEmailRequest(email, verification.Code, password));
-        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
-        return (await verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
-    }
-
-    private static async Task<Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage>
-        WaitForVerificationForEmailAsync(GarageApiFactory factory, string email)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            var items = new List<Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage>();
-            Sankrav.Garage.Application.Abstractions.Notifications.VerificationEmailMessage? matched = null;
-            while (factory.EmailSender.Verifications.TryDequeue(out var item))
-            {
-                if (matched is null && string.Equals(item.RecipientEmail, email, StringComparison.OrdinalIgnoreCase))
-                {
-                    matched = item;
-                }
-                else
-                {
-                    items.Add(item);
-                }
-            }
-
-            foreach (var item in items)
-            {
-                factory.EmailSender.Verifications.Enqueue(item);
-            }
-
-            if (matched is not null)
-            {
-                return matched;
-            }
-
-            await Task.Delay(25);
-        }
-
-        throw new TimeoutException($"Timed out waiting for verification email for {email}.");
-    }
-
     private static async Task<(WorkshopDto Workshop, AuthSessionResponse Session)> CreateWorkshopAsync(
         GarageApiFactory factory,
         string accessToken,
@@ -339,31 +257,5 @@ public sealed class WorkshopsRolesAndConcurrencyIntegrationTests(SharedPostgresF
         Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
         var created = (await resp.Content.ReadFromJsonAsync<CreateWorkshopResponse>(GarageApiFactory.JsonOptions))!;
         return (created.Workshop, created.Session);
-    }
-
-    private static T DequeueForEmail<T>(System.Collections.Concurrent.ConcurrentQueue<T> queue, string email)
-    {
-        var items = new List<T>();
-        T? matched = default;
-        while (queue.TryDequeue(out var item))
-        {
-            var recipient = item?.GetType().GetProperty("RecipientEmail")?.GetValue(item)?.ToString();
-            if (matched is null && string.Equals(recipient, email, StringComparison.OrdinalIgnoreCase))
-            {
-                matched = item;
-            }
-            else
-            {
-                items.Add(item);
-            }
-        }
-
-        foreach (var remaining in items)
-        {
-            queue.Enqueue(remaining);
-        }
-
-        Assert.NotNull(matched);
-        return matched!;
     }
 }

@@ -306,10 +306,10 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
             $"""
             INSERT INTO staff_users (
                 id, display_name, email, email_normalized, email_verified, phone_verified,
-                password_hash, security_version, is_active, created_at, updated_at)
+                security_version, is_active, created_at, updated_at)
             VALUES
-                ('{ids.UserA}', 'Owner A', 'a@g.in', 'a@g.in', true, false, 'h', 1, true, now(), now()),
-                ('{ids.UserB}', 'Owner B', 'b@g.in', 'b@g.in', true, false, 'h', 1, true, now(), now());
+                ('{ids.UserA}', 'Owner A', 'a@g.in', 'a@g.in', true, false, 1, true, now(), now()),
+                ('{ids.UserB}', 'Owner B', 'b@g.in', 'b@g.in', true, false, 1, true, now(), now());
             """);
 
         await SeedWorkshopAsync(migrator, ids.WorkshopA, ids.UserA, ids.MemberA, "Workshop A", "11");
@@ -336,15 +336,18 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
             INSERT INTO workshop_members (id, workshop_id, staff_user_id, role, status, created_at, updated_at)
             VALUES ('{memberId}', '{workshopId}', '{userId}', 'Owner', 'Active', now(), now());
             INSERT INTO staff_invitations (
-                id, workshop_id, invited_by_member_id, email, email_normalized, role, token_hash, expires_at, created_at)
+                id, workshop_id, invited_by_member_id, email, email_normalized, role, version, expires_at, created_at)
             VALUES (
                 '{Guid.NewGuid()}', '{workshopId}', '{memberId}', 'inv@g.in', 'inv@g.in',
-                'Mechanic', decode('{hash}', 'hex'), now() + interval '7 days', now());
+                'Mechanic', 1, now() + interval '7 days', now());
+            INSERT INTO identity_links (
+                id, staff_user_id, issuer, subject, linked_at, retired, profile_version, contact_version, projected_at)
+            VALUES ('{userId}', '{userId}', 'https://accounts.sankrav.test:8443', '{userId}', now(), false, 0, 1, 1);
             INSERT INTO staff_sessions (
-                id, family_id, staff_user_id, workshop_id, security_version, refresh_hash, expires_at, created_at)
+                id, family_id, staff_user_id, workshop_id, security_version, refresh_hash, expires_at, created_at, identity_link_id)
             VALUES (
                 '{Guid.NewGuid()}', '{Guid.NewGuid()}', '{userId}', '{workshopId}',
-                1, decode('{hash}', 'hex'), now() + interval '14 days', now());
+                1, decode('{hash}', 'hex'), now() + interval '14 days', now(), '{userId}');
             """,
             tx);
         await ExecAsync(conn, FavouriteInsert(workshopId, memberId), tx);
@@ -361,7 +364,7 @@ public sealed class TenantPolicyAndSchemaTests(SharedPostgresFixture postgres)
         while (await reader.ReadAsync())
         {
             var table = reader.GetString(0);
-            if (!TenantPolicyManifest.UnmappedInfrastructureTables.Contains(table))
+            if (table != "__EFMigrationsHistory")
             {
                 names.Add(table);
             }

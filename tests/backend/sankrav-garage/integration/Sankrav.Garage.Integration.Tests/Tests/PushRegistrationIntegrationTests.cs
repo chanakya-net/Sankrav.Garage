@@ -103,7 +103,7 @@ public sealed class PushRegistrationIntegrationTests(SharedPostgresFixture postg
             "/api/auth/sign-out",
             new SignOutRequest(signedOut.Session.RefreshToken),
             GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.NoContent, signOut.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, signOut.StatusCode);
 
         foreach (var actor in new[] { removed, signedOut })
         {

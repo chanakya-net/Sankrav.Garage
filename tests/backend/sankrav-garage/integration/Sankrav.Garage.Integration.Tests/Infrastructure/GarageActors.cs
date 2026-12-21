@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using Sankrav.Garage.Api.Controllers;
-using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
 using Sankrav.Garage.Application.Features.Customers.Contracts;
 using Sankrav.Garage.Application.Features.Jobs.Contracts;
@@ -20,7 +19,6 @@ public sealed record WorkshopActor(WorkshopDto Workshop, AuthSessionResponse Ses
 /// </summary>
 public sealed class GarageActors(GarageApiFactory factory)
 {
-    public const string Password = "StagePass123!";
 
     public async Task<WorkshopActor> CreateOwnerWithWorkshopAsync(string name, string email, string workshopName)
     {
@@ -46,15 +44,8 @@ public sealed class GarageActors(GarageApiFactory factory)
             new InviteStaffRequest(email, role),
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.Created, invite.StatusCode);
-        var mail = factory.EmailSender.Invitations.Single(m => string.Equals(m.RecipientEmail, email, StringComparison.Ordinal));
-
-        using var anonymous = factory.CreateClient();
-        var accept = await anonymous.PostAsJsonAsync(
-            "/api/invitations/accept",
-            new AcceptInvitationRequest(mail.InvitationToken, name, Password),
-            GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, accept.StatusCode);
-        var session = (await accept.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        var handoff = await factory.Accounts.HandoffAsync(factory, email);
+        var session = await factory.Accounts.SignInAsync(factory, name, email, handoff);
         return new WorkshopActor(owner.Workshop, session, GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken));
     }
 
@@ -62,13 +53,7 @@ public sealed class GarageActors(GarageApiFactory factory)
     public async Task<WorkshopActor> SignInOnNewPhoneAsync(WorkshopActor actor, string email)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        using var anonymous = factory.CreateClient();
-        var resp = await anonymous.PostAsJsonAsync(
-            "/api/auth/sign-in",
-            new SignInRequest(email, Password, actor.Workshop.Id),
-            GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
-        var session = (await resp.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
+        var session = await factory.Accounts.SignInAsync(factory, actor.Session.User.DisplayName, email);
         return actor with { Session = session, Client = GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken) };
     }
 
@@ -121,38 +106,8 @@ public sealed class GarageActors(GarageApiFactory factory)
         return (await response.Content.ReadFromJsonAsync<T>(GarageApiFactory.JsonOptions))!;
     }
 
-    /// <summary>Registers and verifies a staff user; the session returned has no workshop yet.</summary>
-    public async Task<AuthSessionResponse> RegisterAndVerifyAsync(string name, string email)
-    {
-        using var client = factory.CreateClient();
-        var reg = await client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(name, email), GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, reg.StatusCode);
-        var code = await WaitForVerificationAsync(email);
-        var verify = await client.PostAsJsonAsync(
-            "/api/auth/verify-email",
-            new VerifyEmailRequest(email, code.Code, Password),
-            GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
-        return (await verify.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
-    }
-
-    private async Task<VerificationEmailMessage> WaitForVerificationAsync(string email)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            var match = factory.EmailSender.Verifications.FirstOrDefault(
-                m => string.Equals(m.RecipientEmail, email, StringComparison.OrdinalIgnoreCase));
-            if (match is not null)
-            {
-                return match;
-            }
-
-            await Task.Delay(25);
-        }
-
-        throw new TimeoutException($"Timed out waiting for verification email for {email}.");
-    }
+    public Task<AuthSessionResponse> RegisterAndVerifyAsync(string name, string email) =>
+        factory.Accounts.SignInAsync(factory, name, email);
 }
 
 /// <summary>A clock the test moves forward by hand, used for the three-midnights ageing test.</summary>

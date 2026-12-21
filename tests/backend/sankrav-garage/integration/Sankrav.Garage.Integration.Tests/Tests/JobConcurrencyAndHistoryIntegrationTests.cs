@@ -177,7 +177,7 @@ public sealed class JobConcurrencyAndHistoryIntegrationTests(SharedPostgresFixtu
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.OK, assigned.StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await PostNoteAsync(adviser.Client, job.Id, Guid.NewGuid(), "Keys on hook 4")).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await adviser.Client.PostAsync("/api/auth/sign-out", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await adviser.Client.PostAsync("/api/auth/sign-out", null)).StatusCode);
 
         var phone2 = await actors.SignInOnNewPhoneAsync(mechanic, "mohan@handoff.in");
         var book = await phone2.Client.GetFromJsonAsync<JobBookDto>("/api/jobs?assigned=me", GarageApiFactory.JsonOptions);
