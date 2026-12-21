@@ -36,6 +36,7 @@ internal class AuthModel(
     private val launches = Channel<String>(capacity = 1)
     val browser = launches.receiveAsFlow()
     private var completing = false
+    private var launchingOwner = false
 
     init {
         viewModelScope.launch {
@@ -76,9 +77,22 @@ internal class AuthModel(
     }
 
     suspend fun verifyOwner(action: OwnerAction) {
-        val url = auth.beginOwner(action) ?: return
-        mutable.update { it.copy(message = null, retryAt = null) }
-        launches.send(url)
+        if (launchingOwner) return
+        launchingOwner = true
+        var queued = false
+        try {
+            val url = auth.beginOwner(action)
+            mutable.update { it.copy(message = null, retryAt = null) }
+            launches.send(url)
+            queued = true
+        } finally {
+            if (!queued) launchingOwner = false
+        }
+    }
+
+    /** App-scoped verification survives the tab. Only the short launch interval suppresses duplicate taps. */
+    fun tabOpened() {
+        launchingOwner = false
     }
 
     fun clearMessage() = mutable.update { it.copy(message = null) }
@@ -86,6 +100,7 @@ internal class AuthModel(
     fun receive(link: String?) {
         val code = auth.code(link) ?: return
         if (completing) return
+        launchingOwner = false
         completing = true
         runTask {
             try {
@@ -99,6 +114,7 @@ internal class AuthModel(
 
     fun cancel(failed: Boolean = false) {
         if (completing) return
+        launchingOwner = false
         runTask {
             val result = auth.cancel()
             val message = if (failed) R.string.sso_unavailable else result?.let(::message)
@@ -107,7 +123,10 @@ internal class AuthModel(
     }
 
     fun reset(signedOut: Boolean) {
-        if (signedOut) mutable.update { it.copy(message = null, retryAt = null) }
+        if (signedOut) {
+            launchingOwner = false
+            mutable.update { it.copy(message = null, retryAt = null) }
+        }
     }
 
     private fun runTask(action: suspend () -> Unit) {

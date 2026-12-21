@@ -77,11 +77,9 @@ internal class AuthRepository(
         return address
     }
 
-    /** A second tap must not replace an attempt waiting for its tab to open or for its return. */
-    suspend fun beginOwner(owner: OwnerAction): String? =
+    /** Only a deliberate new launch replaces a pending attempt. Cold links can still complete the original. */
+    suspend fun beginOwner(owner: OwnerAction): String =
         mutex.withLock {
-            val prior = store.read(PENDING)?.let { api.decode<PendingLogin>(it) }
-            if (prior?.owner != null && prior.expires > clock.millis()) return null
             if ((owner.workshopId != null || owner.requestKey != null) && session.userId != owner.userId) throw StaleScope()
             startLocked(false, owner)
         }

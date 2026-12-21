@@ -168,6 +168,7 @@ internal class MainActivity : ComponentActivity() {
         try {
             tabOpen = true
             CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
+            auth.tabOpened()
         } catch (_: ActivityNotFoundException) {
             tabOpen = false
             auth.cancel(failed = true)
