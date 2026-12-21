@@ -2,6 +2,10 @@ import type { AuthSessionResponse } from '../api/garage.contracts';
 import { type StoredAuthSession, isExpired, isSameDevice, toStoredSession } from '../auth/session-record';
 import { refreshLockName } from './outbox.model';
 
+function sameScope(a: StoredAuthSession, b: StoredAuthSession): boolean {
+  return isSameDevice(a, b) && a.activeWorkshop?.workshopId === b.activeWorkshop?.workshopId;
+}
+
 const ACCESS_SKEW_MS = 30_000;
 
 export interface WorkerSessionDeps {
@@ -29,6 +33,7 @@ export class WorkerSession {
   /** The page posted SESSION_CLEARED: stop at once, even before IndexedDB finishes deleting. */
   clear(): void {
     this.cleared = true;
+    this.paused = false;
   }
 
   get isCleared(): boolean {
@@ -40,9 +45,9 @@ export class WorkerSession {
   }
 
   /** A usable access token for `userId`, refreshing when it has expired; null means stop. */
-  async accessToken(userId: string): Promise<string | null> {
+  async accessToken(userId: string, workshopId?: string): Promise<string | null> {
     const session = await this.current();
-    if (!session || session.user.id !== userId) {
+    if (!session || session.user.id !== userId || (workshopId && session.activeWorkshop?.workshopId !== workshopId)) {
       return null;
     }
     if (!isExpired(session.expiresAt, ACCESS_SKEW_MS, this.now())) {
@@ -52,9 +57,9 @@ export class WorkerSession {
   }
 
   /** After a 401: refresh once, unless someone else already did. */
-  async refreshAfterRejection(rejectedToken: string, userId: string): Promise<string | null> {
+  async refreshAfterRejection(rejectedToken: string, userId: string, workshopId?: string): Promise<string | null> {
     const session = await this.current();
-    if (!session || session.user.id !== userId) {
+    if (!session || session.user.id !== userId || (workshopId && session.activeWorkshop?.workshopId !== workshopId)) {
       return null;
     }
     if (session.accessToken !== rejectedToken && !isExpired(session.expiresAt, ACCESS_SKEW_MS, this.now())) {
@@ -71,7 +76,7 @@ export class WorkerSession {
   private async rotate(presented: StoredAuthSession): Promise<string | null> {
     // Inside the lock: the page may have refreshed while we waited.
     const latest = await this.current();
-    if (!latest || latest.user.id !== presented.user.id) {
+    if (!latest || !sameScope(latest, presented)) {
       return null;
     }
     if (latest.refreshToken !== presented.refreshToken && !isExpired(latest.expiresAt, ACCESS_SKEW_MS, this.now())) {
@@ -90,9 +95,10 @@ export class WorkerSession {
         credentials: 'same-origin',
       });
     } catch {
+      this.paused = !this.cleared;
       return null;
     }
-    this.paused = response.status === 503;
+    this.paused = !this.cleared && (response.status >= 500 || response.status === 429);
     if (!response.ok) {
       return null;
     }
@@ -100,12 +106,12 @@ export class WorkerSession {
     // Signed out while the refresh was on its way, possibly with someone else signed in since: never
     // bring the session back, and never overwrite another person's session with these tokens.
     const after = await this.deps.read();
-    if (this.cleared || !after || !isSameDevice(after, latest)) {
+    if (this.cleared || !after || !sameScope(after, latest)) {
       return null;
     }
     await this.deps.write(next);
     this.deps.announce(next);
-    return next.accessToken;
+    return sameScope(next, latest) ? next.accessToken : null;
   }
 
   private now(): number {

@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, defer, from, retry, switchMap, throwError, timer } from 'rxjs';
 import { NGSW_BYPASS_HEADER, isApiUrl } from '../service-worker/service-worker-bypass';
+import { extractProblemCode } from '../api/problem-error';
 import { AuthService } from './auth.service';
 import { isSameDevice } from './session-record';
 
@@ -36,10 +37,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       return next(req.clone({ setHeaders: headers }));
     }).pipe(
       retry({
+        count: 4,
         delay: (error: unknown, count) => {
           if (!(error instanceof HttpErrorResponse) || error.status !== 503 || !initial || !stillHere()) {
             return throwError(() => error);
           }
+          const code = extractProblemCode(error);
+          if (code && code !== 'Identity.Unavailable') return throwError(() => error);
           const delay = auth.pause(error, count);
           // A write may already have taken effect. Retry reads here and let the outbox own idempotent writes.
           if (req.method !== 'GET') {

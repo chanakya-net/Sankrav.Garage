@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { ServerResponse, IncomingMessage } from 'node:http';
+import type { Socket } from 'node:net';
 import { isIP } from 'node:net';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
@@ -97,11 +99,22 @@ const PHOTO_UPLOAD_TIMEOUT_MS = 120_000;
 const DOCUMENT_TIMEOUT_MS = 30_000;
 const API_TIMEOUT_MS = 15_000;
 
+// The default proxy failure message includes req.url, which can contain a callback code.
+function proxyError(_error: Error, _request: IncomingMessage, response: ServerResponse | Socket): void {
+  if ('writeHead' in response && !response.headersSent) {
+    response.writeHead(502, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain' });
+    response.end('Service unavailable');
+  } else {
+    response.destroy();
+  }
+}
+
 if (apiOrigin) {
   const isPhotoUpload = (pathname: string, req: { method?: string }) => isPhotoUploadPath(pathname, req.method);
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
+      on: { error: proxyError },
       changeOrigin: !publicUrl,
       xfwd: false,
       proxyTimeout: PHOTO_UPLOAD_TIMEOUT_MS,
@@ -112,6 +125,7 @@ if (apiOrigin) {
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
+      on: { error: proxyError },
       changeOrigin: !publicUrl,
       xfwd: false,
       proxyTimeout: DOCUMENT_TIMEOUT_MS,
@@ -122,6 +136,7 @@ if (apiOrigin) {
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
+      on: { error: proxyError },
       changeOrigin: !publicUrl,
       xfwd: false,
       proxyTimeout: API_TIMEOUT_MS,
@@ -133,6 +148,18 @@ if (apiOrigin) {
     }),
   );
 }
+
+// Preserve the original manual-return document when Chrome ignores an automatic verified-link navigation.
+// Manual links and direct visits get the normal fragment-blind fallback.
+app.get('/app-return/:channel', (req, res, next) => {
+  if (/^[a-z]{1,31}$/.test(req.params.channel) && req.headers.cookie?.split('; ').includes('__Secure-garage-auto=1')) {
+    res.clearCookie('__Secure-garage-auto', { path: req.path, secure: true, sameSite: 'strict' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 
 app.get('/.well-known/assetlinks.json', (_req, res) => {
   const packageName = process.env['ANDROID_PACKAGE'] ?? '';

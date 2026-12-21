@@ -241,6 +241,23 @@ describe('Service worker session', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
+  it('never uses a switched workshop token and reschedules worker network failures', async () => {
+    await writeRememberedSession(session());
+    const fetcher = vi.fn(async () => {
+      throw new Error('network');
+    });
+    const { ws } = workerSession(fetcher);
+    const transport = fetchTransport(ws, 'u1', fetcher);
+    expect((await transport.send(photoItem('p1', { workshopId: 'w2' }), FILES)).status).toBe(401);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect((await transport.send(photoItem('p1'), FILES)).status).toBe(503);
+    ws.clear();
+    expect(ws.paused).toBe(false);
+  });
+
+});
+
+describe('Revoked worker sessions', () => {
   it('never signs anyone out or brings a signed-out session back', async () => {
     await writeRememberedSession(session());
     const refused = workerSession((async () => new Response('{}', { status: 401 })) as unknown as typeof fetch);

@@ -56,7 +56,7 @@ RUN rm -f /usr/bin/pebble \
 COPY --from=build /app/publish ./
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
-    ASPNETCORE_HTTP_PORTS=8080
+    ASPNETCORE_HTTP_PORTS="8080;8081"
 
 # An empty named volume inherits ownership from this mount point on first use.
 RUN mkdir -p /var/garage-keys && chown "$APP_UID:$APP_UID" /var/garage-keys && chmod 700 /var/garage-keys

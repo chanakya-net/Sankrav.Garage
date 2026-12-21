@@ -51,7 +51,9 @@
     "second-factor-needed": "Two-step verification needed",
     "unavailable": "Temporarily unavailable",
     "restart": "Start again",
-    "wrong-tab": "This sign-in belongs to another tab"
+    "wrong-tab": "This sign-in belongs to another tab",
+    "reopenInvite": "Reopen the invitation in your email to continue.",
+    "retryApp": "Return to the app and start again."
   },
   "workshop": {
     "setupTitle": "Set up your workshop",

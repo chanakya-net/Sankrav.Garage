@@ -7,6 +7,7 @@ import { LucideLogOut } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
 import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
 import { PortalLinkComponent } from '../auth/portal-link.component';
+import { discardSetup, readSetup, saveSetup } from '../../core/auth/workshop-setup-draft';
 import { AuthService } from '../../core/auth/auth.service';
 import { LocalizationService } from '../../core/i18n/localization.service';
 import { WorkshopService } from '../../core/workshops/workshop.service';
@@ -35,6 +36,12 @@ export class WorkshopSetupComponent {
     address: ['', [Validators.required, Validators.maxLength(500)]],
   });
 
+  constructor() {
+    const user = this.auth.user();
+    const draft = user && readSetup(user.id);
+    if (draft) this.form.patchValue(draft);
+  }
+
   protected async submit(): Promise<void> {
     if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
@@ -43,6 +50,7 @@ export class WorkshopSetupComponent {
 
     this.submitting.set(true);
     this.errorMessage.set(null);
+    const userId = this.auth.user()?.id;
     const { name, phone, address } = this.form.getRawValue();
 
     try {
@@ -54,9 +62,16 @@ export class WorkshopSetupComponent {
           documentLanguage: this.localization.currentLanguage(),
         }),
       );
+      discardSetup();
       await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
     } catch (err: unknown) {
-      if (extractProblemCode(err) === 'second-factor-needed') {
+      if (extractProblemCode(err) === 'second-factor-needed' && userId && this.auth.user()?.id === userId) {
+        try {
+          saveSetup(userId, { name, phone, address });
+        } catch {
+          this.errorMessage.set(this.transloco.translate('auth.unavailable'));
+          return;
+        }
         await this.router.navigateByUrl('/two-step');
         return;
       }
