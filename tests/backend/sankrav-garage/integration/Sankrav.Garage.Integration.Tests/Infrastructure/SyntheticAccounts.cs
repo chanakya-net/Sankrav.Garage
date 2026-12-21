@@ -29,13 +29,24 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     private readonly ConcurrentDictionary<string, InvitationHandoff> _handoffs = new();
     private int _calls;
 
+    public ConcurrentQueue<Signal> Signals { get; } = new();
+    public Snapshot Snapshot { get; set; } = new([]);
+    public bool VerifiedEmail { get; set; } = true;
     public bool Unavailable { get; set; }
     public bool Active { get; set; } = true;
     public long Revision { get; set; } = 1;
     public long ContactVersion { get; set; } = 1;
+    public TimeSpan StatusDelay { get; set; }
     public int StatusCalls => Volatile.Read(ref _calls);
     public string Sid { get; private set; } = "";
     public string Subject { get; private set; } = "";
+
+    public void ChangeEmail(string oldEmail, string newEmail)
+    {
+        Assert.True(_subjects.TryRemove(oldEmail, out var subject));
+        Assert.True(_subjects.TryAdd(newEmail, subject));
+        ContactVersion++;
+    }
 
     public static async Task AssertDeniedAsync(HttpResponseMessage response)
     {
@@ -100,7 +111,7 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
         Subject = subject;
         Sid = sid;
         _codes[code] = new IdentityResult(Issuer, "garage-web-local", subject, sid, now, now + 300, query["nonce"].ToString(),
-            now, mfa ? ["password", "totp", "mfa"] : ["password"], Revision, email, true, Name: name);
+            now, mfa ? ["password", "totp", "mfa"] : ["password"], Revision, email, VerifiedEmail, Name: name);
         var path = $"/api/identity/callback?state={query["state"]}&iss={Uri.EscapeDataString(Issuer)}&code={code}";
         return (tabSecret, path);
     }
@@ -143,19 +154,25 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
         return Task.FromResult(identity);
     }
 
-    public Task<StatusCheck> CheckAsync(StatusRequest request, CancellationToken cancellationToken)
+    public async Task<StatusCheck> CheckAsync(StatusRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         Interlocked.Increment(ref _calls);
+        if (StatusDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(StatusDelay, cancellationToken);
+        }
+
         CheckAvailability();
         var now = clock.GetUtcNow();
         var status = Active ? new Status(true, Revision, now.AddDays(14).ToUnixTimeSeconds(), ContactVersion) : new Status(false);
-        return Task.FromResult(new StatusCheck(request.Items.Select(_ => status).ToArray(), now));
+        return new StatusCheck(request.Items.Select(_ => status).ToArray(), now);
     }
 
     public Task<Receipt> SignalAsync(Signal request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        Signals.Enqueue(request);
         CheckAvailability();
         return Task.FromResult(new Receipt(request.Id, true));
     }
@@ -168,7 +185,7 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     }
 
     public Task<Snapshot> ReadSnapshotAsync(SnapshotRequest request, CancellationToken cancellationToken) =>
-        Task.FromResult(new Snapshot([]));
+        Task.FromResult(Snapshot);
 
     public Task ApplyReceiptAsync(ApplicationReceipt request, CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -177,7 +194,7 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
         ArgumentNullException.ThrowIfNull(request);
         CheckAvailability();
         var status = _offers.GetOrAdd(request.Offer.InvitationId, _ =>
-            new InvitationStatus(request.Offer, Guid.NewGuid(), "Sent", "***@example.test"));
+            new InvitationStatus(request.Offer, Guid.NewGuid(), "Submitted", "***@example.test"));
         _addresses[status.ChallengeId] = request.Email;
         return Task.FromResult(status);
     }
