@@ -44,7 +44,8 @@ internal sealed class Completion(
     public async Task<IResult> CompleteInvitationAsync(
         HttpContext context, IdentityResult verified, InvitationHandoff handoff, CancellationToken ct)
     {
-        var result = await check.CheckAsync(verified, ct);
+        // Resolve spends the one-time invitation handoff. Check for outstanding revocations first.
+        var result = await check.CheckAsync(verified, ct, joining: true);
         if (result.Refusal is not null)
         {
             return Reply(context, result.Refusal);

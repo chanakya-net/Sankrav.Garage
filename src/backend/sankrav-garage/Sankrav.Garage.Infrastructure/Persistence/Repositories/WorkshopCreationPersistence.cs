@@ -24,6 +24,17 @@ internal sealed partial class WorkshopPersistence
     {
         ArgumentNullException.ThrowIfNull(input);
         var parent = await ReadParentAsync(input, cancellationToken);
+        if (parent is { Uncertain: true })
+        {
+            if (!await protection.ReadyAsync(cancellationToken))
+            {
+                return GarageErrors.Auth.Unavailable;
+            }
+
+            // A missing event may have revoked this very session.
+            parent = await ReadParentAsync(input, cancellationToken);
+        }
+
         if (parent is null)
         {
             return GarageErrors.Auth.Unauthorized;
