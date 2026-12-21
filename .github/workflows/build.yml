@@ -12,6 +12,8 @@ name: Build
       - tests/backend/**
       - tests/frontend/**
       - global.json
+      - NuGet.Config
+      - eng/**
       - Directory.*
       - .editorconfig
       - Sankrav.Garage.slnx
@@ -36,6 +38,8 @@ name: Build
       - tests/backend/**
       - tests/frontend/**
       - global.json
+      - NuGet.Config
+      - eng/**
       - Directory.*
       - .editorconfig
       - Sankrav.Garage.slnx
@@ -70,6 +74,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: bash eng/verify-identity.sh
       - id: detect
         env:
           EVENT: ${{ github.event_name }}
