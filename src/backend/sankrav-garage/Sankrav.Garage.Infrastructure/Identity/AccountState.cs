@@ -8,7 +8,8 @@ namespace Sankrav.Garage.Infrastructure.Identity;
 // Orders mutations against event application. Session changes take a shared stream lock then a per-person lock.
 // Receivers take the exclusive stream lock. Neither path holds database locks over a network call.
 internal sealed class AccountState(
-    GarageDbContext db, IOptions<IdentityClientOptions> options, IdentitySettings settings, Npgsql.NpgsqlDataSource source)
+    GarageDbContext db, IOptions<IdentityClientOptions> options, IdentitySettings settings, Npgsql.NpgsqlDataSource source,
+    IProductIdentityClient client, TimeProvider clock)
 {
     internal ValueTask<Npgsql.NpgsqlConnection> OpenAsync(CancellationToken ct) => source.OpenConnectionAsync(ct);
 
@@ -66,13 +67,31 @@ internal sealed class AccountState(
             ON CONFLICT(issuer,subject,sid) DO UPDATE SET retain_until=greatest(identity_tombstones.retain_until,excluded.retain_until)
             """, ct);
 
-    internal async Task SignOutAsync(AccountLink link, string sid, DateTimeOffset now, CancellationToken ct)
+    internal async Task<bool> SignOutAsync(AccountLink link, string sid, DateTimeOffset now, CancellationToken ct)
     {
         await RevokeAsync(link, sid, null, now, ct);
         await RememberAsync(link.Subject, sid, now, ct);
-        await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity_terminations(issuer,subject,sid,due) VALUES({Issuer},{link.Subject},{sid},{now})
+        // Reserve the first delivery for this request. A crash leaves durable work for the worker.
+        return await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO identity_terminations(issuer,subject,sid,due) VALUES({Issuer},{link.Subject},{sid},{now.AddSeconds(10)})
             ON CONFLICT DO NOTHING
-            """, ct);
+            """, ct) == 1;
+    }
+
+    // Finish the prior central session before rendering the next Account MFA form. Otherwise
+    // revocation mid-form can invalidate the provider's antiforgery cookie. No locks cross this call.
+    internal async Task DeliverAfterCommitAsync(string subject, string sid, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+        var pending = new Termination(Issuer, subject, sid, 0);
+        try
+        {
+            await pending.SendAsync(db, client, clock, timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            // The worker retries the same binding. Never roll back local sign-out.
+        }
     }
 }

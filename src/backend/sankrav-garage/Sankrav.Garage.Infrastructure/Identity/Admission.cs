@@ -136,8 +136,13 @@ internal sealed class Admission(
         // finish the join without issuing credentials, then require a new shared-device sign-in.
         if (target.SharedJoin)
         {
-            await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
+            var queued = await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
             await tx.CommitAsync(ct);
+            if (queued)
+            {
+                await state.DeliverAfterCommitAsync(person.Link.Subject, proof.Account.Sid, ct);
+            }
+
             return new Outcome("joined") { UserId = person.User.Id, WorkshopId = row.WorkshopId };
         }
 

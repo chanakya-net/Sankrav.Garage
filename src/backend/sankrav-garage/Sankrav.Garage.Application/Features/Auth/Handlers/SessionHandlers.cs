@@ -76,8 +76,14 @@ public sealed class SignOutCommandHandler(
         var sessionId = currentStaff.IsAuthenticated ? currentStaff.SessionId : (Guid?)null;
         var staffUserId = currentStaff.IsAuthenticated ? currentStaff.StaffUserId : (Guid?)null;
 
-        if (command.SignOutToken is { Length: > 0 and <= 2048 } token && signOutTokens.Read(token) is { } proof)
+        if (command.SignOutToken is not null)
         {
+            if (command.SignOutToken.Length is 0 or > 2048 || signOutTokens.Read(command.SignOutToken) is not { } proof)
+            {
+                return Result.Success;
+            }
+
+            refreshHash = null;
             sessionId = proof.SessionId;
             staffUserId = proof.UserId;
         }

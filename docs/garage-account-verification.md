@@ -1,0 +1,36 @@
+# Garage Account local verification
+
+Measured on 21 December 2026 using the same macOS ARM64 host. Garage started at `2a4f240` and Identity at `73789aa`. Use the [HTTPS walkthrough](garage-account-local.md) for real browser and provider evidence, and [operations guide](garage-account-operations.md) for recovery and retention.
+
+## Before and after
+
+| Measurement | Baseline | With Account |
+| --- | ---: | ---: |
+| EF commands on GET /api/auth/me | 5 | 5 |
+| EF commands on GET /api/workshops/{id} | 4 | 4 |
+| EF commands on GET /api/jobs | 5 | 5 |
+| Warm integration host RSS in bytes | 519,471,104 | 491,372,544 |
+| Same host after 20 concurrent current-user reads | 521,289,728 | 491,962,368 |
+| Angular production main bundle | 362.97 kB | 354,668 bytes |
+| Unsigned production Android APK in bytes | 8,057,956 | 8,024,731 |
+
+The command counts include EF scope-setting commands and exclude transport-level transaction framing. The memory samples include the in-process test server and test infrastructure. The host measurements are individual observations and cannot establish a production memory saving.
+
+## Load checks
+
+- The returning-user browser test completed 1,000 sign-ins with one status call each. The 95th percentile was 28.40 ms including 20 ms of simulated Account latency. This uses a real PostgreSQL database and a synthetic Account client. It reuses a single Owner and workshop while accumulating sessions. The common path spends one browser ticket, reads the account and memberships in one batch and commits in a second batch. The three exchanges are based on the implementation. The test times the completion request and counts provider calls.
+- The isolated backlog test processed 10,000 events and 1,000 signals after an equal warm-up wave. Test-process RSS was 182,976,512 bytes before the measured wave and 124,305,408 after it. An earlier mixed run grew from 337,412,096 to 574,504,960 bytes while the sign-in benchmark ran concurrently and the host warmed up. Use the isolated test for steady state. It exercises unlinked profile events and simulated signal receipts. It measures start and end RSS, not peak usage.
+- Ten simultaneous aged requests share a status call. The suite exercises fifty Owner rotations across simulated days, provider outage and recovery, shared sign-out, invitation retries, event reordering, quarantine, cross-replica proof consumption, and a lost callback. The migration test also deliberately grants a forbidden update to verify rejection.
+
+Run the load checks independently from the repository root.
+
+```sh
+project=tests/backend/sankrav-garage/integration/Sankrav.Garage.Integration.Tests
+dotnet test --project "$project" --filter-class '*IdentityBudgetTests' --output Detailed
+GARAGE_SSO_LOAD=1 dotnet test --project "$project" --filter-method '*ReturningSignInUsesOneStatusCall' --output Detailed
+Serilog__MinimumLevel__Default=Warning GARAGE_SSO_LOAD=1 dotnet test --project "$project" --filter-method '*BoundedEventAndSignalBacklog' --output Detailed
+```
+
+## Release checks still required
+
+Exercise signed Android App Links on at least two makes and OS versions, including a silent login and a genuine process death. Confirm the installed Android PWA and release signing association. Measure real portal revocation over 100 runs and the full service memory budget with representative users, workshops and events. Rehearse an outage, backup, reconciliation and rollback in test before activation. Provision hosted credentials and confirm private routing before enabling each hosted registration.

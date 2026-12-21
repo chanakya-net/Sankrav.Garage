@@ -110,8 +110,12 @@ internal sealed partial class AuthPersistence
         var link = await dbContext.Set<Identity.AccountLink>().AsNoTracking()
             .SingleAsync(l => l.Id == session.IdentityLinkId, cancellationToken);
         await state.LockAsync(link.Subject, cancellationToken);
-        await state.SignOutAsync(link, session.ProviderSid, now, cancellationToken);
+        var queued = await state.SignOutAsync(link, session.ProviderSid, now, cancellationToken);
         await tx.CommitAsync(CancellationToken.None);
+        if (queued)
+        {
+            await state.DeliverAfterCommitAsync(link.Subject, session.ProviderSid, cancellationToken);
+        }
     }
 
     public async Task<IReadOnlyList<WorkshopSummaryDto>> GetActiveWorkshopsAsync(
