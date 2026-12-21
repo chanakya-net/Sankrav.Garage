@@ -13,17 +13,22 @@
     <PackageVersion Include="WolverineFx.FluentValidation" Version="6.66.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Sankrav Identity">
+    <PackageVersion Include="Sankrav.Identity.AspNetCore" Version="1.1.0-preview.7" />
+    <PackageVersion Include="Sankrav.Identity.Client" Version="1.1.0-preview.7" />
+    <PackageVersion Include="Sankrav.Identity.Contracts" Version="1.1.0-preview.7" />
+  </ItemGroup>
+
   <!-- Infrastructure -->
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
     <PackageVersion Include="Azure.Storage.Blobs" Version="12.29.2" />
-    <PackageVersion Include="BCrypt.Net-Next" Version="4.2.1" />
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
     <!-- FCM HTTP v1 sends with a service-account OAuth token (Apache-2.0). -->
     <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
     <PackageVersion Include="MailKit" Version="5.0.0" />
     <!-- IdentityModel's transitive minimum predates the GHSA-jhxf-6qff-p2jg fix. -->
-    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />

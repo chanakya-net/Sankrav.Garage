@@ -10,7 +10,7 @@ else
       *.md) continue ;;
       .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|docker-compose.yml)
         backend=true web=true ;;
-      src/backend/*|tests/backend/*|scripts/db/*|global.json|Directory.*|.editorconfig|Sankrav.Garage.slnx|scripts/quality/SourceSizeAnalyzer.cs)
+      src/backend/*|tests/backend/*|scripts/db/*|eng/*|NuGet.Config|global.json|Directory.*|.editorconfig|Sankrav.Garage.slnx|scripts/quality/SourceSizeAnalyzer.cs)
         backend=true ;;
       src/frontend/*|tests/frontend/*|package.json|bun.lock|eslint.config.mjs|stylelint.config.mjs)
         web=true ;;
