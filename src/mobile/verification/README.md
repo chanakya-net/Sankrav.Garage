@@ -21,17 +21,17 @@ Refresh startup and interactive ART baseline profiles on a single connected Andr
 
 ## Sankrav Account return checks
 
-The unsigned optimized production APK at the pre-SSO base `2a4f240` measured 8,057,956 bytes. The same
-`:app:assembleProductionRelease` build after switching to AndroidX Browser 1.10.0 measured 8,024,731 bytes after review and ART profile regeneration.
-The distribution verifier scans package contents for embedded Account host names, registration and secret
-references and retired Garage sign-in routes.
+The unsigned optimized production APK measured 8,057,956 bytes at the pre-SSO base `2a4f240` and
+8,045,099 bytes after guided Owner verification at `42a524f`. Both staging and production APKs passed
+the identity boundary scan and strict profile verification. The unsigned packages use reserved hosts.
 
-Run `AccountReturnTest`, `StartupTest` and `FoldableTransitionTest` on a clean development install. These six tests
-passed on an Android 16 Pixel 10 Pro Fold emulator. They use a simulated Garage server, the Android Keystore,
-service reconstruction and simulated postures. Real verified HTTPS links, browser return after an OS kill,
-silent sign-in and the manual return button still need the physical device checks in the mobile README.
+The final mobile checks at `42a524f` passed 444 JVM tests, including 17 guided Owner cases, and checked
+241 production dependency licenses. The tests cover cancellation, replacing an abandoned browser attempt,
+preserving the same creation key, matching the original account, and handling a new membership on return.
 
-The review build passed 427 JVM tests and the same six targeted emulator tests on a clean install. Both
-`LaunchProfiles` journeys completed on a read-only Android 16 Pixel 10 Pro Fold emulator. Merging their
-results produced 1,659 startup and 1,769 baseline rules. Both release packages passed the Android
-distribution boundary scan and strict profile verification. The unsigned packages use reserved hosts.
+The Android 16 Pixel 10 Pro Fold emulator run at `d6e05fa` passed seven cases across
+`AccountReturnTest`, `StartupTest` and `FoldableTransitionTest`. These use a simulated Garage server,
+the Android Keystore, service reconstruction and simulated postures. Both `LaunchProfiles` journeys
+completed and produced 1,668 startup and 1,775 baseline rules. The emulator run preceded the final
+retry fixes. Verify HTTPS links, browser return after a real process kill, silent sign-in and the
+manual return button on release-signed physical devices as described in the mobile README.

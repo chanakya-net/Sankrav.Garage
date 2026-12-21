@@ -2,6 +2,12 @@
 
 Measured on 21 December 2026 using the same macOS ARM64 host. Garage started at `2a4f240` and Identity at `73789aa`. Use the [HTTPS walkthrough](garage-account-local.md) for real browser and provider evidence, and [operations guide](garage-account-operations.md) for recovery and retention.
 
+## Guided Owner onboarding
+
+The installed Chromium PWA completed sign-up using an email code in the originating browser. Tapping **Create workshop** sent the owner directly to authenticator setup in the same tab. The browser sent no workshop write before verification. After recovery codes and **Continue to Garage**, the network trace showed one keyed workshop submission and no second password or authenticator prompt. A cancellation run returned to editable fields and succeeded on the next tap. A returning Owner signed in with the configured authenticator. See [the reproducible browser checks](garage-account-local.md).
+
+The incremental migration was applied twice to a private PostgreSQL copy of the existing SSO database. The second pass found nothing pending. Staff, links, memberships, workshops, job and session counts matched the initial copy. The integration suite tests replay of the same creation request, switching between Mechanic and Owner, refused weak proofs and a missing sign-out event. Reconciliation permits creation only after the missing history is verified and the session is still live.
+
 ## Before and after
 
 | Measurement | Baseline | With Account |
@@ -11,10 +17,10 @@ Measured on 21 December 2026 using the same macOS ARM64 host. Garage started at 
 | EF commands on GET /api/jobs | 5 | 5 |
 | Warm integration host RSS in bytes | 519,471,104 | 491,372,544 |
 | Same host after 20 concurrent current-user reads | 521,289,728 | 491,962,368 |
-| Angular production main bundle | 362.97 kB | 354,668 bytes |
-| Unsigned production Android APK in bytes | 8,057,956 | 8,024,731 |
+| Angular production main bundle | 362.97 kB | 355,001 bytes |
+| Unsigned production Android APK in bytes | 8,057,956 | 8,045,099 |
 
-The command counts include EF scope-setting commands and exclude transport-level transaction framing. The memory samples include the in-process test server and test infrastructure. The host measurements are individual observations and cannot establish a production memory saving.
+The bundle and APK figures include guided MFA. The database command counts, memory and load samples were taken on the initial SSO implementation. The command counts include EF scope-setting commands and exclude transport-level transaction framing. The memory samples include the in-process test server and test infrastructure. The host measurements are individual observations and cannot establish a production memory saving.
 
 ## Load checks
 
