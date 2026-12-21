@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import angular from 'angular-eslint';
-import { ignored, limits } from './scripts/quality/scope.mjs';
+import { ignored, limits } from '../../scripts/quality/scope.mjs';
 
 export default defineConfig(
   globalIgnores(ignored),
@@ -39,7 +39,7 @@ export default defineConfig(
     languageOptions: {
       parserOptions: {
         project: ['./src/frontend/sankrav-garage/tsconfig.app.json', './src/frontend/sankrav-garage/tsconfig.worker.json'],
-        tsconfigRootDir: import.meta.dirname,
+        tsconfigRootDir: new URL('../..', import.meta.url).pathname,
       },
     },
     rules: {

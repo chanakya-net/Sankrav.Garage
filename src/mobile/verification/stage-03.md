@@ -10,12 +10,12 @@ distribution signing key was involved, so nothing here proves delivery of a real
 From the Garage repository root with JDK 21 and one booted Android device, run
 
 ```sh
-bun run check:mobile
-bun run check:android
+bun run --cwd src check:mobile
+bun run --cwd src check:android
 (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest)
 python3 scripts/quality/mobile/android/reports.py connected
-dotnet build Sankrav.Garage.slnx -c Release
-dotnet test --solution Sankrav.Garage.slnx -c Release --no-build
+(cd src/backend && dotnet build Sankrav.Garage.slnx -c Release)
+(cd src/backend && dotnet test --solution Sankrav.Garage.slnx -c Release --no-build)
 ```
 
 For the configured Firebase mode, add the four `<flavour>.firebase.*` properties from the

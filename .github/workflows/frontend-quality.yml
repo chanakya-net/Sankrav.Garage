@@ -8,23 +8,23 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
     paths:
       - '.github/workflows/frontend-quality.yml'
       - 'src/frontend/**'
-      - 'tests/frontend/**'
+      - 'src/frontend/tests/**'
       - 'scripts/quality/**'
-      - 'eslint.config.mjs'
-      - 'stylelint.config.mjs'
-      - 'package.json'
-      - 'bun.lock'
+      - 'src/frontend/eslint.config.mjs'
+      - 'src/frontend/stylelint.config.mjs'
+      - 'src/package.json'
+      - 'src/bun.lock'
   push:
     branches: [main]
     paths:
       - '.github/workflows/frontend-quality.yml'
       - 'src/frontend/**'
-      - 'tests/frontend/**'
+      - 'src/frontend/tests/**'
       - 'scripts/quality/**'
-      - 'eslint.config.mjs'
-      - 'stylelint.config.mjs'
-      - 'package.json'
-      - 'bun.lock'
+      - 'src/frontend/eslint.config.mjs'
+      - 'src/frontend/stylelint.config.mjs'
+      - 'src/package.json'
+      - 'src/bun.lock'
 
 permissions:
   contents: read
@@ -47,6 +47,6 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run lint:frontend
+          bun-version-file: src/package.json
+      - run: bun install --cwd src --frozen-lockfile
+      - run: bun run --cwd src lint:frontend

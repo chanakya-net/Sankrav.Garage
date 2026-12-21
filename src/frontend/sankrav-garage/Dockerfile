@@ -12,10 +12,10 @@ RUN apt-get update \
 	&& curl -fsSL https://bun.sh/install | bash -s -- bun-v1.4.5
 
 # Workspace manifests first, so the install layer is reused until a dependency changes.
-COPY package.json bun.lock ./
+COPY src/package.json src/bun.lock src/
 COPY src/frontend/sankrav-garage/package.json src/frontend/sankrav-garage/
 COPY src/frontend/shared/ui/package.json src/frontend/shared/ui/
-RUN bun install --frozen-lockfile
+RUN cd src && bun install --frozen-lockfile
 
 COPY src/frontend/shared/ src/frontend/shared/
 COPY src/frontend/sankrav-garage/ src/frontend/sankrav-garage/

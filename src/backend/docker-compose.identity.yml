@@ -1,4 +1,4 @@
-# Local-only overlay. See docs/garage-account-local.md for the Identity handoff.
+# Local-only overlay. See src/backend/sankrav-garage/identity/garage-account-local.md for the Identity handoff.
 x-https: &https
   image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
   profiles: ["full"]
@@ -84,7 +84,7 @@ services:
       default:
         ipv4_address: 172.30.76.5
     volumes:
-      - ./scripts/identity/public.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../scripts/identity/public.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.crt:/cert/tls.crt:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.key:/cert/tls.key:ro
 
@@ -97,7 +97,7 @@ services:
         aliases: [accounts.sankrav.test]
       identity_clients: {}
     volumes:
-      - ./scripts/identity/account-relay.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - ../../scripts/identity/account-relay.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     restart: on-failure
 
   garage-receiver:
@@ -109,7 +109,7 @@ services:
       identity_clients:
         aliases: [garage-receiver.sankrav.test]
     volumes:
-      - ./scripts/identity/receiver.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../scripts/identity/receiver.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.crt:/cert/tls.crt:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.key:/cert/tls.key:ro
 

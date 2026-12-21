@@ -30,10 +30,10 @@ function quantity(text: string): bigint {
 
 /** The same file the .NET Domain and API tests read, so the phone and the server can never disagree. */
 const contract = JSON.parse(
-  fs.readFileSync(path.resolve(process.cwd(), '../../../tests/contracts/money-v1.json'), 'utf8'),
+  fs.readFileSync(path.resolve(process.cwd(), '../../../src/contracts/money-v1.json'), 'utf8'),
 ) as MoneyContract;
 
-describe('money helpers match tests/contracts/money-v1.json', () => {
+describe('money helpers match src/contracts/money-v1.json', () => {
   it('parses quantities strictly and normalizes them', () => {
     for (const testCase of contract.parseQuantity) {
       const valid = isValidQuantity(testCase.text) || isValidCorrection(testCase.text);

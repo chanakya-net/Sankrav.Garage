@@ -4,11 +4,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 
-COPY NuGet.Config ./
+COPY src/backend/NuGet.Config src/backend/NuGet.Config
 COPY eng/identity/ eng/identity/
 COPY eng/verify-identity.sh eng/
 RUN bash eng/verify-identity.sh
-COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
+COPY src/.editorconfig src/.editorconfig
+COPY src/backend/global.json src/backend/Directory.Build.props src/backend/Directory.Build.targets src/backend/Directory.Packages.props src/backend/
 COPY scripts/quality/SourceSizeAnalyzer.cs scripts/quality/SourceSizeAnalyzer.cs
 COPY src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj src/backend/sankrav-garage/Sankrav.Garage.Domain/
 COPY src/backend/sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj src/backend/sankrav-garage/Sankrav.Garage.Application/
@@ -21,7 +22,7 @@ RUN case "$TARGETARCH" in \
         arm64) echo linux-arm64 ;; \
         *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac > /tmp/rid
-RUN dotnet restore -r "$(cat /tmp/rid)" src/backend/sankrav-garage/Sankrav.Garage.Api/Sankrav.Garage.Api.csproj
+RUN dotnet restore --configfile src/backend/NuGet.Config -r "$(cat /tmp/rid)" src/backend/sankrav-garage/Sankrav.Garage.Api/Sankrav.Garage.Api.csproj
 
 COPY src/backend/sankrav-garage/ src/backend/sankrav-garage/
 

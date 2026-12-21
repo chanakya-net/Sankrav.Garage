@@ -9,9 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/backend/sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj" />
-    <ProjectReference Include="../../../../../src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj" />
-    <ProjectReference Include="../../../../../src/backend/sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj" />
+    <ProjectReference Include="../../../../sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj" />
+    <ProjectReference Include="../../../../sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj" />
+    <ProjectReference Include="../../../../sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

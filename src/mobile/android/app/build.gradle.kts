@@ -167,7 +167,7 @@ android {
         warningsAsErrors = true
     }
     sourceSets["main"].baselineProfiles.directories += "src/main/generated/baselineProfiles"
-    sourceSets["test"].resources.directories += rootDir.resolve("../../../tests/contracts").path
+    sourceSets["test"].resources.directories += rootDir.resolve("../../contracts").path
     sourceSets["androidTest"].assets.directories += "$projectDir/schemas"
 }
 

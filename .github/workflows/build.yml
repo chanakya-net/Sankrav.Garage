@@ -7,22 +7,17 @@ name: Build
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
       - .github/workflows/deploy-dev.yml
-      - src/backend/sankrav-garage/**
+      - src/backend/**
       - src/frontend/**
-      - tests/backend/**
-      - tests/frontend/**
-      - global.json
-      - NuGet.Config
+      - src/backend/tests/**
+      - src/frontend/tests/**
       - eng/**
-      - Directory.*
-      - .editorconfig
-      - Sankrav.Garage.slnx
-      - package.json
-      - bun.lock
+      - src/.editorconfig
+      - src/contracts/**
+      - src/package.json
+      - src/bun.lock
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
-      - docker-compose.yml
-      - docker-compose.identity.yml
       - scripts/identity/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
@@ -35,22 +30,17 @@ name: Build
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
       - .github/workflows/deploy-dev.yml
-      - src/backend/sankrav-garage/**
+      - src/backend/**
       - src/frontend/**
-      - tests/backend/**
-      - tests/frontend/**
-      - global.json
-      - NuGet.Config
+      - src/backend/tests/**
+      - src/frontend/tests/**
       - eng/**
-      - Directory.*
-      - .editorconfig
-      - Sankrav.Garage.slnx
-      - package.json
-      - bun.lock
+      - src/.editorconfig
+      - src/contracts/**
+      - src/package.json
+      - src/bun.lock
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
-      - docker-compose.yml
-      - docker-compose.identity.yml
       - scripts/identity/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
@@ -116,8 +106,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
-      - run: dotnet build Sankrav.Garage.slnx -c Release
+          global-json-file: src/backend/global.json
+      - run: cd src/backend && dotnet build Sankrav.Garage.slnx -c Release
 
   backend:
     needs: changes
@@ -131,17 +121,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          global-json-file: global.json
-      - run: dotnet restore Sankrav.Garage.slnx
+          global-json-file: src/backend/global.json
+      - run: cd src/backend && dotnet restore Sankrav.Garage.slnx
       - name: Generate Wolverine handlers
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ConnectionStrings__GarageDatabase: Host=localhost;Database=codegen;Username=codegen
           Jwt__SigningKey: build-time-codegen-only-signing-key-not-for-runtime-use
           Documents__AccessCodeHmacKey: build-time-codegen-only-document-hmac-key-32chars
-        run: dotnet run --project src/backend/sankrav-garage/Sankrav.Garage.Api --no-launch-profile --no-restore -c Release -- codegen write
-      - run: dotnet build Sankrav.Garage.slnx --no-restore -c Release
-      - run: dotnet test --solution Sankrav.Garage.slnx --no-build -c Release
+        run: cd src/backend && dotnet run --project sankrav-garage/Sankrav.Garage.Api --no-launch-profile --no-restore -c Release -- codegen write
+      - run: cd src/backend && dotnet build Sankrav.Garage.slnx --no-restore -c Release
+      - run: cd src/backend && dotnet test --solution Sankrav.Garage.slnx --no-build -c Release
         env:
           GARAGE_PREGENERATED_HANDLERS: "1"
 
@@ -159,14 +149,14 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
+          bun-version-file: src/package.json
+      - run: bun install --cwd src --frozen-lockfile
       - name: Build without Angular warnings
         shell: bash
         run: |
-          FORCE_COLOR=0 bun run build:frontend 2>&1 | tee "$RUNNER_TEMP/angular-build.log"
+          FORCE_COLOR=0 bun run --cwd src build:frontend 2>&1 | tee "$RUNNER_TEMP/angular-build.log"
           if grep -Fq '[WARNING]' "$RUNNER_TEMP/angular-build.log"; then exit 1; fi
-      - run: CI=true FORCE_COLOR=0 bun run test:frontend
+      - run: CI=true FORCE_COLOR=0 bun run --cwd src test:frontend
 
   web_e2e:
     needs: changes
@@ -182,10 +172,10 @@ jobs:
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bunx --no-install playwright install --with-deps chromium
-      - run: bun run test:e2e
+          bun-version-file: src/package.json
+      - run: bun install --cwd src --frozen-lockfile
+      - run: ./src/node_modules/.bin/playwright install --with-deps chromium
+      - run: bun run --cwd src test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

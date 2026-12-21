@@ -6,20 +6,17 @@
     <IsTestProject>true</IsTestProject>
     <IsPackable>false</IsPackable>
     <NoWarn>$(NoWarn);CA1707;CA1852;xUnit1051</NoWarn>
-    <ThreadPoolMinThreads>64</ThreadPoolMinThreads>
-    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/backend/sankrav-garage/Sankrav.Garage.Api/Sankrav.Garage.Api.csproj" />
+    <ProjectReference Include="../../../../sankrav-garage/Sankrav.Garage.Api/Sankrav.Garage.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
-    <PackageReference Include="Azure.Storage.Blobs" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="NSubstitute" />
     <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
@@ -28,7 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../../contracts/money-v1.json" Link="contracts/money-v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

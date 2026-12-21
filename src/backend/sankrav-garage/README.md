@@ -6,11 +6,11 @@ For boundaries, lock ordering, and security invariants, read [architecture_doc/a
 
 ## Sign in with Sankrav Account
 
-Follow the [local HTTPS instructions](../../../docs/garage-account-local.md) to start the matching Identity and Garage stacks. Build a fresh database. The cutover migration stops on existing staff data, and rollback to the credential schema requires a new database. Never delete an existing database as part of starting this build.
+Follow the [local HTTPS instructions](identity/garage-account-local.md) to start the matching Identity and Garage stacks. Build a fresh database. The cutover migration stops on existing staff data, and rollback to the credential schema requires a new database. Never delete an existing database as part of starting this build.
 
 One confidential registration, `garage-web-<environment>`, serves every channel. The API alone reads the five mounted credentials for code redemption, invitations, status, signals and signed deliveries. Public HTTPS traffic goes through the web proxy to port 8080. Only the private HTTPS receiver forwards to 8081. Set `ASPNETCORE_HTTP_PORTS=8080;8081` inside the isolated API network. Never publish either container port directly. Allow only the actual proxy IPs in `Proxy:KnownProxies`.
 
-The `GarageIdentity` settings in `appsettings.json` describe local development. Supply the environment's exact issuer, registration, HTTPS public origin, distinct receiver origin, credential references, secret directory, channel return links and a persistent `KeyDirectory` shared only by replicas in that environment. Keep the key files on an access-controlled encrypted volume. Production refuses test domains and nonstandard HTTPS ports. Set `AdmissionPaused=true` and restart all replicas to pause new sessions while still processing revocations. See the [operations notes](../../../docs/garage-account-operations.md).
+The `GarageIdentity` settings in `appsettings.json` describe local development. Supply the environment's exact issuer, registration, HTTPS public origin, distinct receiver origin, credential references, secret directory, channel return links and a persistent `KeyDirectory` shared only by replicas in that environment. Keep the key files on an access-controlled encrypted volume. Production refuses test domains and nonstandard HTTPS ports. Set `AdmissionPaused=true` and restart all replicas to pause new sessions while still processing revocations. See the [operations notes](identity/garage-account-operations.md).
 
 ## Build, Run, Test
 
@@ -19,16 +19,16 @@ The `GarageIdentity` settings in `appsettings.json` describe local development. 
 bash eng/verify-identity.sh
 
 # Build all backend projects and analyzers
-dotnet build Sankrav.Garage.slnx
+(cd src/backend && dotnet build Sankrav.Garage.slnx)
 
 # Run all unit and parallel Testcontainers PostgreSQL integration tests
-dotnet test --solution Sankrav.Garage.slnx
+(cd src/backend && dotnet test --solution Sankrav.Garage.slnx)
 
 # Full local stack: PostgreSQL, Azurite, role bootstrap, migration bundle, runtime grants, API, web, Mailpit
-docker compose -f docker-compose.yml -f docker-compose.identity.yml --profile full up -d --build
+docker compose --env-file .env -f src/backend/docker-compose.yml -f src/backend/docker-compose.identity.yml --profile full up -d --build
 
 # PostgreSQL and Azurite only (for dotnet run / ng serve)
-docker compose up -d
+docker compose --env-file .env -f src/backend/docker-compose.yml up -d
 ```
 
 | Service | URL (loopback only) | Port variable |
@@ -39,7 +39,7 @@ docker compose up -d
 | PostgreSQL | localhost:5432 | `GARAGE_POSTGRES_PORT` |
 | Azurite (photo storage emulator) | http://localhost:10010/devstoreaccount1 | `GARAGE_AZURITE_BLOB_PORT` |
 
-Override ports in a git-ignored root `.env` (see `.env.example`) when another stack already holds them.
+Override ports in a git-ignored root `.env` (see `src/backend/.env.example`) when another stack already holds them.
 
 ## Local Configuration Traps
 
@@ -68,7 +68,7 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
 
 Use the matching Account host with the scoped MFA request and the pinned preview.9 SDK. Deploy Identity first. On an existing SSO database, apply the additive `GuidedOwnerMfa` migration before updating the Garage API. This adds a default-false flag for mobile sign-in attempts and preserves staff, workshops and jobs. The original credential cutover's fresh database requirement applies only to pre-SSO installations. Keep the column during an application rollback.
 
-The [local browser check](../../../docs/garage-account-local.md) exercises sign-up and Owner onboarding. For a targeted PostgreSQL integration run use `dotnet test --project tests/backend/sankrav-garage/integration/Sankrav.Garage.Integration.Tests --filter-class '*GuidedOwnerTests'`.
+The [local HTTPS guide](identity/garage-account-local.md) explains how to run Garage with Sankrav Account. For a targeted PostgreSQL integration run use `dotnet test --project src/backend/tests/sankrav-garage/integration/Sankrav.Garage.Integration.Tests --filter-class '*GuidedOwnerTests'`.
 
 ## Migrations
 

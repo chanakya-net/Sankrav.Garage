@@ -2,7 +2,7 @@
 
 Installable Angular Progressive Web App built with Spartan UI (`@spartan-ng/brain`), Tailwind CSS v4, Lucide icons, and Transloco (all 9 supported languages).
 
-For the complete HTTPS sign-in stack, use [the local account guide](../../../docs/garage-account-local.md).
+For the complete HTTPS sign-in stack, use [the local account guide](../../backend/sankrav-garage/identity/garage-account-local.md).
 Only the Garage API talks to Sankrav Account. The PWA never needs credentials for the Identity client.
 The standalone development server is useful for UI work and tests with simulated API responses.
 
@@ -24,19 +24,19 @@ Run using Bun (never `npm` or `yarn`):
 bun run --cwd src/frontend/sankrav-garage start
 
 # Production PWA build (Angular + protected SW wrapper + Node /api proxy server)
-bun run build:frontend
+bun run --cwd src build:frontend
 
 # Serve built production bundle behind Node proxy
 API_ORIGIN=http://localhost:8080 PORT=4000 bun run --cwd src/frontend/sankrav-garage serve
 
 # Unit tests (Vitest)
-bun run test:frontend
+bun run --cwd src test:frontend
 
 # Lint (ESLint + Stylelint from repo root)
-bun run lint:frontend
+bun run --cwd src lint:frontend
 
 # Phone-width (360x800) Playwright E2E tests
-bun x playwright test --config tests/frontend/e2e/playwright.config.ts
+bun run --cwd src test:e2e
 ```
 
 ## Proxy Server Environment Variables (`src/server.ts`)
@@ -54,4 +54,4 @@ bun x playwright test --config tests/frontend/e2e/playwright.config.ts
 
 The public origin must be served over HTTPS at the edge. Restrict access to the web server to the
 edge and disable access logging of queries on the callback and app sign-in paths. See the
-[local account guide](../../../docs/garage-account-local.md) for the optional real Identity test.
+[local account guide](../../backend/sankrav-garage/identity/garage-account-local.md) for the optional real Identity test.

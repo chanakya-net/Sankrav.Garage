@@ -5,7 +5,7 @@
 #
 # Every host port is bound to 127.0.0.1 and can be moved with a GARAGE_*_PORT variable
 # (shell or the git-ignored root .env) so this stack runs beside other local stacks.
-#   Web     https://garage.sankrav.test (local sign-in requires the handoff in docs/garage-account-local.md)
+#   Web     https://garage.sankrav.test (local sign-in requires the handoff in src/backend/sankrav-garage/identity/garage-account-local.md)
 #   API     https://garage.sankrav.test/health
 #   Mailpit http://localhost:${GARAGE_MAILPIT_UI_PORT:-8026}  (customer documents)
 #   Azurite http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}/devstoreaccount1  (photo storage emulator)
@@ -70,7 +70,7 @@ services:
     environment:
       PGPASSWORD: ${GARAGE_MIGRATOR_PASSWORD:-garage_migrator_local_dev}
     volumes:
-      - ./scripts/db/local-garage-role.sql:/scripts/local-garage-role.sql:ro
+      - ../../scripts/db/local-garage-role.sql:/scripts/local-garage-role.sql:ro
     entrypoint:
       - psql
       - -h
@@ -93,7 +93,7 @@ services:
   # schema owner. The API never migrates.
   garage-migrate:
     build:
-      context: .
+      context: ../..
       dockerfile: src/backend/sankrav-garage/Dockerfile.migrate
     profiles: ["full"]
     container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_migrate
@@ -117,7 +117,7 @@ services:
     environment:
       PGPASSWORD: ${GARAGE_MIGRATOR_PASSWORD:-garage_migrator_local_dev}
     volumes:
-      - ./scripts/db/local-garage-role.sql:/scripts/local-garage-role.sql:ro
+      - ../../scripts/db/local-garage-role.sql:/scripts/local-garage-role.sql:ro
     entrypoint:
       - psql
       - -h
@@ -148,7 +148,7 @@ services:
 
   garage-api:
     build:
-      context: .
+      context: ../..
       dockerfile: src/backend/sankrav-garage/Dockerfile
     profiles: ["full"]
     container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_api
@@ -203,7 +203,7 @@ services:
 
   garage-web:
     build:
-      context: .
+      context: ../..
       dockerfile: src/frontend/sankrav-garage/Dockerfile
     profiles: ["full"]
     container_name: ${GARAGE_CONTAINER_PREFIX:-garage}_web

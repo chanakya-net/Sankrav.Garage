@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj" />
+  <Project Path="sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj" />
+  <Project Path="sankrav-garage/Sankrav.Garage.Infrastructure/Sankrav.Garage.Infrastructure.csproj" />
+  <Project Path="sankrav-garage/Sankrav.Garage.Api/Sankrav.Garage.Api.csproj" />
+  <Project Path="tests/sankrav-garage/unit/Sankrav.Garage.Domain.Unit.Tests/Sankrav.Garage.Domain.Unit.Tests.csproj" />
+  <Project Path="tests/sankrav-garage/unit/Sankrav.Garage.Application.Unit.Tests/Sankrav.Garage.Application.Unit.Tests.csproj" />
+  <Project Path="tests/sankrav-garage/unit/Sankrav.Garage.Api.Unit.Tests/Sankrav.Garage.Api.Unit.Tests.csproj" />
+  <Project Path="tests/sankrav-garage/integration/Sankrav.Garage.Integration.Tests/Sankrav.Garage.Integration.Tests.csproj" />
+</Solution>

@@ -15,7 +15,7 @@
         "typescript-eslint": "^8.75.0",
       },
     },
-    "src/frontend/sankrav-garage": {
+    "frontend/sankrav-garage": {
       "name": "sankrav-garage",
       "version": "0.0.0",
       "dependencies": {
@@ -55,7 +55,7 @@
         "vitest": "^5.0.0",
       },
     },
-    "src/frontend/shared/ui": {
+    "frontend/shared/ui": {
       "name": "@sankrav.garage/ui",
       "version": "0.0.0",
       "peerDependencies": {
@@ -488,7 +488,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.2", "", {}, "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="],
 
-    "@sankrav.garage/ui": ["@sankrav.garage/ui@workspace:src/frontend/shared/ui"],
+    "@sankrav.garage/ui": ["@sankrav.garage/ui@workspace:frontend/shared/ui"],
 
     "@schematics/angular": ["@schematics/angular@22.3.1", "", { "dependencies": { "@angular-devkit/core": "22.3.1", "@angular-devkit/schematics": "22.3.1", "jsonc-parser": "3.3.1", "oxc-parser": "0.158.0", "typescript": "6.0.3" } }, "sha512-HGOsi3ymbp3Dzc/8YrKl547uK1VAa8EPj1hzd9FFS2lnVU12dtFqaGONC00aOXxfiLU+veFJfgTxMwT8nbNP5A=="],
 
@@ -1142,7 +1142,7 @@
 
     "safer-buffer": ["safer-buffer@2.1.2", "", {}, "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg=="],
 
-    "sankrav-garage": ["sankrav-garage@workspace:src/frontend/sankrav-garage"],
+    "sankrav-garage": ["sankrav-garage@workspace:frontend/sankrav-garage"],
 
     "sass": ["sass@1.108.2", "", { "dependencies": { "chokidar": "^5.0.0", "immutable": "^5.1.5", "source-map-js": ">=0.6.2 <2.0.0" }, "optionalDependencies": { "@parcel/watcher": "^2.4.1" }, "bin": { "sass": "sass.js" } }, "sha512-kugK8djotnG9HQRPTOf36asKYlxg8rWWsNLYHOgWDIVOiZQqlRfKBgF4XXM6kfw146kIDMvm57B4GIkvDSyTzA=="],
 
