@@ -61,7 +61,7 @@ internal class MainActivity : ComponentActivity() {
     }
     private var tabOpen = false
     private val workshop: WorkshopModel by viewModels {
-        factory { WorkshopModel(services.workshops, services.session, createSavedStateHandle()) }
+        factory { WorkshopModel(services.workshops, services.session, createSavedStateHandle(), verifyOwner = auth::verifyOwner) }
     }
     private val notes: NotesModel by viewModels { factory { NotesModel(services.outbox) } }
     private val photos: PhotosModel by viewModels { factory { PhotosModel(services, createSavedStateHandle()) } }

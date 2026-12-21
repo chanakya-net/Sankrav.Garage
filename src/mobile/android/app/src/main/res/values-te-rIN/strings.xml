@@ -608,11 +608,12 @@
     <string name="sso_paused">సైన్ ఇన్ ఆగింది. స్వయంచాలకంగా మళ్లీ ప్రయత్నిస్తోంది…</string>
     <string name="sso_manage">Sankrav ఖాతా నిర్వహించండి</string>
     <string name="sso_everywhere">అన్ని పరికరాల నుండి సైన్ అవుట్ చేయండి</string>
-    <string name="sso_second_info">యజమానులకు రెండు దశల ధృవీకరణ అవసరం. Sankrav ఖాతాలో ఆథెంటికేటర్‌ను సెటప్ చేసి ఇక్కడికి తిరిగి వచ్చి కొనసాగండి.</string>
+    <string name="sso_second_info">వర్క్‌షాప్ యజమానిగా మీ వ్యాపారాన్ని రక్షించడానికి రెండు దశల ధృవీకరణ అవసరం.</string>
     <string name="staff_delivery_queued">వరుసలో ఉంది</string>
     <string name="staff_delivery_failed">విఫలమైంది</string>
     <string name="staff_delivery_submitted">సమర్పించబడింది</string>
     <string name="staff_delivery_cancelled">రద్దయింది</string>
+    <string name="sso_owner_retry">ధృవీకరణ పూర్తి కాలేదు. మీ వర్క్‌షాప్ వివరాలు ఇక్కడే ఉన్నాయి. మళ్లీ ప్రయత్నించండి.</string>
     <string name="back">మునుపటి</string>
     <string name="font_licenses">ఫాంట్ లైసెన్స్‌లు</string>
     <string name="palette_default">డీఫాల్ట్</string>

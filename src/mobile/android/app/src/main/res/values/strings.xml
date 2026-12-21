@@ -608,11 +608,12 @@
     <string name="sso_paused">Sign-in paused. Retrying automatically…</string>
     <string name="sso_manage">Manage Sankrav Account</string>
     <string name="sso_everywhere">Sign out everywhere</string>
-    <string name="sso_second_info">Owners need two-step verification. Set up an authenticator in your Sankrav Account, then return here and continue.</string>
+    <string name="sso_second_info">As the workshop owner, you’ll need two-step verification to protect your business.</string>
     <string name="staff_delivery_queued">Queued</string>
     <string name="staff_delivery_failed">Failed</string>
     <string name="staff_delivery_submitted">Submitted</string>
     <string name="staff_delivery_cancelled">Cancelled</string>
+    <string name="sso_owner_retry">We couldn’t finish verification. Your workshop details are still here. Try again.</string>
     <string name="back">Previous</string>
     <string name="font_licenses">Font licenses</string>
     <string name="palette_default">Default</string>

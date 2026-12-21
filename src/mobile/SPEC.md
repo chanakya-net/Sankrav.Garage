@@ -303,11 +303,14 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 - Offer Continue with Sankrav Account, a shared-phone setting and Preferences. Open the verified Garage sign-in URL in a system Custom Tab.
 - Use the one-shot Garage app start and complete API with one encrypted verifier, the installation ID and an expiring single-use return code. Never put a verifier or credential in an intent or saved state.
 - Preserve the attempt across folds and process death. Clear it on cancellation, expiry, completion and sign-out. Ignore unsolicited or duplicate links.
-- Explain verified-email, access, second-factor and temporary-service outcomes. Provide account security and a fresh sign-in action for owners.
+- Explain verified-email, access, second-factor and temporary-service outcomes. Start one guided Account verification for an Owner sign-in that needs a second factor.
 - Route zero memberships to setup, an active membership to Job Book and unselected memberships to workshop selection. Screens 2–4 are retired. Account registration, recovery and invitation proof happen in the browser.
 
 ### Screen 5: Workshop Setup
 - **Guard**: Authenticated user with 0 workshops.
+- If the session lacks second-factor proof, seal the editable details and request key and open guided Account verification.
+  A matching verified return submits the same request once. A cancellation or error leaves it editable.
+  Selecting an Owner workshop follows the same flow with the selected workshop and membership IDs.
 - **Controls**: Workshop name (required), Workshop phone (required), Workshop address (required, multiline), **Create workshop** → `POST /api/workshops`, top-bar **Sign out**.
 - **Outcome**: Updates `SessionManager` with returned `CreateWorkshopResponse.session` through §3.2 → Screen 7 (Job Book).
 

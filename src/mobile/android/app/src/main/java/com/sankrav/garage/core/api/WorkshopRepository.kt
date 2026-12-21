@@ -1,5 +1,7 @@
 package com.sankrav.garage.core.api
 
+import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.OwnerAction
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.auth.StaleScope
@@ -34,13 +36,58 @@ internal class WorkshopRepository(
     suspend fun ownerDraft(epoch: Long): WorkshopProfileRequest? =
         setupLock.withLock {
             val user = setupUser(epoch)
-            val raw = store.read(OWNER_DRAFT) ?: return@withLock null
-            val draft = api.decode<OwnerDraft>(raw)
-            setupUser(epoch)
-            if (draft.user == user && draft.expires > System.currentTimeMillis()) return@withLock draft.request
-            store.write(OWNER_DRAFT, "")
-            null
+            readDraft(user).also { setupUser(epoch) }
         }
+
+    private suspend fun readDraft(user: String): WorkshopProfileRequest? {
+        val raw = store.read(OWNER_DRAFT) ?: return null
+        val draft = api.decode<OwnerDraft>(raw)
+        if (draft.user == user && draft.expires > System.currentTimeMillis() &&
+            draft.installation == store.read(AuthRepository.INSTALLATION)
+        ) {
+            return draft.request
+        }
+        store.write(OWNER_DRAFT, "")
+        return null
+    }
+
+    /** Save the intended operation before launching Account. No Garage write has been sent yet. */
+    suspend fun prepareOwner(
+        epoch: Long,
+        name: String,
+        phone: String,
+        address: String,
+    ): OwnerAction =
+        setupLock.withLock {
+            val user = setupUser(epoch)
+            val pending = store.read(slot(user))?.let { api.decode<WorkshopProfileRequest>(it) }
+            val draft = pending ?: readDraft(user)
+            val request =
+                if (draft != null && draft.matches(name, phone, address)) {
+                    draft
+                } else {
+                    if (pending != null) throw ProtocolFailure()
+                    WorkshopProfileRequest(name.trim(), phone.trim(), address.trim(), UUID.randomUUID().toString())
+                }
+            saveDraft(user, request)
+            setupUser(epoch)
+            OwnerAction(user, request.requestKey)
+        }
+
+    private suspend fun saveDraft(
+        user: String,
+        request: WorkshopProfileRequest,
+    ) {
+        val installation = AuthRepository.installation(store)
+        val draft = OwnerDraft(user, request, System.currentTimeMillis() + DRAFT_LIFETIME_MS, installation)
+        store.write(OWNER_DRAFT, garageJson.encodeToString(draft))
+    }
+
+    private fun WorkshopProfileRequest.matches(
+        name: String,
+        phone: String,
+        address: String,
+    ) = this.name == name.trim() && this.phone == phone.trim() && this.address == address.trim()
 
     /** Freeze the exact JSON before the first write. An empty membership list cannot rule out a delayed POST. */
     suspend fun create(
@@ -48,18 +95,22 @@ internal class WorkshopRepository(
         name: String,
         phone: String,
         address: String,
+        requiredKey: String? = null,
     ): WorkshopDto =
         setupLock.withLock {
             val user = setupUser(epoch)
             val slot = slot(user)
             val prior = store.read(slot)
             val request = prior?.let { api.decode<WorkshopProfileRequest>(it) }
-            if (request != null && (request.name != name.trim() || request.phone != phone.trim() || request.address != address.trim())) {
+            if (request != null && !request.matches(name, phone, address)) {
                 // A stale form must redisplay the saved details before staff can explicitly retry.
                 throw ProtocolFailure()
             }
+            val draft = readDraft(user)?.takeIf { it.matches(name, phone, address) }
+            if (requiredKey != null && (request ?: draft)?.requestKey != requiredKey) throw ProtocolFailure()
+            val encoded = draft?.let { garageJson.encodeToString(it) } ?: freeze(name, phone, address)
+            val body = prior ?: encoded.also { store.write(slot, it) }
             store.write(OWNER_DRAFT, "")
-            val body = prior ?: freeze(name, phone, address).also { store.write(slot, it) }
             val response = attempt(epoch, body, slot, fresh = prior == null)
             if (response.session.user.id != user || response.workshop.id.isBlank() ||
                 response.session.activeWorkshop?.workshopId != response.workshop.id
@@ -91,9 +142,7 @@ internal class WorkshopRepository(
             send(epoch, body)
         } catch (failure: ApiFailure) {
             if (fresh && failure.code == "second-factor-needed") {
-                val expires = System.currentTimeMillis() + DRAFT_LIFETIME_MS
-                val draft = OwnerDraft(setupUser(epoch), api.decode<WorkshopProfileRequest>(body), expires)
-                store.write(OWNER_DRAFT, garageJson.encodeToString(draft))
+                saveDraft(setupUser(epoch), api.decode<WorkshopProfileRequest>(body))
             }
             if (fresh && failure.unserved()) store.write(slot, "")
             throw failure
@@ -162,6 +211,7 @@ internal class WorkshopRepository(
         val user: String,
         val request: WorkshopProfileRequest,
         val expires: Long,
+        val installation: String? = null,
     )
 
     companion object {

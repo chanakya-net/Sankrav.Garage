@@ -608,11 +608,12 @@
     <string name="sso_paused">ಸೈನ್ ಇನ್ ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಂತಿದೆ. ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲಾಗುತ್ತಿದೆ…</string>
     <string name="sso_manage">Sankrav ಖಾತೆಯನ್ನು ನಿರ್ವಹಿಸಿ</string>
     <string name="sso_everywhere">ಎಲ್ಲಾ ಸಾಧನಗಳಿಂದ ಸೈನ್ ಔಟ್ ಮಾಡಿ</string>
-    <string name="sso_second_info">ಮಾಲೀಕರಿಗೆ ಎರಡು ಹಂತದ ಪರಿಶೀಲನೆ ಅಗತ್ಯ. Sankrav ಖಾತೆಯಲ್ಲಿ ದೃಢೀಕರಣ ಆ್ಯಪ್ ಹೊಂದಿಸಿ, ಇಲ್ಲಿಗೆ ಹಿಂದಿರುಗಿ ಮುಂದುವರಿಸಿ.</string>
+    <string name="sso_second_info">ಕಾರ್ಯಾಗಾರದ ಮಾಲೀಕರಾಗಿ ನಿಮ್ಮ ವ್ಯವಹಾರದ ರಕ್ಷಣೆಗೆ ಎರಡು ಹಂತದ ಪರಿಶೀಲನೆ ಅಗತ್ಯ.</string>
     <string name="staff_delivery_queued">ಸರದಿಯಲ್ಲಿದೆ</string>
     <string name="staff_delivery_failed">ವಿಫಲವಾಗಿದೆ</string>
     <string name="staff_delivery_submitted">ಸಲ್ಲಿಸಲಾಗಿದೆ</string>
     <string name="staff_delivery_cancelled">ರದ್ದಾಗಿದೆ</string>
+    <string name="sso_owner_retry">ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ನಿಮ್ಮ ಕಾರ್ಯಾಗಾರದ ವಿವರಗಳು ಇಲ್ಲಿಯೇ ಇವೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="back">ಹಿಂದಿನದು</string>
     <string name="font_licenses">ಫಾಂಟ್ ಪರವಾನಗಿಗಳು</string>
     <string name="palette_default">ಡೀಫಾಲ್ಟ್</string>

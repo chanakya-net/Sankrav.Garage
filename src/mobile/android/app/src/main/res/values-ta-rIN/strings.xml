@@ -608,11 +608,12 @@
     <string name="sso_paused">உள்நுழைவு இடைநிறுத்தப்பட்டது. தானாக மீண்டும் முயல்கிறது…</string>
     <string name="sso_manage">Sankrav கணக்கை நிர்வகிக்கவும்</string>
     <string name="sso_everywhere">எல்லா சாதனங்களிலிருந்தும் வெளியேறவும்</string>
-    <string name="sso_second_info">உரிமையாளர்களுக்கு இருபடி சரிபார்ப்பு தேவை. Sankrav கணக்கில் அங்கீகாரச் செயலியை அமைத்து இங்கு திரும்பி தொடரவும்.</string>
+    <string name="sso_second_info">பணிமனை உரிமையாளராக உங்கள் தொழிலைப் பாதுகாக்க இருபடி சரிபார்ப்பு தேவை.</string>
     <string name="staff_delivery_queued">வரிசையில்</string>
     <string name="staff_delivery_failed">தோல்வி</string>
     <string name="staff_delivery_submitted">சமர்ப்பிக்கப்பட்டது</string>
     <string name="staff_delivery_cancelled">ரத்து செய்யப்பட்டது</string>
+    <string name="sso_owner_retry">சரிபார்ப்பை முடிக்க முடியவில்லை. பணிமனை விவரங்கள் இங்கேயே உள்ளன. மீண்டும் முயலவும்.</string>
     <string name="back">முந்தையது</string>
     <string name="font_licenses">எழுத்துரு உரிமங்கள்</string>
     <string name="palette_default">இயல்புநிலை</string>

@@ -353,7 +353,7 @@ internal class WorkshopSetupRecoveryTest {
         start { json(403, """{"code":"second-factor-needed"}""") }
         val first = model()
         first.create(setupEpoch())
-        pollUntil { first.state.value.secondFactor }
+        pollUntil { first.state.value.error != null }
         session = SessionCoordinator(api, store, scope)
         runBlocking {
             session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a2", "r2", "s2")), false)
@@ -396,7 +396,7 @@ internal class WorkshopSetupRecoveryTest {
         return """
             {"accessToken":"$access","refreshToken":"$refresh","expiresAt":"${iso(now.plusSeconds(900))}",
             "refreshTokenExpiresAt":"${iso(now.plusSeconds(1_209_600))}","sessionId":"$sessionId","user":${user()},
-            "activeWorkshop":null,"workshops":[${workshops.joinToString(",")}]}
+            "ownerVerified":true,"activeWorkshop":null,"workshops":[${workshops.joinToString(",")}]}
             """.trimIndent()
     }
 

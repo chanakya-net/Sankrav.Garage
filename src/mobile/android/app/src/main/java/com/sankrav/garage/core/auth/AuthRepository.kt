@@ -30,14 +30,17 @@ import java.util.Base64
 import java.util.UUID
 
 @Serializable
-private class PendingLogin(
+private data class PendingLogin(
     val attempt: String,
     val verifier: String,
     val installationId: String,
     val expires: Long,
     val shared: Boolean,
     val previousSession: String?,
-)
+    val owner: OwnerAction? = null,
+) {
+    override fun toString() = "PendingLogin"
+}
 
 /** One process-wide writer. The browser only ever gets the Garage attempt URL. */
 internal class AuthRepository(
@@ -72,22 +75,26 @@ internal class AuthRepository(
         return address
     }
 
-    suspend fun start(forceFresh: Boolean): String =
+    suspend fun start(
+        forceFresh: Boolean,
+        owner: OwnerAction? = null,
+    ): String =
         mutex.withLock {
             clear()
             val shared = shared()
             val previous = session.loginId
-            val installation = store.read(INSTALLATION) ?: UUID.randomUUID().toString().also { store.write(INSTALLATION, it) }
+            if (owner != null && previous != null && session.userId != owner.userId) throw StaleScope()
+            val installation = installation(store)
             val verifier = encode(ByteArray(RANDOM_BYTES).also { SecureRandom().nextBytes(it) })
             val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
             val needsNewSession = session.signOuts.beforeLogin()
-            val request = AppStart(challenge, installation, shared || forceFresh || needsNewSession, shared)
+            val request = AppStart(challenge, installation, shared || forceFresh || needsNewSession, shared, requireMfa = owner != null)
             val reply = api.send<AppStarted>(Verb.Post, "identity/app/start", null, jsonOf(request)).value
             if (!reply.attempt.matches(TOKEN) || reply.signInUrl != "$origin/app-sign-in?attempt=${reply.attempt}") throw ProtocolFailure()
             if (!reply.expiresAt.isAfter(clock.instant()) || previous != session.loginId) throw ProtocolFailure()
             store.write(PORTAL, validatePortal(reply.accountPortal))
             val deadline = minOf(reply.expiresAt, clock.instant().plusSeconds(MAX_AGE))
-            val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), shared, previous)
+            val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), shared, previous, owner)
             store.write(PENDING, garageJson.encodeToString(PendingLogin.serializer(), pending))
             expiry =
                 scope.launch {
@@ -107,15 +114,22 @@ internal class AuthRepository(
             ?.takeIf { it != link && it.matches(TOKEN) }
 
     /** A cold link waits for normal restore. Spend locally before the one-shot network exchange, even on a lost reply. */
-    suspend fun complete(code: String): String? {
+    suspend fun complete(
+        code: String,
+        guide: (suspend (OwnerAction) -> Unit)? = null,
+    ): String? {
         session.state.first { it != SessionState.Restoring }
+        val current = session.loginId
+        val digest = encode(MessageDigest.getInstance("SHA-256").digest(code.encodeToByteArray()))
         val pending =
             mutex.withLock {
                 val raw = store.read(PENDING) ?: return null
+                val login = api.decode<PendingLogin>(raw)
+                // Re-delivery of the initial return must not spend the follow-up MFA attempt.
+                if (login.owner?.priorReturnDigest == digest) return null
                 clear()
-                api.decode<PendingLogin>(raw)
+                login
             }
-        val current = session.loginId
         // Cold restore may have no credentials. Explicit logout erases PENDING, a new family supersedes the attempt.
         if (current != null && pending.previousSession != current) return "restart"
         if (current == null && session.state.value !is SessionState.SignedOut) return "restart"
@@ -126,14 +140,36 @@ internal class AuthRepository(
         }
         val body = AppComplete(pending.attempt, code, pending.verifier, pending.installationId)
         val result = api.send<AppCompleted>(Verb.Post, "identity/app/complete", null, jsonOf(body)).value
+        return accept(result, pending, current, digest, guide)
+    }
+
+    private suspend fun accept(
+        result: AppCompleted,
+        pending: PendingLogin,
+        current: String?,
+        digest: String,
+        guide: (suspend (OwnerAction) -> Unit)?,
+    ): String? {
+        if (result.outcome == "second-factor-needed" && pending.owner == null && !result.userId.isNullOrBlank() && guide != null) {
+            guide(OwnerAction(result.userId, priorReturnDigest = digest))
+            return null
+        }
         if (result.outcome == "signed-in") {
             val credentials = result.session ?: throw ProtocolFailure()
-            session.install(credentials, remember = !pending.shared, expectedLogin = current.orEmpty())
+            val owner = pending.owner
+            if (owner != null && !owner.matches(credentials)) return "access-denied"
+            if (pending.expires <= clock.millis() || pending.installationId != store.read(INSTALLATION)) return "restart"
+            session.install(credentials, remember = !pending.shared, expectedLogin = current.orEmpty(), ownerAction = owner)
         }
         return result.outcome
     }
 
-    suspend fun cancel() = mutex.withLock { clear() }
+    suspend fun cancel(): OwnerAction? =
+        mutex.withLock {
+            val raw = store.read(PENDING)
+            clear()
+            raw?.let { api.decode<PendingLogin>(it).owner }
+        }
 
     private suspend fun clear() {
         expiry?.cancel()
@@ -162,7 +198,11 @@ internal class AuthRepository(
         const val SHARED = "garage-shared"
         const val PENDING = "garage-login"
         private const val PORTAL = "garage-portal"
-        private const val INSTALLATION = "garage-installation"
+        const val INSTALLATION = "garage-installation"
+
+        suspend fun installation(store: SecretStore): String =
+            store.read(INSTALLATION) ?: UUID.randomUUID().toString().also { store.write(INSTALLATION, it) }
+
         private const val RANDOM_BYTES = 32
         private const val MAX_AGE = 300L
         private val TOKEN = Regex("[A-Za-z0-9_-]{43}")

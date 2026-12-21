@@ -1,7 +1,10 @@
 package com.sankrav.garage
 
 import androidx.test.platform.app.InstrumentationRegistry
+import com.sankrav.garage.core.api.AppCompleted
 import com.sankrav.garage.core.api.GarageApi
+import com.sankrav.garage.core.api.WorkshopRepository
+import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.auth.AuthRepository
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
@@ -62,6 +65,51 @@ internal class AccountReturnTest {
                     assertTrue(restored.state.value is SessionState.NeedsWorkshopSetup)
                     assertNull(vault().read(AuthRepository.PENDING))
                     assertEquals(1, server.requests.count { it == "POST /api/identity/app/complete" })
+                }
+            } finally {
+                before.cancel()
+                after.cancel()
+                app.noBackupFilesDir
+                    .listFiles()
+                    ?.filter { it.name.startsWith(PREFIX) }
+                    ?.forEach { it.delete() }
+            }
+        }
+    }
+
+    @Test
+    fun sealedOwnerIntentAndDraftSurviveKeystoreReconstruction() {
+        FakeGarage { _, path ->
+            when (path) {
+                "/api/identity/app/start" -> 200 to start()
+                "/api/identity/app/complete" -> 200 to signedIn().replace("\"sessionId\"", "\"ownerVerified\":true,\"sessionId\"")
+                else -> null
+            }
+        }.use { server ->
+            val before = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            val after = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            try {
+                runBlocking {
+                    val api = GarageApi(server.baseUrl, "test")
+                    val old = SessionCoordinator(api, vault(), before)
+                    val weak = garageJson.decodeFromString<AppCompleted>(signedIn())
+                    old.install(requireNotNull(weak.session), remember = false)
+                    val setup = WorkshopRepository(api, old, vault())
+                    val epoch = (old.state.value as SessionState.NeedsWorkshopSetup).epoch
+                    val owner = setup.prepareOwner(epoch, "Apex", "123", "Pune")
+                    AuthRepository(api, old, vault(), host, before).start(false, owner)
+                    before.cancel()
+
+                    val fresh = SessionCoordinator(api, vault(), after)
+                    fresh.restore()
+                    assertEquals("signed-in", AuthRepository(api, fresh, vault(), host, after).complete(code))
+                    val returned = fresh.takeOwnerAction()
+                    assertEquals(owner.requestKey, returned?.requestKey)
+                    assertNull(fresh.takeOwnerAction())
+                    val nextEpoch = (fresh.state.value as SessionState.NeedsWorkshopSetup).epoch
+                    val draft = WorkshopRepository(api, fresh, vault()).ownerDraft(nextEpoch)
+                    assertEquals("Apex", draft?.name)
+                    assertEquals(owner.requestKey, draft?.requestKey)
                 }
             } finally {
                 before.cancel()
