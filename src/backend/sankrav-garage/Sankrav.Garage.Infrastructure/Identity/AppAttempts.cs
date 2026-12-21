@@ -11,7 +11,8 @@ using Sankrav.Identity.Client;
 
 namespace Sankrav.Garage.Infrastructure.Identity;
 
-public sealed record AppStart(string Channel, string Challenge, Guid InstallationId, bool ForceFresh, bool SharedDevice = false)
+public sealed record AppStart(
+    string Channel, string Challenge, Guid InstallationId, bool ForceFresh, bool SharedDevice = false, bool RequireMfa = false)
 {
     public override string ToString() => nameof(AppStart);
 }
@@ -26,7 +27,7 @@ internal sealed record AppRedirect(string Attempt, string SignInUrl, DateTimeOff
     public override string ToString() => nameof(AppRedirect);
 }
 
-internal sealed record AppBinding(DateTimeOffset Expires, bool ForceFresh, bool SharedDevice);
+internal sealed record AppBinding(DateTimeOffset Expires, bool ForceFresh, bool SharedDevice, bool RequireMfa);
 
 internal sealed class AppCorrelation
 {
@@ -41,7 +42,7 @@ internal sealed class AppAttempts(
 {
     internal const string Cookie = "__Host-garage-app-attempt";
     private readonly IDataProtector _protector = provider.CreateProtector("Garage.AppReturn.v1", options.Value.ClientId);
-    private sealed record Staged(string Payload, string Channel);
+    private sealed record Staged(string Payload, string Channel, bool RequireMfa);
 
     internal static bool Valid(string? value) =>
         value is { Length: 43 } && value.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
@@ -57,9 +58,9 @@ internal sealed class AppAttempts(
         var handle = tokens.CreateToken(32);
         var expires = clock.GetUtcNow().AddMinutes(5);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity_app_attempts(handle,challenge,channel,installation,fresh,expires,shared_device)
+            INSERT INTO identity_app_attempts(handle,challenge,channel,installation,fresh,expires,shared_device,require_mfa)
             VALUES({handle.Hash},{request.Challenge},{request.Channel},{request.InstallationId},
-              {request.ForceFresh || request.SharedDevice},{expires},{request.SharedDevice})
+              {request.ForceFresh || request.SharedDevice},{expires},{request.SharedDevice},{request.RequireMfa})
             """, ct);
         var url = $"{options.Value.PublicOrigin}/app-sign-in?attempt={handle.Plaintext}";
         return new(handle.Plaintext, url, expires, options.Value.Issuer);
@@ -76,7 +77,7 @@ internal sealed class AppAttempts(
         var results = await db.Database.SqlQuery<AppBinding>($"""
             UPDATE identity_app_attempts SET bound={now}
             WHERE handle={tokens.HashToken(handle)} AND bound IS NULL AND consumed IS NULL AND expires>{now}
-            RETURNING expires AS expires,fresh AS force_fresh,shared_device
+            RETURNING expires AS expires,fresh AS force_fresh,shared_device,require_mfa
             """).ToListAsync(ct);
         return results.SingleOrDefault();
     }
@@ -130,7 +131,7 @@ internal sealed class AppAttempts(
                 UPDATE identity_app_attempts a SET consumed={now},payload=NULL,code=NULL,challenge=''
                 FROM old WHERE a.handle=old.handle RETURNING old.*
             )
-            SELECT payload AS payload,channel AS channel FROM spent WHERE code={code}
+            SELECT payload,channel,require_mfa FROM spent WHERE code={code}
               AND challenge={challenge} AND installation={request.InstallationId} AND bound IS NOT NULL
               AND staged_until>{now} AND expires>{now}
             """).ToListAsync(ct);
@@ -151,6 +152,12 @@ internal sealed class AppAttempts(
             if (current.Proof?.Status.ContactVersion != staged.Proof.Status.ContactVersion)
             {
                 return current.Refusal ?? Outcome.Restart;
+            }
+
+            // The browser can request a stronger sign-in, but cannot weaken the native attempt.
+            if (row.RequireMfa && !current.Proof.Strong)
+            {
+                return Outcome.SecondFactor;
             }
 
             return await admission.AdmitAsync(current.Proof, new Destination("/app", row.Channel, request.InstallationId), ct);
