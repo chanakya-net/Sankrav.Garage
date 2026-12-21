@@ -65,6 +65,10 @@ export class WorkshopService {
     return this.http.post<StaffInvitationDto>(`/api/workshops/${workshopId}/invitations`, { email, role });
   }
 
+  withdraw(workshopId: string, id: string): Observable<void> {
+    return this.http.delete<void>(`/api/workshops/${workshopId}/invitations/${id}`);
+  }
+
   listInvitations(workshopId: string): Observable<readonly StaffInvitationDto[]> {
     return this.http.get<readonly StaffInvitationDto[]>(`/api/workshops/${workshopId}/invitations`);
   }

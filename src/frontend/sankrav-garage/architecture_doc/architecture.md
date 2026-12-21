@@ -28,14 +28,37 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 
 `protected-api-worker.js` also steps aside for every other origin, such as photo storage read links. Angular's worker would otherwise fetch them itself under `connect-src 'self'`, which fails with `504`, and it must never cache a signed link. The browser then loads them under the page's `img-src`.
 
+## Sign-in through Sankrav Account
+
+All Garage front-ends share one confidential registration per environment. Only the backend loads the
+five credentials for code exchange, invitations, status, signals and event delivery. Private receivers
+live on a separate listener behind a private HTTPS proxy and are never routed through this web server.
+
+- The PWA asks `/api/identity/bootstrap` for the portal origin and antiforgery token. Each start creates
+  a random tab secret in session storage and submits only its digest. The callback belongs to the API.
+  The return page consumes the secret once, then asks the API to complete sign-in. Only HTTPS navigation
+  to the supplied portal origin is accepted.
+- The entry helper removes invitation fragments and app attempt parameters before Angular starts.
+  A join is bound to the freshly proven Account session. An app start binds its attempt, then uses the
+  same identity pipeline with a channel return. That result can open a same-origin verified link only.
+  The browser fallback discards the fragment without reading it. No app session is installed in the PWA.
+- Identity routes are excluded from the service worker's navigation handling and from HTTP storage.
+  Front-end checks guide the user through workshop selection, setup or two-step verification. The API
+  enforces all membership and Owner rules. Shared-phone mode forces fresh authentication and disables
+  persistent sessions. On shared devices, queued uploads and drafts are cleared before installing a
+  session and on sign-out.
+
 ## Shared-Phone Session Safety
 
 - `AuthService` holds the session in a signal. `AuthStorage` keeps the "remember me" copy in IndexedDB (`sankrav-garage` database, `auth` store, key `remembered`) so the service worker can read it for Background Sync uploads (service workers cannot read Web Storage). Sessions without "remember me" stay in `sessionStorage`. A legacy `garage.auth.session.local` copy in `localStorage` is read once, moved to IndexedDB and deleted; if IndexedDB is unavailable the app falls back to `localStorage`.
 - `session-record.ts`, `remembered-session.store.ts`, `core/storage/garage-idb.ts` and everything in `core/outbox/` except `outbox.service.ts` import nothing from Angular, because the service worker bundle (`garage-background-sync.js`) uses them too.
 - Refresh tokens are single-use and rotate on every refresh. `RefreshCoordinator` serializes refreshes per user across tabs with the Web Lock `garage.auth.refresh:{userId}`, and the service worker must take the same lock.
-- `AuthService.signOut()` synchronously clears signals, `localStorage` and `sessionStorage`, starts the IndexedDB session delete in the same tick, posts `SESSION_CLEARED` on the `sankrav-garage.auth.session` BroadcastChannel, and navigates to `/sign-in` before invoking `POST /api/auth/sign-out`. The service worker reads the session again before every request and never writes one back once it has seen `SESSION_CLEARED` or found the record gone.
+- `AuthService.signOut()` synchronously clears signals, `localStorage` and `sessionStorage`, starts the IndexedDB session delete in the same tick, posts `SESSION_CLEARED` on the `sankrav-garage.auth.session` BroadcastChannel, and persists only an opaque sign-out capability for automatic retry. It navigates to `/sign-in` before invoking `POST /api/auth/sign-out`. The service worker reads the session again before every request and never writes one back once it has seen `SESSION_CLEARED` or found the record gone.
 - A session the service worker refreshed reaches open tabs as `SESSION_UPDATED` with `source: 'worker'`. Tabs adopt it only when it is the same device session (`isSameDevice`) and never save it again, so a signed-out tab cannot bring a session back.
-- Any `401` on a non-auth `/api` endpoint immediately clears local state and redirects to `/sign-in`.
+- A protected request receiving 401 attempts one refresh and retries only in the same session family and workshop.
+  A refused refresh ends the session. A 503 pauses sign-in, keeps drafts and queued work and retries with
+  backoff. Reads can retry automatically. Writes are left to the owning flow so non-idempotent changes
+  are never replayed by the interceptor. Background refresh outages leave uploads waiting and never open a browser.
 - Half-filled intake drafts are the only job data kept on the phone (`localStorage`, key `garage.intake-draft.v1.{userId}.{workshopId}`, see `core/jobs/intake-draft.storage.ts`). They are removed once the job opens, and `AuthService.clearLocalState()` removes every draft synchronously on sign-out, so the next person on a shared phone never sees them.
 
 ## Jobs: Retries & Two-Person Edits
@@ -61,7 +84,7 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 - **Parallel, adaptive.** A photo saved while a run is going wakes the run (`WorkNotifier`), and it fills a free slot at once instead of waiting for the sends in flight. 2 uploads at once by default, 3 at most (4G), 1 on 2G or data saver. A timeout drops to 1; three successes in a row climb one step. Photos time out after 90 s, notes after 20 s.
 - **Outcomes.** `200/201` removes the item and emits `sent$` (the photo and note stores merge the server's reply). A `401` stops the run and leaves everything waiting. No network, `408`, `425`, `429`, `5xx`, `Photo.BodyIncomplete`, `Photo.StorageUnavailable` and `409 Concurrency.Conflict` (database lock contention) retry after 10 s, 30 s, 2 min, then every 10 min. Any other answer marks the item `failed` with its code until someone retries or deletes it. `online`, `pageshow` and `visibilitychange` wake the queue and skip the back-off.
 - **Background.** With "remember me", the page registers the Background Sync tag `garage-photo-upload` (Android Chrome) as soon as an item is saved, and again at start-up when items are waiting. So photos taken offline, or an app closed mid-upload, still upload in the background. The service worker refreshes only inside `garage.auth.refresh:{userId}`, the same lock as `RefreshCoordinator`, and never signs anyone out. After a refresh it writes the new tokens only if the stored session is still the same person's session on this device (`isSameDevice`), so a person who signed in meanwhile is never overwritten. `SESSION_CLEARED` stops every background run in progress, not only the latest. iPhone browsers have no Background Sync: items upload when the app is next opened, and the waiting bar asks people to keep the app open (`needsAppOpen`).
-- **Sign-out** keeps the items on the phone and warns with the count first (`AppShellComponent.signOut`); the count includes photos still being prepared. They upload when the same person signs in again on that phone.
+- **Personal-device sign-out** keeps the items on the phone and warns with the count first (`AppShellComponent.signOut`); the count includes photos still being prepared. They upload when the same person signs in again on that phone.
 - The app asks for lasting storage (`navigator.storage.persist()`) at start.
 - **Notes** go through the same queue: `JobDetailStore.addNote` resolves `true` once the note is safely on the phone, and the notes list shows queued notes as Waiting or Failed with retry and delete.
 

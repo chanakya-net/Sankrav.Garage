@@ -29,6 +29,8 @@ export function parseStoredSession(value: unknown, rememberMeDefault: boolean): 
     return null;
   }
   return {
+    signOutToken: parsed.signOutToken,
+    familyId: parsed.familyId,
     accessToken: parsed.accessToken,
     refreshToken: parsed.refreshToken,
     expiresAt: parsed.expiresAt,
@@ -47,7 +49,8 @@ export function isExpired(timestamp: string, bufferMs = 0, now = Date.now()): bo
   return Number.isNaN(value) || value - bufferMs <= now;
 }
 
-/** Same person on the same sign-in (a refresh keeps the session id). */
+/** Refresh rotates the session row. The family stays stable across foreground and worker rotations. */
 export function isSameDevice(a: StoredAuthSession, b: StoredAuthSession): boolean {
+  if (a.familyId || b.familyId) return a.user.id === b.user.id && a.familyId === b.familyId;
   return a.user.id === b.user.id && (a.sessionId === null || b.sessionId === null || a.sessionId === b.sessionId);
 }

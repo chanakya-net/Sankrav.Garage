@@ -2,6 +2,10 @@
 
 Installable Angular Progressive Web App built with Spartan UI (`@spartan-ng/brain`), Tailwind CSS v4, Lucide icons, and Transloco (all 9 supported languages).
 
+For the complete HTTPS sign-in stack, use [the local account guide](../../../docs/garage-account-local.md).
+Only the Garage API talks to Sankrav Account. The PWA never needs credentials for the Identity client.
+The standalone development server is useful for UI work and tests with simulated API responses.
+
 For service-worker API isolation and shared-phone security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 ## Commands
@@ -36,3 +40,11 @@ bun x playwright test --config tests/frontend/e2e/playwright.config.ts
 | `PHOTO_STORAGE_ORIGIN` | Photo blob storage origin added to CSP `img-src` so short-lived photo links load (for example `https://<account>.blob.core.windows.net`, or `http://localhost:10010` for Azurite). Anything that is not an http(s) origin is ignored. | unset (no photo origin) |
 | `PORT` | HTTP listen port | `4000` |
 | `WEB_BIND_HOST` | Bind interface | `0.0.0.0` |
+| `PUBLIC_ORIGIN` | Exact HTTPS origin for sign-in behind the TLS edge | unset |
+| `TRUSTED_EDGE` | Single trusted TLS proxy address for forwarded browser IPs | unset |
+| `ANDROID_PACKAGE` | Android application ID for this origin | unset |
+| `ANDROID_CERT_SHA256` | Colon-separated certificate fingerprint, or comma-separated list during key rotation | unset |
+
+The public origin must be served over HTTPS at the edge. Restrict access to the web server to the
+edge and disable access logging of queries on the callback and app sign-in paths. See the
+[local account guide](../../../docs/garage-account-local.md) for the optional real Identity test.

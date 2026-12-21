@@ -10,7 +10,15 @@
     "!/d",
     "!/d/**",
     "!/a",
-    "!/a/**"
+    "!/a/**",
+    "!/sign-in",
+    "!/join",
+    "!/app-sign-in",
+    "!/app-return",
+    "!/app-return/**",
+    "!/app-open/**",
+    "!/auth/logout-callback",
+    "!/two-step"
   ],
   "assetGroups": [
     {

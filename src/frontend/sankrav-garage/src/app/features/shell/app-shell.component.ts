@@ -15,6 +15,8 @@ import {
   type IbSelectOption,
   IbThemeToggleComponent,
 } from '@sankrav.garage/ui';
+import { PortalLinkComponent } from '../auth/portal-link.component';
+import { isSharedPhone } from '../../core/auth/shared-phone';
 import { AuthService } from '../../core/auth/auth.service';
 import { OutboxService } from '../../core/outbox/outbox.service';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher.component';
@@ -25,6 +27,7 @@ import { OutboxBarComponent } from './outbox-bar.component';
   selector: 'app-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PortalLinkComponent,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
@@ -70,7 +73,7 @@ export class AppShellComponent {
     if (pending > 0) {
       const leave = await this.confirm.confirm({
         title: this.transloco.translate('outbox.signOutTitle'),
-        message: this.transloco.translate('outbox.signOutMessage', { count: pending }),
+        message: this.transloco.translate(isSharedPhone() ? 'auth.sharedHint' : 'outbox.signOutMessage', { count: pending }),
         confirmLabel: this.transloco.translate('outbox.signOutConfirm'),
         cancelLabel: this.transloco.translate('outbox.stay'),
         tone: 'danger',

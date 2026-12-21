@@ -217,7 +217,7 @@ describe('StaffListComponent', () => {
       {
         id: 'i1',
         workshopId: 'w1',
-        email: 'pending@g.in',
+        maskedEmail: 'p***@g.in', deliveryState: 'queued',
         role: 'Adviser',
         expiresAt: '2026-12-23T00:00:00Z',
         acceptedAt: null,
@@ -232,7 +232,7 @@ describe('StaffListComponent', () => {
     await new Promise((r) => setTimeout(r, 0));
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Ravi');
-    expect(fixture.nativeElement.textContent).toContain('pending@g.in');
+    expect(fixture.nativeElement.textContent).toContain('p***@g.in');
 
     const comp = fixture.componentInstance as unknown as {
       inviteForm: { setValue: (v: { email: string; role: string }) => void };

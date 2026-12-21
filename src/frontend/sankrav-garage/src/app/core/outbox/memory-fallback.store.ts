@@ -5,7 +5,7 @@ import type { OutboxStore } from './outbox.store';
  * When the phone refuses to store (full, or a private mode without IndexedDB) the item is kept in memory
  * and sent from there. It is lost if the app closes before it is sent; `onFallback` lets the screen say so.
  */
-export function withMemoryFallback(primary: OutboxStore, onFallback: () => void): OutboxStore {
+export function withMemoryFallback(primary: OutboxStore, onFallback: () => void): OutboxStore & { clearMemory(): void } {
   const items = new Map<string, OutboxItem>();
   const files = new Map<string, OutboxFiles>();
   const safe = async <T>(run: () => Promise<T>, fallback: T): Promise<T> => {
@@ -16,6 +16,10 @@ export function withMemoryFallback(primary: OutboxStore, onFallback: () => void)
     }
   };
   return {
+    clearMemory() {
+      items.clear();
+      files.clear();
+    },
     async add(item, itemFiles) {
       try {
         await primary.add(item, itemFiles);

@@ -231,6 +231,16 @@ describe('Service worker session', () => {
     expect(a.announce.mock.calls.length + b.announce.mock.calls.length).toBe(1);
   });
 
+  it('keeps the worker upload retryable on a status outage without consuming credentials', async () => {
+    await writeRememberedSession(session());
+    const fetcher = vi.fn(async () => new Response(null, { status: 503 }));
+    const { ws, announce } = workerSession(fetcher);
+    expect((await fetchTransport(ws, 'u1', fetcher).send(photoItem('p1'), FILES)).status).toBe(503);
+    expect((await readRememberedSession())?.refreshToken).toBe('old-refresh');
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(announce).not.toHaveBeenCalled();
+  });
+
   it('never signs anyone out or brings a signed-out session back', async () => {
     await writeRememberedSession(session());
     const refused = workerSession((async () => new Response('{}', { status: 401 })) as unknown as typeof fetch);

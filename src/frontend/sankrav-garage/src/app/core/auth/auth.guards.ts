@@ -22,7 +22,7 @@ export const workshopRequiredGuard: CanActivateFn = async () => {
   if (!(await ensureAuthenticated(auth))) {
     return router.createUrlTree(['/sign-in']);
   }
-  return auth.activeWorkshop() ? true : router.createUrlTree(['/workshop-setup']);
+  return auth.activeWorkshop() ? true : router.createUrlTree([home(auth)]);
 };
 
 export const ownerGuard: CanActivateFn = async () => {
@@ -44,11 +44,17 @@ export const deskRoleGuard: CanActivateFn = async () => {
   return isDeskRole(auth.activeWorkshop()?.role) ? true : router.createUrlTree(['/app/jobs']);
 };
 
-export const guestGuard: CanActivateFn = async () => {
+export const guestGuard: CanActivateFn = async (route) => {
+  if (route.queryParamMap?.has('complete') || route.queryParamMap?.has('error')) return true;
   const auth = inject(AuthService);
   const router = inject(Router);
   if (!(await ensureAuthenticated(auth))) {
     return true;
   }
-  return router.createUrlTree([auth.activeWorkshop() ? '/app/jobs' : '/workshop-setup']);
+  return router.createUrlTree([home(auth)]);
+};
+
+function home(auth: AuthService): string {
+  if (auth.activeWorkshop()) return '/app/jobs';
+  return auth.workshops().length ? '/choose-workshop' : '/workshop-setup';
 };

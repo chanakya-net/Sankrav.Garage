@@ -22,6 +22,7 @@ export interface WorkerSessionDeps {
  */
 export class WorkerSession {
   private cleared = false;
+  paused = false;
 
   constructor(private readonly deps: WorkerSessionDeps) {}
 
@@ -91,6 +92,7 @@ export class WorkerSession {
     } catch {
       return null;
     }
+    this.paused = response.status === 503;
     if (!response.ok) {
       return null;
     }

@@ -33,8 +33,10 @@ export const indexedDbOutbox: OutboxStore = {
       requestResult(tx.objectStore(OUTBOX_FILES_STORE).get(id) as IDBRequest<OutboxFiles | undefined>),
     ).then((files) => files ?? null),
   update: (item) =>
-    inTransaction(OUTBOX_STORE, 'readwrite', (tx) => {
-      tx.objectStore(OUTBOX_STORE).put(item);
+    inTransaction(OUTBOX_STORE, 'readwrite', async (tx) => {
+      const store = tx.objectStore(OUTBOX_STORE);
+      // A late upload failure must not recreate a record removed at shared-phone sign-out.
+      if (await requestResult(store.getKey(item.id))) store.put(item);
     }),
   remove: (id) =>
     inTransaction([OUTBOX_STORE, OUTBOX_FILES_STORE], 'readwrite', (tx) => {

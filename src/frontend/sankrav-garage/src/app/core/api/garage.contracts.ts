@@ -19,6 +19,8 @@ export interface WorkshopSummaryDto {
 }
 
 export interface AuthSessionResponse {
+  readonly signOutToken?: string;
+  readonly familyId?: string;
   readonly accessToken: string;
   readonly refreshToken: string;
   readonly expiresAt: string;
@@ -27,10 +29,6 @@ export interface AuthSessionResponse {
   readonly user: StaffUserDto;
   readonly activeWorkshop: WorkshopSummaryDto | null;
   readonly workshops: readonly WorkshopSummaryDto[];
-}
-
-export interface GenericAuthAcceptedResponse {
-  readonly message: string;
 }
 
 export interface WorkshopDto {
@@ -65,7 +63,8 @@ export interface WorkshopMemberDto {
 export interface StaffInvitationDto {
   readonly id: string;
   readonly workshopId: string;
-  readonly email: string;
+  readonly maskedEmail: string;
+  readonly deliveryState: string;
   readonly role: WorkshopRole;
   readonly expiresAt: string;
   readonly acceptedAt: string | null;

@@ -58,7 +58,7 @@ function setupAuthTesting(useWebLocks = false): {
 
 describe('AuthService lifecycle & persistence', () => {
   it('classifies API URLs accurately and rejects cross-origin URLs', () => {
-    expect(isApiUrl('/api/auth/sign-in')).toBe(true);
+    expect(isApiUrl('/api/identity/start')).toBe(true);
     expect(isApiUrl('/api')).toBe(true);
     expect(isApiUrl(`${globalThis.location.origin}/api/workshops`)).toBe(true);
     expect(isApiUrl('https://evil.example/api/workshops')).toBe(false);
@@ -69,11 +69,8 @@ describe('AuthService lifecycle & persistence', () => {
     const { auth, storage, http, router } = setupAuthTesting(true);
     const sample = makeSession();
 
-    const signInPromise = auth.signIn('asha@garage.in', 'Password123!', undefined, true);
-    (await vi.waitFor(() => http.expectOne('/api/auth/sign-in'))).flush(sample);
-    await signInPromise;
+    await auth.acceptSession(sample, true);
     expect(auth.isAuthenticated()).toBe(true);
-    expect(auth.getLastRememberedEmail()).toBe('asha@garage.in');
     // "Remember me" lives in IndexedDB (S3-7), not in Web Storage.
     expect((await storage.loadRememberedSession())?.refreshToken).toBe('refresh-1');
     expect(storage.loadSession()).toBeNull();
@@ -96,7 +93,7 @@ describe('AuthService lifecycle & persistence', () => {
     const signOutPromise = auth.signOut();
     expect(auth.isAuthenticated()).toBe(false);
     expect(storage.loadSession()).toBeNull();
-    expect(auth.getLastRememberedEmail()).toBe('');
+    expect(localStorage.getItem('garage.auth.last-email')).toBeNull();
     expect(sessionStorage.getItem('temp-draft')).toBeNull();
     await vi.waitFor(async () => expect(await storage.loadRememberedSession()).toBeNull());
     (await vi.waitFor(() => http.expectOne('/api/auth/sign-out'))).flush(null);
@@ -105,33 +102,34 @@ describe('AuthService lifecycle & persistence', () => {
     http.verify();
   });
 
-  it('handles temporary sessionStorage mode, register, verify, password reset, and accept invitation', async () => {
-    const { auth, storage, http } = setupAuthTesting(false);
-    const sample = makeSession();
-    const regP = auth.register({ displayName: 'Asha', email: 'asha@garage.in' });
-    (await vi.waitFor(() => http.expectOne('/api/auth/register'))).flush({ message: 'sent' });
-    expect((await regP).message).toBe('sent');
-    const resendP = auth.resendVerification('asha@garage.in');
-    (await vi.waitFor(() => http.expectOne('/api/auth/resend-verification'))).flush({ message: 'resent' });
-    expect((await resendP).message).toBe('resent');
-    const verifyP = auth.verifyEmail('asha@garage.in', '123456', 'Password123!');
-    (await vi.waitFor(() => http.expectOne('/api/auth/verify-email'))).flush(sample);
-    await verifyP;
-    const signInTemp = auth.signIn('asha@garage.in', 'Password123!', undefined, false);
-    (await vi.waitFor(() => http.expectOne('/api/auth/sign-in'))).flush(sample);
-    await signInTemp;
-    expect(storage.loadSession()?.rememberMe).toBe(false);
-    expect(auth.getLastRememberedEmail()).toBe('');
-    const resetReq = auth.requestPasswordReset('asha@garage.in');
-    (await vi.waitFor(() => http.expectOne('/api/auth/password-reset'))).flush({ message: 'ok' });
-    await resetReq;
-    const resetConf = auth.confirmPasswordReset('asha@garage.in', '123456', 'NewPass123!');
-    (await vi.waitFor(() => http.expectOne('/api/auth/password-reset/confirm'))).flush(null);
-    await resetConf;
-    const accept = auth.acceptInvitation({ token: 'inv-tok', displayName: 'Ravi', password: 'Password123!' });
-    (await vi.waitFor(() => http.expectOne('/api/invitations/accept'))).flush(sample);
-    await accept;
-    http.verify();
+  it('preserves an unconsumed refresh token and drafts through a provider outage', async () => {
+    const { auth, storage, http } = setupAuthTesting();
+    await auth.acceptSession(makeSession(), false);
+    sessionStorage.setItem('draft', 'shift');
+    const pending = auth.refresh();
+    const req = await vi.waitFor(() => http.expectOne('/api/auth/refresh'));
+    req.flush({}, { status: 503, statusText: 'Unavailable', headers: { 'Retry-After': '10' } });
+    expect(await pending).toBeNull();
+    expect(auth.paused()).toBe(true);
+    expect(storage.loadSession()?.refreshToken).toBe('refresh-1');
+    expect(sessionStorage.getItem('draft')).toBe('shift');
+  });
+
+  it('queues only a revocation token when offline and retries upon reconnect', async () => {
+    const { auth, http, router } = setupAuthTesting();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    await auth.acceptSession(makeSession({ signOutToken: 'revoke-only' }), false);
+    const pending = auth.signOut();
+    const req = await vi.waitFor(() => http.expectOne('/api/auth/sign-out'));
+    expect(req.request.body).toEqual({ signOutToken: 'revoke-only' });
+    req.error(new ProgressEvent('error'));
+    await pending;
+    expect(auth.session()).toBeNull();
+    expect(Object.values(localStorage)).toEqual(['revoke-only']);
+    window.dispatchEvent(new Event('online'));
+    http.expectOne('/api/auth/sign-out').flush({ centralSignOut: 'pending' });
+    await vi.waitFor(() => expect(localStorage.length).toBe(0));
+    expect(auth.signOutNotice()).toBe(true);
   });
 });
 
@@ -153,15 +151,6 @@ describe('authInterceptor and route guards', () => {
     retryReq.flush({ ok: true });
     expect((await okPromise).ok).toBe(true);
 
-    // Signed-in user calling /api/invitations/accept with expired token refreshes and retries
-    const invP = firstValueFrom(httpClient.post<{ ok: boolean }>('/api/invitations/accept', { token: 't1' }));
-    (await vi.waitFor(() => http.expectOne('/api/invitations/accept'))).flush({}, { status: 401, statusText: 'Unauthorized' });
-    await new Promise((r) => setTimeout(r, 0));
-    const inviteRefresh = await vi.waitFor(() => http.expectOne('/api/auth/refresh'));
-    inviteRefresh.flush(makeSession({ accessToken: 'jwt-inv-fresh', refreshToken: 'refresh-3' }));
-    await new Promise((r) => setTimeout(r, 0));
-    (await vi.waitFor(() => http.expectOne('/api/invitations/accept'))).flush({ ok: true });
-    expect((await invP).ok).toBe(true);
     // Transient network error (status 0) during 401 refresh preserves session
     const blipP = firstValueFrom(httpClient.get('/api/workshops/w1/members')).catch((e: unknown) => e);
     (await vi.waitFor(() => http.expectOne('/api/workshops/w1/members'))).flush({}, { status: 401, statusText: 'Unauthorized' });
@@ -251,13 +240,13 @@ describe('AuthStorage & successor adoption', () => {
     http.verify();
   });
 
-  it('signs out when a refreshed retry still returns 401 and keeps unauthenticated invitation accept on page', async () => {
+  it('signs out when a refreshed retry still returns 401 and keeps unauthenticated completion on page', async () => {
     const { auth, http, httpClient, router } = setupAuthTesting(false);
     const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
-    // Unauthenticated /api/invitations/accept 401 does NOT force redirect away from accept page
-    const unauthInv = firstValueFrom(httpClient.post('/api/invitations/accept', { token: 't1' })).catch((e: unknown) => e);
-    (await vi.waitFor(() => http.expectOne('/api/invitations/accept'))).flush({}, { status: 401, statusText: 'Unauthorized' });
+    // Unauthenticated /api/identity/complete 401 does NOT force redirect away from accept page
+    const unauthInv = firstValueFrom(httpClient.post('/api/identity/complete', { token: 't1' })).catch((e: unknown) => e);
+    (await vi.waitFor(() => http.expectOne('/api/identity/complete'))).flush({}, { status: 401, statusText: 'Unauthorized' });
     await unauthInv;
     expect(navSpy).not.toHaveBeenCalled();
 
