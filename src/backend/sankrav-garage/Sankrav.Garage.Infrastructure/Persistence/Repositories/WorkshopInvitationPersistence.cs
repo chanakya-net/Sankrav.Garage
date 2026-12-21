@@ -107,7 +107,7 @@ internal sealed partial class WorkshopPersistence
             return GarageErrors.Invitation.InvalidOrExpired;
         }
 
-        invitation.Revoke(DateTimeOffset.UtcNow);
+        invitation.Revoke(clock.GetUtcNow());
         await dbContext.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Result.Success;

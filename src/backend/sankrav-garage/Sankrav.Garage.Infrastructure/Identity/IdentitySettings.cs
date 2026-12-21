@@ -9,7 +9,7 @@ internal sealed class IdentitySettings
     public string KeyDirectory { get; set; } = "";
     public bool AdmissionPaused { get; set; }
     public int ReceiverPort { get; set; } = 8081;
-    public int RetentionDays { get; set; } = 100;
+    public int RetentionDays { get; set; } = 37;
     public Dictionary<string, Channel> Channels { get; set; } = [];
 
     public sealed class Channel

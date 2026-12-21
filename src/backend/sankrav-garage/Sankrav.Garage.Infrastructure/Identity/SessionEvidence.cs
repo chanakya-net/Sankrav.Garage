@@ -32,7 +32,10 @@ internal sealed record Confirmation(DateTimeOffset Verified, DateTimeOffset Expi
 internal static class ProviderCall
 {
     internal static bool Transient(Exception ex) =>
-        ex is IdentityClientException or IOException or TimeoutException or HttpRequestException or OperationCanceledException;
+        ex is IdentityClientException { StatusCode: null or 408 or 429 or >= 500 }
+            or IOException or TimeoutException or HttpRequestException or OperationCanceledException;
+
+    internal static bool Permanent(Exception ex) => ex is IdentityClientException && !Transient(ex);
 
     internal static async Task<Confirmation?> CheckAsync(
         IProductIdentityClient client, Binding binding, long revision, TimeProvider clock, CancellationToken ct)
@@ -56,7 +59,7 @@ internal static class ProviderCall
             var verified = response.EvaluatedAtUtc > now ? now : response.EvaluatedAtUtc;
             return new Confirmation(verified, DateTimeOffset.FromUnixTimeSeconds(expiry), item.ContactVersion!.Value);
         }
-        catch (Exception ex) when (Transient(ex) && !ct.IsCancellationRequested)
+        catch (Exception ex) when ((Transient(ex) || Permanent(ex)) && !ct.IsCancellationRequested)
         {
             throw new AccountUnavailableException();
         }
@@ -174,7 +177,8 @@ internal sealed class SessionEvidence(GarageDbContext db, AccountState state, St
         from s in db.StaffSessions.AsNoTracking()
         join u in db.StaffUsers.AsNoTracking() on s.StaffUserId equals u.Id
         join l in db.Set<AccountLink>().AsNoTracking() on s.IdentityLinkId equals l.Id
-        where l.Issuer == state.Issuer && !l.Retired && l.StaffUserId == u.Id && !u.CentrallyBlocked
+        where !db.Set<EventStream>().Any(stream => stream.Issuer == l.Issuer && stream.Quarantined)
+            && l.Issuer == state.Issuer && !l.Retired && l.StaffUserId == u.Id && !u.CentrallyBlocked
             && s.ProviderRevision >= u.MinimumRevision && s.ProviderExpiresAt > now
             && u.IsActive && u.EmailVerified && s.SecurityVersion == u.SecurityVersion
             && s.ExpiresAt > now && s.RevokedAt == null && s.ConsumedAt == null

@@ -8,7 +8,7 @@ else
   while IFS= read -r file; do
     case "$file" in
       *.md) continue ;;
-      .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|docker-compose.yml)
+      .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|docker-compose.yml|docker-compose.identity.yml|scripts/identity/*)
         backend=true web=true ;;
       src/backend/*|tests/backend/*|scripts/db/*|eng/*|NuGet.Config|global.json|Directory.*|.editorconfig|Sankrav.Garage.slnx|scripts/quality/SourceSizeAnalyzer.cs)
         backend=true ;;

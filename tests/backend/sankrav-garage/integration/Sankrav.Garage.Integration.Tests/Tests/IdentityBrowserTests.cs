@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Sankrav.Garage.Infrastructure.Identity;
@@ -28,7 +29,14 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
         using var browser = await SyntheticAccounts.BrowserAsync(factory);
-        var routes = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
+        Assert.All(endpoints.Where(e => e.Metadata.GetMetadata<ControllerActionDescriptor>() is null), e =>
+        {
+            var path = "/" + e.RoutePattern.RawText!.TrimStart('/');
+            Assert.True(path.StartsWith(Root, StringComparison.Ordinal)
+                || path.StartsWith("/internal/identity/", StringComparison.Ordinal));
+        });
+        var routes = endpoints
             .SelectMany(e => e.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods,
                 (e, verb) => (Verb: verb, Path: "/" + e.RoutePattern.RawText!.TrimStart('/')))
             .Where(r => r.Path.StartsWith(Root, StringComparison.Ordinal)
@@ -283,11 +291,11 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
         return pending with { ReturnCode = link.Fragment[1..] };
     }
 
-    private static async Task<AppFinish> StartAndBindAsync(HttpClient browser)
+    internal static async Task<AppFinish> StartAndBindAsync(HttpClient browser)
     {
         var verifier = RandomToken();
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(verifier)));
-        var start = new AppStart("android", challenge, Guid.NewGuid(), true);
+        var start = new AppStart("android", challenge, Guid.NewGuid(), true, SharedDevice: true);
         using var response = await browser.PostAsJsonAsync(Root + "app/start", start);
         var redirect = await ReadAsync(response);
         var attempt = redirect.GetProperty("attempt").GetString()!;

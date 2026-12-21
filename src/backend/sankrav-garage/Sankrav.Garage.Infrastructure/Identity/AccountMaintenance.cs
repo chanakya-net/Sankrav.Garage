@@ -70,6 +70,7 @@ internal sealed class AccountMaintenance(
         foreach (var row in batch)
         {
             DateTimeOffset? next = null;
+            var failed = false;
             try
             {
                 var receipt = await client.TerminateAsync(new Binding(row.Subject, row.Sid), ct);
@@ -78,19 +79,24 @@ internal sealed class AccountMaintenance(
                     throw new IdentityClientException("missing_receipt");
                 }
             }
+            catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
+            {
+                failed = true;
+            }
             catch (Exception ex) when (ProviderCall.Transient(ex) && !ct.IsCancellationRequested)
             {
                 next = Retry.Next(clock.GetUtcNow(), row.Attempts, ex);
             }
 
             await db.Database.ExecuteSqlAsync($"""
-                UPDATE identity_terminations SET attempts=attempts+1,due={next}
+                UPDATE identity_terminations SET attempts=attempts+1,due={next},failed={failed},
+                    finished_at=CASE WHEN {next}::timestamptz IS NULL AND NOT {failed} THEN now() ELSE NULL END
                 WHERE issuer={row.Issuer} AND subject={row.Subject} AND sid={row.Sid}
                 """, ct);
         }
     }
 
-    private sealed record Backlog(long Events, long Terminations, long Signals);
+    private sealed record Backlog(long Events, long Terminations, long Signals, long Failed);
 
     private async Task CleanupAsync(CancellationToken ct)
     {
@@ -106,8 +112,11 @@ internal sealed class AccountMaintenance(
         var counts = await db.Database.SqlQuery<Backlog>($"""
             SELECT (SELECT count(*) FROM identity_event_inbox WHERE applied IS NULL) AS events,
                    (SELECT count(*) FROM identity_terminations WHERE due IS NOT NULL) AS terminations,
-                   (SELECT count(*) FROM identity_signals WHERE due IS NOT NULL) AS signals
+                   (SELECT count(*) FROM identity_signals WHERE due IS NOT NULL) AS signals,
+                   (SELECT count(*) FROM identity_signals WHERE failed)
+                   + (SELECT count(*) FROM identity_terminations WHERE failed) AS failed
             """).SingleAsync(ct);
+        Record("failed", counts.Failed);
         Record("events", counts.Events);
         Record("terminations", counts.Terminations);
         Record("signals", counts.Signals);

@@ -22,6 +22,8 @@ name: Build
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
       - docker-compose.yml
+      - docker-compose.identity.yml
+      - scripts/identity/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
       - src/mobile/**
@@ -48,6 +50,8 @@ name: Build
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
       - docker-compose.yml
+      - docker-compose.identity.yml
+      - scripts/identity/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
       - src/mobile/**

@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ public sealed class IdentityBudgetTests(SharedPostgresFixture postgres, ITestOut
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
-        var counter = new Counter();
+        var counter = new Counter(new HttpContextAccessor());
         var actor = await new GarageActors(factory).CreateOwnerWithWorkshopAsync("Asha", "budget@example.org", "Budget");
         await using var measured = factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
             s.ConfigureDbContext<GarageDbContext>(o => o.AddInterceptors(counter))));
@@ -36,20 +37,28 @@ public sealed class IdentityBudgetTests(SharedPostgresFixture postgres, ITestOut
         output.WriteLine($"After burst RSS {process.WorkingSet64}");
     }
 
-    private sealed class Counter : DbCommandInterceptor
+    private sealed class Counter(IHttpContextAccessor http) : DbCommandInterceptor
     {
         internal int Count;
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
         {
-            Interlocked.Increment(ref Count);
+            if (http.HttpContext is not null)
+            {
+                Interlocked.Increment(ref Count);
+            }
+
             return ValueTask.FromResult(result);
         }
 
         public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken ct = default)
         {
-            Interlocked.Increment(ref Count);
+            if (http.HttpContext is not null)
+            {
+                Interlocked.Increment(ref Count);
+            }
+
             return ValueTask.FromResult(result);
         }
     }

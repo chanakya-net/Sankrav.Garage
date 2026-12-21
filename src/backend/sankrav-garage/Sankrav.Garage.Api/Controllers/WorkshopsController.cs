@@ -108,11 +108,9 @@ public sealed class WorkshopsController(IMessageBus bus, ICurrentStaffContext cu
     public async Task<IActionResult> Withdraw(
         Guid workshopId,
         Guid invitationId,
-        [FromServices] Application.Features.Workshops.Abstractions.IWorkshopPersistence persistence,
         CancellationToken ct)
     {
-        ArgumentNullException.ThrowIfNull(persistence);
-        var result = await persistence.WithdrawAsync(workshopId, invitationId, currentStaff.StaffUserId, ct);
+        var result = await bus.InvokeAsync<ErrorOr<Success>>(new WithdrawInvitationCommand(workshopId, invitationId), ct);
         return result.ToActionResult(this, StatusCodes.Status204NoContent);
     }
 
