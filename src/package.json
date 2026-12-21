@@ -12,7 +12,7 @@
     "test:frontend": "cd .. && bun run --cwd src/frontend/sankrav-garage test --watch=false",
     "test:e2e": "cd .. && ./src/node_modules/.bin/playwright test --config src/frontend/tests/e2e/playwright.config.ts",
     "check:mobile": "cd .. && node --test scripts/quality/mobile/*.test.mjs && bun run --cwd src check:mobile-assets",
-    "check:mobile-assets": "cd .. && node --test scripts/quality/mobile-assets.test.mjs && bun scripts/quality/mobile-assets.mjs --check",
+    "check:mobile-assets": "cd .. && node --test scripts/quality/mobile-assets.test.mjs && bun run --no-install scripts/quality/mobile-assets.mjs --check",
     "check:android": "cd .. && node scripts/quality/mobile/check.mjs android",
     "android:dev": "cd .. && bash scripts/mobile/build-dev-apk.sh",
     "android:local": "cd .. && node scripts/mobile/android-local.mjs"
