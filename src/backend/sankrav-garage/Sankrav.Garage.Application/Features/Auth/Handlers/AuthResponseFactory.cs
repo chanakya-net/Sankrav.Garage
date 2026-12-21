@@ -43,6 +43,7 @@ public static class AuthResponseFactory
             issued.ActiveWorkshop,
             issued.Workshops,
             access.SignOutToken,
-            issued.Session.FamilyId);
+            issued.Session.FamilyId,
+            issued.Session.SecondFactor);
     }
 }

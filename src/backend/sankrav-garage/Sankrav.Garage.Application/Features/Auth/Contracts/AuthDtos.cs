@@ -26,7 +26,8 @@ public sealed record AuthSessionResponse(
     WorkshopSummaryDto? ActiveWorkshop,
     IReadOnlyList<WorkshopSummaryDto> Workshops,
     string? SignOutToken = null,
-    Guid FamilyId = default)
+    Guid FamilyId = default,
+    bool OwnerVerified = false)
 {
     public override string ToString() => nameof(AuthSessionResponse);
 }

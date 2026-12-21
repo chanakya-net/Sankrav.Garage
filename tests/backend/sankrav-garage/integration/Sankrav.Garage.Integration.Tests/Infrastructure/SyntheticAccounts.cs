@@ -15,7 +15,7 @@ using Sankrav.Identity.Contracts;
 
 namespace Sankrav.Garage.Integration.Tests.Infrastructure;
 
-internal enum BrowserFlow { Web, App, SharedApp }
+internal enum BrowserFlow { Web, App, SharedApp, GuidedWeb, GuidedApp }
 
 /// <summary>Only the remote account service is simulated. Browser attempts, CSRF, admission and storage run in Garage.</summary>
 public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolClient, IProductIdentityClient, IInvitationClient
@@ -37,6 +37,7 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     public long Revision { get; set; } = 1;
     public long ContactVersion { get; set; } = 1;
     public TimeSpan StatusDelay { get; set; }
+    internal AuthorizationRequest? LastAuthorization { get; private set; }
     public int StatusCalls => Volatile.Read(ref _calls);
     public string Sid { get; private set; } = "";
     public string Subject { get; private set; } = "";
@@ -96,10 +97,11 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     {
         var tabSecret = RandomToken();
         var tabDigest = Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(tabSecret)));
-        var returnPage = flow == BrowserFlow.Web ? "/app" : "/app-return";
+        var returnPage = flow is BrowserFlow.Web or BrowserFlow.GuidedWeb ? "/app" : "/app-return";
+        var requireMfa = flow is BrowserFlow.GuidedWeb or BrowserFlow.GuidedApp;
         var sharedDevice = flow == BrowserFlow.SharedApp;
         using var start = handoff == null
-            ? await browser.PostAsJsonAsync("/api/identity/start", new { tabDigest, returnPage, sharedDevice })
+            ? await browser.PostAsJsonAsync("/api/identity/start", new { tabDigest, returnPage, sharedDevice, requireMfa })
             : await browser.PostAsJsonAsync("/api/identity/invitation", new { tabDigest, handoff });
         Assert.Equal(HttpStatusCode.OK, start.StatusCode);
         var data = await start.Content.ReadFromJsonAsync<JsonElement>();
@@ -140,6 +142,7 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     public Task<Uri> CreateAuthorizationAsync(AuthorizationRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        LastAuthorization = request;
         return Task.FromResult(new Uri($"{Issuer}/connect/authorize?state={request.State}&nonce={request.Nonce}"));
     }
 

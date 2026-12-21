@@ -64,6 +64,12 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
 - When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips customer mail. Staff mail comes from Sankrav Account.
 - `Program.cs` hands over to JasperFx only when the first argument is a command (`dotnet run -- codegen write`). The Docker build runs that command so Production loads Wolverine handlers statically; the generated code goes into the Api assembly, which is why Wolverine's `ApplicationAssembly` stays the entry assembly and handlers are found through `Discovery.IncludeAssembly`.
 
+## Guided Owner sign-in
+
+Use the matching Account host with the scoped MFA request and the pinned preview.9 SDK. Deploy Identity first. On an existing SSO database, apply the additive `GuidedOwnerMfa` migration before updating the Garage API. This adds a default-false flag for mobile sign-in attempts and preserves staff, workshops and jobs. The original credential cutover's fresh database requirement applies only to pre-SSO installations. Keep the column during an application rollback.
+
+The [local browser check](../../../docs/garage-account-local.md) exercises sign-up and Owner onboarding. For a targeted PostgreSQL integration run use `dotnet test --project tests/backend/sankrav-garage/integration/Sankrav.Garage.Integration.Tests --filter-class '*GuidedOwnerTests'`.
+
 ## Migrations
 
 The API never runs migrations at startup. Apply migrations using the migrator identity (`garage_migrator`), then grant DML-only rights to the restricted runtime role (`garage_app`, `NOBYPASSRLS`) via `scripts/db/local-garage-role.sql`.

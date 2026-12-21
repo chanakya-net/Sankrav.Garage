@@ -27,6 +27,14 @@ A session records the link, SID, revision, central expiry, evidence timestamp, s
 
 The API uses five credential files and a separate shared Data Protection key ring. Public routes under `/api/identity` and signed deliveries under `/internal/identity` are isolated by listener port and origin. Global identity tables are enumerated in `TenantPolicyManifest`. Transaction-local scopes guard sessions, members, invites and push tokens. The maintenance service uses a 60-second database lease and a shorter cancellation deadline. Alerts, documents and approvals retain their own customer mail flows.
 
+### Guided Owner verification
+
+The session response exposes `ownerVerified`, derived from the provider methods recorded at sign-in. It indicates that the session satisfies the second-factor requirement. The server still checks both the role and the evidence whenever a workshop is created, entered or switched. Refresh copies the evidence unchanged. If the only available workshop requires Owner verification, admission returns `second-factor-needed` and the verified local user ID without issuing a session.
+
+A browser starts an owner action with `requireMfa=true` on the usual Account request. Android sets it at app start. Garage stores it on the single-use attempt and returns it to the browser on binding. The SDK verifies the requested proof on callback. The native exchange also checks the original requirement before issuance, even if the browser omitted the flag. Shared-device rules and pending sign-out still require fresh authentication. Existing invitation handoffs retain their own policy.
+
+Only the initiating tab or installation keeps the short-lived pending action. A verified return for the same user may resume it once. The workshop profile carries a request key that survives the detour and retries. The user-scoped key and profile fingerprint prevent duplicate workshops after a lost response. On cancellation, expiry or a different account, skip the automatic write. Leave editable details only for the same person.
+
 ## Persistence, RLS, and Lock Ordering
 
 - **Connection pool budget**: `EnforcePoolBudget` caps PostgreSQL pools at `12` connections per API replica.

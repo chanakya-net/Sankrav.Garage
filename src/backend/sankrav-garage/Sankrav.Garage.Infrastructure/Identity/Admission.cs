@@ -170,7 +170,8 @@ internal sealed class Admission(
             var active = read.Memberships.Count == 1 ? read.Memberships[0] : null;
             if (active?.Role == WorkshopRole.Owner && !proof.Strong)
             {
-                return Outcome.SecondFactor;
+                // No credentials until verification. Match the same person on the return trip.
+                return Outcome.SecondFactor with { UserId = read.Person.User.Id };
             }
 
             var now = clock.GetUtcNow();
