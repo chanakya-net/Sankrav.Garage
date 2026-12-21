@@ -55,6 +55,7 @@ internal class GuidedOwnerTest {
     private var user = USER
     private var verified = true
     private var switch = false
+    private var refuseOwner = false
     private val current = workshopJson(WORKSHOP_A, MEMBER_A)
     private val desired = workshopJson(WORKSHOP_B, MEMBER_B, "Owner")
 
@@ -77,6 +78,7 @@ internal class GuidedOwnerTest {
                     }
 
                     CREATE -> {
+                        if (refuseOwner) return@PathRoutes json(403, """{"code":"second-factor-needed"}""")
                         json(
                             201,
                             """{"workshop":{"id":"$WORKSHOP_A","name":"Apex","phone":"123","address":"Pune",
@@ -86,6 +88,7 @@ internal class GuidedOwnerTest {
                     }
 
                     REFRESH -> {
+                        if (refuseOwner) return@PathRoutes json(403, """{"code":"second-factor-needed"}""")
                         json(200, proof("target", true, desired))
                     }
 
@@ -126,16 +129,19 @@ internal class GuidedOwnerTest {
             "activeWorkshop":$active,"workshops":[$memberships],"ownerVerified":$strong}"""
     }
 
-    private suspend fun beginSetup(shared: Boolean = false): String {
+    private suspend fun beginSetup(
+        shared: Boolean = false,
+        locallyStrong: Boolean = false,
+    ): String {
         if (shared) store.write(AuthRepository.SHARED, "true")
-        session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)), false)
+        session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", locallyStrong)), false)
         val epoch = (session.state.value as SessionState.NeedsWorkshopSetup).epoch
         workshops.form.name = "Apex"
         workshops.form.phone = "123"
         workshops.form.address = "Pune"
         workshops.create(epoch)
         assertEquals(url, withTimeout(5_000) { auth.browser.first() })
-        val start = routes.requests.single()
+        val start = routes.requests.single { route(it) == START }
         assertEquals("true", start.field("requireMfa"))
         assertEquals(shared.toString(), start.field("forceFresh"))
         assertEquals(shared.toString(), start.field("sharedDevice"))
@@ -318,6 +324,68 @@ internal class GuidedOwnerTest {
             assertEquals("Apex", workshops.form.name)
             assertEquals(1, routes.count(START))
             assertEquals(0, routes.count(CREATE))
+        }
+
+    @Test
+    fun newMembershipWinsOverDraftCreationOnVerifiedReturn() =
+        runBlocking {
+            beginSetup()
+            switch = true
+            auth.receive(link)
+            pollUntil { session.state.value is SessionState.Active }
+            workshops.reset()
+            assertEquals("strong", session.loginId)
+            assertNull(store.read(WorkshopRepository.OWNER_DRAFT))
+            assertEquals(0, routes.count(CREATE))
+            assertEquals(0, routes.count(REFRESH))
+        }
+
+    @Test
+    fun duplicateTapAfterQueueingTheTabPreservesTheSameAttempt() =
+        runBlocking {
+            val key = beginSetup()
+            val login = store.read(AuthRepository.PENDING)
+            pollUntil { !workshops.state.value.busy }
+            workshops.create((session.state.value as SessionState.NeedsWorkshopSetup).epoch)
+            pollUntil { !workshops.state.value.busy }
+            assertEquals(1, routes.count(START))
+            assertEquals(login, store.read(AuthRepository.PENDING))
+            assertTrue(requireNotNull(store.read(WorkshopRepository.OWNER_DRAFT)).contains(key))
+        }
+
+    @Test
+    fun refusedLocallyStrongCreateGuidesOnceAndCannotLoopOnAnotherRefusal() =
+        runBlocking {
+            refuseOwner = true
+            val key = beginSetup(locallyStrong = true)
+            assertEquals(key, routes.requests.first { route(it) == CREATE }.field("requestKey"))
+            auth.receive(link)
+            pollUntil { session.loginId == "strong" && !auth.state.value.busy }
+            workshops.reset()
+            pollUntil { workshops.state.value.error != null }
+            assertEquals(1, routes.count(START))
+            assertEquals(2, routes.count(CREATE))
+            assertEquals(key, routes.requests.last { route(it) == CREATE }.field("requestKey"))
+            assertEquals("Apex", workshops.form.name)
+            assertFalse(workshops.state.value.busy)
+        }
+
+    @Test
+    fun refusedLocallyStrongSwitchGuidesAndResumes() =
+        runBlocking {
+            switch = true
+            refuseOwner = true
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("initial", true)), false)
+            workshops.select(WORKSHOP_B, WORKSHOP_A)
+            assertEquals(url, withTimeout(5_000) { auth.browser.first() })
+            assertEquals(1, routes.count(REFRESH))
+            refuseOwner = false
+            auth.receive(link)
+            pollUntil { session.loginId == "strong" && !auth.state.value.busy }
+            workshops.reset()
+            pollUntil { session.loginId == "target" }
+            assertEquals(1, routes.count(START))
+            assertEquals(2, routes.count(REFRESH))
         }
 
     private fun RecordedRequest.field(name: String): String =

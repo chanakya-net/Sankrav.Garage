@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">सादर केले</string>
     <string name="staff_delivery_cancelled">रद्द केले</string>
     <string name="sso_owner_retry">पडताळणी पूर्ण झाली नाही. वर्कशॉपचे तपशील येथेच आहेत. पुन्हा प्रयत्न करा.</string>
+    <string name="sso_switch_cancelled">वर्कशॉप बदलणे रद्द झाले. तुम्ही अजूनही मागील वर्कशॉपमध्ये आहात.</string>
     <string name="back">मागे</string>
     <string name="font_licenses">फॉन्ट परवाने</string>
     <string name="palette_default">डीफॉल्ट</string>

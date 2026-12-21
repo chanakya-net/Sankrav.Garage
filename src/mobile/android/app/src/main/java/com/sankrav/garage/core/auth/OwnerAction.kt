@@ -15,7 +15,6 @@ internal class OwnerAction(
 ) {
     fun matches(response: AuthSessionResponse): Boolean {
         if (!response.ownerVerified || response.user.id != userId) return false
-        if (requestKey != null) return response.workshops.isEmpty() && response.activeWorkshop == null
         if (workshopId == null) return true
         return response.workshops.any { it.workshopId == workshopId && it.memberId == memberId && it.role == WorkshopRole.Owner }
     }

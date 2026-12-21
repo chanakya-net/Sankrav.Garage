@@ -139,21 +139,36 @@ internal class WorkshopModel(
                     failure
                 }
             if (ticket != attempt || failure == null) return@launch
-            if (failure is ApiFailure && failure.status == CONFLICT && failure.code == WorkshopRepository.KEY_CONFLICT) {
-                return@launch check(epoch, keyConflict = true)
-            }
-            if (ambiguous(failure)) return@launch check(epoch)
-            saved.remove<String>(UNRESOLVED)
-            mutable.update {
-                it.copy(
-                    busy = false,
-                    outcome = SetupOutcome.Editing,
-                    error = failureText(failure),
-                    cooldownUntil = cooldown(failure),
-                )
-            }
+            createFailed(failure, epoch, requiredKey != null)
         }
     }
+
+    private fun createFailed(
+        failure: GarageFailure,
+        epoch: Long,
+        resumed: Boolean,
+    ) {
+        if (!resumed && failure.needsMfa()) {
+            saved.remove<String>(UNRESOLVED)
+            guideSetup(epoch)
+            return
+        }
+        if (failure is ApiFailure && failure.status == CONFLICT && failure.code == WorkshopRepository.KEY_CONFLICT) {
+            return check(epoch, keyConflict = true)
+        }
+        if (ambiguous(failure)) return check(epoch)
+        saved.remove<String>(UNRESOLVED)
+        mutable.update {
+            it.copy(
+                busy = false,
+                outcome = SetupOutcome.Editing,
+                error = failureText(failure),
+                cooldownUntil = cooldown(failure),
+            )
+        }
+    }
+
+    private fun GarageFailure.needsMfa() = this is ApiFailure && status == FORBIDDEN && code == "second-factor-needed"
 
     private fun ownerRetry() {
         mutable.update {
@@ -192,6 +207,7 @@ internal class WorkshopModel(
     fun select(
         workshopId: String,
         activeId: String?,
+        resumed: Boolean = false,
     ) {
         if (mutable.value.busy || workshopId == activeId) return
         val ticket = ++attempt
@@ -199,14 +215,29 @@ internal class WorkshopModel(
         mutable.update { it.copy(busy = true, selecting = workshopId, error = null) }
         viewModelScope.launch {
             try {
-                val owner = session.ownerSelection(workshopId)
-                if (owner == null) session.selectWorkshop(workshopId) else verifyOwner(owner)
+                activateOrGuide(workshopId, login, resumed)
                 if (ticket == attempt) mutable.update { it.copy(busy = false, selecting = null) }
             } catch (failure: GarageFailure) {
                 // The previous workspace resumed under a new epoch, so this message outlives the reset.
                 if (login != session.loginId) return@launch
                 mutable.update { it.copy(busy = false, selecting = null, switchError = failureText(failure)) }
             }
+        }
+    }
+
+    private suspend fun activateOrGuide(
+        id: String,
+        login: String?,
+        resumed: Boolean,
+    ) {
+        val owner = session.ownerSelection(id)
+        if (owner != null && !resumed) return verifyOwner(owner)
+        try {
+            session.selectWorkshop(id)
+        } catch (failure: ApiFailure) {
+            if (resumed || !failure.needsMfa() || login != session.loginId) throw failure
+            val target = session.ownerSelection(id, refused = true) ?: throw failure
+            verifyOwner(target)
         }
     }
 
@@ -249,7 +280,7 @@ internal class WorkshopModel(
             restorePending(state.epoch, action?.requestKey)
         } else if (action?.workshopId != null) {
             val active = (state as? SessionState.Active)?.workspace?.workshop?.workshopId
-            select(action.workshopId, active)
+            select(action.workshopId, active, resumed = true)
         }
     }
 
@@ -389,6 +420,7 @@ internal class WorkshopModel(
         const val ADDRESS_MAX = 500
         val UNCERTAIN_STATUSES = setOf(408, 425)
         const val CONFLICT = 409
+        const val FORBIDDEN = 403
         const val TOO_MANY = 429
         const val SERVER_ERROR = 500
         const val UNAVAILABLE_CODE = "RateLimit.Unavailable"

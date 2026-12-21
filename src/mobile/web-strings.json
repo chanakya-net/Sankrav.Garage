@@ -611,5 +611,6 @@
   "staff_delivery_failed": "staff.delivery.failed",
   "staff_delivery_submitted": "staff.delivery.submitted",
   "staff_delivery_cancelled": "staff.delivery.cancelled",
-  "sso_owner_retry": "auth.ownerRetry"
+  "sso_owner_retry": "auth.ownerRetry",
+  "sso_switch_cancelled": "auth.switchCancelled"
 }

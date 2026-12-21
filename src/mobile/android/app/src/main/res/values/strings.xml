@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">Submitted</string>
     <string name="staff_delivery_cancelled">Cancelled</string>
     <string name="sso_owner_retry">We couldn’t finish verification. Your workshop details are still here. Try again.</string>
+    <string name="sso_switch_cancelled">Workshop switch cancelled. You’re still in your previous workshop.</string>
     <string name="back">Previous</string>
     <string name="font_licenses">Font licenses</string>
     <string name="palette_default">Default</string>

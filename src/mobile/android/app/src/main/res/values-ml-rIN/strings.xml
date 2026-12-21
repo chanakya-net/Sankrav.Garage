@@ -614,6 +614,7 @@
     <string name="staff_delivery_submitted">സമർപ്പിച്ചു</string>
     <string name="staff_delivery_cancelled">റദ്ദാക്കി</string>
     <string name="sso_owner_retry">പരിശോധന പൂർത്തിയായില്ല. വർക്ക്‌ഷോപ്പ് വിവരങ്ങൾ ഇവിടെയുണ്ട്. വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="sso_switch_cancelled">വർക്ക്‌ഷോപ്പ് മാറ്റം റദ്ദാക്കി. നിങ്ങൾ പഴയ വർക്ക്‌ഷോപ്പിൽ തന്നെയാണ്.</string>
     <string name="back">മുമ്പത്തെ</string>
     <string name="font_licenses">ഫോണ്ട് ലൈസൻസുകൾ</string>
     <string name="palette_default">ഡീഫോൾട്ട്</string>
