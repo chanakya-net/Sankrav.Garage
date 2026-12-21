@@ -89,6 +89,8 @@ internal static class GarageApiStartupExtensions
 
     private static void AddGarageControllers(this IServiceCollection services)
     {
+        // Minimal Identity endpoints and MVC refresh responses share the same role names.
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddControllers(options =>
         {
             options.Filters.Add<RateLimitActionFilter>();
