@@ -39,4 +39,6 @@ public sealed record StaffInvitationDto(
     DateTimeOffset ExpiresAt,
     DateTimeOffset? AcceptedAt,
     DateTimeOffset? RevokedAt,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string MaskedEmail = "",
+    string DeliveryState = "queued");

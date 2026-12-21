@@ -9,6 +9,16 @@ public sealed record SessionCreateInput(
     Guid? FamilyId = null,
     Guid? ParentSessionId = null);
 
+public sealed record ProviderProof(
+    Guid LinkId,
+    string Sid,
+    long Revision,
+    DateTimeOffset VerifiedAt,
+    DateTimeOffset Expires,
+    bool SecondFactor,
+    string Channel,
+    Guid? InstallationId);
+
 public sealed class StaffSession
 {
     private StaffSession()
@@ -27,6 +37,32 @@ public sealed class StaffSession
     public DateTimeOffset? RevokedAt { get; private set; }
     public string? RevocationReason { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    public Guid IdentityLinkId { get; private set; }
+    public string ProviderSid { get; private set; } = string.Empty;
+    public long ProviderRevision { get; private set; }
+    public DateTimeOffset StatusVerifiedAt { get; private set; }
+    public DateTimeOffset ProviderExpiresAt { get; private set; }
+    public bool SecondFactor { get; private set; }
+    public string Channel { get; private set; } = string.Empty;
+    public Guid? InstallationId { get; private set; }
+
+    public ProviderProof Proof() =>
+        new(IdentityLinkId, ProviderSid, ProviderRevision, StatusVerifiedAt, ProviderExpiresAt, SecondFactor, Channel, InstallationId);
+
+    public StaffSession Bind(ProviderProof proof)
+    {
+        ArgumentNullException.ThrowIfNull(proof);
+        IdentityLinkId = proof.LinkId;
+        ProviderSid = proof.Sid;
+        ProviderRevision = proof.Revision;
+        StatusVerifiedAt = proof.VerifiedAt;
+        ProviderExpiresAt = proof.Expires;
+        SecondFactor = proof.SecondFactor;
+        Channel = proof.Channel;
+        InstallationId = proof.InstallationId;
+        return this;
+    }
 
     public bool IsConsumed => ConsumedAt is not null;
     public bool IsRevoked => RevokedAt is not null;
@@ -69,7 +105,7 @@ public sealed class StaffSession
                 successorExpiresAt,
                 FamilyId,
                 Id),
-            now);
+            now).Bind(Proof());
     }
 
     public void Revoke(string reason, DateTimeOffset now)

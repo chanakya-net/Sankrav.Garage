@@ -21,6 +21,6 @@ internal static class GarageTelemetryExtensions
                     .AddEntityFrameworkCoreInstrumentation()
                     .AddProcessor(new SafeSpanProcessor());
             })
-            .WithMetrics(metrics => metrics.AddMeter(ApprovalMetrics.MeterName));
+            .WithMetrics(metrics => metrics.AddMeter(ApprovalMetrics.MeterName, "Sankrav.Garage.Identity"));
     }
 }

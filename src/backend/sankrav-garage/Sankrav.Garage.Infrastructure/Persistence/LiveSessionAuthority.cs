@@ -1,92 +1,71 @@
 using Microsoft.EntityFrameworkCore;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Domain.Enums;
+using Sankrav.Garage.Infrastructure.Identity;
 
 namespace Sankrav.Garage.Infrastructure.Persistence;
 
-public sealed class LiveSessionAuthority(
-    GarageDbContext dbContext,
-    TimeProvider timeProvider) : ILiveSessionAuthority
+internal sealed class LiveSessionAuthority(
+    GarageDbContext dbContext, SessionEvidence evidence, TimeProvider timeProvider) : ILiveSessionAuthority
 {
-    public async Task<LiveSessionAuthorityResult> ValidateAsync(
-        SessionClaims claims,
-        CancellationToken cancellationToken)
+    public async Task<LiveSessionAuthorityResult> ValidateAsync(SessionClaims claims, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(claims);
-        var now = timeProvider.GetUtcNow();
+        var match = await ReadAsync(claims, cancellationToken);
+        if (match is null)
+        {
+            return new(false);
+        }
 
+        var result = match.Evidence;
+        if (result.Uncertain || result.Session.StatusVerifiedAt <= timeProvider.GetUtcNow().AddSeconds(-300))
+        {
+            if (!await evidence.CheckAsync(result, cancellationToken))
+            {
+                return new(false);
+            }
+
+            // Re-read local authority after waiting for status. Another session on the same SID can
+            // still be active while this membership was removed or this token rotated.
+            match = await ReadAsync(claims, cancellationToken);
+            if (match is null || match.Evidence.Session.StatusVerifiedAt <= timeProvider.GetUtcNow().AddSeconds(-300))
+            {
+                return new(false);
+            }
+        }
+
+        return new(true, match.MemberId, claims.WorkshopRole);
+    }
+
+    private sealed record Match(Evidence Evidence, Guid? MemberId);
+
+    private async Task<Match?> ReadAsync(SessionClaims claims, CancellationToken cancellationToken)
+    {
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.SetLocalConfigsAsync(
             [
                 (PostgresSessionSettings.StaffUserIdSetting, claims.StaffUserId.ToString("D")),
                 (PostgresSessionSettings.WorkshopIdSetting, claims.WorkshopId?.ToString("D") ?? string.Empty),
-            ],
-            cancellationToken);
+            ], cancellationToken);
 
-        var result = claims.WorkshopId is { } workshopId && claims.WorkshopRole is { } workshopRole
-            ? await ValidateScopedAsync(claims, workshopId, workshopRole, now, cancellationToken)
-            : claims.WorkshopId is null && claims.WorkshopRole is null
-                ? await ValidateUnscopedAsync(claims, now, cancellationToken)
-                : new LiveSessionAuthorityResult(false);
+        var query = evidence.Valid(timeProvider.GetUtcNow()).Where(e =>
+            e.Session.Id == claims.SessionId && e.Session.StaffUserId == claims.StaffUserId
+            && e.Session.WorkshopId == claims.WorkshopId && e.Session.SecurityVersion == claims.SecurityVersion);
+        var scoped = claims.WorkshopId is not null;
+        if (scoped != claims.WorkshopRole.HasValue)
+        {
+            return null;
+        }
 
+        var read = scoped
+            ? from row in query
+              join member in dbContext.WorkshopMembers.AsNoTracking() on row.Session.StaffUserId equals member.StaffUserId
+              where member.WorkshopId == claims.WorkshopId && member.Status == MembershipStatus.Active
+                && member.Role == claims.WorkshopRole && (member.Role != WorkshopRole.Owner || row.Session.SecondFactor)
+              select new Match(row, member.Id)
+            : query.Select(row => new Match(row, null));
+        var match = await read.SingleOrDefaultAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return result;
-    }
-
-    private async Task<LiveSessionAuthorityResult> ValidateScopedAsync(
-        SessionClaims claims,
-        Guid workshopId,
-        WorkshopRole workshopRole,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var matched = await (
-            from session in dbContext.StaffSessions.AsNoTracking()
-            join user in dbContext.StaffUsers.AsNoTracking() on session.StaffUserId equals user.Id
-            join member in dbContext.WorkshopMembers.AsNoTracking()
-                on new { session.StaffUserId, WorkshopId = workshopId }
-                equals new { member.StaffUserId, member.WorkshopId }
-            where session.Id == claims.SessionId
-                && session.StaffUserId == claims.StaffUserId
-                && session.WorkshopId == workshopId
-                && session.SecurityVersion == claims.SecurityVersion
-                && session.RevokedAt == null
-                && session.ConsumedAt == null
-                && session.ExpiresAt > now
-                && user.SecurityVersion == claims.SecurityVersion
-                && user.IsActive
-                && user.EmailVerified
-                && member.Status == MembershipStatus.Active
-                && member.Role == workshopRole
-            select new { member.Id, member.Role })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        return matched is null
-            ? new LiveSessionAuthorityResult(false)
-            : new LiveSessionAuthorityResult(true, matched.Id, matched.Role);
-    }
-
-    private async Task<LiveSessionAuthorityResult> ValidateUnscopedAsync(
-        SessionClaims claims,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var isValid = await (
-            from session in dbContext.StaffSessions.AsNoTracking()
-            join user in dbContext.StaffUsers.AsNoTracking() on session.StaffUserId equals user.Id
-            where session.Id == claims.SessionId
-                && session.StaffUserId == claims.StaffUserId
-                && session.WorkshopId == null
-                && session.SecurityVersion == claims.SecurityVersion
-                && session.RevokedAt == null
-                && session.ConsumedAt == null
-                && session.ExpiresAt > now
-                && user.SecurityVersion == claims.SecurityVersion
-                && user.IsActive
-                && user.EmailVerified
-            select session.Id)
-            .AnyAsync(cancellationToken);
-
-        return new LiveSessionAuthorityResult(isValid);
+        return match;
     }
 }

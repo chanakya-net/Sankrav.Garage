@@ -34,44 +34,6 @@ public sealed partial class MailKitAuthEmailSender(
 {
     private readonly EmailOptions _options = options.Value;
 
-    public Task SendEmailVerificationAsync(VerificationEmailMessage message, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        var subject = "Verify your Sankrav Garage email";
-        var body = $"Hello {message.DisplayName},\n\n" +
-                   $"Your verification code is: {message.Code}\n" +
-                   $"This code expires at {message.ExpiresAt:u}.\n\n" +
-                   "If you did not request this, you can safely ignore this email.";
-
-        return SendAsync(message.RecipientEmail, subject, body, "email-verification", cancellationToken);
-    }
-
-    public Task SendPasswordResetAsync(PasswordResetEmailMessage message, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        var subject = "Reset your Sankrav Garage password";
-        var body = $"Hello {message.DisplayName},\n\n" +
-                   $"Your password reset code is: {message.Code}\n" +
-                   $"This code expires at {message.ExpiresAt:u}.\n\n" +
-                   "If you did not request a password reset, you can safely ignore this email.";
-
-        return SendAsync(message.RecipientEmail, subject, body, "password-reset", cancellationToken);
-    }
-
-    public Task SendStaffInvitationAsync(StaffInvitationEmailMessage message, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(message);
-        var baseUrl = _options.PublicAppBaseUrl.TrimEnd('/');
-        var inviteLink = $"{baseUrl}/accept-invitation?token={Uri.EscapeDataString(message.InvitationToken)}";
-        var subject = $"You are invited to join {message.WorkshopName} on Sankrav Garage";
-        var body = $"Hello,\n\n" +
-                   $"{message.InvitedByName} invited you to join {message.WorkshopName} as {message.Role}.\n" +
-                   $"Open this link to accept: {inviteLink}\n" +
-                   $"This invitation expires at {message.ExpiresAt:u}.";
-
-        return SendAsync(message.RecipientEmail, subject, body, "staff-invitation", cancellationToken);
-    }
-
     public Task SendDocumentAccessCodeAsync(DocumentAccessCodeEmailMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);

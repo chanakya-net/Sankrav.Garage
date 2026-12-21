@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218125911_IntakeRoughEstimate";
+    public override string LastMigrationId => "20261221074215_GarageAccount";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -348,63 +348,6 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_approval_view_sessions_workshop_request");
 
                 b.ToTable("approval_view_sessions");
-            });
-
-        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.AuthVerificationCode", b =>
-            {
-                b.Property<Guid>("Id")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<int>("AttemptCount")
-                    .HasColumnType("integer")
-                    .HasColumnName("attempt_count");
-
-                b.Property<byte[]>("CodeHash")
-                    .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("code_hash");
-
-                b.Property<DateTimeOffset?>("ConsumedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("consumed_at");
-
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("created_at");
-
-                b.Property<DateTimeOffset>("ExpiresAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("expires_at");
-
-                b.Property<string>("PendingDisplayName")
-                    .HasMaxLength(160)
-                    .HasColumnType("character varying(160)")
-                    .HasColumnName("pending_display_name");
-
-                b.Property<string>("PendingPhone")
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("pending_phone");
-
-                b.Property<string>("Purpose")
-                    .IsRequired()
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("purpose");
-
-                b.Property<Guid>("StaffUserId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("staff_user_id");
-
-                b.HasKey("Id")
-                    .HasName("pk_auth_verification_codes");
-
-                b.HasIndex("StaffUserId", "Purpose", "CreatedAt")
-                    .HasDatabaseName("ix_auth_verification_codes_user_purpose_created");
-
-                b.ToTable("auth_verification_codes");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Customer", b =>
@@ -1701,9 +1644,22 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("accepted_by_user_id");
 
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<Guid?>("ChallengeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("challenge_id");
+
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<string>("DeliveryState")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("delivery_state");
 
                 b.Property<string>("Email")
                     .IsRequired()
@@ -1725,6 +1681,15 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("invited_by_member_id");
 
+                b.Property<string>("MaskedEmail")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("masked_email");
+
+                b.Property<DateTimeOffset?>("NextAttempt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt");
+
                 b.Property<DateTimeOffset?>("RevokedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("revoked_at");
@@ -1735,10 +1700,9 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("role");
 
-                b.Property<byte[]>("TokenHash")
-                    .IsRequired()
-                    .HasColumnType("bytea")
-                    .HasColumnName("token_hash");
+                b.Property<long>("Version")
+                    .HasColumnType("bigint")
+                    .HasColumnName("version");
 
                 b.Property<Guid>("WorkshopId")
                     .HasColumnType("uuid")
@@ -1750,9 +1714,9 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("InvitedByMemberId")
                     .HasDatabaseName("ix_staff_invitations_invited_by_member_id");
 
-                b.HasIndex("TokenHash")
-                    .IsUnique()
-                    .HasDatabaseName("ux_staff_invitations_token_hash");
+                b.HasIndex("NextAttempt")
+                    .HasDatabaseName("ix_staff_invitations_next_attempt")
+                    .HasFilter("next_attempt IS NOT NULL");
 
                 b.HasIndex("WorkshopId", "ExpiresAt")
                     .HasDatabaseName("ix_staff_invitations_workshop_expires");
@@ -1766,6 +1730,11 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid")
                     .HasColumnName("id");
+
+                b.Property<string>("Channel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("channel");
 
                 b.Property<DateTimeOffset?>("ConsumedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1783,9 +1752,30 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("family_id");
 
+                b.Property<Guid>("IdentityLinkId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("identity_link_id");
+
+                b.Property<Guid?>("InstallationId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("installation_id");
+
                 b.Property<Guid?>("ParentSessionId")
                     .HasColumnType("uuid")
                     .HasColumnName("parent_session_id");
+
+                b.Property<DateTimeOffset>("ProviderExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("provider_expires_at");
+
+                b.Property<long>("ProviderRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("provider_revision");
+
+                b.Property<string>("ProviderSid")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("provider_sid");
 
                 b.Property<byte[]>("RefreshHash")
                     .IsRequired()
@@ -1801,6 +1791,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("revoked_at");
 
+                b.Property<bool>("SecondFactor")
+                    .HasColumnType("boolean")
+                    .HasColumnName("second_factor");
+
                 b.Property<long>("SecurityVersion")
                     .HasColumnType("bigint")
                     .HasColumnName("security_version");
@@ -1808,6 +1802,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("StaffUserId")
                     .HasColumnType("uuid")
                     .HasColumnName("staff_user_id");
+
+                b.Property<DateTimeOffset>("StatusVerifiedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("status_verified_at");
 
                 b.Property<Guid?>("WorkshopId")
                     .HasColumnType("uuid")
@@ -1818,6 +1816,13 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("FamilyId")
                     .HasDatabaseName("ix_staff_sessions_family_id");
+
+                b.HasIndex("IdentityLinkId")
+                    .HasDatabaseName("ix_staff_sessions_identity_link_id");
+
+                b.HasIndex("ProviderSid")
+                    .HasDatabaseName("ix_staff_sessions_provider_sid")
+                    .HasFilter("revoked_at IS NULL AND consumed_at IS NULL");
 
                 b.HasIndex("RefreshHash")
                     .IsUnique()
@@ -1839,9 +1844,9 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
-                b.Property<DateTimeOffset?>("CodeCooldownUntil")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("code_cooldown_until");
+                b.Property<bool>("CentrallyBlocked")
+                    .HasColumnType("boolean")
+                    .HasColumnName("centrally_blocked");
 
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
@@ -1867,19 +1872,13 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("boolean")
                     .HasColumnName("email_verified");
 
-                b.Property<int>("FailedCodeAttempts")
-                    .HasColumnType("integer")
-                    .HasColumnName("failed_code_attempts");
-
                 b.Property<bool>("IsActive")
                     .HasColumnType("boolean")
                     .HasColumnName("is_active");
 
-                b.Property<string>("PasswordHash")
-                    .IsRequired()
-                    .HasMaxLength(200)
-                    .HasColumnType("character varying(200)")
-                    .HasColumnName("password_hash");
+                b.Property<long>("MinimumRevision")
+                    .HasColumnType("bigint")
+                    .HasColumnName("minimum_revision");
 
                 b.Property<string>("Phone")
                     .HasMaxLength(32)
@@ -1902,7 +1901,6 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_staff_users");
 
                 b.HasIndex("EmailNormalized")
-                    .IsUnique()
                     .HasDatabaseName("ix_staff_users_email_normalized")
                     .HasFilter("email_normalized IS NOT NULL");
 
@@ -2206,6 +2204,94 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("workshop_storage_days");
             });
 
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Identity.AccountLink", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<long>("ContactVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("contact_version");
+
+                b.Property<string>("Issuer")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("issuer");
+
+                b.Property<DateTimeOffset?>("LinkAcknowledgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("link_acknowledged_at");
+
+                b.Property<DateTimeOffset>("LinkedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("linked_at");
+
+                b.Property<long>("ProfileVersion")
+                    .HasColumnType("bigint")
+                    .HasColumnName("profile_version");
+
+                b.Property<long>("ProjectedAt")
+                    .HasColumnType("bigint")
+                    .HasColumnName("projected_at");
+
+                b.Property<DateTimeOffset?>("ProtectionAcknowledgedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("protection_acknowledged_at");
+
+                b.Property<bool>("Retired")
+                    .HasColumnType("boolean")
+                    .HasColumnName("retired");
+
+                b.Property<Guid>("StaffUserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("staff_user_id");
+
+                b.Property<string>("Subject")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_identity_links");
+
+                b.HasIndex("StaffUserId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_identity_links_staff_user_id")
+                    .HasFilter("NOT retired");
+
+                b.HasIndex("Issuer", "Subject")
+                    .IsUnique()
+                    .HasDatabaseName("ix_identity_links_issuer_subject");
+
+                b.ToTable("identity_links");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Identity.EventStream", b =>
+            {
+                b.Property<string>("Issuer")
+                    .HasColumnType("text")
+                    .HasColumnName("issuer");
+
+                b.Property<long>("Position")
+                    .HasColumnType("bigint")
+                    .HasColumnName("position");
+
+                b.Property<bool>("Quarantined")
+                    .HasColumnType("boolean")
+                    .HasColumnName("quarantined");
+
+                b.Property<bool>("Uncertain")
+                    .HasColumnType("boolean")
+                    .HasColumnName("uncertain");
+
+                b.HasKey("Issuer")
+                    .HasName("pk_identity_streams");
+
+                b.ToTable("identity_streams");
+            });
+
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>
             {
                 b.Property<Guid>("WorkshopId")
@@ -2417,16 +2503,6 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_approval_view_sessions_requests");
-            });
-
-        modelBuilder.Entity("Sankrav.Garage.Domain.Entities.AuthVerificationCode", b =>
-            {
-                b.HasOne("Sankrav.Garage.Domain.Entities.StaffUser", null)
-                    .WithMany()
-                    .HasForeignKey("StaffUserId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_auth_verification_codes_staff_users_staff_user_id");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.Customer", b =>
@@ -2749,6 +2825,13 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.StaffSession", b =>
             {
+                b.HasOne("Sankrav.Garage.Infrastructure.Identity.AccountLink", null)
+                    .WithMany()
+                    .HasForeignKey("IdentityLinkId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_sessions_identity_links_identity_link_id");
+
                 b.HasOne("Sankrav.Garage.Domain.Entities.StaffUser", null)
                     .WithMany()
                     .HasForeignKey("StaffUserId")
@@ -2836,6 +2919,16 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired()
                     .HasConstraintName("fk_workshop_storage_days_workshop");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Identity.AccountLink", b =>
+            {
+                b.HasOne("Sankrav.Garage.Domain.Entities.StaffUser", null)
+                    .WithMany()
+                    .HasForeignKey("StaffUserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_identity_links_staff_users_staff_user_id");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>

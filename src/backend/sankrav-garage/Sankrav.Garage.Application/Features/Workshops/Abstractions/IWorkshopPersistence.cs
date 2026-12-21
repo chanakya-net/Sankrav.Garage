@@ -14,6 +14,8 @@ public sealed record CreateWorkshopPersistenceInput(
     DateTimeOffset Now)
 {
     /// <summary>Optional request key from the caller; null keeps the original (unkeyed) behaviour.</summary>
+    public ProviderProof? Proof { get; init; }
+    public Guid SessionId { get; init; }
     public WorkshopRequestKey? RequestKey { get; init; }
 }
 
@@ -34,7 +36,6 @@ public sealed record CreateInvitationPersistenceInput(
     Guid CallerStaffUserId,
     string TargetEmail,
     WorkshopRole Role,
-    string TokenHash,
     DateTimeOffset ExpiresAt,
     DateTimeOffset Now);
 
@@ -42,15 +43,6 @@ public sealed record CreatedInvitationResult(
     StaffInvitation Invitation,
     string WorkshopName,
     string InvitedByName);
-
-public sealed record AcceptInvitationPersistenceInput(
-    string TokenHash,
-    Guid? AuthenticatedStaffUserId,
-    string? DisplayName,
-    string? PasswordHash,
-    string RefreshTokenHash,
-    DateTimeOffset RefreshExpiresAt,
-    DateTimeOffset Now);
 
 public interface IWorkshopPersistence
 {
@@ -93,7 +85,5 @@ public interface IWorkshopPersistence
         Guid workshopId,
         CancellationToken cancellationToken);
 
-    Task<ErrorOr<SessionIssueResult>> AcceptInvitationAsync(
-        AcceptInvitationPersistenceInput input,
-        CancellationToken cancellationToken);
+    Task<ErrorOr<Success>> WithdrawAsync(Guid workshopId, Guid invitationId, Guid owner, CancellationToken ct);
 }

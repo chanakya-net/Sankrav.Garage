@@ -34,46 +34,14 @@ internal sealed class StaffUserConfiguration : IEntityTypeConfiguration<StaffUse
         builder.Property(u => u.Email).HasMaxLength(254);
         builder.Property(u => u.EmailNormalized).HasMaxLength(254);
         builder.Property(u => u.Phone).HasMaxLength(32);
-        builder.Property(u => u.PasswordHash).HasMaxLength(200).IsRequired();
         builder.Property(u => u.SecurityVersion).IsRequired();
         builder.Property(u => u.IsActive).IsRequired();
-        builder.Property(u => u.FailedCodeAttempts).IsRequired();
-        builder.Property(u => u.CodeCooldownUntil);
         builder.Property(u => u.CreatedAt).IsRequired();
         builder.Property(u => u.UpdatedAt).IsRequired();
 
         builder.HasIndex(u => u.EmailNormalized)
-            .IsUnique()
             .HasFilter("email_normalized IS NOT NULL")
             .HasDatabaseName("ix_staff_users_email_normalized");
-    }
-}
-
-internal sealed class AuthVerificationCodeConfiguration : IEntityTypeConfiguration<AuthVerificationCode>
-{
-    public void Configure(EntityTypeBuilder<AuthVerificationCode> builder)
-    {
-        builder.ToTable("auth_verification_codes");
-        builder.HasKey(c => c.Id);
-
-        builder.Property(c => c.Purpose).HasConversion<string>().HasMaxLength(32).IsRequired();
-        builder.Property(c => c.CodeHash)
-            .HasConversion(GarageValueConverters.HexToBytea)
-            .HasColumnType("bytea")
-            .IsRequired();
-        builder.Property(c => c.ExpiresAt).IsRequired();
-        builder.Property(c => c.AttemptCount).IsRequired();
-        builder.Property(c => c.PendingDisplayName).HasMaxLength(160);
-        builder.Property(c => c.PendingPhone).HasMaxLength(32);
-        builder.Property(c => c.CreatedAt).IsRequired();
-
-        builder.HasOne<StaffUser>()
-            .WithMany()
-            .HasForeignKey(c => c.StaffUserId)
-            .OnDelete(DeleteBehavior.Cascade);
-
-        builder.HasIndex(c => new { c.StaffUserId, c.Purpose, c.CreatedAt })
-            .HasDatabaseName("ix_auth_verification_codes_user_purpose_created");
     }
 }
 
@@ -122,10 +90,6 @@ internal sealed class StaffInvitationConfiguration : IEntityTypeConfiguration<St
         builder.Property(i => i.Email).HasMaxLength(254).IsRequired();
         builder.Property(i => i.EmailNormalized).HasMaxLength(254).IsRequired();
         builder.Property(i => i.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
-        builder.Property(i => i.TokenHash)
-            .HasConversion(GarageValueConverters.HexToBytea)
-            .HasColumnType("bytea")
-            .IsRequired();
         builder.Property(i => i.ExpiresAt).IsRequired();
         builder.Property(i => i.CreatedAt).IsRequired();
 
@@ -142,9 +106,7 @@ internal sealed class StaffInvitationConfiguration : IEntityTypeConfiguration<St
         builder.HasIndex(i => new { i.WorkshopId, i.ExpiresAt })
             .HasDatabaseName("ix_staff_invitations_workshop_expires");
 
-        builder.HasIndex(i => i.TokenHash)
-            .IsUnique()
-            .HasDatabaseName("ux_staff_invitations_token_hash");
+        builder.HasIndex(i => i.NextAttempt).HasFilter("next_attempt IS NOT NULL");
     }
 }
 

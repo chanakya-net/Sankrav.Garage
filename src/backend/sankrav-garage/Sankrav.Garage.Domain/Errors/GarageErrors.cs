@@ -6,22 +6,9 @@ public static partial class GarageErrors
 {
     public static class Auth
     {
-        public static Error InvalidCredentials => Error.Unauthorized(
-            "Auth.InvalidCredentials",
-            "The email or password is not valid.");
+        public static Error SecondFactor => Error.Forbidden("second-factor-needed", "Sign in with two-step verification.");
 
-        public static Error EmailNotVerified => Error.Forbidden(
-            "Auth.EmailNotVerified",
-            "Verify your email address before signing in.");
-
-        public static Error InvalidVerificationCode => Error.Validation(
-            "Auth.InvalidVerificationCode",
-            "The verification code is invalid or has expired.");
-
-        public static Error CodeCooldownActive => Error.Custom(
-            429,
-            "Auth.CodeCooldownActive",
-            "Too many incorrect codes. Wait before requesting or trying a new code.");
+        public static Error Unavailable => Error.Custom(503, "Identity.Unavailable", "Sankrav Account is temporarily unavailable.");
 
         public static Error InvalidRefreshToken => Error.Unauthorized(
             "Auth.InvalidRefreshToken",
@@ -221,21 +208,9 @@ public static partial class GarageErrors
             "Invitation.InvalidOrExpired",
             "This invitation has expired or has already been used. Ask the workshop owner for a new invitation.");
 
-        public static Error EmailMismatch => Error.Forbidden(
-            "Invitation.EmailMismatch",
-            "This invitation belongs to a different email address.");
-
         public static Error ContactRequired => Error.Validation(
             "Invitation.ContactRequired",
             "An email address is required to send an invitation.");
-
-        public static Error AccountRegistrationRequired => Error.Validation(
-            "Invitation.AccountRegistrationRequired",
-            "Provide a display name and password to create your account and accept this invitation.");
-
-        public static Error SignInRequired => Error.Unauthorized(
-            "Invitation.SignInRequired",
-            "Sign in with your existing account to accept this invitation.");
     }
 
     public static class Document

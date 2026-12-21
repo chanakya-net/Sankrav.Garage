@@ -42,7 +42,7 @@ public static class GarageClaimTypes
     public const string MemberId = "member_id";
 }
 
-public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options) : IAccessTokenIssuer
+public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options, ISignOutTokens signOutTokens) : IAccessTokenIssuer
 {
     private readonly JwtOptions _options = options.Value;
     private readonly JwtSecurityTokenHandler _handler = new() { MapInboundClaims = false };
@@ -87,6 +87,6 @@ public sealed class JwtAccessTokenIssuer(IOptions<JwtOptions> options) : IAccess
             expires: expiresAt.UtcDateTime,
             signingCredentials: credentials);
 
-        return new IssuedAccessToken(_handler.WriteToken(token), expiresAt);
+        return new IssuedAccessToken(_handler.WriteToken(token), expiresAt, signOutTokens.Protect(input.StaffUserId, input.SessionId));
     }
 }

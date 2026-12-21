@@ -16,6 +16,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
     private static readonly string[] CredentialSuffixes =
     [
         "authorization", "cookie", "code", "otp", "token", "password", "passwd",
+        "attempt", "handoff", "verifier", "tabdigest", "state", "nonce",
         "secret", "apikey", "privatekey", "connectionstring", "refresh", "link",
 
         // Push:Firebase:ServiceAccountJson holds a whole service-account key (with its private_key).
@@ -241,7 +242,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
 
     // sig, skoid and sktid are the signature and signing identity of Azure SAS links (photo viewing links).
     [GeneratedRegex(
-        @"(?i)([?&](?:token|code|otp|secret|password|apikey|refresh|sig|skoid|sktid)=)[^&\s]+",
+        @"(?i)([?&](?:token|code|state|attempt|handoff|otp|secret|password|apikey|refresh|sig|skoid|sktid)=)[^&\s]+",
         RegexOptions.CultureInvariant)]
     private static partial Regex QuerySecretPattern();
 

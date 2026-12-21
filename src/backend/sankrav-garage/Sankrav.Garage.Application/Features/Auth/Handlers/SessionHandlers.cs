@@ -1,14 +1,9 @@
 using ErrorOr;
 using FluentValidation;
-using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
-using Sankrav.Garage.Application.Features.Auth.Messages;
-using Sankrav.Garage.Domain.Entities;
-using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
-using Wolverine;
 
 namespace Sankrav.Garage.Application.Features.Auth.Handlers;
 
@@ -58,7 +53,7 @@ public sealed class RefreshSessionCommandHandler(
     }
 }
 
-public sealed record SignOutCommand(string? RefreshToken = null)
+public sealed record SignOutCommand(string? RefreshToken = null, string? SignOutToken = null)
 {
     public override string ToString() => nameof(SignOutCommand);
 }
@@ -67,7 +62,8 @@ public sealed class SignOutCommandHandler(
     IAuthPersistence authPersistence,
     IOpaqueTokenPrimitives tokens,
     ICurrentStaffContext currentStaff,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ISignOutTokens signOutTokens)
 {
     public async Task<ErrorOr<Success>> Handle(SignOutCommand command, CancellationToken cancellationToken)
     {
@@ -79,6 +75,12 @@ public sealed class SignOutCommandHandler(
 
         var sessionId = currentStaff.IsAuthenticated ? currentStaff.SessionId : (Guid?)null;
         var staffUserId = currentStaff.IsAuthenticated ? currentStaff.StaffUserId : (Guid?)null;
+
+        if (command.SignOutToken is { Length: > 0 and <= 2048 } token && signOutTokens.Read(token) is { } proof)
+        {
+            sessionId = proof.SessionId;
+            staffUserId = proof.UserId;
+        }
 
         if (refreshHash is null && sessionId is null)
         {
@@ -94,105 +96,6 @@ public sealed class SignOutCommandHandler(
             cancellationToken);
 
         return Result.Success;
-    }
-}
-
-public sealed record RequestPasswordResetCommand(string Email)
-{
-    public override string ToString() => nameof(RequestPasswordResetCommand);
-}
-
-public sealed class RequestPasswordResetCommandValidator : AbstractValidator<RequestPasswordResetCommand>
-{
-    public RequestPasswordResetCommandValidator() =>
-        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
-}
-
-public sealed class RequestPasswordResetCommandHandler(
-    IAuthPersistence authPersistence,
-    IOpaqueTokenPrimitives tokens,
-    IMessageBus messageBus,
-    TimeProvider timeProvider)
-{
-    public const string AcceptedMessage =
-        "If an account exists for that email address, a password reset code has been sent.";
-
-    private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(15);
-
-    public async Task<ErrorOr<GenericAuthAcceptedResponse>> Handle(
-        RequestPasswordResetCommand command,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        var now = timeProvider.GetUtcNow();
-        var user = await authPersistence.FindUserByEmailAsync(
-            StaffUser.NormalizeEmail(command.Email),
-            cancellationToken);
-
-        if (user is { IsActive: true, Email: not null } && !user.IsCodeCooldownActive(now))
-        {
-            var code = tokens.CreateNumericCode();
-            var codeHash = tokens.HashVerificationCode(user.Id, VerificationPurpose.PasswordReset, code);
-            var expiresAt = now.Add(CodeLifetime);
-            var verification = AuthVerificationCode.Create(
-                user.Id,
-                VerificationPurpose.PasswordReset,
-                codeHash,
-                expiresAt,
-                now);
-
-            var saved = await authPersistence.SaveVerificationCodeIfAllowedAsync(
-                user.Id,
-                verification,
-                now,
-                cancellationToken);
-
-            if (saved)
-            {
-                await messageBus.PublishAsync(
-                    new DispatchPasswordResetEmailMessage(
-                        new PasswordResetEmailMessage(user.Email, user.DisplayName, code, expiresAt)));
-            }
-        }
-
-        return new GenericAuthAcceptedResponse(AcceptedMessage);
-    }
-}
-
-public sealed record ConfirmPasswordResetCommand(string Email, string Code, string NewPassword)
-{
-    public override string ToString() => nameof(ConfirmPasswordResetCommand);
-}
-
-public sealed class ConfirmPasswordResetCommandValidator : AbstractValidator<ConfirmPasswordResetCommand>
-{
-    public ConfirmPasswordResetCommandValidator()
-    {
-        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(254);
-        RuleFor(x => x.Code).NotEmpty().Length(6).Matches("^[0-9]{6}$");
-        RuleFor(x => x.NewPassword).NotEmpty().MinimumLength(8).MaximumLength(128);
-    }
-}
-
-public sealed class ConfirmPasswordResetCommandHandler(
-    IAuthPersistence authPersistence,
-    IPasswordHashing passwordHashing,
-    TimeProvider timeProvider)
-{
-    public Task<ErrorOr<Success>> Handle(
-        ConfirmPasswordResetCommand command,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(command);
-        var now = timeProvider.GetUtcNow();
-        var newHash = passwordHashing.Hash(command.NewPassword);
-        return authPersistence.ConfirmPasswordResetAsync(
-            new ConfirmPasswordResetPersistenceInput(
-                StaffUser.NormalizeEmail(command.Email),
-                command.Code.Trim(),
-                newHash,
-                now),
-            cancellationToken);
     }
 }
 

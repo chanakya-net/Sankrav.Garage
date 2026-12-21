@@ -10,7 +10,10 @@ using Sankrav.Garage.Domain.Errors;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
-public sealed partial class WorkshopPersistence(
+internal sealed partial class WorkshopPersistence(
+    Identity.AccountState state,
+    Identity.SessionEvidence evidence,
+    Identity.ProtectionGate protection,
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts) : IWorkshopPersistence
 {

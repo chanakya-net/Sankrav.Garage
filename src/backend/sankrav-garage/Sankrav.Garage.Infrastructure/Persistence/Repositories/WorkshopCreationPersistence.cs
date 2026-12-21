@@ -16,14 +16,49 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// Workshop creation. Lock order: workshop_creation_keys (claim insert) → insert workshops / workshop_members /
 /// staff_sessions. A replay instead locks the workshop and membership FOR SHARE in the same order as a role change or removal.
 /// </summary>
-public sealed partial class WorkshopPersistence
+internal sealed partial class WorkshopPersistence
 {
     public async Task<ErrorOr<CreateWorkshopPersistenceResult>> CreateWorkshopWithOwnerAsync(
         CreateWorkshopPersistenceInput input,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
+        var parent = await ReadParentAsync(input, cancellationToken);
+        if (parent is null)
+        {
+            return GarageErrors.Auth.Unauthorized;
+        }
+
+        if (!parent.Session.SecondFactor)
+        {
+            return GarageErrors.Auth.SecondFactor;
+        }
+
+        if (parent.Uncertain || !await protection.EnsureAsync(parent.Link, cancellationToken))
+        {
+            return GarageErrors.Auth.Unavailable;
+        }
+
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var stream = await state.LockAsync(parent.Link.Subject, cancellationToken);
+        if (stream.Uncertain || stream.Quarantined)
+        {
+            return GarageErrors.Auth.Unavailable;
+        }
+
+        await state.UserScopeAsync(input.CreatorStaffUserId, cancellationToken);
+        if (!await evidence.Valid(input.Now).AnyAsync(e => e.Session.Id == input.SessionId, cancellationToken)
+            || !await protection.MarkAsync(parent.Link.Id, input.Now, cancellationToken))
+        {
+            return GarageErrors.Auth.Unauthorized;
+        }
+
+        return await CreateOrReplayAsync(tx, input with { Proof = parent.Session.Proof() }, cancellationToken);
+    }
+
+    private async Task<ErrorOr<CreateWorkshopPersistenceResult>> CreateOrReplayAsync(
+        IDbContextTransaction tx, CreateWorkshopPersistenceInput input, CancellationToken cancellationToken)
+    {
         await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Standard, cancellationToken);
         await dbContext.SetLocalConfigsAsync(
             [
@@ -129,5 +164,15 @@ public sealed partial class WorkshopPersistence
                 user.SecurityVersion,
                 input.RefreshTokenHash,
                 input.RefreshExpiresAt),
-            input.Now);
+            input.Now).Bind(input.Proof!);
+
+    private async Task<Identity.Evidence?> ReadParentAsync(CreateWorkshopPersistenceInput input, CancellationToken ct)
+    {
+        await using var tx = await dbContext.Database.BeginTransactionAsync(ct);
+        await state.UserScopeAsync(input.CreatorStaffUserId, ct);
+        var result = await evidence.Valid(input.Now)
+            .SingleOrDefaultAsync(e => e.Session.Id == input.SessionId && e.Session.StaffUserId == input.CreatorStaffUserId, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
 }
