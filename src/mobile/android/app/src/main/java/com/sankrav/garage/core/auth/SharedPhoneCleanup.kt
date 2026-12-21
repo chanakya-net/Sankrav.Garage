@@ -18,6 +18,7 @@ internal class SharedPhoneCleanup(
 ) : SessionParticipant {
     override suspend fun clearAccount(userId: String) {
         store.write(AuthRepository.PENDING, "")
+        store.write(AuthRepository.EXPIRED, "")
         store.write(WorkshopRepository.OWNER_DRAFT, "")
         clearSharedWork()
     }

@@ -100,14 +100,8 @@ internal class AuthModel(
     fun cancel(failed: Boolean = false) {
         if (completing) return
         runTask {
-            val owner = auth.cancel()
-            val message =
-                when {
-                    failed -> R.string.sso_unavailable
-                    owner?.requestKey != null -> R.string.sso_owner_retry
-                    owner != null -> R.string.sso_second
-                    else -> null
-                }
+            val result = auth.cancel()
+            val message = if (failed) R.string.sso_unavailable else result?.let(::message)
             mutable.update { it.copy(message = message) }
         }
     }
@@ -147,6 +141,7 @@ internal class AuthModel(
             "email-needed" -> R.string.sso_email
             "access-denied" -> R.string.sso_denied
             "second-factor-needed" -> R.string.sso_second
+            "owner-retry" -> R.string.sso_owner_retry
             "unavailable" -> R.string.sso_unavailable
             else -> R.string.sso_restart
         }

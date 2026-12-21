@@ -32,7 +32,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -287,6 +289,35 @@ internal class GuidedOwnerTest {
             pollUntil { !workshops.state.value.busy }
             assertEquals("Apex", workshops.form.name)
             assertFalse(workshops.state.value.frozen)
+        }
+
+    @Test
+    fun expiredVerificationKeepsTheDraftAndShowsAnExplicitRetry() =
+        runBlocking {
+            beginSetup()
+            val clock = Clock.fixed(Instant.now().plusSeconds(301), ZoneOffset.UTC)
+            val late = AuthModel(AuthRepository(api, session, store, host, scope, clock))
+            late.receive(link)
+            pollUntil { late.state.value.message == R.string.sso_owner_retry }
+            workshops.reset()
+            pollUntil { !workshops.state.value.busy }
+            assertTrue(workshops.state.value.needsVerification)
+            assertEquals("Apex", workshops.form.name)
+            assertEquals(0, routes.count(COMPLETE))
+            assertEquals(0, routes.count(CREATE))
+        }
+
+    @Test
+    fun lostAssuranceBeforeResumeShowsRetryWithoutLaunchingAgain() =
+        runBlocking {
+            val key = beginSetup()
+            pollUntil { !workshops.state.value.busy }
+            val epoch = (session.state.value as SessionState.NeedsWorkshopSetup).epoch
+            workshops.create(epoch, key)
+            assertTrue(workshops.state.value.error != null)
+            assertEquals("Apex", workshops.form.name)
+            assertEquals(1, routes.count(START))
+            assertEquals(0, routes.count(CREATE))
         }
 
     private fun RecordedRequest.field(name: String): String =
