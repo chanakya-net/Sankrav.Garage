@@ -126,7 +126,7 @@ internal class PhotoRecoveryTest {
                 caller.cancelAndJoin()
                 gate.complete(Unit)
                 withTimeout(10_000) {
-                    while (dao.find(row.id)?.state != OutboxState.WAITING) delay(20)
+                    while (dao.find(row.id)?.state != OutboxState.WAITING || outboxFiles.raw(row).exists()) delay(20)
                 }
                 assertFalse(outboxFiles.raw(row).exists())
                 assertEquals("original", outboxFiles.full(row).readText())
