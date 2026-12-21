@@ -100,9 +100,16 @@ jobs:
       - name: Verify vulnerability scan coverage
         if: needs.changes.outputs.mobile_android == 'true'
         run: python3 scripts/quality/mobile/android/reports.py vulnerabilities "$RUNNER_TEMP/dependencies.json"
+      - name: Check unchanged coverage package move
+        if: github.event_name == 'pull_request'
+        id: coverage_move
+        run: |
+          python3 .github/scripts/coverage-license-move.test.py
+          echo "allowed=$(python3 .github/scripts/coverage-license-move.py "${{ needs.changes.outputs.base }}")" >> "$GITHUB_OUTPUT"
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         if: github.event_name == 'pull_request'
         with:
+          allow-dependencies-licenses: ${{ steps.coverage_move.outputs.allowed }}
           fail-on-severity: high
           fail-on-scopes: runtime, development, unknown
           allow-licenses: AGPL-3.0-only, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, ISC, OFL-1.1, Zlib, CC0-1.0, 0BSD, Unicode-3.0
