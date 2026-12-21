@@ -45,10 +45,11 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
         var item = await Query().SingleAsync(i => i.Link == id && i.Kind == kind, ct);
         if (item.Due is null)
         {
-            return true;
+            return !item.Failed;
         }
 
-        return item.Due <= clock.GetUtcNow() && await SendAsync(item, ct);
+        // Explicit business actions may retry immediately, except during a provider throttle.
+        return !item.Failed && !(item.RetryAfter > clock.GetUtcNow()) && await SendAsync(item, ct);
     }
 
     internal async Task RunAsync(CancellationToken ct)
@@ -61,10 +62,11 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
         }
     }
 
-    private sealed record Work(Guid Id, Guid Link, string Subject, string Kind, int Attempts, DateTimeOffset? Due);
+    private sealed record Work(
+        Guid Id, Guid Link, string Subject, string Kind, int Attempts, DateTimeOffset? Due, DateTimeOffset? RetryAfter, bool Failed);
 
     private IQueryable<Work> Query() => db.Database.SqlQuery<Work>($"""
-        SELECT s.id AS id, s.link_id AS link, l.subject AS subject, s.kind AS kind, s.attempts AS attempts, s.due AS due
+        SELECT s.id AS id, s.link_id AS link, l.subject AS subject, s.kind AS kind, s.attempts,s.due,s.retry_after,s.failed
         FROM identity_signals s JOIN identity_links l ON s.link_id=l.id
         """);
 
@@ -81,17 +83,27 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
 
             var now = clock.GetUtcNow();
             await db.Database.ExecuteSqlAsync($"""
-                WITH sent AS (UPDATE identity_signals SET due=NULL WHERE id={item.Id} RETURNING link_id,kind)
+                WITH sent AS (UPDATE identity_signals SET due=NULL,retry_after=NULL,failed=false
+                  WHERE id={item.Id} RETURNING link_id,kind)
                 UPDATE identity_links SET link_acknowledged_at=coalesce(link_acknowledged_at,{now})
                   FROM sent WHERE identity_links.id=sent.link_id AND sent.kind={Link}
                 """, ct);
             return true;
         }
+        catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE identity_signals SET attempts=attempts+1,due=NULL,failed=true WHERE id={item.Id} AND due IS NOT NULL
+                """, ct);
+            return false;
+        }
         catch (Exception ex) when (ProviderCall.Transient(ex) && !ct.IsCancellationRequested)
         {
             var due = Retry.Next(clock.GetUtcNow(), item.Attempts, ex);
+            DateTimeOffset? throttle = ex is IdentityClientException { RetryAfterSeconds: > 0 } ? due : null;
             await db.Database.ExecuteSqlAsync($"""
-                UPDATE identity_signals SET attempts=attempts+1,due={due} WHERE id={item.Id} AND due IS NOT NULL
+                UPDATE identity_signals SET attempts=attempts+1,due=greatest({due},retry_after),
+                  retry_after=greatest({throttle}::timestamptz,retry_after) WHERE id={item.Id} AND due IS NOT NULL
                 """, ct);
             return false;
         }
@@ -101,7 +113,7 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
         await db.Database.ExecuteSqlAsync($"""
             UPDATE identity_links l SET protection_acknowledged_at=coalesce(protection_acknowledged_at,{now})
             WHERE id={linkId} AND NOT retired AND link_acknowledged_at IS NOT NULL
-              AND EXISTS(SELECT FROM identity_signals WHERE link_id=l.id AND kind={Protection} AND due IS NULL)
+              AND EXISTS(SELECT FROM identity_signals WHERE link_id=l.id AND kind={Protection} AND due IS NULL AND NOT failed)
             """, ct) == 1;
 }
 

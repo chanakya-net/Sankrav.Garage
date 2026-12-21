@@ -1,12 +1,23 @@
 # Sankrav Garage Backend
 
-Clean Architecture .NET API (`Domain` → `Application` → `Infrastructure` → `Api`) backed by PostgreSQL with Row-Level Security, Wolverine + FluentValidation + ErrorOr, BCrypt/JWT sessions, and DB-backed rate limiting.
+Clean Architecture .NET API (`Domain` → `Application` → `Infrastructure` → `Api`) backed by PostgreSQL with Row-Level Security, Wolverine + FluentValidation + ErrorOr, Sankrav Account sign-in and Garage JWT sessions, and DB-backed rate limiting.
 
 For boundaries, lock ordering, and security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
+
+## Sign in with Sankrav Account
+
+Follow the [local HTTPS instructions](../../../docs/garage-account-local.md) to start the matching Identity and Garage stacks. Build a fresh database. The cutover migration stops on existing staff data, and rollback to the credential schema requires a new database. Never delete an existing database as part of starting this build.
+
+One confidential registration, `garage-web-<environment>`, serves every channel. The API alone reads the five mounted credentials for code redemption, invitations, status, signals and signed deliveries. Public HTTPS traffic goes through the web proxy to port 8080. Only the private HTTPS receiver forwards to 8081. Set `ASPNETCORE_HTTP_PORTS=8080;8081` inside the isolated API network. Never publish either container port directly. Allow only the actual proxy IPs in `Proxy:KnownProxies`.
+
+The `GarageIdentity` settings in `appsettings.json` describe local development. Supply the environment's exact issuer, registration, HTTPS public origin, distinct receiver origin, credential references, secret directory, channel return links and a persistent `KeyDirectory` shared only by replicas in that environment. Keep the key files on an access-controlled encrypted volume. Production refuses test domains and nonstandard HTTPS ports. Set `AdmissionPaused=true` and restart all replicas to pause new sessions while still processing revocations. See the [operations notes](../../../docs/garage-account-operations.md).
 
 ## Build, Run, Test
 
 ```bash
+# Verify the pinned local Identity package feed before restore
+bash eng/verify-identity.sh
+
 # Build all backend projects and analyzers
 dotnet build Sankrav.Garage.slnx
 
@@ -14,7 +25,7 @@ dotnet build Sankrav.Garage.slnx
 dotnet test --solution Sankrav.Garage.slnx
 
 # Full local stack: PostgreSQL, Azurite, role bootstrap, migration bundle, runtime grants, API, web, Mailpit
-docker compose --profile full up -d --build
+docker compose -f docker-compose.yml -f docker-compose.identity.yml --profile full up -d --build
 
 # PostgreSQL and Azurite only (for dotnet run / ng serve)
 docker compose up -d
@@ -22,9 +33,9 @@ docker compose up -d
 
 | Service | URL (loopback only) | Port variable |
 | --- | --- | --- |
-| Web (PWA, forwards `/api` to the API) | http://localhost:4100 | `GARAGE_WEB_PORT` |
-| API | http://localhost:8080/health | `GARAGE_API_PORT` |
-| Mailpit (verification codes, invitations) | http://localhost:8026 | `GARAGE_MAILPIT_UI_PORT` |
+| Web and API via the HTTPS overlay | https://garage.sankrav.test | 443 |
+| Health through the proxy | https://garage.sankrav.test/health | 443 |
+| Mailpit (customer mail) | http://localhost:8026 | `GARAGE_MAILPIT_UI_PORT` |
 | PostgreSQL | localhost:5432 | `GARAGE_POSTGRES_PORT` |
 | Azurite (photo storage emulator) | http://localhost:10010/devstoreaccount1 | `GARAGE_AZURITE_BLOB_PORT` |
 
@@ -50,7 +61,7 @@ Override ports in a git-ignored root `.env` (see `.env.example`) when another st
   ORDER BY SUM(d.bytes_added - d.bytes_deleted) DESC;
   ```
 - Push notifications (`Push` section, Android only): set **both** `Push:Firebase:ProjectId` and `Push:Firebase:ServiceAccountJson` (or `ServiceAccountFile`) to send FCM pushes; leave both empty and pushes are off (phones can still register, nothing is sent, the dispatcher does not run). Setting only one fails startup. `Push:PollIntervalSeconds` (default `5`) is the dispatcher interval. In Docker set `GARAGE_FIREBASE_PROJECT_ID` and `GARAGE_FIREBASE_SERVICE_ACCOUNT_JSON` in `.env`. The service-account JSON is a secret: keep it in a secret store. Contract, error codes and guarantees: [architecture](architecture_doc/architecture.md#push-notifications-stage-3--s3-05).
-- When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips SMTP delivery without failing registration or invitations.
+- When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips customer mail. Staff mail comes from Sankrav Account.
 - `Program.cs` hands over to JasperFx only when the first argument is a command (`dotnet run -- codegen write`). The Docker build runs that command so Production loads Wolverine handlers statically; the generated code goes into the Api assembly, which is why Wolverine's `ApplicationAssembly` stays the entry assembly and handlers are found through `Discovery.IncludeAssembly`.
 
 ## Migrations

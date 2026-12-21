@@ -69,7 +69,7 @@ internal sealed class InvitationDelivery(GarageDbContext db, IInvitationClient c
         {
             status = await SendAsync(item, ct);
         }
-        catch (IdentityClientException ex) when (ex.StatusCode == 409)
+        catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
         {
             await FinishAsync(item, null, null, ct);
             return;
@@ -102,7 +102,7 @@ internal sealed class InvitationDelivery(GarageDbContext db, IInvitationClient c
 
     private async Task FinishAsync(StaffInvitation item, InvitationStatus? reply, DateTimeOffset? due, CancellationToken ct)
     {
-        var state = reply?.Delivery ?? (due.HasValue ? item.DeliveryState : item.RevokedAt.HasValue ? "Cancelled" : "Failed");
+        var state = reply?.Delivery ?? (due.HasValue ? item.DeliveryState : "Failed");
         var challenge = reply?.ChallengeId ?? item.ChallengeId;
         var masked = reply?.MaskedEmail ?? item.MaskedEmail;
         var attempts = reply is null ? item.Attempts : 0;

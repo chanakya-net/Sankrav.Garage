@@ -15,6 +15,9 @@ namespace Sankrav.Garage.Infrastructure.Identity;
 internal sealed record Outcome(
     string OutcomeName, AuthSessionResponse? Session = null, string? ReturnPage = null, string? ReturnUrl = null)
 {
+    public Guid? UserId { get; init; }
+    public Guid? WorkshopId { get; init; }
+
     internal static Outcome Restart => new("restart");
     internal static Outcome Denied => new("access-denied");
     internal static Outcome Unavailable => new("unavailable");
@@ -88,7 +91,8 @@ internal sealed class AccountCheck(
     }
 }
 
-internal sealed record Destination(string Page, string Channel = "web", Guid? Installation = null, InvitationEvidence? Invite = null);
+internal sealed record Destination(
+    string Page, string Channel = "web", Guid? Installation = null, InvitationEvidence? Invite = null, bool SharedJoin = false);
 
 internal sealed record Person(StaffUser User, AccountLink Link);
 
@@ -128,6 +132,15 @@ internal sealed class Admission(
             return Outcome.Denied;
         }
 
+        // Account handoffs are bound to the exact SID that verified the invitation. On a shared phone
+        // finish the join without issuing credentials, then require a new shared-device sign-in.
+        if (target.SharedJoin)
+        {
+            await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
+            await tx.CommitAsync(ct);
+            return new Outcome("joined") { UserId = person.User.Id, WorkshopId = row.WorkshopId };
+        }
+
         var result = await IssueAsync(person, proof, target, row.WorkshopId, ct);
         if (result.Session is not null)
         {
@@ -140,28 +153,46 @@ internal sealed class Admission(
     private async Task<Outcome> SignInAsync(AdmissionProof proof, Destination target, CancellationToken ct)
     {
         await using var connection = await state.OpenAsync(ct);
-        var read = await AdmissionBatch.ReadAsync(connection, proof, clock, ct);
-        if (read is null)
+        var committed = false;
+        try
         {
-            return Outcome.Denied;
-        }
+            var read = await AdmissionBatch.ReadAsync(connection, proof, clock, ct);
+            if (read is null)
+            {
+                return Outcome.Denied;
+            }
 
-        var active = read.Memberships.Count == 1 ? read.Memberships[0] : null;
-        if (active?.Role == WorkshopRole.Owner && !proof.Strong)
+            var active = read.Memberships.Count == 1 ? read.Memberships[0] : null;
+            if (active?.Role == WorkshopRole.Owner && !proof.Strong)
+            {
+                return Outcome.SecondFactor;
+            }
+
+            var now = clock.GetUtcNow();
+            if (!proof.Current(now))
+            {
+                return Outcome.Restart;
+            }
+
+            var (session, token) = CreateSession(read.Person, proof, target, active, now);
+            await AdmissionBatch.SaveAsync(connection, read, session, ct);
+            committed = true;
+            var issued = new SessionIssueResult(read.Person.User, session, active, read.Memberships);
+            return new("signed-in", AuthResponseFactory.Create(issued, token.Plaintext, issuer, now), target.Page);
+        }
+        catch (AccountUnavailableException)
         {
-            return Outcome.SecondFactor;
+            return Outcome.Unavailable;
         }
-
-        var now = clock.GetUtcNow();
-        if (!proof.Current(now))
+        finally
         {
-            return Outcome.Restart;
+            if (!committed && connection.State == System.Data.ConnectionState.Open)
+            {
+                await using var rollback = connection.CreateCommand();
+                rollback.CommandText = "ROLLBACK";
+                await rollback.ExecuteNonQueryAsync(CancellationToken.None);
+            }
         }
-
-        var (session, token) = CreateSession(read.Person, proof, target, active, now);
-        await AdmissionBatch.SaveAsync(connection, read, session, ct);
-        var issued = new SessionIssueResult(read.Person.User, session, active, read.Memberships);
-        return new("signed-in", AuthResponseFactory.Create(issued, token.Plaintext, issuer, now), target.Page);
     }
 
     private (StaffSession Session, OpaqueToken Token) CreateSession(
@@ -256,6 +287,7 @@ internal sealed class Admission(
 
     private async Task<bool> BindAsync(AccountLink link, IdentityResult account, CancellationToken ct)
     {
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({account.Sid},1104))", ct);
         var bound = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO identity_bindings VALUES({link.Issuer},{account.Sid},{link.Subject})
             ON CONFLICT(issuer,sid) DO NOTHING

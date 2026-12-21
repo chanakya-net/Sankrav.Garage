@@ -6,7 +6,7 @@ using Wolverine;
 
 namespace Sankrav.Garage.Application.Features.Approvals.Messages;
 
-/// <summary>Queued on the local auth-emails queue so the send button never waits on the mail server.</summary>
+/// <summary>Queued on the local customer-emails queue so the send button never waits on the mail server.</summary>
 public sealed record DispatchApprovalRequestEmailMessage(
     Guid WorkshopId,
     Guid RequestId,

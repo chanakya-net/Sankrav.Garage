@@ -14,6 +14,7 @@ internal sealed partial class WorkshopPersistence(
     Identity.AccountState state,
     Identity.SessionEvidence evidence,
     Identity.ProtectionGate protection,
+    TimeProvider clock,
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts) : IWorkshopPersistence
 {

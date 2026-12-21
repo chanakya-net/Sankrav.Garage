@@ -15,8 +15,8 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
 
     private static readonly string[] CredentialSuffixes =
     [
-        "authorization", "cookie", "code", "otp", "token", "password", "passwd",
-        "attempt", "handoff", "verifier", "tabdigest", "state", "nonce",
+        "querystring", "authorization", "cookie", "code", "otp", "token", "password", "passwd",
+        "attempt", "handoff", "verifier", "tabdigest", "state", "nonce", "csrf", "returnurl", "navigationurl",
         "secret", "apikey", "privatekey", "connectionstring", "refresh", "link",
 
         // Push:Firebase:ServiceAccountJson holds a whole service-account key (with its private_key).
@@ -81,7 +81,10 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         }
 
         var result = input.Length > MaxStringLength ? string.Concat(input.AsSpan(0, MaxStringLength), TruncatedSentinel) : input;
+        result = CallbackQueryPattern().Replace(result, "$1" + MaskedSentinel);
         result = BearerPattern().Replace(result, "$1" + MaskedSentinel);
+        result = IdentityFragmentPattern().Replace(result, "$1" + MaskedSentinel);
+        result = IdentityCredentialPattern().Replace(result, "$1" + MaskedSentinel);
         result = QuerySecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = KeyValueSecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = DocumentSharePathPattern().Replace(result, "$1" + MaskedSentinel);
@@ -242,9 +245,21 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
 
     // sig, skoid and sktid are the signature and signing identity of Azure SAS links (photo viewing links).
     [GeneratedRegex(
-        @"(?i)([?&](?:token|code|state|attempt|handoff|otp|secret|password|apikey|refresh|sig|skoid|sktid)=)[^&\s]+",
+        @"(?i)([?&](?:token|code|error(?:_uri|_description)?|state|attempt|handoff|" +
+        @"otp|secret|password|apikey|refresh|sig|skoid|sktid)=)[^&\s]+",
         RegexOptions.CultureInvariant)]
     private static partial Regex QuerySecretPattern();
+
+    [GeneratedRegex(@"(?i)(/api/identity/callback/?\?)[^\s""']+", RegexOptions.CultureInvariant)]
+    private static partial Regex CallbackQueryPattern();
+
+    [GeneratedRegex(@"(?i)(/(?:join|app-return/[a-z]+)#)[^\s""']+", RegexOptions.CultureInvariant)]
+    private static partial Regex IdentityFragmentPattern();
+
+    [GeneratedRegex(
+        @"(?i)(\b(?:attempt|handoff|verifier|tab_?secret|tab_?digest|return_?code|state|nonce|csrf|sign_?out_?token)" +
+        @"[""']?\s*[:=]\s*[""']?)[^\s,;&""']+", RegexOptions.CultureInvariant)]
+    private static partial Regex IdentityCredentialPattern();
 
     [GeneratedRegex(
         @"(?i)(\b(?:password|passwd|secret|token|refresh_?token|access_?token|code|otp|api_?key|authorization)\s*[:=]\s*)[^\s,;""']+",

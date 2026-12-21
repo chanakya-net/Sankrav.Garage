@@ -11,7 +11,7 @@ using Sankrav.Identity.Client;
 
 namespace Sankrav.Garage.Infrastructure.Identity;
 
-public sealed record AppStart(string Channel, string Challenge, Guid InstallationId, bool ForceFresh)
+public sealed record AppStart(string Channel, string Challenge, Guid InstallationId, bool ForceFresh, bool SharedDevice = false)
 {
     public override string ToString() => nameof(AppStart);
 }
@@ -26,10 +26,11 @@ internal sealed record AppRedirect(string Attempt, string SignInUrl, DateTimeOff
     public override string ToString() => nameof(AppRedirect);
 }
 
-internal sealed record AppBinding(DateTimeOffset Expires, bool ForceFresh);
+internal sealed record AppBinding(DateTimeOffset Expires, bool ForceFresh, bool SharedDevice);
 
 internal sealed class AppCorrelation
 {
+    internal const string SharedJoin = "shared-join";
     internal string Start { get; set; } = "";
     internal string Completed { get; set; } = "";
 }
@@ -56,8 +57,9 @@ internal sealed class AppAttempts(
         var handle = tokens.CreateToken(32);
         var expires = clock.GetUtcNow().AddMinutes(5);
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity_app_attempts(handle,challenge,channel,installation,fresh,expires)
-            VALUES({handle.Hash},{request.Challenge},{request.Channel},{request.InstallationId},{request.ForceFresh},{expires})
+            INSERT INTO identity_app_attempts(handle,challenge,channel,installation,fresh,expires,shared_device)
+            VALUES({handle.Hash},{request.Challenge},{request.Channel},{request.InstallationId},
+              {request.ForceFresh || request.SharedDevice},{expires},{request.SharedDevice})
             """, ct);
         var url = $"{options.Value.PublicOrigin}/app-sign-in?attempt={handle.Plaintext}";
         return new(handle.Plaintext, url, expires, options.Value.Issuer);
@@ -74,7 +76,7 @@ internal sealed class AppAttempts(
         var results = await db.Database.SqlQuery<AppBinding>($"""
             UPDATE identity_app_attempts SET bound={now}
             WHERE handle={tokens.HashToken(handle)} AND bound IS NULL AND consumed IS NULL AND expires>{now}
-            RETURNING expires AS expires,fresh AS force_fresh
+            RETURNING expires AS expires,fresh AS force_fresh,shared_device
             """).ToListAsync(ct);
         return results.SingleOrDefault();
     }
@@ -87,7 +89,7 @@ internal sealed class AppAttempts(
         }
 
         var hash = tokens.HashToken(handle!);
-        if (binding != hash && binding != hash + "!")
+        if (binding != hash && binding != hash + "!" && binding != hash + "+")
         {
             return Outcome.Restart;
         }
@@ -98,7 +100,7 @@ internal sealed class AppAttempts(
         var channels = await db.Database.SqlQuery<string>($"""
             UPDATE identity_app_attempts SET code={code.Hash},payload={protectedResult},staged_until=least(expires,{now.AddMinutes(1)})
             WHERE handle={hash} AND bound IS NOT NULL AND consumed IS NULL AND expires>{now} AND code IS NULL
-              AND (NOT fresh OR {binding == hash + "!"})
+              AND (NOT fresh OR {binding != hash}) AND (NOT shared_device OR {binding == hash + "!"})
             RETURNING channel AS "Value"
             """).ToListAsync(ct);
         if (channels.SingleOrDefault() is not { } name || !settings.Channels.TryGetValue(name, out var channel))

@@ -46,10 +46,13 @@ internal sealed class AccountInbox(
             """, ct);
         if (rows == 0)
         {
-            return await db.Database.SqlQuery<bool>($"""
-                SELECT EXISTS(SELECT FROM identity_event_inbox WHERE issuer={stream.Issuer}
-                  AND event_id={item.Id} AND position={item.Position} AND digest={hash}) AS "Value"
-                """).SingleAsync(ct);
+            // A library upgrade may change escaping or property order. Compare the signed facts
+            // of the original event when the byte digest differs, without reapplying it.
+            var previous = await db.Database.SqlQuery<string>($"""
+                SELECT CASE WHEN digest={hash} THEN '' ELSE payload END AS "Value" FROM identity_event_inbox
+                  WHERE issuer={stream.Issuer} AND event_id={item.Id} AND position={item.Position}
+                """).SingleOrDefaultAsync(ct);
+            return previous is not null && (previous.Length == 0 || Equivalent(item, previous));
         }
 
         if (item.Position <= stream.Position)
@@ -70,6 +73,14 @@ internal sealed class AccountInbox(
         }
 
         return true;
+    }
+
+    private static bool Equivalent(LifecycleEvent item, string stored)
+    {
+        var prior = JsonSerializer.Deserialize(stored, ContractJson.Default.LifecycleEvent);
+        return prior is not null && prior.Position == item.Position && prior.Id == item.Id && prior.Sub == item.Sub
+            && prior.Type == item.Type && prior.OccurredAt == item.OccurredAt && prior.PayloadVersion == item.PayloadVersion
+            && JsonElement.DeepEquals(prior.Payload, item.Payload);
     }
 
     private async Task DrainAsync(EventStream stream, CancellationToken ct)
@@ -93,8 +104,9 @@ internal sealed class AccountInbox(
             count++;
         }
 
+        var wasUncertain = stream.Uncertain;
         stream.Uncertain = count != pending.Count;
-        if (stream.Uncertain)
+        if (!wasUncertain && stream.Uncertain && count < 100)
         {
             IdentityMetrics.Gaps.Add(1);
         }
@@ -110,7 +122,7 @@ internal sealed class AccountInbox(
     private async Task<bool> QuarantineAsync(CancellationToken ct)
     {
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity_streams VALUES({state.Issuer},0,true,true)
+            INSERT INTO identity_streams(issuer,position,uncertain,quarantined) VALUES({state.Issuer},0,true,true)
             ON CONFLICT(issuer) DO UPDATE SET uncertain=true,quarantined=true
             """, ct);
         return false;
@@ -118,18 +130,36 @@ internal sealed class AccountInbox(
 
     internal async Task RepairAsync(IProductIdentityClient client, CancellationToken ct)
     {
-        var prior = await db.Set<EventStream>().AsNoTracking().SingleOrDefaultAsync(e => e.Issuer == state.Issuer, ct);
-        if (prior is not { Uncertain: true, Quarantined: false })
+        for (var page = 0; page < 3; page++)
         {
-            return;
+            db.ChangeTracker.Clear();
+            if (!await RepairPageAsync(client, ct))
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task<bool> RepairPageAsync(IProductIdentityClient client, CancellationToken ct)
+    {
+        var prior = await db.Set<EventStream>().AsNoTracking().SingleOrDefaultAsync(e => e.Issuer == state.Issuer, ct);
+        if (prior is { Quarantined: true })
+        {
+            await RevokeQuarantineAsync(ct);
+            return false;
         }
 
-        var page = await client.ReadSnapshotAsync(new SnapshotRequest(prior.Position, 100), ct);
+        if (prior is not { Uncertain: true })
+        {
+            return false;
+        }
+
+        var page = await client.ReadSnapshotAsync(new SnapshotRequest(prior.Position, 500), ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var stream = await state.LockAsync(null, ct);
         if (stream.Position != prior.Position || stream.Quarantined)
         {
-            return;
+            return false;
         }
 
         await DrainAsync(stream, ct);
@@ -163,6 +193,44 @@ internal sealed class AccountInbox(
         }
 
         await DrainAsync(stream, ct);
+        if (stream.Uncertain && stream.Position == prior.Position)
+        {
+            // The provider returned no usable history. The missing subjects are unknown. Block all
+            // sessions for the issuer immediately and sweep their rows in bounded groups.
+            stream.Quarantined = true;
+            await db.SaveChangesAsync(ct);
+        }
+
+        await tx.CommitAsync(ct);
+        return stream.Uncertain;
+    }
+
+    private async Task RevokeQuarantineAsync(CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var stream = await state.LockAsync(null, ct);
+        if (!stream.Quarantined)
+        {
+            return;
+        }
+
+        var links = await db.Set<AccountLink>().FromSql($"""
+            SELECT l.* FROM identity_links l JOIN identity_streams s ON l.issuer=s.issuer
+              WHERE l.issuer={state.Issuer} AND (s.revoked_through IS NULL OR l.id>s.revoked_through)
+              ORDER BY l.id LIMIT 32
+            """).AsNoTracking().ToListAsync(ct);
+        foreach (var link in links)
+        {
+            await state.RevokeAsync(link, null, null, clock.GetUtcNow(), ct);
+        }
+
+        if (links.Count > 0)
+        {
+            await db.Database.ExecuteSqlAsync($"""
+                UPDATE identity_streams SET revoked_through={links[^1].Id} WHERE issuer={state.Issuer}
+                """, ct);
+        }
+
         await tx.CommitAsync(ct);
     }
 

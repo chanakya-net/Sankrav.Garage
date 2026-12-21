@@ -29,6 +29,7 @@ public sealed class AuthController(IMessageBus bus) : ControllerBase
 
     [HttpPost("sign-out")]
     [PublicEndpoint]
+    [GarageRateLimit("auth.sign-out", limit: 60, windowSeconds: 300)]
     public async Task<IActionResult> SignOut(
         [FromBody] SignOutRequest? request,
         CancellationToken cancellationToken)

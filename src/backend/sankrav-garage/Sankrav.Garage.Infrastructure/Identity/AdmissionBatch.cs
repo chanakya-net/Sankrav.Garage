@@ -36,13 +36,15 @@ internal static class AdmissionBatch
             """, id.Iss);
         Add(batch, "SELECT quarantined FROM identity_streams WHERE issuer=$1 FOR SHARE", id.Iss);
         Add(batch, "SELECT pg_advisory_xact_lock(hashtextextended($1,1103))", id.Sub);
+        Add(batch, "SELECT pg_advisory_xact_lock(hashtextextended($1,1104))", id.Sid);
         Add(batch, """
             SELECT EXISTS(SELECT FROM identity_tombstones WHERE issuer=$1 AND subject IN ('',$2) AND sid=$3)
                 OR EXISTS(SELECT FROM identity_bindings WHERE issuer=$1 AND subject<>$2 AND sid=$3)
             """, id.Iss, id.Sub, id.Sid);
         Add(batch, """
             SELECT l.id,u.id,u.security_version,l.retired,u.is_active,u.centrally_blocked,u.minimum_revision,
-                l.contact_version,l.projected_at,u.phone,set_config('app.staff_user_id',u.id::text,true)
+                l.contact_version,l.projected_at,u.phone,u.display_name,u.email,u.email_verified,
+                set_config('app.staff_user_id',u.id::text,true)
             FROM identity_links l JOIN staff_users u ON u.id=l.staff_user_id
             WHERE l.issuer=$1 AND l.subject=$2 FOR UPDATE OF l,u
             """, id.Iss, id.Sub);
@@ -59,6 +61,7 @@ internal static class AdmissionBatch
             throw new AccountUnavailableException();
         }
 
+        await reader.NextResultAsync(ct);
         await reader.NextResultAsync(ct);
         await reader.NextResultAsync(ct);
         if (!await reader.ReadAsync(ct) || reader.GetBoolean(0))
@@ -88,12 +91,16 @@ internal static class AdmissionBatch
 
     private static bool Allowed(NpgsqlDataReader row, AdmissionProof proof) =>
         !row.GetBoolean(3) && row.GetBoolean(4) && !row.GetBoolean(5) && row.GetInt64(6) <= proof.Account.SecurityRevision
-        && row.GetInt64(7) <= proof.Status.ContactVersion && row.GetInt64(8) <= proof.Account.Iat;
+        && row.GetInt64(7) <= proof.Status.ContactVersion
+        && (row.GetInt64(8) <= proof.Account.Iat || row.GetBoolean(12) && row.GetInt64(7) == proof.Status.ContactVersion);
 
     private static Person Project(NpgsqlDataReader row, AdmissionProof proof, DateTimeOffset now)
     {
         var id = proof.Account;
-        var user = StaffUser.ProjectAccount(row.GetGuid(1), row.GetInt64(2), proof.Name, id.Email!,
+        var older = row.GetInt64(8) > id.Iat;
+        var name = older || string.IsNullOrWhiteSpace(id.Name) ? row.GetString(10) : proof.Name;
+        var email = older ? row.GetString(11) : id.Email!;
+        var user = StaffUser.ProjectAccount(row.GetGuid(1), row.GetInt64(2), name, email,
             row.IsDBNull(9) ? null : row.GetString(9), now);
         return new Person(user, new AccountLink
         {
@@ -102,7 +109,7 @@ internal static class AdmissionBatch
             Issuer = id.Iss,
             Subject = id.Sub,
             ContactVersion = proof.Status.ContactVersion,
-            ProjectedAt = id.Iat,
+            ProjectedAt = Math.Max(row.GetInt64(8), id.Iat),
         });
     }
 

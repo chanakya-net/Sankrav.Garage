@@ -91,3 +91,14 @@ public sealed class ListInvitationsQueryHandler(IWorkshopPersistence persistence
         return ErrorOrFactory.From(invitations);
     }
 }
+
+public sealed record WithdrawInvitationCommand(Guid WorkshopId, Guid InvitationId);
+
+public sealed class WithdrawInvitationCommandHandler(IWorkshopPersistence persistence, ICurrentStaffContext currentStaff)
+{
+    public Task<ErrorOr<Success>> Handle(WithdrawInvitationCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return persistence.WithdrawAsync(command.WorkshopId, command.InvitationId, currentStaff.StaffUserId, ct);
+    }
+}
