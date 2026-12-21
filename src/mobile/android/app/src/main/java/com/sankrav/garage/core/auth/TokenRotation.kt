@@ -68,7 +68,7 @@ internal class TokenRotation(
     /** True when the server certainly never processed the token: no connection, or a rate-limit refusal. */
     fun notConsumed(failure: GarageFailure) =
         (failure is NetworkFailure && !failure.mayHaveReachedServer) ||
-            (failure is ApiFailure && failure.status in UNSERVED)
+            (failure is ApiFailure && (failure.status in UNSERVED || failure.code == "second-factor-needed"))
 
     /**
      * Stores a remembered successor. On failure the local credentials are cleared, the successor is revoked on a best

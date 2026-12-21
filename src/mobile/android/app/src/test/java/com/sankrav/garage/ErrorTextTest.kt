@@ -12,9 +12,6 @@ internal class ErrorTextTest {
     fun allowlistedCodesShowTheWebWording() {
         val cases =
             mapOf(
-                "Auth.InvalidCredentials" to "Invalid email or password.",
-                "Auth.EmailNotVerified" to "Verify your email address before signing in.",
-                "Invitation.SignInRequired" to "An account already exists for this email. Sign in to accept this invitation.",
                 "Job.RevisionConflict" to "Someone else changed this job. Compare and choose.",
                 "Job.RequestKeyReused" to
                     "This job was already opened with different details. Check the job book before trying again.",
@@ -43,7 +40,7 @@ internal class ErrorTextTest {
         for (directory in TestStrings.directories) {
             assertFalse(
                 directory,
-                TestStrings.raw(byCode, directory) == TestStrings.raw(ErrorText.forCode("Auth.InvalidCredentials"), directory),
+                TestStrings.raw(byCode, directory) == TestStrings.raw(ErrorText.forCode("Auth.Forbidden"), directory),
             )
         }
         assertEquals("Service is temporarily busy. Try again shortly.", TestStrings.raw(byCode))
@@ -81,8 +78,6 @@ internal class ErrorTextTest {
     @Test
     fun fieldNamesGetSafeFieldMessages() {
         assertEquals("Enter a valid email address.", TestStrings.raw(ErrorText.forField("Email")))
-        assertEquals("Enter the 6-digit code.", TestStrings.raw(ErrorText.forField("code")))
-        assertEquals("Use at least 8 characters.", TestStrings.raw(ErrorText.forField("NewPassword")))
         assertEquals("Check this field.", TestStrings.raw(ErrorText.forField("Intake.OdometerKm")))
         assertEquals("Enter a valid email address.", TestStrings.raw(ErrorText.forField("Items[0].Email")))
         assertEquals("Check this field.", TestStrings.raw(ErrorText.forField(null)))

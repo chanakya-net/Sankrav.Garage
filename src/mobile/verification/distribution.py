@@ -34,6 +34,18 @@ def verify_android_signer(report, expected):
             "Unexpected Android signing certificate.")
 
 
+def verify_identity_boundary(package):
+    """Check APK resources, manifest and bytecode, including UTF-16 strings in binary XML."""
+    prohibited = (
+        b"garage-web-", b"garage-android-", b"identity--code-redemption--", b"identity--product-",
+        b"accounts.sankrav.", b"accounts.test.sankrav.", b"/accept-invitation", b"auth/sign-in",
+        b"auth/password-reset", b"auth/register", b"invitations/accept",
+    )
+    for name in package.namelist():
+        data = package.read(name).replace(b"\x00", b"").lower()
+        require(not any(value in data for value in prohibited), "Garage identity boundary violation in " + name)
+
+
 def check_android(apk, identifier, environment):
     sdk = Path(os.environ["ANDROID_HOME"])
     analyzer = sdk / "cmdline-tools" / os.environ.get("MOBILE_ANDROID_TOOLS", "latest") / "bin" / "apkanalyzer"
@@ -47,6 +59,7 @@ def check_android(apk, identifier, environment):
     expected = os.environ.get(environment.upper() + "_ANDROID_CERT_SHA256", "").lower()
     verify_android_signer(result, expected)
     with zipfile.ZipFile(apk) as package:
+        verify_identity_boundary(package)
         endpoints = set()
         for name in package.namelist():
             if re.fullmatch(r"classes\d*\.dex", name):

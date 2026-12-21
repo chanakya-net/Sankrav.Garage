@@ -1,5 +1,6 @@
 package com.sankrav.garage
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.os.StrictMode
@@ -8,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,10 +17,14 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -27,7 +33,6 @@ import com.sankrav.garage.core.notifications.AlertNotifier
 import com.sankrav.garage.features.alerts.AlertTaps
 import com.sankrav.garage.features.alerts.AlertsModel
 import com.sankrav.garage.features.auth.AuthModel
-import com.sankrav.garage.features.auth.InvitationLinks
 import com.sankrav.garage.features.documents.DocumentsModel
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.jobs.JobTab
@@ -41,25 +46,20 @@ import com.sankrav.garage.features.workshop.WorkshopModel
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.AppearanceStore
 import com.sankrav.garage.theme.Brightness
+import kotlinx.coroutines.launch
 
 /**
- * The single activity (singleTop). Edge to edge and FLAG_SECURE on every variant except an explicitly opted-in local
- * developmentDebug build. Invitation App Links pass through one router: the launch intent once per model (and again
- * after process death until settled) and warm links through [onNewIntent]. Links are never logged.
+ * The single activity (singleTask). Edge to edge and FLAG_SECURE on every variant except an explicitly opted-in local
+ * developmentDebug build. Never keep a return code in the task intent or saved state.
  */
 internal class MainActivity : ComponentActivity() {
     private val services: GarageServices
         get() = (application as GarageApplication).services
 
     private val auth: AuthModel by viewModels {
-        factory {
-            AuthModel(
-                services.auth,
-                InvitationLinks(BuildConfig.INVITATION_HOST, BuildConfig.LOCAL_INVITATION_ORIGIN),
-                createSavedStateHandle(),
-            )
-        }
+        factory { AuthModel(services.auth) }
     }
+    private var tabOpen = false
     private val workshop: WorkshopModel by viewModels {
         factory { WorkshopModel(services.workshops, services.session, createSavedStateHandle()) }
     }
@@ -106,7 +106,13 @@ internal class MainActivity : ComponentActivity() {
         }
         applyGarageWindow()
         if (!BuildConfig.ALLOW_SCREENSHOTS) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        auth.onLaunch(invitationLink(intent), recreated = savedInstanceState != null)
+        tabOpen = savedInstanceState?.getBoolean(TAB_OPEN) == true
+        handleReturn(intent)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                auth.browser.collect(::openTab)
+            }
+        }
         // After recreation the saved tap (if not yet taken) is already in AlertTaps; the old intent is not read again.
         if (savedInstanceState == null) taps.offer(AlertNotifier.tapOf(intent))
         setContent { Root() }
@@ -114,12 +120,16 @@ internal class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        auth.onNewLink(invitationLink(intent))
+        handleReturn(intent)
         taps.offer(AlertNotifier.tapOf(intent))
     }
 
     override fun onResume() {
         super.onResume()
+        if (tabOpen) {
+            tabOpen = false
+            auth.cancel()
+        }
         // Coming back from a PDF viewer or the print service ends every read grant handed out (SPEC 4.6).
         services.pdfs.revokeAll()
     }
@@ -149,8 +159,32 @@ internal class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Only external VIEW intents can carry an invitation; notification intents never reach this router. */
-    private fun invitationLink(intent: Intent?): String? = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(TAB_OPEN, tabOpen)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun openTab(url: String) {
+        try {
+            tabOpen = true
+            CustomTabsIntent.Builder().build().launchUrl(this, url.toUri())
+        } catch (_: ActivityNotFoundException) {
+            tabOpen = false
+            auth.cancel(failed = true)
+        }
+    }
+
+    private fun handleReturn(incoming: Intent) {
+        if (incoming.action != Intent.ACTION_VIEW) return
+        tabOpen = false
+        val link = incoming.dataString
+        incoming.data = null
+        if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) auth.receive(link)
+    }
+
+    private companion object {
+        const val TAB_OPEN = "account-tab-open"
+    }
 }
 
 private inline fun <reified T : ViewModel> factory(crossinline create: CreationExtras.() -> T) =

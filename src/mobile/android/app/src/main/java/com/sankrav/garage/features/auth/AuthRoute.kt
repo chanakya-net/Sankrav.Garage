@@ -29,21 +29,14 @@ import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.theme.LocalAdaptiveLayout
 import com.sankrav.garage.theme.Scale
 
-/**
- * Screens 1 to 4 in the primary region. [signedIn] shows the invitation confirmation for the current account;
- * otherwise the current step of sign-in, registration, verification, reset or invitation. Back returns to Sign In.
- */
 @Composable
 internal fun AuthRoute(
     model: AuthModel,
-    signedIn: Boolean,
     reason: SignedOutReason,
     onPreferences: () -> Unit,
-    onSignOut: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val compact = LocalAdaptiveLayout.current?.companion == null
-    BackHandler(enabled = !signedIn && state.step != AuthStep.SignIn && !state.busy, onBack = model::back)
     CompositionLocalProvider(LocalBusy provides state.busy) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -57,28 +50,9 @@ internal fun AuthRoute(
                 verticalArrangement = Arrangement.spacedBy(Scale.field),
             ) {
                 AuthHeader(compact, onPreferences)
-                when {
-                    signedIn -> InvitationJoin(model, state, onSignOut)
-                    else -> AuthStepContent(model, state, reason)
-                }
+                SignInForm(model, state, reason)
             }
         }
-    }
-}
-
-@Composable
-private fun AuthStepContent(
-    model: AuthModel,
-    state: AuthUiState,
-    reason: SignedOutReason,
-) {
-    when (state.step) {
-        AuthStep.SignIn -> SignInForm(model, state, reason)
-        AuthStep.Register -> RegisterForm(model, state)
-        AuthStep.Verify -> VerifyForm(model, state)
-        AuthStep.ResetRequest -> ResetRequestForm(model, state)
-        AuthStep.ResetConfirm -> ResetConfirmForm(model, state)
-        AuthStep.Invitation -> InvitationForm(model, state)
     }
 }
 

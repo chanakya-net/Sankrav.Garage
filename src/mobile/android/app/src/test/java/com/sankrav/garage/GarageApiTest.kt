@@ -67,7 +67,7 @@ internal class GarageApiTest {
                         .addHeader("Retry-After", "15")
                         .build(),
                 )
-                val failure = failureOf { api.exchange(ApiCall(Verb.Post, "auth/sign-in", body = JsonBody("{}"))) } as ApiFailure
+                val failure = failureOf { api.exchange(ApiCall(Verb.Post, "identity/app/start", body = JsonBody("{}"))) } as ApiFailure
                 assertEquals(429, failure.status)
                 assertEquals("RateLimit.Exceeded", failure.code)
                 assertEquals(now.plusSeconds(15), failure.retryAt)

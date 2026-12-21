@@ -24,6 +24,7 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 
 [libraries]
+browser = { module = "androidx.browser:browser", version = "1.10.0" }
 work-runtime = { module = "androidx.work:work-runtime", version = "2.12.0" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version = "26.0.3" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
@@ -34,7 +35,7 @@ coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" 
 coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 macrobenchmark = { module = "androidx.benchmark:benchmark-macro-junit4", version = "1.5.0" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
-activity = { module = "androidx.activity:activity-compose", version = "1.13.0" }
+activity = { module = "androidx.activity:activity-compose", version = "1.13.1" }
 core = { module = "androidx.core:core-ktx", version = "1.20.0" }
 window = { module = "androidx.window:window", version = "1.5.1" }
 profile = { module = "androidx.profileinstaller:profileinstaller", version = "1.4.1" }

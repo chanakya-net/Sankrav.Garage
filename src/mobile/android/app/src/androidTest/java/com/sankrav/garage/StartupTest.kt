@@ -21,7 +21,7 @@ internal class StartupTest {
     @Test
     fun coldStartReachesSignInAndPreferencesUnderTheApplicationThreadPolicy() {
         compose.waitUntilAtLeastOneExists(hasTestTag("sign-in"), 10_000)
-        compose.onNodeWithTag("email").assertIsDisplayed()
+        compose.onNodeWithTag("sign-in").assertIsDisplayed()
         compose.onNodeWithTag("preferences").assertIsDisplayed().performClick()
         compose.onNodeWithTag("task").assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.theme_dark)).performScrollTo().performClick()

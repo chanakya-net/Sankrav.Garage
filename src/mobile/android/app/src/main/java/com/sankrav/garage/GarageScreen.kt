@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,13 +39,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.core.auth.SessionState
-import com.sankrav.garage.core.auth.SignedOutReason
 import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.notifications.PushRegistration
 import com.sankrav.garage.core.ui.textOf
@@ -53,6 +54,8 @@ import com.sankrav.garage.features.alerts.AlertsModel
 import com.sankrav.garage.features.auth.AuthCompanion
 import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.AuthRoute
+import com.sankrav.garage.features.auth.PortalButton
+import com.sankrav.garage.features.auth.SecondFactorDialog
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeRoute
 import com.sankrav.garage.features.jobs.JobsModel
@@ -68,6 +71,9 @@ import com.sankrav.garage.theme.LocalAdaptiveLayout
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.SettingsScreen
 import com.sankrav.garage.theme.resolveLayout
+import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.Instant
 
 /** The feature state owners the root composes, created once per activity and kept across configuration changes. */
 @Stable
@@ -161,14 +167,16 @@ internal fun WindowContent(
     Box(Modifier.fillMaxSize()) {
         when {
             state.preferences -> Preferences(state, onAction, fold)
-            workspace != null && !invitationPending(features) -> ActiveContent(state, workspace, onAction, features, fold, snackbar)
+            workspace != null -> ActiveContent(state, workspace, onAction, features, fold, snackbar)
             else -> SessionContent(state, onAction, features, fold)
         }
         if (workspace == null || state.intake) {
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
         }
     }
-    SignOutDialog(state.signOut, onAction)
+    AccountStatus(features)
+    val auth by features.auth.state.collectAsStateWithLifecycle()
+    SignOutDialog(state.signOut, onAction, auth.shared)
 }
 
 /** A workshop switch the server never processed: the previous workshop is still open, so say why nothing changed. */
@@ -188,9 +196,18 @@ private fun SwitchFailureNotice(
 }
 
 @Composable
-private fun invitationPending(features: FeatureModels): Boolean {
-    val auth by features.auth.state.collectAsStateWithLifecycle()
-    return auth.invitation != null
+private fun AccountStatus(features: FeatureModels) {
+    val workshop by features.workshop.state.collectAsStateWithLifecycle()
+    if (workshop.secondFactor) SecondFactorDialog(features.auth, features.workshop::dismissSecondFactor)
+    val paused by features.auth.paused.collectAsStateWithLifecycle()
+    val deadline = paused ?: return
+    LaunchedEffect(deadline) {
+        delay(Duration.between(Instant.now(), deadline).toMillis().coerceAtLeast(1_000))
+        features.auth.resume()
+    }
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Text(stringResource(R.string.sso_paused), Modifier.fillMaxWidth().padding(Scale.sm))
+    }
 }
 
 @Composable
@@ -213,24 +230,12 @@ private fun SessionContent(
 
         is SessionState.SignedOut -> {
             TaskFrame(fold, companion = { AuthCompanion() }) {
-                AuthRoute(features.auth, signedIn = false, reason = session.reason, onPreferences = preferences, onSignOut = signOut)
+                AuthRoute(features.auth, reason = session.reason, onPreferences = preferences)
             }
         }
 
         else -> {
-            if (invitationPending(features)) {
-                TaskFrame(fold, companion = { AuthCompanion() }) {
-                    AuthRoute(
-                        features.auth,
-                        signedIn = true,
-                        reason = SignedOutReason.None,
-                        onPreferences = preferences,
-                        onSignOut = signOut,
-                    )
-                }
-            } else {
-                WorkshopContent(session, features, preferences, signOut, fold)
-            }
+            WorkshopContent(session, features, preferences, signOut, fold)
         }
     }
 }

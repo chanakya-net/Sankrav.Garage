@@ -59,6 +59,7 @@ internal data class WorkshopUiState(
     val outcome: SetupOutcome = SetupOutcome.Editing,
     val cooldownUntil: Instant? = null,
     val retry: Boolean = false,
+    val secondFactor: Boolean = false,
 ) {
     val frozen: Boolean
         get() = outcome == SetupOutcome.Checking || outcome == SetupOutcome.Unconfirmed
@@ -101,6 +102,7 @@ internal class WorkshopModel(
     private val mutable = MutableStateFlow(WorkshopUiState(outcome = resumedOutcome()))
     val state: StateFlow<WorkshopUiState> = mutable.asStateFlow()
     private var attempt = 0L
+    private var setupOwner: String? = null
 
     /** Creates the first workshop for the setup state at [epoch]; the nested session activates it. */
     fun create(epoch: Long) {
@@ -115,6 +117,7 @@ internal class WorkshopModel(
         mutable.update { it.copy(fieldErrors = errors, error = null) }
         if (errors.isNotEmpty()) return
         val userId = setupUser() ?: return
+        setupOwner = userId
         val ticket = ++attempt
         // Marked before sending: if the process dies mid-request, the restart must not offer a blind repeat.
         saved[UNRESOLVED] = userId
@@ -138,6 +141,7 @@ internal class WorkshopModel(
                     busy = false,
                     outcome = SetupOutcome.Editing,
                     error = failureText(failure),
+                    secondFactor = failure is ApiFailure && failure.code == "second-factor-needed",
                     cooldownUntil = cooldown(failure),
                 )
             }
@@ -165,10 +169,15 @@ internal class WorkshopModel(
                 if (ticket == attempt) mutable.update { it.copy(busy = false, selecting = null) }
             } catch (failure: GarageFailure) {
                 // The previous workspace resumed under a new epoch, so this message outlives the reset.
-                mutable.update { it.copy(busy = false, selecting = null, switchError = failureText(failure)) }
+                val second = failure is ApiFailure && failure.code == "second-factor-needed"
+                mutable.update {
+                    it.copy(busy = false, selecting = null, switchError = if (second) null else failureText(failure), secondFactor = second)
+                }
             }
         }
     }
+
+    fun dismissSecondFactor() = mutable.update { it.copy(secondFactor = false) }
 
     fun switchErrorShown() {
         mutable.update { it.copy(switchError = null) }
@@ -190,7 +199,10 @@ internal class WorkshopModel(
                     else -> false
                 }
         if (!keep) saved.remove<String>(UNRESOLVED)
-        if (!keep) form.clear()
+        if (!keep && (signedOut || setupOwner == null || setupOwner != setupUser())) {
+            setupOwner = null
+            form.clear()
+        }
         mutable.value = WorkshopUiState(outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing)
         val setup = session.state.value as? SessionState.NeedsWorkshopSetup
         if (!signedOut && setup != null) restorePending(setup.epoch)

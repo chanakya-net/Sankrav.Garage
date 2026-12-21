@@ -99,8 +99,8 @@ Workshops frequently share a single Android phone across shifts:
 2. **Access vs. Refresh Credentials**:
    - **Access token**: Held strictly in process memory (`SessionManager`). Never written to disk.
    - **Refresh token (one-use rotating)**:
-     - If **"Keep me signed in"** is unchecked: held in memory only; process death requires sign-in.
-     - If **"Keep me signed in"** is checked: encrypted via `AndroidSecretStore` (Android Keystore AES-256-GCM, key `garage-secrets-v1`, AAD bound to storage key name, `AtomicFile` + `fd.sync()`, stored in `noBackupFilesDir`).
+     - On a shared phone: held in memory only; process death requires sign-in.
+     - On a personal phone: encrypted via `AndroidSecretStore` (Android Keystore AES-256-GCM, key `garage-secrets-v1`, AAD bound to storage key name, `AtomicFile` + `fd.sync()`, stored in `noBackupFilesDir`).
 3. **Single-Use Refresh Token Rotation**:
    - Serialize foreground, worker, restore and switch exchanges with one coordinator. Inside the mutex recheck account, workshop, epoch and token generation. Reuse a completed refresh for concurrent callers in the same scope. Never let an old request authorize work in a new scope.
    - Remembered sessions atomically replace the old durable refresh token with a pending marker before sending. Commit the validated successor to secure storage before publishing access. For memory-only sessions perform both steps in memory, with no credential or rotation marker on disk.
@@ -109,8 +109,8 @@ Workshops frequently share a single Android phone across shifts:
 4. **Shared-phone sign-out**
    - Count preparing, waiting, uploading, failed and blocked items across all workshops of the outgoing account. Show counts and warn that editable drafts will be discarded. Exclude frozen submissions from the draft count and explain that unconfirmed jobs stay on this phone for the same member. Explain that eligible items resume only after the same member returns to the relevant workshop and blocked items require review.
    - On confirmation immediately lock the old workspace, increment its epoch, stop new work, cancel capture and uploads, dismiss notifications and clear UI, access, images and PDF grants. Ignore late callbacks. Keep only a short-lived in-memory copy of the outgoing revocation credentials for cleanup.
-   - Serialize credential removal with rotation. Off the UI thread durably invalidate remembered access, clear editable drafts across all workshops, purge caches and discard incomplete temporary captures. Preserve isolated queued items and unresolved operation records. A new login must wait for local cleanup. On failure show `logoutIncomplete` and retry cleanup before unlocking. Resume interrupted cleanup at startup.
-   - Show Sign In without waiting for the network. Attempt scoped push deletion with the outgoing bearer, then `POST /api/auth/sign-out` with the outgoing refresh token or authenticated session. Always attempt revocation even if push deletion fails. Clear revocation credentials afterward. A credential-free 204 does not prove revocation.
+   - Serialize credential removal with rotation. Off the UI thread durably invalidate remembered access, clear editable drafts across all workshops, purge caches and discard incomplete temporary captures. Preserve isolated queued items and unresolved operation records only on personal phones. On shared phones clear the journal, photos and queued work. A new login must wait for local cleanup. On failure show `logoutIncomplete` and retry cleanup before unlocking. Resume interrupted cleanup at startup.
+   - Show Sign In without waiting for the network. Attempt scoped push deletion with the outgoing bearer, then `POST /api/auth/sign-out` with an encrypted, revocation-only token. Retry after connectivity returns. Central sign-out remains pending.
 5. **Workshop switching**
    - Suspend old work, advance the workspace epoch and clear prior stores, notification UI, images and PDF grants. Under the same coordinator send `POST /api/auth/refresh` with `{refreshToken, workshopId}`. Only a verified target membership can activate that workshop. Apply role changes before rendering. On denied or uncertain switch remain locked pending fresh authentication. Never switch by editing a local ID.
    - Rebind eligible notifications and wake only the new active membership’s work. Every callback must still match its original account, membership, workspace epoch and operation before changing state.
@@ -144,7 +144,7 @@ com.sankrav.garage/
 │   └── ui/                          # Shared Material 3 controls, PlateBadge, FuelGauge, ConflictSheet
 ├── theme/                           # Generated WebTokens, GarageTheme, AdaptiveLayout, DesignSystem, SettingsScreen
 └── features/
-    ├── auth/                        # SignIn, SignUp+Verify, PasswordReset, AcceptInvitation
+    ├── auth/                        # Sankrav Account sign-in, browser return and recovery
     ├── workshop/                    # WorkshopSetup, WorkshopSelection
     ├── jobs/                        # JobBook, JobDetail shell, JobActions, Notes, History, ConflictDialog
     ├── intake/                      # CustomerPicker, IntakeDetails
@@ -289,37 +289,22 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 - **Manifest.** Keep INTERNET and optional camera hardware with CAMERA. Declare ACCESS_COARSE_LOCATION, ACCESS_FINE_LOCATION and POST_NOTIFICATIONS. Request location only during capture and handle approximate-only grants. Register a non-exported GarageMessagingService for `com.google.firebase.MESSAGING_EVENT`.
 - **PDF provider.** Declare `androidx.core.content.FileProvider` with `android:authorities="${applicationId}.fileprovider"`, `exported=false`, `grantUriPermissions=true` and FILE_PROVIDER_PATHS metadata pointing to `@xml/file_paths`. Allow only `<cache-path name="pdfs" path="pdfs/" />`. Give the selected viewer temporary read access only.
 - **Single activity.** Use `launchMode="singleTop"` and handle cold intents and `onNewIntent()` through one validated, single-consumption router. Retain the existing ViewModel, defer navigation until the correct session is ready and protect unsaved edits. Keep notification intents distinct from external App Links. Test warm and cold launches, recreation and repeated taps.
-- **Invitations**: `https://<garage-host>/accept-invitation?token=<token>` via Android App Links (`android:autoVerify="true"`). Falls back to pasting invitation token/link manually on the Accept Invitation screen. Restrict the manifest and pasted links to configured HTTPS hosts and the exact path. Reject malformed or duplicate tokens. Publish `/.well-known/assetlinks.json` with matching package and signing fingerprints for each supported host. Never log the token.
+- **Account App Links**. Claim only `/app-return/android` and `/app-open/android` on the configured HTTPS origin. Publish matching package and certificate fingerprints at `/.well-known/assetlinks.json`. Invitation links stay in the browser.
+
 - **Call Customer**: Tapping customer phone opens `Intent(Intent.ACTION_DIAL, "tel:...")` (no `CALL_PHONE` permission required).
 - **Open Photo Location in Maps**: Tapping GPS coordinates opens `Intent(Intent.ACTION_VIEW, "geo:lat,lng?q=lat,lng(label)")`.
 
 ---
 
-## 5. Detailed Screen-by-Screen Specification (All 17 Screens)
+## 5. Detailed screen specification
 
-### Screen 1: Sign In
-- **Route / Guard**: Unauthenticated entry.
-- **Controls**: Email (`KeyboardType.Email`), Password (with show/hide toggle keeping cursor & focus intact), `"Keep me signed in on this device"` switch, primary **Sign in** button, text links for **Forgot password?** and **Create owner account**, top-bar **Preferences** icon button.
-- Validate email (≤254 characters) and nonempty password (≤128). Send `POST /api/auth/sign-in` with email, password and optional workshopId. Map `Auth.InvalidCredentials`, `Auth.EmailNotVerified`, `Auth.AccountInactive` and `RateLimit.Exceeded` through §7.3.
-- Start sign-in with a blank email on shared phones. On `Auth.EmailNotVerified`, offer **Verify email** and take the current attempt’s email into Screen 2 step 2, including Resend code. Clear the password. Preserve a pending invitation through verification and never prefill another session’s email.
-- Resume a pending invitation first. Otherwise route zero memberships to setup, a verified active membership to Job Book, and memberships without an active workshop to selection via §3.2. Only then start scoped workers and optional push registration.
-- **Foldable**: Left companion pane shows brand mark + 3 workshop highlights; right pane holds form.
+### Screen 1. Sign in
 
-### Screen 2: Create Owner Account & Verify Email
-- **Step 1 (Register)**: Full name (`displayName`, required, ≤160), Email (required, valid, ≤254), Phone (optional, ≤32, `KeyboardType.Phone`), **Create account** → `POST /api/auth/register`.
-- **Step 2 (Verify & Set Password)**: 6-digit numeric OTP input (`KeyboardType.Number`, 6-char cap), Password (8–128 chars, visibility toggle), **Verify and continue** → `POST /api/auth/verify-email`, secondary **Resend code** → `POST /api/auth/resend-verification` (respects cooldown `Auth.CodeCooldownActive`).
-- **Outcome** Install the verified session via §3.2 and follow Screen 1 routing.
-
-### Screen 3: Reset Password
-- **Step 1**: Email → `POST /api/auth/password-reset` → generic confirmation notice (*"If an account exists for that email, a reset code was sent"*).
-- **Step 2**: 6-digit code + New password (8–128 chars) → `POST /api/auth/password-reset/confirm` → success Snackbar + navigate to Sign In.
-
-### Screen 4: Accept Workshop Invitation
-- **Entry**: App Link with `token` query param (or manual entry).
-- **States**:
-  - Signed in: shows workshop invite confirmation + **Join workshop** → `POST /api/invitations/accept`.
-  - Signed out, submit `token`, `displayName` and `password` for a new account. On `Invitation.SignInRequired`, preserve the token in memory through sign-in. On email mismatch prompt for the invited account. Explain expired or invalid links and allow cancellation.
-- Accept returns AuthSessionResponse directly. Install it through §3.2, refresh membership and clear the pending token on completion, cancellation or expiry. If the process dies, reopen the original invitation.
+- Offer Continue with Sankrav Account, a shared-phone setting and Preferences. Open the verified Garage sign-in URL in a system Custom Tab.
+- Use the one-shot Garage app start and complete API with one encrypted verifier, the installation ID and an expiring single-use return code. Never put a verifier or credential in an intent or saved state.
+- Preserve the attempt across folds and process death. Clear it on cancellation, expiry, completion and sign-out. Ignore unsolicited or duplicate links.
+- Explain verified-email, access, second-factor and temporary-service outcomes. Provide account security and a fresh sign-in action for owners.
+- Route zero memberships to setup, an active membership to Job Book and unselected memberships to workshop selection. Screens 2–4 are retired. Account registration, recovery and invitation proof happen in the browser.
 
 ### Screen 5: Workshop Setup
 - **Guard**: Authenticated user with 0 workshops.
@@ -476,7 +461,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 
 Model these flows including cancellation, stale responses and recovery.
 
-1. **Cold start.** Load appearance and complete interrupted logout cleanup. For an eligible remembered session, check the pending marker, rotate once under §3.2 and verify identity through `GET /api/auth/me`. Otherwise require sign-in. Resolve a pending invite, setup or selection before loading workshop data.
+1. **Cold start.** Load appearance and complete interrupted logout cleanup. For an eligible remembered session, check the pending marker, rotate once under §3.2 and verify identity through `GET /api/auth/me`. Otherwise require sign-in. Resolve a pending sign-in, setup or selection before loading workshop data.
 2. **Switch workshop.** Pause the outgoing scope, invalidate its views, serialize a target-workshop refresh, commit the validated successor according to remember preference, then reload permissions, alerts and eligible work. Reject old callbacks.
 3. **Sign out.** Count across workshops and confirm draft loss. Lock immediately, isolate pending records, complete local cleanup, then attempt scoped remote revocation as in §3.2. Test sign-out during rotation and compression.
 4. **Intake.** Persist the draft, freeze the online submission and send once. On uncertain outcome reconcile with the same key and payload. Handle 201 and 200 replay identically. Open guided capture once.
@@ -505,7 +490,8 @@ Extend GarageApi beyond the scaffold’s JSON GET/POST. Support PATCH, PUT, DELE
 | Create estimate or save completion | 201 first save, 200 replay | WorkDocumentResult containing `{document, replayed, work}`. Apply nested work. |
 | Line change, work entry, approval action or delivery | 200 | JobWorkDto |
 | Add note | 201 | JobNoteDto |
-| Sign-out, password reset confirmation, mark alerts read, remove photo or member, mark link shared or revoke link | 204 | No JSON decoding |
+| Sign-out | 200 | Central sign-out pending |
+| Mark alerts read, remove photo or member, mark link shared or revoke link | 204 | No JSON decoding |
 
 Send `expectedRevision` on intake, status, assignment, line creation and edits, line deletion (JSON body), receipt creation, estimate, completion and delivery. Carry the preview’s jobRevision into receipt creation and re-preview after a conflict. Entries use entryId. Notes and photos have independent IDs and do not advance job revision.
 
@@ -583,7 +569,7 @@ Run connected UI tests and measured benchmarks separately from build and JVM che
 6. Kill the process at each file, Room, claim, scheduling and cleanup boundary. Restore with and without a remembered session. Verify no stuck claims, leaked files, duplicate uploads or skipped server cooldowns.
 7. Fold, rotate, resize, change locale and apply 2× text during intake, capture, approval and sharing. Verify focus, visible controls, state and zero duplicate submissions. Check localized errors in all nine languages.
 8. Exercise invitation verification, denied camera and location permissions, PDF pending, uncertain link creation, canceled sharing and failed code email. Verify recipient isolation, revocation and deduplication in backend tests and alert refresh without push.
-9. Verify unverified-email recovery, cold and warm invites, workshop selection without an active membership, ageing-only full profile updates, post-closure notes, rejection of new photo uploads and removal, continued access to saved photos, and conflicting note IDs. Confirm a work conflict reloads the work DTO even when current is present.
+9. Verify unverified-email recovery, cold and warm app returns, workshop selection without an active membership, ageing-only full profile updates, post-closure notes, rejection of new photo uploads and removal, continued access to saved photos, and conflicting note IDs. Confirm a work conflict reloads the work DTO even when current is present.
 10. Test missing estimate reasons, negative corrections, removal with recorded use, resend and cancellation permissions, rejection of a changed bill number at delivery and links with and without deletion policies. Confirm expected document versions and filenames.
 11. Run the release checks in both Firebase modes. Confirm polling fallback, job reassignment before dispatch, role changes, tenant isolation, deterministic locks, expected test discovery, localized interpolation and minified startup.
 

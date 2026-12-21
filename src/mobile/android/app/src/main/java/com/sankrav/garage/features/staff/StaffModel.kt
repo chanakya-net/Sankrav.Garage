@@ -150,6 +150,13 @@ internal class StaffModel(
         }
     }
 
+    fun withdraw(invitation: StaffInvitationDto) {
+        launchTask { repo ->
+            repo.withdraw(invitation.id)
+            if (current(repo)) state = state.copy(invitations = state.invitations - invitation)
+        }
+    }
+
     fun changeRole(
         member: WorkshopMemberDto,
         role: WorkshopRole,

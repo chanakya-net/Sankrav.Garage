@@ -33,7 +33,7 @@ internal data class WorkshopSummary(
     val timeZone: String? = null,
 )
 
-/** Credentials and scope from sign-in, verification, invitation, workshop creation and refresh. Never log it. */
+/** Credentials and scope from sign-in, workshop creation and refresh. Never log it. */
 @Serializable
 internal data class AuthSessionResponse(
     val accessToken: String,
@@ -46,6 +46,8 @@ internal data class AuthSessionResponse(
     val user: StaffUser,
     val activeWorkshop: WorkshopSummary? = null,
     val workshops: List<WorkshopSummary> = emptyList(),
+    val signOutToken: String? = null,
+    val familyId: String? = null,
 ) {
     override fun toString() = "AuthSessionResponse"
 }
@@ -58,39 +60,6 @@ internal data class CurrentStaffResponse(
 )
 
 @Serializable
-internal class SignInRequest(
-    val email: String,
-    val password: String,
-    val workshopId: String? = null,
-)
-
-@Serializable
-internal class RegisterRequest(
-    val displayName: String,
-    val email: String,
-    val phone: String? = null,
-)
-
-@Serializable
-internal class VerifyEmailRequest(
-    val email: String,
-    val code: String,
-    val password: String,
-)
-
-@Serializable
-internal class EmailOnlyRequest(
-    val email: String,
-)
-
-@Serializable
-internal class ConfirmPasswordResetRequest(
-    val email: String,
-    val code: String,
-    val newPassword: String,
-)
-
-@Serializable
 internal class RefreshRequest(
     val refreshToken: String,
     val workshopId: String? = null,
@@ -99,11 +68,36 @@ internal class RefreshRequest(
 @Serializable
 internal class SignOutRequest(
     val refreshToken: String? = null,
+    val signOutToken: String? = null,
 )
 
 @Serializable
-internal class AcceptInvitationRequest(
-    val token: String,
-    val displayName: String? = null,
-    val password: String? = null,
+internal class AppStart(
+    val challenge: String,
+    val installationId: String,
+    val forceFresh: Boolean,
+    val channel: String = "android",
+)
+
+@Serializable
+internal class AppStarted(
+    val attempt: String,
+    val signInUrl: String,
+    @Serializable(with = InstantSerializer::class)
+    val expiresAt: Instant,
+    val accountPortal: String,
+)
+
+@Serializable
+internal class AppComplete(
+    val attempt: String,
+    val returnCode: String,
+    val verifier: String,
+    val installationId: String,
+)
+
+@Serializable
+internal class AppCompleted(
+    val outcome: String,
+    val session: AuthSessionResponse? = null,
 )

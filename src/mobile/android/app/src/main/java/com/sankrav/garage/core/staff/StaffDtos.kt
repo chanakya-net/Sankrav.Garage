@@ -38,7 +38,8 @@ internal data class WorkshopMemberDto(
 internal data class StaffInvitationDto(
     val id: String,
     val workshopId: String,
-    val email: String,
+    val maskedEmail: String?,
+    val deliveryState: String,
     val role: WorkshopRole,
     @Serializable(with = InstantSerializer::class)
     val expiresAt: Instant,

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.core.auth.Workspace
+import com.sankrav.garage.features.auth.PortalButton
 import com.sankrav.garage.features.jobs.LocalJobSplit
 import com.sankrav.garage.features.notes.NotesModel
 import com.sankrav.garage.features.notes.QueueStrip
@@ -111,7 +112,7 @@ internal fun AppShell(
                         Destination.Jobs -> JobDestination(workspace, features, queue, onAction)
                         Destination.Alerts -> AlertsDestination(features, onAction)
                         Destination.Staff -> StaffDestination(workspace, features, snackbar)
-                        Destination.Settings -> SettingsDestination(state, onAction, if (fold != null) local.primary else null)
+                        Destination.Settings -> SettingsDestination(state, onAction, features, if (fold != null) local.primary else null)
                     }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
@@ -302,14 +303,17 @@ private fun OfflineStrip() {
 private fun SettingsDestination(
     state: GarageState,
     onAction: (ShellAction) -> Unit,
+    features: FeatureModels,
     region: DpRect?,
 ) {
+    val account by features.auth.state.collectAsStateWithLifecycle()
     val appearance = state.appearance ?: return
     Box(if (region != null) Modifier.pane(region) else Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         SettingsScreen(
             appearance = appearance,
             update = { onAction(ShellAction.UpdateAppearance(it)) },
             dismiss = { onAction(ShellAction.Navigate(Destination.start)) },
+            account = { PortalButton(account.portal, devices = true) },
         )
     }
 }

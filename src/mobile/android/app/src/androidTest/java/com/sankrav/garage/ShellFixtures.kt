@@ -10,7 +10,6 @@ import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.features.alerts.AlertTaps
 import com.sankrav.garage.features.alerts.AlertsModel
 import com.sankrav.garage.features.auth.AuthModel
-import com.sankrav.garage.features.auth.InvitationLinks
 import com.sankrav.garage.features.documents.DocumentsModel
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.jobs.JobsModel
@@ -25,7 +24,7 @@ internal fun testFeatures(): FeatureModels {
     val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as GarageApplication
     val services = app.services
     return FeatureModels(
-        auth = AuthModel(services.auth, InvitationLinks("garage.example.in", ""), SavedStateHandle()),
+        auth = AuthModel(services.auth),
         workshop = WorkshopModel(services.workshops, services.session, SavedStateHandle()),
         jobs = JobsModel(services.jobs, services.customers),
         tabs =
