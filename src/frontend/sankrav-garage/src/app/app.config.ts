@@ -38,7 +38,11 @@ export const appConfig: ApplicationConfig = {
       const localization = inject(LocalizationService);
       const auth = inject(AuthService);
       await localization.initialize();
-      await auth.bootstrapSession();
+      // A stale prior session must never erase an in-flight tab binding on the callback.
+      if (!(location.pathname === '/sign-in' && location.search) &&
+          !/^\/(?:app-return|app-sign-in|app-open|join)(?:\/|$)/.test(location.pathname)) {
+        await auth.bootstrapSession();
+      }
     }),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),

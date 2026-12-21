@@ -100,12 +100,14 @@ export class OutboxService {
   });
 
   constructor() {
+    let previous: string | null = null;
     effect(() => {
       const owner = this.owner();
       untracked(() => {
         this.itemsSignal.set([]);
         this.preparingSignal.set([]);
-        if (!owner && isSharedPhone()) this.store.clearMemory();
+        if (previous !== owner && isSharedPhone()) this.store.clearMemory();
+        previous = owner;
         if (owner) {
           void this.refresh().then(() => {
             this.kick(true);

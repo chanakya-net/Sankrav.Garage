@@ -41,12 +41,17 @@ live on a separate listener behind a private HTTPS proxy and are never routed th
 - The entry helper removes invitation fragments and app attempt parameters before Angular starts.
   A join is bound to the freshly proven Account session. An app start binds its attempt, then uses the
   same identity pipeline with a channel return. That result can open a same-origin verified link only.
-  The browser fallback discards the fragment without reading it. No app session is installed in the PWA.
+  A five-second, path-bound cookie with no credential marks the first automatic verified-link attempt.
+  If the browser handles that attempt, the edge returns 204 and clears the cookie, leaving a manual
+  return link on the originating page. Direct and manual visits show a fallback that discards the fragment
+  without reading it. No app session is installed in the PWA.
 - Identity routes are excluded from the service worker's navigation handling and from HTTP storage.
   Front-end checks guide the user through workshop selection, setup or two-step verification. The API
   enforces all membership and Owner rules. Shared-phone mode forces fresh authentication and disables
   persistent sessions. On shared devices, queued uploads and drafts are cleared before installing a
-  session and on sign-out.
+  session and on sign-out. A shared invitation grants only membership at first. Fresh sign-in is required
+  before a session is issued. The workshop form survives the Owner verification redirect in this tab for
+  up to 30 minutes, scoped to the same person and device mode. Creation and sign-out erase the draft.
 
 ## Shared-Phone Session Safety
 

@@ -35,7 +35,8 @@ export function fetchTransport(session: WorkerSession, userId: string, fetcher: 
 
   return {
     async send(item, files) {
-      const token = await session.accessToken(userId);
+      if (item.userId !== userId) return { status: 401, body: null };
+      const token = await session.accessToken(userId, item.workshopId);
       if (!token) {
         return { status: session.paused ? 503 : 401, body: null };
       }
@@ -43,7 +44,7 @@ export function fetchTransport(session: WorkerSession, userId: string, fetcher: 
       if (first.status !== 401) {
         return first;
       }
-      const renewed = await session.refreshAfterRejection(token, userId);
+      const renewed = await session.refreshAfterRejection(token, userId, item.workshopId);
       if (renewed) return attempt(item, files, renewed);
       return session.paused ? { status: 503, body: null } : first;
     },

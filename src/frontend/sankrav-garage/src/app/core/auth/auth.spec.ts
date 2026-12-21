@@ -125,10 +125,10 @@ describe('AuthService lifecycle & persistence', () => {
     req.error(new ProgressEvent('error'));
     await pending;
     expect(auth.session()).toBeNull();
-    expect(Object.values(localStorage)).toEqual(['revoke-only']);
+    expect(Object.values(localStorage).sort()).toEqual(['1', 'revoke-only']);
     window.dispatchEvent(new Event('online'));
     http.expectOne('/api/auth/sign-out').flush({ centralSignOut: 'pending' });
-    await vi.waitFor(() => expect(localStorage.length).toBe(0));
+    await vi.waitFor(() => expect(Object.keys(localStorage)).toEqual(['garage.freshLogin']));
     expect(auth.signOutNotice()).toBe(true);
   });
 });

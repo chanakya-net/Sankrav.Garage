@@ -11,11 +11,9 @@ export function captureEntry(): void {
       entry = params.getAll('attempt').length === 1 ? params.get('attempt') : null;
       break;
     }
-    case '/app-open/android':
-      break;
     default:
       // The fallback must not even inspect the return code.
-      if (!location.pathname.startsWith('/app-return/')) return;
+      if (!/^\/app-(return|open)\//.test(location.pathname)) return;
   }
   history.replaceState(null, '', location.pathname);
 }

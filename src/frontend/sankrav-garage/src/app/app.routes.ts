@@ -11,7 +11,7 @@ export const routes: Routes = [
   { path: 'two-step', loadComponent: signIn },
   { path: 'app-sign-in', loadComponent: signIn },
   { path: 'app-return/:channel', loadComponent: signIn },
-  { path: 'app-open/android', loadComponent: signIn },
+  { path: 'app-open/:channel', loadComponent: signIn },
   { path: 'choose-workshop', canActivate: [authGuard], loadComponent: signIn },
   {
     path: 'workshop-setup',

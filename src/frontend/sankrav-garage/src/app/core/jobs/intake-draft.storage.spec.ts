@@ -81,8 +81,7 @@ describe('Intake drafts on the phone', () => {
     const signOut = auth.signOut();
     expect(loadIntakeDraft('u1', 'w1')).toBeNull();
     http.expectNone('/api/auth/sign-out');
-    await Promise.resolve();
-    http.expectOne('/api/auth/sign-out').flush(null);
+    (await vi.waitFor(() => http.expectOne('/api/auth/sign-out'))).flush(null);
     await signOut;
     http.verify();
   });

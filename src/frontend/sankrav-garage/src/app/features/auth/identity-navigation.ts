@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { SignOutQueue } from '../../core/auth/sign-out-queue';
 import type { AuthSessionResponse } from '../../core/api/garage.contracts';
 
 interface Bootstrap {
@@ -9,17 +10,25 @@ interface Bootstrap {
 }
 
 export type Refusal = 'unavailable' | 'access-denied' | 'email-needed' | 'second-factor-needed' | 'restart' | 'wrong-tab';
+export interface Joined {
+  userId: string;
+  workshopId: string;
+}
+
 type Result =
+  | ({ outcome: 'joined' } & Joined)
   | { outcome: Refusal }
   | { outcome: 'app-return'; returnUrl: string }
   | { outcome: 'signed-in'; session: AuthSessionResponse };
 type Mode = 'web' | 'app' | 'join';
 interface Attempt {
+  joined?: Joined;
   tabSecret: string;
   mode: Mode;
   remember: boolean;
 }
 export interface StartOptions {
+  joined?: Joined;
   mode: Mode;
   entry?: string | null;
   shared: boolean;
@@ -58,6 +67,7 @@ function encode(bytes: Uint8Array): string {
 
 @Injectable({ providedIn: 'root' })
 export class IdentityNavigation {
+  private readonly signOuts = inject(SignOutQueue);
   private readonly http = inject(HttpClient);
 
   async bootstrap(): Promise<Bootstrap> {
@@ -72,20 +82,23 @@ export class IdentityNavigation {
     if (!validEntry(mode, entry)) {
       throw new Error('Invalid entry');
     }
+    const afterSignOut = await this.signOuts.beforeLogin();
     const { csrf, accountPortal } = await this.bootstrap();
-    const bind = mode === 'app' ? await this.post<{ forceFresh: boolean }>('app/bind', { attempt: entry }, csrf) : null;
+    const bind = mode === 'app'
+      ? await this.post<{ forceFresh: boolean; sharedDevice: boolean }>('app/bind', { attempt: entry }, csrf)
+      : null;
     const tabSecret = encode(crypto.getRandomValues(new Uint8Array(32)));
     const tabDigest = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tabSecret))));
     const remember = !shared && !!options.remember;
-    sessionStorage.setItem(KEY, JSON.stringify({ tabSecret, mode, remember }));
+    sessionStorage.setItem(KEY, JSON.stringify({ tabSecret, mode, remember, joined: options.joined }));
     try {
       // An invitation is bound to the session which has just proved the invited address.
-      const sharedDevice = shared || !!bind?.forceFresh;
-      const forceFresh = !!options.forceFresh || sharedDevice;
+      const sharedDevice = shared || !!bind?.sharedDevice;
+      const forceFresh = afterSignOut || !!options.forceFresh || sharedDevice || !!bind?.forceFresh;
       const returnPage = mode === 'app' ? '/app-return' : '/app';
       const body = mode === 'join' ? { tabDigest, handoff: entry } : { tabDigest, returnPage, forceFresh, sharedDevice };
       const path = mode === 'join' ? 'invitation' : 'start';
-      const { navigationUrl } = await this.post<{ navigationUrl: string }>(path, body, csrf);
+      const { navigationUrl } = await this.post<{ navigationUrl: string }>(path, body, csrf, mode === 'join' && shared);
       return safeNavigation(navigationUrl, accountPortal);
     } catch (error) {
       this.discard();
@@ -93,28 +106,41 @@ export class IdentityNavigation {
     }
   }
 
-  async complete(): Promise<{ result: Result; remember: boolean; mode: Mode }> {
+  async complete(): Promise<{ result: Result; remember: boolean; mode: Mode; joined?: Joined }> {
     const value = sessionStorage.getItem(KEY);
     this.discard();
     if (!value) {
       return { result: { outcome: 'wrong-tab' }, remember: false, mode: 'web' };
     }
-    const { tabSecret, mode, remember } = JSON.parse(value) as Attempt;
+    const { tabSecret, mode, remember, joined } = JSON.parse(value) as Attempt;
     const { csrf } = await this.bootstrap();
     const result = await this.post<Result>('complete', { tabSecret }, csrf);
     if ((mode === 'app' && result.outcome === 'signed-in') || (mode !== 'app' && result.outcome === 'app-return')) {
       throw new Error('Unexpected channel');
     }
-    return { result, remember, mode };
+    if (mode !== 'join' && result.outcome === 'joined') throw new Error('Unexpected invitation');
+    return { result, remember, mode, joined };
+  }
+
+  pendingMode(): Mode {
+    try {
+      const mode = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')?.mode;
+      if (mode === 'join' || mode === 'app') return mode;
+    } catch {
+      // Invalid or unavailable session storage is handled by the completion path.
+    }
+    return 'web';
   }
 
   discard(): void {
     sessionStorage.removeItem(KEY);
   }
 
-  private post<T>(path: string, body: object, csrf: string): Promise<T> {
+  private post<T>(path: string, body: object, csrf: string, sharedInvite = false): Promise<T> {
+    const headers: Record<string, string> = { 'X-CSRF': csrf };
+    if (sharedInvite) headers['X-Garage-Shared-Device'] = 'true';
     return firstValueFrom(this.http.post<T>(BASE + path, body, {
-      headers: { 'X-CSRF': csrf }, cache: 'no-store', redirect: 'error',
+      headers, cache: 'no-store', redirect: 'error',
     }));
   }
 }

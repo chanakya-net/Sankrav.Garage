@@ -22,13 +22,44 @@ services:
       Email__PublicAppBaseUrl: https://garage.sankrav.test
       SSL_CERT_FILE: /run/garage-identity/ca.pem
     ports: !reset []
-    networks:
-      default: {}
-      identity_clients: {}
+    depends_on:
+      garage-account-relay:
+        condition: service_started
+    networks: [default]
     volumes:
       - type: bind
-        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}
-        target: /run/garage-identity
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/ca.pem
+        target: /run/garage-identity/ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/identity--code-redemption--garage-web-local
+        target: /run/garage-identity/identity--code-redemption--garage-web-local
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/identity--product-invitation--garage-web-local
+        target: /run/garage-identity/identity--product-invitation--garage-web-local
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/identity--status-query--garage
+        target: /run/garage-identity/identity--status-query--garage
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/identity--product-signal--garage
+        target: /run/garage-identity/identity--product-signal--garage
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/identity--event-delivery--garage
+        target: /run/garage-identity/identity--event-delivery--garage
         read_only: true
         bind:
           create_host_path: false
@@ -56,6 +87,18 @@ services:
       - ./scripts/identity/public.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.crt:/cert/tls.crt:ro
       - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.key:/cert/tls.key:ro
+
+  # TLS passes through to the issuer. No API listener is reachable on the clients network.
+  garage-account-relay:
+    image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+    profiles: ["full"]
+    networks:
+      default:
+        aliases: [accounts.sankrav.test]
+      identity_clients: {}
+    volumes:
+      - ./scripts/identity/account-relay.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    restart: on-failure
 
   garage-receiver:
     <<: *https

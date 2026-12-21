@@ -12,6 +12,7 @@ import { clearAllIntakeDrafts } from '../jobs/intake-draft.storage';
 import { AuthStorage, type StoredAuthSession } from './auth.storage';
 import { isExpired, isSameDevice } from './session-record';
 import { RefreshCoordinator } from './refresh-coordinator.service';
+import { readSetup, saveSetup } from './workshop-setup-draft';
 import { SignOutQueue } from './sign-out-queue';
 import { clearSharedData, isSharedPhone } from './shared-phone';
 import { extractProblemCode } from '../api/problem-error';
@@ -45,6 +46,7 @@ export class AuthService {
   readonly paused = signal(false);
   private failures = 0;
   private epoch = 0;
+  private clearing = Promise.resolve();
   private retryOnResume = false;
 
   readonly session = this.sessionSignal.asReadonly();
@@ -84,11 +86,13 @@ export class AuthService {
 
   async acceptSession(session: AuthSessionResponse, remember: boolean): Promise<void> {
     const shared = isSharedPhone();
+    const draft = readSetup(session.user.id);
     if (shared) {
       this.clearLocalState();
-      await clearSharedData();
+      await this.clearing;
+      if (draft) saveSetup(session.user.id, draft);
     }
-    this.signOutQueue.notice.set(false);
+    this.signOutQueue.signedIn();
     await this.installSession(this.storage.toStoredSession(session, !shared && remember), true);
   }
 
@@ -104,11 +108,10 @@ export class AuthService {
     this.retryOnResume = false;
     this.paused.set(false);
     this.sessionSignal.set(null);
-    void this.storage.clearSession();
-    if (isSharedPhone()) void clearSharedData().catch(() => undefined);
+    const cleanup = [this.storage.clearSession(), isSharedPhone() ? clearSharedData() : finishIntakePhotos(null)];
+    this.clearing = Promise.allSettled(cleanup).then(() => undefined);
     this.storage.clearLastEmail();
     clearAllIntakeDrafts();
-    void finishIntakePhotos(null).catch(() => undefined);
     try {
       globalThis.sessionStorage?.clear();
     } catch {
@@ -124,7 +127,10 @@ export class AuthService {
       return this.bootstrapInFlight;
     }
 
-    if (this.paused()) return false;
+    if (this.paused()) {
+      this.retryOnResume = true;
+      return false;
+    }
     const current = this.sessionSignal() ?? (await this.restoreRemembered());
     if (!current) {
       // Nobody is signed in here any more (the tab-only session ended with the browser, or storage was cleared):
@@ -156,8 +162,8 @@ export class AuthService {
   }
 
   /** Retry with backoff after a 503. The refresh is also the recovery probe for failed writes. */
-  pause(error: HttpErrorResponse, count = ++this.failures): number {
-    const hint = Number(error.headers.get('Retry-After')) || 0;
+  pause(error: HttpErrorResponse | TimeoutError, count = ++this.failures): number {
+    const hint = error instanceof HttpErrorResponse ? Number(error.headers.get('Retry-After')) || 0 : 0;
     const delay = 1000 * Math.max(Math.min(300, hint), Math.min(60, 2 ** Math.min(count, 6)));
     if (!this.paused() || this.proactiveTimerId === null) {
       this.paused.set(true);
@@ -206,6 +212,7 @@ export class AuthService {
     const session = this.sessionSignal();
     this.clearLocalState(true);
     if (session?.signOutToken) this.signOutQueue.enqueue(session.signOutToken);
+    await this.clearing;
     await this.router.navigateByUrl('/sign-in', { replaceUrl: true });
     if (session?.signOutToken) {
       await this.signOutQueue.flush();
@@ -269,12 +276,14 @@ export class AuthService {
   }
 
   private onRefreshFailure(error: unknown): void {
-    if (error instanceof HttpErrorResponse && (error.status === 503 || (this.paused() && error.status === 0))) {
+    if ((error instanceof HttpErrorResponse && (error.status >= 500 || (this.paused() && error.status === 0))) ||
+        (this.paused() && error instanceof TimeoutError)) {
       this.pause(error);
     } else if (extractProblemCode(error) === 'second-factor-needed') {
       void this.router.navigateByUrl('/two-step');
     } else if (!isTransientNetworkError(error)) {
       this.clearLocalState(true);
+      void this.router.navigateByUrl('/sign-in', { replaceUrl: true });
     }
   }
 
@@ -300,8 +309,7 @@ export class AuthService {
       return this.sessionSignal();
     }
     if (isExpired(remembered.refreshTokenExpiresAt)) {
-      void this.storage.clearSession();
-    if (isSharedPhone()) void clearSharedData().catch(() => undefined);
+      await this.storage.clearSession();
       return null;
     }
     this.sessionSignal.set(remembered);
@@ -341,6 +349,7 @@ export class AuthService {
   private handleBroadcast(message: SessionBroadcastMessage): void {
     if (message.type === 'SESSION_UPDATED') {
       if (isSharedPhone()) return;
+      readSetup(message.session.user.id);
       const current = this.sessionSignal();
       // The service worker only refreshes; it must never sign this tab in or switch its person.
       if (message.source === 'worker' && (!current || !isSameDevice(current, message.session))) {
