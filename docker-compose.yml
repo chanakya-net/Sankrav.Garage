@@ -1,13 +1,13 @@
 # Local stack for Sankrav Garage, shaped like the Sankrav Retail stack.
 #
 #   docker compose up -d                      PostgreSQL only (for dotnet run / ng serve)
-#   docker compose --profile full up -d --build   everything: DB, migration, API, web, Mailpit
+#   docker compose -f docker-compose.yml -f docker-compose.identity.yml --profile full up -d --build
 #
 # Every host port is bound to 127.0.0.1 and can be moved with a GARAGE_*_PORT variable
 # (shell or the git-ignored root .env) so this stack runs beside other local stacks.
-#   Web     http://localhost:${GARAGE_WEB_PORT:-4100}
-#   API     http://localhost:${GARAGE_API_PORT:-8080}/health
-#   Mailpit http://localhost:${GARAGE_MAILPIT_UI_PORT:-8026}  (sign-up codes and invitations)
+#   Web     https://garage.sankrav.test (local sign-in requires the handoff in docs/garage-account-local.md)
+#   API     https://garage.sankrav.test/health
+#   Mailpit http://localhost:${GARAGE_MAILPIT_UI_PORT:-8026}  (customer documents)
 #   Azurite http://localhost:${GARAGE_AZURITE_BLOB_PORT:-10010}/devstoreaccount1  (photo storage emulator)
 services:
   postgres:
@@ -134,7 +134,7 @@ services:
       - /scripts/local-garage-role.sql
     restart: "no"
 
-  # Local email capture: verification codes, password resets and staff invitations land
+  # Local email capture: customer document and approval messages land
   # here instead of a real inbox. Loopback only, because it accepts mail from anyone.
   mailpit:
     image: axllent/mailpit:v1.33

@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+	# Access logging is off. Upstream errors can include the full callback URI.
+	log default {
+		output discard
+	}
+}
+
+https://garage.sankrav.test {
+	tls /cert/tls.crt /cert/tls.key
+	@internal path /internal /internal/*
+	respond @internal 404
+	reverse_proxy garage-web:4000 {
+		header_up Host garage.sankrav.test
+	}
+}

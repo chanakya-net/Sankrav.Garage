@@ -4,6 +4,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
 WORKDIR /src
 
+COPY NuGet.Config ./
+COPY eng/identity/ eng/identity/
+COPY eng/verify-identity.sh eng/
+RUN bash eng/verify-identity.sh
 COPY global.json .editorconfig Directory.Build.props Directory.Build.targets Directory.Packages.props ./
 COPY scripts/quality/SourceSizeAnalyzer.cs scripts/quality/SourceSizeAnalyzer.cs
 COPY src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj src/backend/sankrav-garage/Sankrav.Garage.Domain/
@@ -54,7 +58,10 @@ COPY --from=build /app/publish ./
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080
 
-EXPOSE 8080
+# An empty named volume inherits ownership from this mount point on first use.
+RUN mkdir -p /var/garage-keys && chown "$APP_UID:$APP_UID" /var/garage-keys && chmod 700 /var/garage-keys
+
+EXPOSE 8080 8081
 
 # APP_UID is the non-root account the .NET base image ships. The schema belongs to
 # the migration job, so the runtime never needs a privilege it cannot get back.
