@@ -115,7 +115,7 @@ internal class IntakeScreenTest {
     @Test
     fun signOutExplainsWhichJobsStayOnThisPhone() {
         val prompt = SignOutPrompt.Ready(PendingWork(unresolvedOperations = 1))
-        compose.setGarageContent { GarageTheme { SignOutDialog(prompt) {} } }
+        compose.setGarageContent { GarageTheme { SignOutDialog(prompt, onAction = {}) } }
         compose.onNodeWithText("Jobs not confirmed yet: 1", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Unfinished drafts", substring = true).assertDoesNotExist()
     }

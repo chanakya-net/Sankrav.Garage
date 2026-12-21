@@ -2,6 +2,7 @@ package com.sankrav.garage.core.auth
 
 import com.sankrav.garage.core.api.ApiFailure
 import com.sankrav.garage.core.api.AuthSessionResponse
+import com.sankrav.garage.core.api.CurrentStaffResponse
 import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.api.HTTP_UNAUTHORIZED
@@ -11,11 +12,13 @@ import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 
 /**
  * Owns credentials, rotation and workspace epochs (SPEC 3.2). One mutex serializes refresh, restore, install,
@@ -27,15 +30,20 @@ import java.time.Duration
  * [GarageFailure] or a [StaleScope] cancellation.
  */
 internal class SessionCoordinator(
-    api: GarageApi,
+    private val api: GarageApi,
     store: SecretStore,
     private val background: CoroutineScope,
     private val clock: Clock = Clock.systemUTC(),
+    scheduleSignOut: () -> Unit = {},
 ) {
     private val mutex = Mutex()
     private val ledger = SessionLedger()
     private val vault = RememberedSession(store)
-    private val cleanup = SessionCleanup(api, vault, ledger, background)
+    val signOuts = SignOutQueue(api, store, scheduleSignOut)
+    val pendingLogout: StateFlow<Boolean> = signOuts.pending
+    val paused = MutableStateFlow<Instant?>(null)
+    val loginId get() = ledger.credentials?.let { it.familyId ?: it.sessionId }
+    private val cleanup = SessionCleanup(api, vault, ledger, background, signOuts)
     private val rotation = TokenRotation(api, vault, ledger, cleanup, clock)
     private val restoration = SessionRestore(api, vault, ledger, cleanup, rotation, clock)
     val state: StateFlow<SessionState> = ledger.state
@@ -69,39 +77,48 @@ internal class SessionCoordinator(
         }
 
     /**
-     * Installs a session from sign-in, verification, invitation acceptance or workshop creation. Waits for
+     * Installs a session from sign-in or workshop creation. Waits for
      * outstanding cleanup. Throws [StorageFailure] when a remembered token cannot be committed.
      */
     suspend fun install(
         response: AuthSessionResponse,
         remember: Boolean,
         expectedEpoch: Long? = null,
+        expectedLogin: String? = null,
     ) = detached {
-        val replaced =
-            mutex.withLock {
-                expectedEpoch?.let(ledger::ensure)
-                ledger.cleanupUser?.let { if (!cleanup.clean(it)) throw StorageFailure() }
-                if (!SessionRules.isUsable(response, clock.instant())) throw ProtocolFailure()
-                val previous = ledger.credentials
-                val leaving = ledger.workspace
-                if (previous != null && previous.user.id != response.user.id && !cleanup.clean(previous.user.id)) {
-                    throw StorageFailure()
-                }
-                val next = Credentials.from(response, remember, ledger.nextGeneration())
-                try {
-                    if (remember) vault.commit(next) else vault.clear()
-                } catch (failure: StorageFailure) {
-                    cleanup.revokeLater(next)
-                    throw failure
-                }
-                ledger.credentials = next
-                ledger.unverified = false
-                ledger.restored = true
-                leaving?.let { cleanup.leave(it) }
-                if (expectedEpoch == null || ledger.epoch == expectedEpoch) ledger.publish(next)
-                previous?.takeIf { it.sessionId != next.sessionId }
+        mutex.withLock {
+            ensureCurrent(expectedEpoch, expectedLogin)
+            ledger.cleanupUser?.let { if (!cleanup.clean(it)) throw StorageFailure() }
+            if (!SessionRules.isUsable(response, clock.instant())) throw ProtocolFailure()
+            val previous = ledger.credentials
+            val leaving = ledger.workspace
+            if (previous != null && previous.user.id != response.user.id && !cleanup.clean(previous.user.id)) {
+                throw StorageFailure()
             }
-        replaced?.let(cleanup::revokeLater)
+            val next = Credentials.from(response, remember, ledger.nextGeneration())
+            try {
+                if (remember) vault.commit(next) else vault.clear()
+            } catch (failure: StorageFailure) {
+                cleanup.revokeLater(next)
+                throw failure
+            }
+            paused.value = null
+            signOuts.pending.value = false
+            ledger.credentials = next
+            ledger.unverified = false
+            ledger.restored = true
+            leaving?.let { cleanup.leave(it) }
+            if (expectedEpoch == null || ledger.epoch == expectedEpoch) ledger.publish(next)
+            if (previous != null && previous.sessionId != next.sessionId) cleanup.removeBindingsLater(previous)
+        }
+    }
+
+    private fun ensureCurrent(
+        epoch: Long?,
+        expectedLogin: String?,
+    ) {
+        epoch?.let(ledger::ensure)
+        if (expectedLogin != null && expectedLogin != loginId.orEmpty()) throw StaleScope()
     }
 
     /**
@@ -124,6 +141,7 @@ internal class SessionCoordinator(
                         if (ledger.epoch == switching) ledger.publish(next)
                         null
                     } catch (failure: GarageFailure) {
+                        pauseIfNeeded(failure)
                         if (ledger.credentials === current) {
                             unserved = failure
                             if (ledger.epoch == switching) ledger.publish(current)
@@ -136,7 +154,7 @@ internal class SessionCoordinator(
                         }
                     }
                 }
-            abandoned?.let(cleanup::revokeLater)
+            abandoned?.let(cleanup::removeBindingsLater)
             unserved?.let { throw it }
         }
 
@@ -164,15 +182,16 @@ internal class SessionCoordinator(
             val outgoing =
                 mutex.withLock {
                     val current = ledger.credentials
+                    paused.value = null
                     ledger.credentials = null
                     ledger.unverified = false
                     ledger.generation++
                     leaving?.let { cleanup.leave(it) }
                     val userId = current?.user?.id ?: ledger.cleanupUser
-                    if (userId == null) ledger.signedOut() else cleanup.clean(userId)
+                    if (userId == null) ledger.signedOut() else cleanup.clean(userId, current?.signOutToken)
                     current
                 }
-            outgoing?.let(cleanup::revokeLater)
+            outgoing?.let { cleanup.revokeLater(it, queued = true) }
         }
     }
 
@@ -196,11 +215,39 @@ internal class SessionCoordinator(
         block: suspend (token: String) -> T,
     ): T = call(epoch, replay = true, block)
 
-    /** For calls valid with or without a session, such as accepting an invitation. */
-    suspend fun <T> optionalWrite(block: suspend (token: String?) -> T): T =
-        if (ledger.credentials == null) block(null) else write(ledger.epoch) { block(it) }
-
     private suspend fun <T> call(
+        epoch: Long,
+        replay: Boolean,
+        block: suspend (String) -> T,
+    ): T =
+        try {
+            authorized(epoch, replay, block)
+        } catch (failure: ApiFailure) {
+            if (ledger.epoch == epoch) pauseIfNeeded(failure)
+            throw failure
+        }
+
+    private fun pauseIfNeeded(failure: GarageFailure) {
+        if (failure is ApiFailure && failure.status == UNAVAILABLE && failure.code != "RateLimit.Unavailable") {
+            paused.value = failure.retryAt ?: clock.instant().plusSeconds(RETRY_SECONDS)
+        }
+    }
+
+    /** Probe a read only. Never replay a write after a pause. */
+    suspend fun resume() {
+        val epoch = ledger.epoch
+        val deadline = paused.value ?: return
+        if (deadline.isAfter(clock.instant())) return
+        try {
+            read(epoch) { api.get<CurrentStaffResponse>("auth/me", it) }
+            paused.compareAndSet(deadline, null)
+        } catch (_: GarageFailure) {
+            val retry = if (ledger.credentials == null) null else clock.instant().plusSeconds(RETRY_SECONDS)
+            paused.compareAndSet(deadline, retry)
+        }
+    }
+
+    private suspend fun <T> authorized(
         epoch: Long,
         replay: Boolean,
         block: suspend (String) -> T,
@@ -250,6 +297,7 @@ internal class SessionCoordinator(
     private suspend fun restoreGuarded() {
         try {
             restoration.run()
+            signOuts.recover()
         } catch (cancelled: CancellationException) {
             restoration.unavailable()
             throw cancelled
@@ -275,6 +323,8 @@ internal class SessionCoordinator(
     private suspend fun <T> detached(block: suspend () -> T): T = background.async { block() }.await()
 
     private companion object {
+        const val UNAVAILABLE = 503
+        const val RETRY_SECONDS = 10L
         val EXPIRY_SKEW: Duration = Duration.ofSeconds(30)
     }
 }

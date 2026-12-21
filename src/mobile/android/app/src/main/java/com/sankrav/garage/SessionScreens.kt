@@ -15,6 +15,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,7 +36,10 @@ import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.core.ui.textOf
 import com.sankrav.garage.theme.Scale
+import kotlinx.coroutines.delay
 import java.text.NumberFormat
+import java.time.Duration
+import java.time.Instant
 import java.util.Locale
 
 /**
@@ -73,7 +77,14 @@ internal fun LockedContent(
                 }
 
                 LockReason.Unavailable -> {
-                    RetryPanel(stringResource(R.string.error_rate_limit_unavailable), locked, retrying, onAction)
+                    LaunchedEffect(locked, retrying) {
+                        if (!retrying) {
+                            val deadline = locked.retryAt ?: Instant.now().plusSeconds(10)
+                            delay(Duration.between(Instant.now(), deadline).toMillis().coerceAtLeast(1_000))
+                            onAction(ShellAction.Retry)
+                        }
+                    }
+                    RetryPanel(stringResource(R.string.sso_paused), locked, retrying, onAction)
                 }
             }
         }
@@ -124,10 +135,16 @@ private fun RetryPanel(
 internal fun SignOutDialog(
     prompt: SignOutPrompt?,
     onAction: (ShellAction) -> Unit,
+    shared: Boolean = false,
 ) {
     val ready = prompt as? SignOutPrompt.Ready ?: return
     val work = ready.work
-    val parts = signOutText(work, LocalConfiguration.current.locales[0]).map { textOf(it) }
+    val parts =
+        if (shared) {
+            listOf(stringResource(R.string.sso_shared_info), stringResource(R.string.sign_out_drafts_warning))
+        } else {
+            signOutText(work, LocalConfiguration.current.locales[0]).map { textOf(it) }
+        }
     val unsent = work?.hasUploads == true
     ConfirmDialog(
         text =

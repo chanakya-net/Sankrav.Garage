@@ -93,7 +93,7 @@ test('error code allowlist rejects malformed codes and missing resources and emi
   const kotlin = errorMapKotlin(entries);
   assert.match(kotlin, /"Job.NotFound" to R.string.error_job_not_found,/);
   const shipped = JSON.parse(readFileSync('src/mobile/error-codes.json', 'utf8'));
-  for (const code of ['Auth.InvalidCredentials', 'Invitation.SignInRequired', 'Job.RevisionConflict', 'RateLimit.Unavailable']) {
+  for (const code of ['Auth.InvalidRefreshToken', 'Invitation.InvalidOrExpired', 'Identity.Unavailable', 'Job.RevisionConflict', 'RateLimit.Unavailable']) {
     assert.ok(Object.hasOwn(shipped, code), code);
   }
 });

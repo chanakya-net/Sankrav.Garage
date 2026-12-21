@@ -1,10 +1,12 @@
 """Configuration checks use only synthetic values and never contact a host."""
 
+import io
 import os
+import zipfile
 import unittest
 from unittest.mock import patch
 
-from distribution import approved_endpoint, verify_android_signer
+from distribution import approved_endpoint, verify_android_signer, verify_identity_boundary
 
 
 class DistributionTest(unittest.TestCase):
@@ -19,6 +21,18 @@ class DistributionTest(unittest.TestCase):
                     approved_endpoint("production", wrong)
             with self.assertRaises(SystemExit):
                 approved_endpoint("staging", url)
+
+    def test_android_has_only_garage_sign_in_and_no_account_registration(self):
+        with zipfile.ZipFile(io.BytesIO(), "w") as archive:
+            archive.writestr("classes.dex", b"identity/app/start")
+            verify_identity_boundary(archive)
+            archive.writestr("AndroidManifest.xml", "/accept-invitation".encode("utf-16le"))
+            with self.assertRaises(SystemExit):
+                verify_identity_boundary(archive)
+        with zipfile.ZipFile(io.BytesIO(), "w") as archive:
+            archive.writestr("classes.dex", b"garage-web-production")
+            with self.assertRaises(SystemExit):
+                verify_identity_boundary(archive)
 
     def test_android_certificate_is_required_and_all_signers_must_match(self):
         digest = "a0" * 32

@@ -35,7 +35,7 @@ fun pushConfig(flavor: com.android.build.api.dsl.ProductFlavor) {
 
 fun endpoint(environment: String): String = "\"https://${garageHost(environment)}/api/\""
 
-// Invitation App Links verify only for the configured HTTPS host; unconfigured builds keep a reserved .invalid host.
+// Account return App Links verify only for the configured HTTPS host; unconfigured builds keep a reserved .invalid host.
 fun trustedHosts(
     flavor: com.android.build.api.dsl.ProductFlavor,
     host: String,
@@ -48,9 +48,8 @@ fun trustedHosts(
     val photoHost = providers.gradleProperty("${flavor.name}.photoHost").orElse(defaultPhotos).get()
     require(photoHost.isEmpty() || URI("https://$photoHost/").host == photoHost) { "Invalid ${flavor.name}.photoHost" }
     flavor.buildConfigField("String", "PHOTO_HOST", "\"$photoHost\"")
-    flavor.manifestPlaceholders["invitationHost"] = host
-    flavor.buildConfigField("String", "INVITATION_HOST", "\"$host\"")
-    flavor.buildConfigField("String", "LOCAL_INVITATION_ORIGIN", "\"$localOrigin\"")
+    flavor.manifestPlaceholders["garageHost"] = host
+    flavor.buildConfigField("String", "GARAGE_HOST", "\"$host\"")
 }
 
 // Unsigned APK checks use reserved endpoints. Distribution bundles and injected
@@ -204,6 +203,7 @@ val detektTool = configurations.create("detektTool")
 
 dependencies {
     implementation(libs.activity)
+    implementation(libs.browser)
     implementation(libs.work.runtime)
     implementation(libs.camera.camera2)
     implementation(libs.camera.lifecycle)

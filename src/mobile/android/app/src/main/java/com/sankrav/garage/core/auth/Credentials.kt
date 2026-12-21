@@ -17,6 +17,8 @@ internal data class Credentials(
     val workshops: List<WorkshopSummary>,
     val remember: Boolean,
     val generation: Long,
+    val signOutToken: String? = null,
+    val familyId: String? = null,
 ) {
     override fun toString() = "Credentials"
 
@@ -36,6 +38,8 @@ internal data class Credentials(
             response.workshops,
             remember,
             generation,
+            response.signOutToken,
+            response.familyId,
         )
     }
 }
@@ -67,6 +71,7 @@ internal object SessionRules {
     ): Boolean {
         if (!isUsable(response, now)) return false
         if (response.user.id != previous.user.id || response.refreshToken == previous.refresh) return false
+        if (previous.familyId != null && response.familyId != previous.familyId) return false
         if (response.sessionId == previous.sessionId) return false
         val active = response.activeWorkshop
         if (target != null) return active?.workshopId == target

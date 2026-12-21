@@ -24,14 +24,27 @@ losing in-progress state:
 
 ## Root, session and features
 
-- **One activity, one router.** `MainActivity` is `singleTop`, edge to edge and secure. The launch intent is routed
-  once per `AuthModel` (again after process death until the invitation is settled, tracked by a saved flag, never the
-  token) and warm links arrive through `onNewIntent`. `InvitationLinks` accepts only the configured host and exact
-  path with exactly one well-formed token; repeated taps on the same invitation change nothing.
+- **One application.** The Garage API is the only client of Sankrav Account. It owns the private receivers
+  and five service credentials for code exchange, invitations, status, signals and event delivery. Android
+  communicates with the Garage API and opens the system browser. Sankrav Account owns verification and recovery.
+- **One activity, one router.** `MainActivity` uses `singleTask` so verified links arrive at the original task.
+  `AuthRepository` generates a 32-byte random verifier. Its base64url representation stays encrypted beside the
+  pending Garage attempt and installation ID. Only the SHA-256 challenge goes to `identity/app/start`.
+  The Custom Tab URL must exactly match the configured Garage HTTPS origin, app sign-in path and expected attempt.
+  A cold or warm `/app-return/android` link must have a raw 43-character code fragment. The app removes the
+  stored attempt under a mutex before one `identity/app/complete` call. Duplicate, expired and unsolicited links
+  cannot create a session. A browser close cancels the pending attempt. The account portal opens in the browser.
+- **Session continuity.** On a temporary service failure, the app keeps the current refresh token and drafts,
+  respects Retry-After and probes session health without replaying a write. A server refusal of an Owner scope
+  keeps the current session. The user can enable an authenticator in account security and explicitly sign in afresh.
+- **Central sign-out.** Local sign-out clears credentials and push bindings before network cleanup. Only an
+  encrypted revocation capability survives offline. WorkManager retries its delivery over a connected network.
+  The screen reports central sign-out as pending. Shared-phone mode forces fresh authentication, keeps the
+  session in memory and clears local evidence, drafts and the operation journal at sign-out.
 - **State owners.** `GarageModel` renders `SessionState` (restoring, signed out, setup, selection, active, locked)
   and owns the destination, the intake task, the switcher, sign-out counts and lock retry. Each flow has one model in
   the activity's `ViewModelStore`, including `PhotosModel`, `NotesModel` and `WorkModel`. Typed text is
-  snapshot state in the model; passwords, codes and invitation tokens never reach saved state.
+  snapshot state in the model. The verifier and return code never reach saved state.
 - **Epoch resets.** Whenever the workspace epoch changes (sign-in, switch, role change, sign-out) the root calls
   `reset()` on every feature model through `ShellHooks`, so no result from the previous workspace can repaint the new
   one. Sign-out locks the session and advances the epoch before resetting features, cleaning up and revoking credentials.
@@ -68,7 +81,7 @@ and a successful send refreshes the matching open job. Only the selected supplie
 Room version 4 preserves the typed estimate on the draft. Intake photos use a local target containing the
 request key and vehicle ID. The worker and its scheduler exclude those targets. The same Room transaction that
 retires the confirmed journal entry moves the photos to the real job ID. An unresolved journal entry protects
-its files across sign-out. A discarded draft loses its photos during cleanup or the next startup sweep.
+its files across sign-out on a personal phone. A discarded draft loses its photos during cleanup or the next startup sweep.
 
 Room version 2 adds `outbox_items`. Version 3 separates automatic retry timing from server Retry-After deadlines.
 The migration preserves existing combined deadlines because version 2 did not record their source. New local
@@ -215,7 +228,7 @@ removed, and auto-init, analytics collection and the Google Services plugin are 
 - An unconfirmed intake keeps its plate, make and model, customer and phone inside the encrypted journal payload.
   The display summary is local to that membership. Only the original request body goes to the API. Older records
   without a summary still replay unchanged and show an earlier-job label if the editable draft is gone.
-- Sign-out removes editable drafts and keeps unresolved commands. The confirmation counts a draft with a matching
+- Personal-device sign-out removes editable drafts and keeps unresolved commands. The confirmation counts a draft with a matching
   journal record only once, as an unconfirmed job.
 
 ## Code generation and maintainability guardrails

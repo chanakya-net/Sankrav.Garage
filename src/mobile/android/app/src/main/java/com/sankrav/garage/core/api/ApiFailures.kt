@@ -96,7 +96,7 @@ internal fun problem(
         }
     return ApiFailure(
         status = response.code(),
-        code = envelope?.code?.takeIf { it.matches(SAFE_CODE) },
+        code = envelope?.code?.takeIf { it.matches(SAFE_CODE) || it == "second-factor-needed" },
         fieldCodes = envelope?.errors.orEmpty().mapNotNull { error -> error.code?.takeIf { it.matches(SAFE_CODE) } },
         current = envelope?.current?.takeUnless { it is JsonNull },
         lineIds = envelope?.lineIds.orEmpty().filter { it.matches(SAFE_ID) },

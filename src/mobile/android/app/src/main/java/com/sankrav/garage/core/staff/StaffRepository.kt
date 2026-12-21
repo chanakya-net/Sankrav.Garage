@@ -60,6 +60,9 @@ internal class StaffRepository(
             sent.value
         }
 
+    suspend fun withdraw(id: String) =
+        session.write(workspace.epoch) { token -> api.sendNoContent(Verb.Delete, "$base/invitations/$id", token, null) }
+
     suspend fun changeRole(
         memberId: String,
         role: WorkshopRole,

@@ -41,13 +41,24 @@ bun run check:android
 python3 scripts/quality/mobile/android/reports.py connected
 ```
 
-To try the app against the local Docker API, start an emulator or connect a device and run `bun run android:local` from
-the repository root. It builds, forwards the ports, installs and starts the app. Run it again after a device restart.
+For local SSO, run the HTTPS Garage and Sankrav Account stack described in the backend README. The emulator
+and browser must resolve both local host names. Install the local development CA in the emulator user trust
+store and use a browser that trusts that CA. Only development builds trust user certificates for
+`garage.sankrav.test`. Loopback HTTP development builds can exercise local fixtures but cannot complete SSO.
 
-On Android 16 and earlier emulators, `-Pdevelopment.garageHost=10.0.2.2` reaches the host Garage API at
-`http://10.0.2.2:8080/api/` with no port forwarding. Android 17 blocks apps from that address. There, and on USB devices,
-pass `-Pdevelopment.garageHost=127.0.0.1` and forward the port with `adb reverse tcp:8080 tcp:8080` before launching. Override the port with `-Pdevelopment.garagePort=<port>` for a separate
-stack. Set `staging.garageHost` or `production.garageHost` to the corresponding HTTPS DNS name in private Gradle
+```sh
+cd src/mobile/android
+./gradlew -Pdevelopment.garageHost=garage.sankrav.test :app:installDevelopmentDebug
+./gradlew :app:signingReport
+```
+
+For emulator-only development, approve the test domain with
+`adb shell pm set-app-links --package com.sankrav.garage.dev.cloud 2 garage.sankrav.test`. This bypasses the
+domain association check and cannot establish that release links work. For a release build publish
+`/.well-known/assetlinks.json` with the exact package ID and signing certificate SHA-256 fingerprint. Verify
+`adb shell pm get-app-links <package>` reports the HTTPS host as verified without any manual override.
+
+Set `staging.garageHost` or `production.garageHost` to the corresponding HTTPS DNS name in private Gradle
 settings before packaging. Unconfigured hosts deliberately cannot connect. Release builds are unsigned until
 distribution signing is supplied.
 
@@ -57,18 +68,26 @@ private Gradle settings. A blank value disables remote previews. Development use
 
 ## Sign-in and intake
 
-Sign in, owner registration with email verification, password reset and workshop invitations (App Link or pasted
-link) lead to workshop setup or selection, then the shell: the active workshop, the person and their role, Sign out,
+Tap **Continue with Sankrav Account** to open the system browser tab. The app receives a single-use Garage
+return link. The Garage API alone uses the shared Sankrav Account registration, private receivers and five
+service secrets. Owners must enable two-step verification in Sankrav Account. On shared devices turn on
+**Shared phone** before sign-in. Each sign-in then requires fresh authentication and sign-out discards
+unsent work. On a personal device a remembered refresh token is kept in Android Keystore-backed storage.
+Sign out everywhere opens the account portal. During temporary service outages Garage keeps drafts and retries
+session checks automatically.
+
+New staff follow the email invitation in a browser, then choose to open the app. Garage routes the signed-in
+person through workshop setup or selection as needed, then shows the shell with the active workshop, the person and their role, Sign out,
 a switcher when there is more than one membership, and the Job book and Settings destinations. New job opens intake as
 a full-screen task. After selecting the vehicle, tap Next on intake details, take or skip photos, and tap Next.
 Enter the rough estimate in rupees and tap Open job. Documents offers Share intake receipt. Review the email,
 language and photos before tapping Share. The customer needs the emailed code and the link shared through your
 chosen app. The rough estimate does not change billing or approval totals. Preferences are reachable before sign-in.
 
-Invitation links verify as Android App Links only for the configured HTTPS `garageHost` of each flavour
-(`https://<host>/accept-invitation?token=…`); unconfigured builds use a reserved `.invalid` host. Publish
-`/.well-known/assetlinks.json` for the package and signing certificate on each host. The development flavour also
-accepts the local web link `http://localhost:4100/accept-invitation?token=…` and a bare token when pasted.
+The app claims only `/app-return/android` for completing an existing sign-in and `/app-open/android` for
+opening Garage after joining on the web. Check both interactive and silent sign-in, closing the tab,
+the manual return button, device rotation and an app process killed while the browser remains open.
+Verify the fallback page with Garage uninstalled. Repeat on two physical Android versions and device makes.
 
 For local visual review only, `-Pdevelopment.allowScreenshots=true` lets `developmentDebug` builds take screenshots.
 Every other flavour and build type is compiled with `FLAG_SECURE` regardless of the property.

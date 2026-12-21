@@ -1,46 +1,107 @@
 package com.sankrav.garage
 
-import androidx.lifecycle.SavedStateHandle
+import com.sankrav.garage.core.api.ApiFailure
 import com.sankrav.garage.core.api.GarageApi
+import com.sankrav.garage.core.api.ProtocolFailure
+import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
-import com.sankrav.garage.features.auth.AuthAction
 import com.sankrav.garage.features.auth.AuthModel
-import com.sankrav.garage.features.auth.AuthStep
-import com.sankrav.garage.features.auth.InvitationLinks
-import com.sankrav.garage.features.auth.InvitationStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import mockwebserver3.MockResponse
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.security.MessageDigest
+import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Base64
+import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class AuthModelTest {
-    private val token = "Invite_" + "t".repeat(79)
-    private val link = "https://garage.example.in/accept-invitation?token=$token"
+    private val host = "garage.example.in"
+    private val attempt = "a".repeat(43)
+    private val code = "b".repeat(43)
+    private val url = "https://$host/app-sign-in?attempt=$attempt"
+    private val link = "https://$host/app-return/android#$code"
     private val server = MockWebServer()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private lateinit var routes: PathRoutes
+    private val store = FakeSecretStore()
+    private lateinit var api: GarageApi
     private lateinit var session: SessionCoordinator
+    private lateinit var routes: PathRoutes
+    private val now = Instant.now()
+    private var signIn = url
+    private var outcome = "signed-in"
+    private var offline = false
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
+        routes =
+            PathRoutes { request ->
+                when (route(request)) {
+                    START -> {
+                        json(
+                            200,
+                            """{"attempt":"$attempt","signInUrl":"$signIn","expiresAt":"${now.plusSeconds(300)}",
+                    "accountPortal":"https://accounts.example.in"}""",
+                        )
+                    }
+
+                    COMPLETE -> {
+                        val data = sessionJson("a1", "r1", "s1").dropLast(1) + ""","signOutToken":"revoke-only"}"""
+                        json(200, """{"outcome":"$outcome","session":$data}""")
+                    }
+
+                    "POST /api/auth/refresh" -> {
+                        if (offline) {
+                            json(503, """{"code":"Identity.Unavailable"}""").newBuilder().addHeader("Retry-After", "0").build()
+                        } else {
+                            json(403, """{"code":"second-factor-needed"}""")
+                        }
+                    }
+
+                    "GET /api/auth/me" -> {
+                        json(200, sessionJson("a1", "r1", "s1"))
+                    }
+
+                    SIGN_OUT -> {
+                        if (offline) json(503, "{}") else json(200, """{"centralSignOut":"pending"}""")
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            }
+        server.dispatcher = routes
+        server.start()
+        api = GarageApi(server.url("/api/").toString(), "test")
+        session = SessionCoordinator(api, store, scope)
     }
 
     @After
@@ -50,177 +111,172 @@ internal class AuthModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun model(
-        saved: SavedStateHandle = SavedStateHandle(),
-        handler: (RecordedRequest) -> MockResponse?,
-    ): AuthModel {
-        routes = PathRoutes(handler)
-        server.dispatcher = routes
-        server.start()
-        val api = GarageApi(server.url("/api/").toString(), "test")
-        session = SessionCoordinator(api, FakeSecretStore(), scope)
-        return AuthModel(AuthRepository(api, session), InvitationLinks("garage.example.in", ""), saved)
-    }
-
-    private fun AuthModel.signInAs(password: String) {
-        form.email = "asha@example.test"
-        form.password = password
-        signIn()
-    }
+    private fun repository(time: Instant = now) = AuthRepository(api, session, store, host, scope, Clock.fixed(time, ZoneOffset.UTC))
 
     @Test
-    fun unverifiedSignInCarriesTheAttemptEmailIntoVerification() {
-        val model = model { if (route(it) == "POST /api/auth/sign-in") json(403, """{"code":"Auth.EmailNotVerified"}""") else null }
-        model.signInAs("long-enough")
-        pollUntil { model.state.value.unverified }
-        assertEquals("", model.form.password)
-        model.verifyUnverified()
-        assertEquals(AuthStep.Verify, model.state.value.step)
-        assertEquals("asha@example.test", model.state.value.targetEmail)
-    }
-
-    @Test
-    fun rateLimitedSignInWaitsForRetryAfterWithoutCallingAgain() {
-        val model =
-            model {
-                if (route(it) == "POST /api/auth/sign-in") {
-                    MockResponse
-                        .Builder()
-                        .code(429)
-                        .addHeader("Retry-After", "30")
-                        .addHeader("Content-Type", "application/json")
-                        .body("""{"code":"RateLimit.Exceeded"}""")
-                        .build()
-                } else {
-                    null
-                }
-            }
-        model.signInAs("long-enough")
-        pollUntil { model.state.value.error != null }
-        val until =
-            model.state.value.cooldowns
-                .getValue(AuthAction.SignIn)
-        assertTrue(until.isAfter(Instant.now().plusSeconds(20)))
-        model.signInAs("long-enough")
-        assertEquals(1, routes.count("POST /api/auth/sign-in"))
-    }
-
-    @Test
-    fun registrationStartsTheResendCooldown() {
-        val model = model { if (route(it) == "POST /api/auth/register") json(200, """{"message":"sent"}""") else null }
-        model.form.displayName = "Asha"
-        model.form.email = "asha@example.test"
-        model.register()
-        pollUntil { model.state.value.step == AuthStep.Verify }
-        model.resendVerification()
-        assertEquals(0, routes.count("POST /api/auth/resend-verification"))
-        assertTrue(
-            model.state.value.cooldowns
-                .getValue(AuthAction.Resend)
-                .isAfter(Instant.now()),
-        )
-    }
-
-    @Test
-    fun pendingInvitationSurvivesSignInAndJoinsOnce() {
-        val model =
-            model { request ->
-                when (route(request)) {
-                    "POST /api/auth/sign-in" -> {
-                        json(200, sessionJson("a1", "r1", "s1"))
-                    }
-
-                    "POST /api/invitations/accept" -> {
-                        if (request.headers["Authorization"] == null) {
-                            json(401, """{"code":"Invitation.SignInRequired"}""")
-                        } else {
-                            json(200, sessionJson("a2", "r2", "s2"))
-                        }
-                    }
-
-                    else -> {
-                        null
-                    }
-                }
-            }
-        model.onLaunch(link, recreated = false)
-        model.accept(signedIn = false)
-        pollUntil {
-            model.state.value.invitation
-                ?.status == InvitationStatus.SignInRequired
+    fun coldReturnRestoresVerifierAndRacingDuplicatesMakeOneExchange() =
+        runTest {
+            session.restore()
+            assertEquals(url, repository().start(false))
+            assertTrue(store.values.containsKey(AuthRepository.PENDING))
+            session = SessionCoordinator(api, store, scope)
+            session.restore()
+            val auth = repository()
+            val results = List(2) { async { auth.complete(requireNotNull(auth.code(link))) } }.awaitAll()
+            assertEquals(listOf("signed-in"), results.filterNotNull())
+            assertEquals(1, routes.count(COMPLETE))
+            assertTrue(session.state.value is SessionState.Active)
+            assertTrue(session.remembered)
+            assertFalse(store.values.containsKey(AuthRepository.PENDING))
+            val start = routes.requests.first()
+            val complete = routes.requests.last()
+            val verifier = complete.field("verifier")
+            val digest = MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray())
+            assertEquals(32, Base64.getUrlDecoder().decode(verifier).size)
+            assertEquals(Base64.getUrlEncoder().withoutPadding().encodeToString(digest), start.field("challenge"))
+            assertEquals("android", start.field("channel"))
+            assertEquals("false", start.field("forceFresh"))
+            assertEquals(UUID.fromString(start.field("installationId")).toString(), complete.field("installationId"))
+            assertEquals(code, complete.field("returnCode"))
+            assertNull(start.headers["Authorization"])
+            assertNull(complete.headers["Authorization"])
         }
-        model.signInForInvitation()
-        model.signInAs("long-enough")
-        pollUntil { session.state.value is SessionState.Active }
-        model.reset()
-        assertEquals(
-            InvitationStatus.Ready,
-            model.state.value.invitation
-                ?.status,
-        )
-        assertEquals("", model.form.password)
-        model.accept(signedIn = true)
-        pollUntil { model.state.value.invitation == null }
-        assertEquals(2, routes.count("POST /api/invitations/accept"))
-        assertEquals("Bearer a1", routes.requests.last { route(it) == "POST /api/invitations/accept" }.headers["Authorization"])
-    }
 
     @Test
-    fun signOutDropsThePendingInvitationAndItsReopenMarker() {
-        val saved = SavedStateHandle()
-        val model = model(saved) { null }
-        model.onLaunch(link, recreated = false)
-        assertEquals(AuthStep.Invitation, model.state.value.step)
-        model.reset(signedOut = false)
-        assertEquals(
-            InvitationStatus.Ready,
-            model.state.value.invitation
-                ?.status,
-        )
-        model.reset(signedOut = true)
-        assertNull(model.state.value.invitation)
-        assertEquals(AuthStep.SignIn, model.state.value.step)
-        // After process death the next person's launch must not reopen the previous person's invitation.
-        val api = GarageApi(server.url("/api/").toString(), "test")
-        val recreated = AuthModel(AuthRepository(api, session), InvitationLinks("garage.example.in", ""), saved)
-        recreated.onLaunch(link, recreated = true)
-        assertNull(recreated.state.value.invitation)
-        assertEquals(AuthStep.SignIn, recreated.state.value.step)
-    }
+    fun unsolicitedExpiredAndCancelledLinksDoNotExchange() =
+        runTest {
+            session.restore()
+            val auth = repository()
+            assertNull(auth.complete(code))
+            assertEquals(0, routes.requests.size)
+            auth.start(false)
+            auth.cancel()
+            assertNull(auth.complete(code))
+            auth.start(false)
+            assertNull(repository(now.plusSeconds(301)).complete(code))
+            assertFalse(store.values.containsKey(AuthRepository.PENDING))
+            assertEquals(0, routes.count(COMPLETE))
+        }
 
     @Test
-    fun repeatedAndSettledLinksNeverReopenTheInvitation() {
-        val model = model { null }
-        model.onLaunch(link, recreated = false)
-        model.onLaunch(link, recreated = false)
-        model.onNewLink(link)
-        assertEquals(AuthStep.Invitation, model.state.value.step)
-        model.dismissInvitation()
-        model.onNewLink(link)
-        assertNull(model.state.value.invitation)
-    }
+    fun acceptsOnlyTheConfiguredHttpsOriginPathAndRawFragment() =
+        runTest {
+            val auth = repository()
+            assertEquals(code, auth.code(link))
+            for (invalid in listOf("http://$host", "https://$host@evil.example.in", "https://$host:8443", "https://$host.evil")) {
+                assertNull(auth.code(link.replace("https://$host", invalid)))
+            }
+            assertNull(auth.code(link.replace("#", "?code=")))
+            assertNull(auth.code(link.replace("#", "#%20")))
+            assertNull(auth.code(link.replace("android", "ios")))
+            signIn = url.replace(host, "other.example.in")
+            try {
+                auth.start(false)
+                fail("An untrusted tab address must not launch")
+            } catch (_: ProtocolFailure) {
+                assertFalse(store.values.containsKey(AuthRepository.PENDING))
+            }
+        }
 
     @Test
-    fun processDeathReopensOnlyAnUnsettledLaunchInvitation() {
-        val settled = model(SavedStateHandle(mapOf("invitation.settled" to true))) { null }
-        settled.onLaunch(link, recreated = true)
-        assertNull(settled.state.value.invitation)
-        val api = GarageApi(server.url("/api/").toString(), "test")
-        val reopened = AuthModel(AuthRepository(api, session), InvitationLinks("garage.example.in", ""), SavedStateHandle())
-        reopened.onLaunch(link, recreated = true)
-        assertEquals(
-            InvitationStatus.Ready,
-            reopened.state.value.invitation
-                ?.status,
-        )
-    }
+    fun sharedPhoneForcesFreshAuthenticationAndNeverRemembersCredentials() =
+        runTest {
+            session.restore()
+            val auth = repository()
+            auth.shared(true)
+            repository().start(false)
+            assertEquals("true", routes.requests.single().field("forceFresh"))
+            auth.complete(code)
+            assertFalse(session.remembered)
+            assertFalse(store.values.containsKey(RememberedSession.CREDENTIAL))
+        }
 
     @Test
-    fun malformedLinkOpensTheInvitationStepWithAnError() {
-        val model = model { null }
-        model.onLaunch("https://garage.example.in/accept-invitation?token=a&token=b", recreated = false)
-        assertEquals(AuthStep.Invitation, model.state.value.step)
-        assertNull(model.state.value.invitation)
-        assertTrue(model.state.value.error != null)
+    fun offlineLogoutRemovesCredentialsAndRetriesWithOnlyTheRevocationCapability() =
+        runTest {
+            session.restore()
+            val auth = repository()
+            auth.start(false)
+            auth.complete(code)
+            offline = true
+            session.signOut()
+            assertTrue(session.state.value is SessionState.SignedOut)
+            assertTrue(session.pendingLogout.value)
+            assertFalse(store.values.containsKey(RememberedSession.CREDENTIAL))
+            pollUntil { routes.count(SIGN_OUT) == 1 }
+            assertTrue(store.values.values.any { it.contains("revoke-only") })
+            offline = false
+            assertTrue(session.signOuts.drain())
+            assertEquals(2, routes.count(SIGN_OUT))
+            val retry = routes.requests.last()
+            assertNull(retry.headers["Authorization"])
+            assertEquals("revoke-only", retry.field("signOutToken"))
+            assertFalse(store.values.values.any { it.contains("revoke-only") })
+        }
+
+    @Test
+    fun refusalsNeverInstallAnAttachedSession() =
+        runTest {
+            session.restore()
+            val model = AuthModel(repository())
+            val messages =
+                mapOf(
+                    "email-needed" to R.string.sso_email,
+                    "second-factor-needed" to R.string.sso_second,
+                    "access-denied" to R.string.sso_denied,
+                    "unavailable" to R.string.sso_unavailable,
+                    "restart" to R.string.sso_restart,
+                )
+            for ((name, message) in messages) {
+                outcome = name
+                model.start()
+                assertEquals(url, model.browser.first())
+                model.receive(link)
+                pollUntil { model.state.value.message == message }
+                assertTrue(session.state.value is SessionState.SignedOut)
+            }
+        }
+
+    @Test
+    fun outageAndOwnerRefusalKeepTheOriginalWorkshopAndRefreshToken() =
+        runTest {
+            session.restore()
+            val auth = repository()
+            auth.start(false)
+            auth.complete(code)
+            val original = store.read(RememberedSession.CREDENTIAL)
+            offline = true
+            for (status in listOf(503, 403)) {
+                try {
+                    session.selectWorkshop(WORKSHOP_B)
+                    fail("Expected an unserved switch")
+                } catch (failure: ApiFailure) {
+                    assertEquals(status, failure.status)
+                    if (status == 403) assertEquals("second-factor-needed", failure.code)
+                }
+                assertEquals(original, store.read(RememberedSession.CREDENTIAL))
+                assertEquals(WORKSHOP_A, (session.state.value as SessionState.Active).workspace.workshop.workshopId)
+                if (offline) {
+                    assertTrue(session.paused.value != null)
+                    offline = false
+                    auth.resume()
+                    assertNull(session.paused.value)
+                }
+            }
+            assertEquals(1, routes.count("GET /api/auth/me"))
+            assertEquals(0, routes.count(SIGN_OUT))
+        }
+
+    private fun RecordedRequest.field(key: String) =
+        garageJson
+            .parseToJsonElement(requireNotNull(body).utf8())
+            .jsonObject
+            .getValue(key)
+            .jsonPrimitive.content
+
+    companion object {
+        private const val START = "POST /api/identity/app/start"
+        private const val COMPLETE = "POST /api/identity/app/complete"
+        private const val SIGN_OUT = "POST /api/auth/sign-out"
     }
 }

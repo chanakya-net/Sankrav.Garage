@@ -22,7 +22,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -33,8 +33,9 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="${invitationHost}" />
-                <data android:path="/accept-invitation" />
+                <data android:host="${garageHost}" />
+                <data android:path="/app-return/android" />
+                <data android:path="/app-open/android" />
             </intent-filter>
         </activity>
         <provider

@@ -93,6 +93,13 @@ internal class RememberedSession(
     /** Deletes the credential or marker. Throws [StorageFailure] when the file survives. */
     suspend fun clear() = store.write(CREDENTIAL, "")
 
+    suspend fun shared(): Boolean =
+        try {
+            store.read(AuthRepository.SHARED) == "true"
+        } catch (_: StorageFailure) {
+            true
+        }
+
     suspend fun logoutIncomplete(): String? =
         try {
             store.read(LOGOUT)?.takeIf { it.isNotBlank() }

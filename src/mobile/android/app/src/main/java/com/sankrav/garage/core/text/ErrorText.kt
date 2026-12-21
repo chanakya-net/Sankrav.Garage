@@ -27,6 +27,7 @@ internal object ErrorText {
         networkUnreachable: Boolean = false,
     ): Int =
         when {
+            code == "second-factor-needed" -> R.string.sso_second
             networkUnreachable -> R.string.error_network_unreachable
             ErrorCodeResources.byCode.containsKey(code) -> forCode(code)
             else -> forStatus(httpStatus)
@@ -37,8 +38,6 @@ internal object ErrorText {
     fun forField(field: String?): Int =
         when (field?.substringAfterLast('.')?.substringBefore('[')?.lowercase()) {
             "email" -> R.string.error_invalid_email
-            "code" -> R.string.error_invalid_code
-            "newpassword" -> R.string.error_password_min_length
             else -> R.string.error_field_invalid
         }
 

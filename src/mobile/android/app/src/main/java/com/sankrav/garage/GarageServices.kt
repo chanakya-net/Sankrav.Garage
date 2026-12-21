@@ -8,6 +8,8 @@ import com.sankrav.garage.core.api.JobRepository
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.auth.AuthRepository
 import com.sankrav.garage.core.auth.SessionCoordinator
+import com.sankrav.garage.core.auth.SharedPhoneCleanup
+import com.sankrav.garage.core.auth.SignOutWorker
 import com.sankrav.garage.core.db.GarageDatabase
 import com.sankrav.garage.core.db.IntakeDraftStore
 import com.sankrav.garage.core.db.IntakeSubmitter
@@ -50,14 +52,17 @@ internal class GarageServices(
                     notifier.createChannels()
                     push.start()
                     outbox.start()
+                    session.register(sharedCleanup)
+                    sharedCleanup.clearSharedWork()
                 }
             },
             restore = { session.restore() },
         )
 
+    private val sharedCleanup by lazy { SharedPhoneCleanup(app, secrets, database) }
     val api by lazy { GarageApi(BuildConfig.GARAGE_API, "SankravGarageAndroid/" + BuildConfig.VERSION_NAME) }
     val session by lazy {
-        SessionCoordinator(api, secrets, scope).apply {
+        SessionCoordinator(api, secrets, scope, scheduleSignOut = { SignOutWorker.enqueue(app) }).apply {
             register(LocalDataCleanup(database.drafts(), database.operations()))
             register(pdfs)
         }
@@ -82,7 +87,7 @@ internal class GarageServices(
             session.register(it)
         }
     }
-    val auth by lazy { AuthRepository(api, session) }
+    val auth by lazy { AuthRepository(api, session, secrets, BuildConfig.GARAGE_HOST, scope) }
     val workshops by lazy { WorkshopRepository(api, session, secrets) }
     val customers by lazy { CustomerRepository(api, session) }
     val jobs by lazy { JobRepository(api, session) }

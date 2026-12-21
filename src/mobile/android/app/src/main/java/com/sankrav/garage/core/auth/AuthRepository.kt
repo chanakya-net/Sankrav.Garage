@@ -1,87 +1,154 @@
 package com.sankrav.garage.core.auth
 
-import com.sankrav.garage.core.api.AcceptInvitationRequest
-import com.sankrav.garage.core.api.AuthSessionResponse
-import com.sankrav.garage.core.api.ConfirmPasswordResetRequest
-import com.sankrav.garage.core.api.EmailOnlyRequest
+import com.sankrav.garage.core.api.AppComplete
+import com.sankrav.garage.core.api.AppCompleted
+import com.sankrav.garage.core.api.AppStart
+import com.sankrav.garage.core.api.AppStarted
 import com.sankrav.garage.core.api.GarageApi
-import com.sankrav.garage.core.api.RegisterRequest
-import com.sankrav.garage.core.api.SignInRequest
+import com.sankrav.garage.core.api.ProtocolFailure
 import com.sankrav.garage.core.api.Verb
-import com.sankrav.garage.core.api.VerifyEmailRequest
+import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.api.jsonOf
-import kotlinx.serialization.json.JsonObject
+import com.sankrav.garage.core.storage.SecretStore
+import com.sankrav.garage.core.storage.StorageFailure
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import java.net.URI
+import java.net.URISyntaxException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.time.Clock
+import java.time.Duration
+import java.util.Base64
+import java.util.UUID
 
-/**
- * Identity endpoints. Public calls never carry a bearer and never trigger refresh. Every returned session is
- * installed through [SessionCoordinator.install], which also routes setup, selection or the active workshop.
- */
+@Serializable
+private class PendingLogin(
+    val attempt: String,
+    val verifier: String,
+    val installationId: String,
+    val expires: Long,
+    val shared: Boolean,
+    val previousSession: String?,
+)
+
+/** One process-wide writer. The browser only ever gets the Garage attempt URL. */
 internal class AuthRepository(
     private val api: GarageApi,
     private val session: SessionCoordinator,
+    private val store: SecretStore,
+    host: String,
+    private val scope: CoroutineScope,
+    private val clock: Clock = Clock.systemUTC(),
 ) {
-    suspend fun signIn(
-        email: String,
-        password: String,
-        remember: Boolean,
-        workshopId: String? = null,
-    ) {
-        val body = jsonOf(SignInRequest(email.trim(), password, workshopId))
-        session.install(api.send<AuthSessionResponse>(Verb.Post, "auth/sign-in", null, body).value, remember)
-    }
+    private val mutex = Mutex()
+    private val origin = "https://$host"
+    private var expiry: Job? = null
+    val paused get() = session.paused
+    val pendingLogout get() = session.pendingLogout
 
-    suspend fun register(
-        displayName: String,
-        email: String,
-        phone: String?,
-    ) {
-        val body = jsonOf(RegisterRequest(displayName.trim(), email.trim(), phone?.trim()?.takeIf { it.isNotEmpty() }))
-        api.send<JsonObject>(Verb.Post, "auth/register", null, body)
-    }
+    suspend fun resume() = session.resume()
 
-    suspend fun verifyEmail(
-        email: String,
-        code: String,
-        password: String,
-        remember: Boolean,
-    ) {
-        val body = jsonOf(VerifyEmailRequest(email.trim(), code.trim(), password))
-        session.install(api.send<AuthSessionResponse>(Verb.Post, "auth/verify-email", null, body).value, remember)
-    }
+    suspend fun shared(): Boolean = store.read(SHARED) == "true"
 
-    suspend fun resendVerification(email: String) {
-        api.send<JsonObject>(Verb.Post, "auth/resend-verification", null, jsonOf(EmailOnlyRequest(email.trim())))
-    }
+    suspend fun shared(value: Boolean) = store.write(SHARED, value.toString())
 
-    suspend fun requestPasswordReset(email: String) {
-        api.send<JsonObject>(Verb.Post, "auth/password-reset", null, jsonOf(EmailOnlyRequest(email.trim())))
-    }
+    suspend fun portal(): String? = store.read(PORTAL)?.let(::validatePortal)
 
-    suspend fun confirmPasswordReset(
-        email: String,
-        code: String,
-        newPassword: String,
-    ) {
-        val body = jsonOf(ConfirmPasswordResetRequest(email.trim(), code.trim(), newPassword))
-        api.sendNoContent(Verb.Post, "auth/password-reset/confirm", null, body)
-    }
+    suspend fun start(forceFresh: Boolean): String =
+        mutex.withLock {
+            clear()
+            val shared = shared()
+            val previous = session.loginId
+            val installation = store.read(INSTALLATION) ?: UUID.randomUUID().toString().also { store.write(INSTALLATION, it) }
+            val verifier = encode(ByteArray(RANDOM_BYTES).also { SecureRandom().nextBytes(it) })
+            val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
+            val request = AppStart(challenge, installation, shared || forceFresh || pendingLogout.value)
+            val reply = api.send<AppStarted>(Verb.Post, "identity/app/start", null, jsonOf(request)).value
+            if (!reply.attempt.matches(TOKEN) || reply.signInUrl != "$origin/app-sign-in?attempt=${reply.attempt}") throw ProtocolFailure()
+            if (!reply.expiresAt.isAfter(clock.instant()) || previous != session.loginId) throw ProtocolFailure()
+            store.write(PORTAL, validatePortal(reply.accountPortal))
+            val deadline = minOf(reply.expiresAt, clock.instant().plusSeconds(MAX_AGE))
+            val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), shared, previous)
+            store.write(PENDING, garageJson.encodeToString(PendingLogin.serializer(), pending))
+            expiry =
+                scope.launch {
+                    delay(Duration.between(clock.instant(), deadline).toMillis())
+                    try {
+                        mutex.withLock { store.write(PENDING, "") }
+                    } catch (_: StorageFailure) {
+                        // The local deadline is also enforced before every exchange.
+                    }
+                }
+            reply.signInUrl
+        }
 
-    /**
-     * Accepts an invitation as the signed-in person (bearer attached) or as a new account. The returned session
-     * replaces the current one; a signed-in person keeps their remember preference.
-     */
-    suspend fun acceptInvitation(
-        token: String,
-        displayName: String?,
-        password: String?,
-        remember: Boolean,
-    ) {
-        val keep = if (session.state.value is SessionState.SignedOut) remember else session.remembered
-        val body = jsonOf(AcceptInvitationRequest(token.trim(), displayName?.trim(), password))
-        val response =
-            session.optionalWrite { bearer ->
-                api.send<AuthSessionResponse>(Verb.Post, "invitations/accept", bearer, body).value
+    fun code(link: String?): String? =
+        link
+            ?.removePrefix("$origin/app-return/android#")
+            ?.takeIf { it != link && it.matches(TOKEN) }
+
+    /** A cold link waits for normal restore. Spend locally before the one-shot network exchange, even on a lost reply. */
+    suspend fun complete(code: String): String? {
+        session.state.first { it != SessionState.Restoring }
+        val pending =
+            mutex.withLock {
+                val raw = store.read(PENDING) ?: return null
+                clear()
+                api.decode<PendingLogin>(raw)
             }
-        session.install(response, keep)
+        if (pending.expires <= clock.millis() || !code.matches(TOKEN) || pending.previousSession != session.loginId ||
+            pending.shared != shared() || pending.installationId != store.read(INSTALLATION)
+        ) {
+            return null
+        }
+        val body = AppComplete(pending.attempt, code, pending.verifier, pending.installationId)
+        val result = api.send<AppCompleted>(Verb.Post, "identity/app/complete", null, jsonOf(body)).value
+        if (result.outcome == "signed-in") {
+            val credentials = result.session ?: throw ProtocolFailure()
+            session.install(credentials, remember = !pending.shared, expectedLogin = pending.previousSession.orEmpty())
+        }
+        return result.outcome
+    }
+
+    suspend fun cancel() = mutex.withLock { clear() }
+
+    private suspend fun clear() {
+        expiry?.cancel()
+        expiry = null
+        store.write(PENDING, "")
+    }
+
+    private fun validatePortal(value: String): String {
+        val uri =
+            try {
+                URI(value)
+            } catch (_: URISyntaxException) {
+                throw ProtocolFailure()
+            }
+        if (uri.scheme != "https" || uri.host == null || uri.rawUserInfo != null || uri.rawQuery != null ||
+            uri.rawFragment != null || uri.path !in setOf("", "/")
+        ) {
+            throw ProtocolFailure()
+        }
+        return value.removeSuffix("/")
+    }
+
+    private fun encode(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+    companion object {
+        const val SHARED = "garage-shared"
+        const val PENDING = "garage-login"
+        private const val PORTAL = "garage-portal"
+        private const val INSTALLATION = "garage-installation"
+        private const val RANDOM_BYTES = 32
+        private const val MAX_AGE = 300L
+        private val TOKEN = Regex("[A-Za-z0-9_-]{43}")
     }
 }

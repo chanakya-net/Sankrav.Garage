@@ -103,28 +103,6 @@ internal fun SubmitButton(
     }
 }
 
-/** A quiet text action, such as Resend code, that also honours a cooldown. */
-@Composable
-internal fun LinkButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    cooldown: Instant? = null,
-) {
-    val seconds = secondsUntil(cooldown)
-    Column(modifier) {
-        TextButton(
-            onClick = onClick,
-            modifier = Modifier.heightIn(min = Scale.target),
-            enabled = seconds == 0L && !LocalBusy.current,
-            contentPadding = PaddingValues(end = Scale.sm),
-        ) {
-            Text(text, style = MaterialTheme.typography.labelLarge)
-        }
-        if (seconds > 0L) Countdown(seconds)
-    }
-}
-
 @Composable
 private fun Countdown(seconds: Long) {
     Text(
@@ -145,9 +123,3 @@ internal fun Notice(
 ) {
     NoticeBanner(message = textOf(text), tone = tone, actionLabel = actionLabel, onAction = onAction)
 }
-
-@Composable
-internal fun fieldError(
-    state: AuthUiState,
-    field: AuthField,
-): String? = state.fieldErrors[field]?.let { textOf(it) }

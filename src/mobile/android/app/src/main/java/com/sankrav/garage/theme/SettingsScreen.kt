@@ -65,6 +65,7 @@ internal fun SettingsScreen(
     appearance: Appearance,
     update: (Appearance) -> Unit,
     dismiss: () -> Unit,
+    account: @Composable () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(PreferencePage.Appearance) }
     val home = { page = PreferencePage.Appearance }
@@ -93,10 +94,22 @@ internal fun SettingsScreen(
                         .padding(horizontal = Scale.gap, vertical = Scale.sm),
             ) {
                 when (page) {
-                    PreferencePage.Appearance -> AppearanceOptions(appearance, update) { page = it }
-                    PreferencePage.Language -> Languages()
-                    PreferencePage.License -> LicenseText()
-                    PreferencePage.Libraries -> LicenseText("camera-licenses.txt", "checker-qual-license.txt", "firebase-licenses.txt")
+                    PreferencePage.Appearance -> {
+                        AppearanceOptions(appearance, update) { page = it }
+                        account()
+                    }
+
+                    PreferencePage.Language -> {
+                        Languages()
+                    }
+
+                    PreferencePage.License -> {
+                        LicenseText()
+                    }
+
+                    PreferencePage.Libraries -> {
+                        LicenseText("camera-licenses.txt", "checker-qual-license.txt", "firebase-licenses.txt")
+                    }
                 }
             }
         }

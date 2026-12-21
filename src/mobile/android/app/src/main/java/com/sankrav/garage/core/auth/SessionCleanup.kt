@@ -16,7 +16,9 @@ internal class SessionCleanup(
     private val vault: RememberedSession,
     private val ledger: SessionLedger,
     private val background: CoroutineScope,
+    private val signOuts: SignOutQueue,
 ) {
+    private var queuedToken: String? = null
     private val participants = CopyOnWriteArrayList<SessionParticipant>()
 
     fun register(participant: SessionParticipant) {
@@ -31,14 +33,22 @@ internal class SessionCleanup(
      * shows as soon as this returns, so participants clear local state here and leave anything that waits on the
      * network (push unregistration, server deletes) to background work or [SessionParticipant.revokeRemote].
      */
-    suspend fun clean(userId: String): Boolean {
+    suspend fun clean(
+        userId: String,
+        token: String? = null,
+    ): Boolean {
+        if (token != null) queuedToken = token
         ledger.cleanupUser = userId
         ledger.show(SessionState.Locked(LockReason.SigningOut))
         var complete = succeeds { vault.markLogout(userId) }
+        queuedToken?.let {
+            complete = succeeds { signOuts.enqueue(it) } && complete
+        }
         complete = succeeds { vault.clear() } && complete
         for (participant in participants) complete = succeeds { participant.clearAccount(userId) } && complete
         if (complete) complete = succeeds { vault.clearLogout() }
         if (complete) {
+            queuedToken = null
             ledger.cleanupUser = null
             ledger.signedOut()
         } else {
@@ -50,12 +60,17 @@ internal class SessionCleanup(
     /** Ends the session locally: memory, then the durable record, then Sign In. */
     suspend fun end(reason: SignedOutReason) {
         val leaving = ledger.workspace
+        val current = ledger.credentials
         ledger.credentials = null
         ledger.unverified = false
         ledger.generation++
         // Scheduled background work belongs to the ended session. Signing in again reschedules pending items.
         leaving?.let { leave(it) }
-        clearDurableQuietly()
+        if (current != null && !current.remember && vault.shared()) {
+            if (!clean(current.user.id)) return
+        } else {
+            clearDurableQuietly()
+        }
         ledger.signedOut(reason)
     }
 
@@ -69,13 +84,33 @@ internal class SessionCleanup(
         succeeds { vault.clear() }
     }
 
-    fun revokeLater(outgoing: Credentials) {
-        background.launch { revoke(outgoing) }
+    /** Replacing a local session must drop its push bindings without terminating the shared central session. */
+    fun removeBindingsLater(outgoing: Credentials) {
+        background.launch {
+            for (participant in participants) succeeds { participant.revokeRemote(outgoing) }
+        }
+    }
+
+    fun revokeLater(
+        outgoing: Credentials,
+        queued: Boolean = false,
+    ) {
+        background.launch { revoke(outgoing, queued) }
     }
 
     /** Best effort: participants first (push deletion), then revoke with the outgoing bearer and refresh token. */
-    private suspend fun revoke(outgoing: Credentials) {
+    private suspend fun revoke(
+        outgoing: Credentials,
+        queued: Boolean,
+    ) {
         for (participant in participants) succeeds { participant.revokeRemote(outgoing) }
+        if (outgoing.signOutToken != null) {
+            succeeds {
+                if (!queued) signOuts.enqueue(outgoing.signOutToken)
+                signOuts.send()
+            }
+            return
+        }
         succeeds {
             val payload = garageJson.encodeToJsonElement(SignOutRequest.serializer(), SignOutRequest(outgoing.refresh))
             api.sendNoContent(Verb.Post, "auth/sign-out", outgoing.access, payload)

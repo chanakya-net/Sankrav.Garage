@@ -111,7 +111,19 @@ private fun Invitations(model: StaffModel) {
     SectionHeader(stringResource(R.string.staff_pending_invitations))
     pending.forEach { invitation ->
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.testTag("staff-invitation")) {
-            Text(invitation.email, style = MaterialTheme.typography.bodyLarge)
+            Text(invitation.maskedEmail.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+            val status =
+                when (invitation.deliveryState.lowercase()) {
+                    "submitted" -> R.string.staff_delivery_submitted
+                    "failed" -> R.string.staff_delivery_failed
+                    "cancelled" -> R.string.staff_delivery_cancelled
+                    "queued" -> R.string.staff_delivery_queued
+                    else -> R.string.sso_unavailable
+                }
+            Text(stringResource(status), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { model.withdraw(invitation) }, enabled = !model.state.busy && model.state.retryAt == null) {
+                Text(stringResource(R.string.staff_cancel))
+            }
             val ends = WorkshopDates.formatShort(invitation.expiresAt.toString(), model.state.profile?.timeZone, locale)
             Text(
                 stringResource(invitation.role.labelRes()) + " · " + stringResource(R.string.staff_invitation_expires, ends),
