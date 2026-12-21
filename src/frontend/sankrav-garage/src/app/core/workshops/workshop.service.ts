@@ -8,9 +8,11 @@ import type {
   WorkshopMemberDto,
   WorkshopRole,
 } from '../api/garage.contracts';
+import { isSameDevice } from '../auth/session-record';
 import { AuthService } from '../auth/auth.service';
 
 export interface CreateWorkshopPayload {
+  readonly requestKey?: string;
   readonly name: string;
   readonly phone: string;
   readonly address: string;
@@ -25,9 +27,16 @@ export class WorkshopService {
 
   /** The reply carries a session for the new workshop; it is installed before the caller sees the reply. */
   createWorkshop(payload: CreateWorkshopPayload): Observable<CreateWorkshopResponse> {
+    const initial = this.auth.session();
     return this.http
       .post<CreateWorkshopResponse>('/api/workshops', payload)
-      .pipe(tap((response) => this.auth.applySession(response.session)));
+      .pipe(tap((response) => {
+        const now = this.auth.session();
+        if (!initial || !now || !isSameDevice(initial, now) || response.session.user.id !== initial.user.id) {
+          throw new Error('Workshop session changed');
+        }
+        this.auth.applySession(response.session);
+      }));
   }
 
   getWorkshop(workshopId: string): Observable<WorkshopDto> {

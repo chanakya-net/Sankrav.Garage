@@ -8,6 +8,7 @@ import { strict as assert } from "node:assert";
 const origin = "https://garage.sankrav.test";
 const account = "accounts.sankrav.test";
 const {
+  GARAGE_HTTPS_PORT = "443",
   IDENTITY_HTTPS_PORT = "8443",
   IDENTITY_MAIL_PORT = "8125",
   IDENTITY_CERT_FILE,
@@ -21,14 +22,16 @@ const pins = [
   const key = certificate.publicKey.export({ type: "spki", format: "der" });
   return createHash("sha256").update(key).digest("base64");
 });
-for (const port of [IDENTITY_HTTPS_PORT, IDENTITY_MAIL_PORT]) assert(/^\d{1,5}$/.test(port));
+for (const port of [GARAGE_HTTPS_PORT, IDENTITY_HTTPS_PORT, IDENTITY_MAIL_PORT]) assert(/^\d{1,5}$/.test(port));
 const context = await chromium.launchPersistentContext("", {
   channel: "chromium",
   viewport: null,
   locale: "en-IN",
   args: [
     "--ignore-certificate-errors-spki-list=" + pins.join(","),
-    "--host-resolver-rules=MAP garage.sankrav.test 127.0.0.1, MAP " +
+    "--host-resolver-rules=MAP garage.sankrav.test:443 127.0.0.1:" +
+      GARAGE_HTTPS_PORT +
+      ", MAP " +
       account +
       ":8443 127.0.0.1:" +
       IDENTITY_HTTPS_PORT,
@@ -83,36 +86,94 @@ function authenticatorCode(key) {
 }
 
 async function verifyOwner() {
-  phase = "account security";
-  const popup = context.waitForEvent("page");
-  await page.getByRole("link", { name: "Manage Sankrav Account" }).click();
-  const security = await popup;
-  await security.locator("#mfa-begin-button").click();
-  phase = "authenticator enrolment";
-  const key = await security.locator("[data-mfa-key]").innerText();
-  await security.locator("#mfa-first-code").fill(authenticatorCode(key));
-  await security.locator("form:has(#mfa-first-code) button[type=submit]").click();
-  await security.locator("[data-recovery-codes]").waitFor();
-  await security.close();
-  phase = "fresh owner sign-in";
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await page.locator("#signin-identifier").fill(email);
-  await page.locator("#signin-password").fill(password);
-  await page.locator("form.auth-form:has(#signin-password) button[type=submit]").click();
-  phase = "authenticator challenge";
-  await page.locator("#mfa-totp-code").waitFor();
-  // Wait for the next valid step to avoid reusing the enrollment proof.
-  await new Promise((resolve) => setTimeout(resolve, 31_000 - (Date.now() % 30_000)));
-  await page.locator("#mfa-totp-code").fill(authenticatorCode(key));
-  await page.locator("form:has(#mfa-totp-code) button[type=submit]").click();
-  phase = "owner workshop";
-  await page.waitForURL(origin + "/workshop-setup");
-  assert.equal(await page.locator('input[formcontrolname="name"]').inputValue(), "Local test workshop");
-  assert.equal(await page.locator('input[formcontrolname="phone"]').inputValue(), "+919876543210");
-  assert.equal(await page.locator('textarea[formcontrolname="address"]').inputValue(), "42 Ring Road");
-  await page.getByRole("button", { name: "Create workshop" }).click();
+  const writes = [];
+  const starts = [];
+  let extraPrompt = false;
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (request.method() === "POST" && url.origin === origin && url.pathname === "/api/workshops") {
+      writes.push(request.postDataJSON().requestKey);
+    }
+    if (url.origin === origin && url.pathname === "/api/identity/start") {
+      const body = request.postDataJSON();
+      starts.push([body.requireMfa, body.forceFresh, body.sharedDevice]);
+    }
+    if (url.hostname === account && ["/Account/SignIn", "/Account/VerifyAdditional"].includes(url.pathname)) {
+      extraPrompt = true;
+    }
+  });
+  phase = "guided Owner verification";
+  await page.getByText(/As the workshop owner/).waitFor();
+  await createWorkshop();
+  await page.locator("#mfa-first-code").waitFor();
+  if (process.env.GARAGE_TEST_CANCEL === "1") {
+    phase = "guided cancellation";
+    await page.locator("a[data-cancel-link]").click();
+    await page.waitForURL(origin + "/workshop-setup");
+    await page.getByText(/Your workshop details are still here/).waitFor();
+    assert.equal(await page.locator("#workshop-name").inputValue(), "Local test workshop");
+    assert.equal(await page.locator("#workshop-phone").inputValue(), "+919876543210");
+    assert.equal(await page.locator("#workshop-address").inputValue(), "42 Ring Road");
+    await page.getByRole("button", { name: "Create workshop" }).click();
+  }
+  phase = "guided authenticator enrolment";
+  await page.locator("#copy-setup-key").waitFor();
+  const key = await page.locator("[data-mfa-key]").innerText();
+  assert.equal(writes.length, 0);
+  await page.locator("#mfa-first-code").fill(authenticatorCode(key));
+  await page.locator("form:has(#mfa-first-code) button[type=submit]").click();
+  await page.locator("[data-recovery-codes]").waitFor();
+  await page.locator("#copy-recovery-codes").waitFor();
+  await page.locator("#download-recovery-codes").waitFor();
+  phase = "Continue to Garage";
+  await page.locator("#continue-product").click();
   await page.waitForURL(origin + "/app/jobs");
   await page.getByText("No open jobs yet").waitFor();
+  assert.equal(writes.length, 1);
+  assert.match(writes[0], /^[a-f0-9-]{36}$/);
+  assert.equal(starts.length, process.env.GARAGE_TEST_CANCEL === "1" ? 2 : 1);
+  for (const start of starts) assert.deepEqual(start, [true, false, false]);
+  assert.equal(extraPrompt, false);
+  assert(
+    await page.evaluate(() => {
+      const saved = JSON.parse(sessionStorage.getItem("garage.auth.session.temporary"));
+      return (
+        saved?.ownerVerified &&
+        saved?.activeWorkshop?.role === "Owner" &&
+        !sessionStorage.getItem("garage.workshop-setup-draft")
+      );
+    }),
+  );
+  return key;
+}
+
+async function signInAgain(key) {
+  phase = "returning owner";
+  const returning = await context.browser().newContext();
+  const returningPage = await returning.newPage();
+  try {
+    await returningPage.goto(origin + "/sign-in");
+    await returningPage.getByRole("button", { name: "Continue with Sankrav Account" }).click();
+    await returningPage.locator("#signin-identifier").fill(email);
+    await returningPage.locator("#signin-password").fill(password);
+    await returningPage.locator("form.auth-form:has(#signin-password) button[type=submit]").click();
+    await returningPage.locator("#mfa-totp-code").waitFor();
+    await new Promise((resolve) => setTimeout(resolve, 31_000 - (Date.now() % 30_000)));
+    await returningPage.locator("#mfa-totp-code").fill(authenticatorCode(key));
+    await returningPage.locator("form:has(#mfa-totp-code) button[type=submit]").click();
+    await returningPage.waitForURL(origin + "/app/jobs");
+    await returningPage.getByText("No open jobs yet").waitFor();
+    assert(
+      await returningPage.evaluate(() => {
+        const s = JSON.parse(sessionStorage.getItem("garage.auth.session.temporary"));
+        return s?.ownerVerified && s?.activeWorkshop?.role === "Owner";
+      }),
+    );
+    await returningPage.getByRole("button", { name: "Sign out", exact: true }).click();
+    await returningPage.waitForURL(origin + "/sign-in");
+  } finally {
+    await returning.close();
+  }
 }
 
 async function inviteStaff() {
@@ -273,11 +334,6 @@ try {
   await page.locator("#verify-code").waitFor();
   await page.locator("#verify-code").fill((await messageText(email)).match(/\b\d{6}\b/)[0]);
   await page.locator("#confirmation button[type=submit]").click();
-  phase = "account sign-in";
-  await page.locator('.panel-footer a[href*="/Account/SignIn"]').click();
-  await page.locator("#signin-identifier").fill(email);
-  await page.locator("#signin-password").fill(password);
-  await page.locator("form.auth-form:has(#signin-password) button[type=submit]").click();
   phase = "callback";
   await page.waitForURL((url) =>
     [origin + "/workshop-setup", "/Account/ContinueAs"].includes(
@@ -299,13 +355,11 @@ try {
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())?.active);
   await page.reload();
   await page.waitForURL(origin + "/workshop-setup");
+  const key = await verifyOwner();
   phase = "app channel and replay";
   await verifyAppChannel();
   await verifyAppChannel(true);
-  phase = "first use owner gate";
-  await createWorkshop();
-  await page.getByRole("heading", { name: "Two-step verification needed" }).waitFor();
-  if (process.env.GARAGE_TEST_MFA === "1" || process.env.GARAGE_TEST_INVITE === "1") await verifyOwner();
+  if (process.env.GARAGE_TEST_EXISTING === "1") await signInAgain(key);
   if (process.env.GARAGE_TEST_INVITE === "1") await inviteStaff();
   phase = "sign-out";
   const signOut = page.waitForResponse((r) => r.url() === origin + "/api/auth/sign-out");

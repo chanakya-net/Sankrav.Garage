@@ -7,7 +7,8 @@ import { LucideLogOut } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
 import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
 import { PortalLinkComponent } from '../auth/portal-link.component';
-import { discardSetup, readSetup, saveSetup } from '../../core/auth/workshop-setup-draft';
+import { OwnerVerification } from '../auth/owner-verification';
+import { discardSetup, readSetup, prepareSetup } from '../../core/auth/workshop-setup-draft';
 import { AuthService } from '../../core/auth/auth.service';
 import { LocalizationService } from '../../core/i18n/localization.service';
 import { WorkshopService } from '../../core/workshops/workshop.service';
@@ -22,7 +23,8 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 export class WorkshopSetupComponent {
   private readonly fb = inject(FormBuilder);
   private readonly workshops = inject(WorkshopService);
-  private readonly auth = inject(AuthService);
+  private readonly verification = inject(OwnerVerification);
+  protected readonly auth = inject(AuthService);
   private readonly localization = inject(LocalizationService);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
@@ -39,7 +41,10 @@ export class WorkshopSetupComponent {
   constructor() {
     const user = this.auth.user();
     const draft = user && readSetup(user.id);
-    if (draft) this.form.patchValue(draft);
+    if (draft) {
+      this.form.patchValue(draft);
+      if (history.state?.interrupted) this.errorMessage.set(this.transloco.translate('auth.ownerRetry'));
+    }
   }
 
   protected async submit(): Promise<void> {
@@ -48,34 +53,33 @@ export class WorkshopSetupComponent {
       return;
     }
 
+    const session = this.auth.session();
+    if (!session) return;
     this.submitting.set(true);
     this.errorMessage.set(null);
-    const userId = this.auth.user()?.id;
-    const { name, phone, address } = this.form.getRawValue();
-
     try {
-      await firstValueFrom(
-        this.workshops.createWorkshop({
-          name: name.trim(),
-          phone: phone.trim(),
-          address: address.trim(),
-          documentLanguage: this.localization.currentLanguage(),
-        }),
-      );
-      discardSetup();
-      await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
-    } catch (err: unknown) {
-      if (extractProblemCode(err) === 'second-factor-needed' && userId && this.auth.user()?.id === userId) {
+      const { name, phone, address } = this.form.getRawValue();
+      const details = prepareSetup(session.user.id, {
+        name: name.trim(), phone: phone.trim(), address: address.trim(), documentLanguage: this.localization.currentLanguage(),
+      });
+      if (session.ownerVerified) {
         try {
-          saveSetup(userId, { name, phone, address });
-        } catch {
-          this.errorMessage.set(this.transloco.translate('auth.unavailable'));
+          await firstValueFrom(this.workshops.createWorkshop(details));
+          discardSetup();
+          await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
           return;
+        } catch (error) {
+          if (extractProblemCode(error) !== 'second-factor-needed') {
+            this.errorMessage.set(extractProblemMessage(error, this.transloco));
+            return;
+          }
         }
-        await this.router.navigateByUrl('/two-step');
-        return;
       }
-      this.errorMessage.set(extractProblemMessage(err, this.transloco));
+      if (this.auth.user()?.id === session.user.id) {
+        await this.verification.begin(session.user.id, { kind: 'create', requestKey: details.requestKey });
+      }
+    } catch {
+      this.errorMessage.set(this.transloco.translate('auth.ownerRetry'));
     } finally {
       this.submitting.set(false);
     }

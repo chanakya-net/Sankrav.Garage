@@ -122,6 +122,15 @@ export class AuthService {
     }
   }
 
+  // A timed-out recovery screen may outlive the weak session used to reach it. Retain only
+  // the same person's tab draft for explicit retry. Signing out still drops everything.
+  private clearExpired(): void {
+    const user = this.user();
+    const draft = user && readSetup(user.id);
+    this.clearLocalState();
+    if (user && draft && !isSharedPhone()) saveSetup(user.id, draft);
+  }
+
   async bootstrapSession(): Promise<boolean> {
     if (this.bootstrapInFlight) {
       return this.bootstrapInFlight;
@@ -145,7 +154,7 @@ export class AuthService {
     }
 
     if (isExpired(current.refreshTokenExpiresAt)) {
-      this.clearLocalState();
+      this.clearExpired();
       return false;
     }
 
@@ -190,7 +199,7 @@ export class AuthService {
 
     const presented = this.sessionSignal();
     if (!presented?.refreshToken || isExpired(presented.refreshTokenExpiresAt)) {
-      this.clearLocalState();
+      this.clearExpired();
       return null;
     }
 
@@ -270,19 +279,20 @@ export class AuthService {
       if (now && !isSameDevice(now, presented)) {
         return now;
       }
-      if (now) this.onRefreshFailure(error);
+      if (now) this.onRefreshFailure(error, workshopId);
       return null;
     }
   }
 
-  private onRefreshFailure(error: unknown): void {
+  private onRefreshFailure(error: unknown, workshopId?: string): void {
     if ((error instanceof HttpErrorResponse && (error.status >= 500 || (this.paused() && error.status === 0))) ||
         (this.paused() && error instanceof TimeoutError)) {
       this.pause(error);
     } else if (extractProblemCode(error) === 'second-factor-needed') {
+      if (workshopId) throw error;
       void this.router.navigateByUrl('/two-step');
     } else if (!isTransientNetworkError(error)) {
-      this.clearLocalState(true);
+      this.clearExpired();
       void this.router.navigateByUrl('/sign-in', { replaceUrl: true });
     }
   }

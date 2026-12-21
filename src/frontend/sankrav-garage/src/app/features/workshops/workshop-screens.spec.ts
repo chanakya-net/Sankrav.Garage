@@ -42,6 +42,7 @@ const EN = {
 };
 
 const OWNER_SESSION: AuthSessionResponse = {
+  ownerVerified: true,
   accessToken: 'jwt-1',
   refreshToken: 'ref-1',
   expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),

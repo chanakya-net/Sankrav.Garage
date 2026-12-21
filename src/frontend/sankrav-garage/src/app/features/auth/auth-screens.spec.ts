@@ -59,9 +59,9 @@ describe('Identity navigation', () => {
     const { identity, http } = setup();
     const pending = identity.start({ mode: 'app', shared: false, entry: 'a'.repeat(43) });
     (await vi.waitFor(() => http.expectOne(root + 'bootstrap'))).flush(bootstrap);
-    (await vi.waitFor(() => http.expectOne(root + 'app/bind'))).flush({ forceFresh: true, sharedDevice: false });
+    (await vi.waitFor(() => http.expectOne(root + 'app/bind'))).flush({ forceFresh: true, sharedDevice: false, requireMfa: true });
     const request = await vi.waitFor(() => http.expectOne(root + 'start'));
-    expect(request.request.body).toMatchObject({ forceFresh: true, sharedDevice: false });
+    expect(request.request.body).toMatchObject({ forceFresh: true, sharedDevice: false, requireMfa: true });
     request.flush({ navigationUrl });
     await pending;
     http.verify();

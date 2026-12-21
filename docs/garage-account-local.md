@@ -74,15 +74,19 @@ standalone mode and removes it at the end.
 bun install --frozen-lockfile
 bun x playwright install chromium
 export IDENTITY_CERT_FILE="/absolute/path/to/Sankrav.Identity/.local-certs/accounts.sankrav.test.pem"
-GARAGE_TEST_MFA=1 GARAGE_TEST_INVITE=1 bun tests/frontend/local-account.mjs
+GARAGE_TEST_INVITE=1 bun tests/frontend/local-account.mjs
 ```
+
+The default check verifies registration, guided Owner setup, one workshop create request and app return.
+Add `GARAGE_TEST_CANCEL=1` to cancel once and check the typed details before continuing. Add
+`GARAGE_TEST_EXISTING=1` to sign in again as the Owner from a separate browser context.
 
 Add `GARAGE_TEST_SHARED_JOIN=1` to the invitation check to use a shared phone for the invitee.
 The test must see a second, fresh Account sign-in after membership creation. It checks the resulting
 workshop, Mechanic role and tab-only session. The script waits for a new authenticator time step before
 each fresh sign-in.
 
-Set `IDENTITY_HTTPS_PORT` or `IDENTITY_MAIL_PORT` when using alternative host mappings for Identity's
+For an isolated Garage edge, set `GARAGE_HTTPS_PORT` to its mapped loopback port. Set `IDENTITY_HTTPS_PORT` or `IDENTITY_MAIL_PORT` when using alternative host mappings for Identity's
 8443 and 8125 ports. The issuer remains `https://accounts.sankrav.test:8443`.
 
 Stop the example Garage containers with the following command. This keeps the development data and keys.
@@ -94,7 +98,7 @@ docker compose -p garage-account -f docker-compose.yml -f docker-compose.identit
 ## Verification on 21 December 2026
 
 - Bun production build before the change measured 362.97 kB of main JavaScript and 440.62 kB initial
-  total. Afterward, main JavaScript was 354.67 kB. The production browser bundle contained no Account
+  total. Afterward, main JavaScript was 355.00 kB. The production browser bundle contained no Account
   client ID, local issuer address, credential name or retired credential endpoint.
 - Tested on macOS with Chromium 151.0.7922.34, Docker Compose 5.5.0, PostgreSQL 17 and local Identity.
   The empty database ran the migration bundle and restricted-role grants. The API, migration and web
@@ -109,8 +113,12 @@ docker compose -p garage-account -f docker-compose.yml -f docker-compose.identit
   return link usable. Its direct destination served the no-app fallback. Exchange succeeded only once and
   replay returned restart. Web sign-out revoked both sessions for
   that central sign-in and the termination queue acknowledged the central request.
-- Workshop creation refused password-only sign-in. After authenticator enrolment in Sankrav Account,
-  fresh sign-in with a second factor restored the typed fields and opened a new Owner workshop.
+- With Identity preview.9, the email code verified the new account and immediately returned to Garage.
+  Create workshop opened the authenticator setup page in the same tab. After one authenticator code and
+  the recovery page, continuing to Garage opened the Owner job book without another sign-in prompt.
+  There was exactly one workshop POST, with a unique request key and verified Owner session.
+  Another run cancelled at authenticator setup, verified that all three fields remained editable, then
+  retried successfully. A fresh browser context authenticated the returning Owner and opened the job book.
 - A new mechanic registered through the invitation email in a second browser context, enrolled an
   authenticator, confirmed the handoff and opened the Owner's workshop from the web choice. The local
   invitation record was marked accepted. The Identity invitation journey requires enrolment even for a

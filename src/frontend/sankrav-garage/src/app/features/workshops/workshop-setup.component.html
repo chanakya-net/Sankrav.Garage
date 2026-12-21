@@ -36,6 +36,10 @@
       <textarea id="workshop-address" class="ib-textarea" formControlName="address"></textarea>
     </div>
 
+    @if (!auth.session()?.ownerVerified) {
+      <p class="text-sm text-[var(--ib-ink-2)]" role="note">{{ 'auth.ownerHint' | transloco }}</p>
+    }
+
     <button
       ibButton
       variant="primary"

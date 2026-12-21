@@ -15,6 +15,7 @@ import {
   type IbSelectOption,
   IbThemeToggleComponent,
 } from '@sankrav.garage/ui';
+import { OwnerVerification } from '../auth/owner-verification';
 import { PortalLinkComponent } from '../auth/portal-link.component';
 import { isSharedPhone } from '../../core/auth/shared-phone';
 import { AuthService } from '../../core/auth/auth.service';
@@ -48,6 +49,9 @@ import { OutboxBarComponent } from './outbox-bar.component';
 })
 export class AppShellComponent {
   protected readonly auth = inject(AuthService);
+  private readonly verification = inject(OwnerVerification);
+  protected readonly switchFailed = signal(false);
+  protected readonly switching = signal(false);
   private readonly router = inject(Router);
   private readonly outbox = inject(OutboxService);
   private readonly confirm = inject(IbConfirmService);
@@ -86,12 +90,20 @@ export class AppShellComponent {
   }
 
   protected async onSelectWorkshop(workshopId: string): Promise<void> {
-    if (workshopId && workshopId !== this.auth.activeWorkshop()?.workshopId) {
+    if (workshopId && !this.switching() && workshopId !== this.auth.activeWorkshop()?.workshopId) {
+      this.switching.set(true);
+      this.switchFailed.set(false);
       this.mobileMenuOpen.set(false);
       // Leave the current page first: intake drafts, open jobs and owner-only pages belong to the old
       // workshop and must not load again with the new one's role.
       await this.router.navigate(['/app/jobs']);
-      await this.auth.refresh(workshopId);
+      try {
+        await this.verification.select(workshopId);
+      } catch {
+        this.switchFailed.set(true);
+      } finally {
+        this.switching.set(false);
+      }
     }
   }
 }

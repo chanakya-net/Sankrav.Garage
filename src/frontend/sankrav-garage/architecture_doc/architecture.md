@@ -53,6 +53,23 @@ live on a separate listener behind a private HTTPS proxy and are never routed th
   before a session is issued. The workshop form survives the Owner verification redirect in this tab for
   up to 30 minutes, scoped to the same person and device mode. Creation and sign-out erase the draft.
 
+### Guided Owner verification
+
+`session.ownerVerified` tells the browser whether Account verified a second factor for this session.
+Workshop roles still come from the membership list. On a weak session, Create workshop or selecting
+an Owner membership starts `/api/identity/start` with `requireMfa: true` in this tab. The same flow runs
+once on a server refusal, including sign-in to a sole Owner workshop. The fresh-authentication and shared
+device flags stay independent. Account can reuse a recent primary sign-in and take the owner straight to
+authenticator setup or an existing challenge.
+
+`OwnerVerification` records the intended operation with the tab secret. Completion consumes the attempt
+before contacting the API. The action has a five-minute deadline and requires the same person, matching
+device mode and verified MFA. A saved form alone never triggers a write. Create uses a unique request key
+that stays stable while retrying identical details. If membership appeared during verification, the user
+chooses a workshop instead. A switch rechecks the workshop, member and Owner role. Late create responses
+cannot replace another session family. Cancellation or failure returns the owner to editable workshop
+details or the chooser. A later retry always requires an explicit action.
+
 ## Shared-Phone Session Safety
 
 - `AuthService` holds the session in a signal. `AuthStorage` keeps the "remember me" copy in IndexedDB (`sankrav-garage` database, `auth` store, key `remembered`) so the service worker can read it for Background Sync uploads (service workers cannot read Web Storage). Sessions without "remember me" stay in `sessionStorage`. A legacy `garage.auth.session.local` copy in `localStorage` is read once, moved to IndexedDB and deleted; if IndexedDB is unavailable the app falls back to `localStorage`.

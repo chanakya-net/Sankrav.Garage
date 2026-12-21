@@ -19,6 +19,8 @@ export interface WorkshopSummaryDto {
 }
 
 export interface AuthSessionResponse {
+  /** Verified MFA evidence on this session. Never use this to infer a role. */
+  readonly ownerVerified?: boolean;
   readonly signOutToken?: string;
   readonly familyId?: string;
   readonly accessToken: string;

@@ -29,6 +29,7 @@ export function parseStoredSession(value: unknown, rememberMeDefault: boolean): 
     return null;
   }
   return {
+    ownerVerified: parsed.ownerVerified === true,
     signOutToken: parsed.signOutToken,
     familyId: parsed.familyId,
     accessToken: parsed.accessToken,
