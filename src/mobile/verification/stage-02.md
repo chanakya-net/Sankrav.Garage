@@ -10,11 +10,11 @@ No real customer mailbox, production host or distribution signing key is needed 
 From the Garage repository root with JDK 21 and one booted Android device, run
 
 ```sh
-bun run check:mobile
-bun run check:android
+bun run --cwd src check:mobile
+bun run --cwd src check:android
 (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest)
 python3 scripts/quality/mobile/android/reports.py connected
-dotnet test --solution Sankrav.Garage.slnx
+(cd src/backend && dotnet test --solution Sankrav.Garage.slnx)
 ```
 
 The unit and connected report checks compare individual test methods with the source tree. Inspect the JUnit XML

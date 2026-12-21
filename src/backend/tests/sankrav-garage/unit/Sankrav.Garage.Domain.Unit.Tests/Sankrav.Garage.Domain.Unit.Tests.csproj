@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../../../src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj" />
+    <ProjectReference Include="../../../../sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="../../../../contracts/money-v1.json" Link="contracts/money-v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../../contracts/money-v1.json" Link="contracts/money-v1.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

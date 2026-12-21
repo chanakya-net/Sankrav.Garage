@@ -2,7 +2,7 @@
  * Money and quantity helpers for the PWA, matching the API exactly. Amounts are whole paise; quantities are decimal
  * text with at most three places. All arithmetic runs on BigInt in thousandths, so no binary floating point is ever
  * used. Each line total is rounded once, half away from zero, then lines are added up. The shared cases in
- * tests/contracts/money-v1.json are checked by both the .NET tests and this file's spec.
+ * src/contracts/money-v1.json are checked by both the .NET tests and this file's spec.
  */
 const QUANTITY_PATTERN = /^-?\d{1,5}(\.\d{1,3})?$/;
 const MAX_QUANTITY_THOUSANDTHS = 99_999_999n;

@@ -3,7 +3,7 @@
 ## Ownership and foldable posture
 
 Android owns a native Kotlin and Jetpack Compose application under `src/mobile/android/` talking to the Sankrav Garage
-API. Shared inputs are domain contracts (`tests/contracts/`), web design tokens, typography, brand icons, and the 9
+API. Shared inputs are domain contracts (`src/contracts/`), web design tokens, typography, brand icons, and the 9
 Indian language translations. Workshop authorization, job state transitions, estimate approval rules, and billing
 boundaries remain server-owned.
 

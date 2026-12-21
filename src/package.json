@@ -1,0 +1,30 @@
+{
+  "name": "sankrav.garage.web",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "frontend/shared/ui",
+    "frontend/sankrav-garage"
+  ],
+  "scripts": {
+    "lint:frontend": "cd .. && ./src/node_modules/.bin/eslint --config src/frontend/eslint.config.mjs src/frontend/sankrav-garage src/frontend/shared && ./src/node_modules/.bin/stylelint --config src/frontend/stylelint.config.mjs \"src/frontend/**/*.{css,scss}\"",
+    "build:frontend": "cd .. && bun run --cwd src/frontend/sankrav-garage build",
+    "test:frontend": "cd .. && bun run --cwd src/frontend/sankrav-garage test --watch=false",
+    "test:e2e": "cd .. && ./src/node_modules/.bin/playwright test --config src/frontend/tests/e2e/playwright.config.ts",
+    "check:mobile": "cd .. && node --test scripts/quality/mobile/*.test.mjs && bun run --cwd src check:mobile-assets",
+    "check:mobile-assets": "cd .. && node --test scripts/quality/mobile-assets.test.mjs && bun scripts/quality/mobile-assets.mjs --check",
+    "check:android": "cd .. && node scripts/quality/mobile/check.mjs android",
+    "android:dev": "cd .. && bash scripts/mobile/build-dev-apk.sh",
+    "android:local": "cd .. && node scripts/mobile/android-local.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.62.0",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
+    "postcss-scss": "^4.0.9",
+    "stylelint": "^18.2.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0"
+  }
+}

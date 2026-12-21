@@ -7,7 +7,7 @@ distribution and baseline profile checks.
 
 ## Install the cloud dev APK
 
-With JDK 21 and the Android SDK configured, run `bun run android:dev` from the repository root. The script uses
+With JDK 21 and the Android SDK configured, run `bun run --cwd src android:dev` from the repository root. The script uses
 `GARAGE_HOSTNAME`, the ignored `src/mobile/android/dev-host.local`, or the Azure CLI to discover the shared
 environment domain. The first successful discovery saves the public web host for Android Studio. Set
 `PHOTO_STORAGE_ACCOUNT` if using a different account. HTTPS requests go to the public proxy under `/api/`.
@@ -25,9 +25,9 @@ Install Android Studio with the Android SDK and emulator. Android uses JDK 21, t
 From the repository root, run the following setup once per checkout:
 
 ```sh
-bun install --frozen-lockfile
-bun x playwright install chromium
-bun run check:mobile
+bun install --cwd src --frozen-lockfile
+./src/node_modules/.bin/playwright install chromium
+bun run --cwd src check:mobile
 ```
 
 Set `ANDROID_HOME` and `JAVA_HOME` before running Gradle. Install the platform and build tools declared in
@@ -36,7 +36,7 @@ emulator (or foldable AVD).
 
 ```sh
 (cd src/mobile/android && ./gradlew :app:installDevelopmentDebug)
-bun run check:android
+bun run --cwd src check:android
 (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest)
 python3 scripts/quality/mobile/android/reports.py connected
 ```
@@ -146,7 +146,7 @@ See [Stage 3 verification](verification/stage-03.md) for results and the checks 
 
 ## Quality rules and static guardrails
 
-`bun run check:android` enforces every guardrail before passing:
+`bun run --cwd src check:android` enforces every guardrail before passing:
 
 - **Kotlin PSI analyzer** (`scripts/quality/mobile/android/InspectKotlin.java`): file limit (500 lines), line length
   (140 chars), function length (80 lines), parameter count (6), nesting depth (4), no network/DB I/O in views, no
@@ -177,7 +177,7 @@ Run `bun scripts/quality/mobile-assets.mjs` after editing the web design tokens
 ([ib-theme.service.ts](../frontend/shared/ui/src/theme/ib-theme.service.ts)), mapped web strings, or native
 translations. After replacing the Garage icon kit ([icons](../frontend/sankrav-garage/public/icons/)), run
 `bun scripts/quality/mobile-assets.mjs --icons` and review the generated adaptive launcher layers and
-[brand-digests.json](brand-digests.json). Run `bun run check:mobile` to detect stale resources. Never edit generated
+[brand-digests.json](brand-digests.json). Run `bun run --cwd src check:mobile` to detect stale resources. Never edit generated
 files directly.
 
 The bundled variable typefaces are the upstream Google Fonts releases of Plus Jakarta Sans and IBM Plex Sans, verified

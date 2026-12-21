@@ -21,7 +21,7 @@ jobs:
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version-file: package.json
+          bun-version-file: src/package.json
 
       - run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >>"$GITHUB_ENV"
@@ -35,7 +35,7 @@ jobs:
         env:
           GARAGE_HOSTNAME: ${{ inputs.hostname }}
           PHOTO_STORAGE_ACCOUNT: ${{ vars.TOFU_DEV_PHOTO_STORAGE_ACCOUNT_NAME }}
-        run: bun run android:dev
+        run: bun run --cwd src android:dev
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Sankrav-Garage-dev

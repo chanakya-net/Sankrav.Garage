@@ -38,7 +38,7 @@ export function fingerprint(platform) {
   const hash = createHash('sha256');
   const roots = [
     nativeRoot(platform), 'scripts/quality/mobile', 'scripts/quality/mobile-report.mjs',
-    'scripts/quality/scope.mjs', 'tests/contracts',
+    'scripts/quality/scope.mjs', 'src/contracts',
   ];
   for (const file of candidates(...roots)) {
     const bytes = readFileSync(file);

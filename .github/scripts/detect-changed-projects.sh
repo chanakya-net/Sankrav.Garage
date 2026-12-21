@@ -8,15 +8,15 @@ else
   while IFS= read -r file; do
     case "$file" in
       *.md) continue ;;
-      .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|docker-compose.yml|docker-compose.identity.yml|scripts/identity/*)
+      .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|src/backend/docker-compose.yml|src/backend/docker-compose.identity.yml|scripts/identity/*|src/contracts/*|src/.editorconfig)
         backend=true web=true ;;
-      src/backend/*|tests/backend/*|scripts/db/*|eng/*|NuGet.Config|global.json|Directory.*|.editorconfig|Sankrav.Garage.slnx|scripts/quality/SourceSizeAnalyzer.cs)
+      src/backend/*|src/backend/tests/*|scripts/db/*|eng/*|scripts/quality/SourceSizeAnalyzer.cs)
         backend=true ;;
-      src/frontend/*|tests/frontend/*|package.json|bun.lock|eslint.config.mjs|stylelint.config.mjs)
+      src/frontend/*|src/frontend/tests/*|src/package.json|src/bun.lock)
         web=true ;;
     esac
     case "$file" in
-      .github/workflows/mobile.yml|.github/scripts/*|.gitignore|*/.gitignore|scripts/quality/mobile*|scripts/mobile/*|src/mobile/*|src/backend/*|src/frontend/shared/*|src/frontend/sankrav-garage/public/*|tests/contracts/*|package.json|bun.lock)
+      .github/workflows/mobile.yml|.github/scripts/*|.gitignore|*/.gitignore|scripts/quality/mobile*|scripts/mobile/*|src/mobile/*|src/backend/*|src/frontend/shared/*|src/frontend/sankrav-garage/public/*|src/contracts/*|src/.editorconfig|src/package.json|src/bun.lock)
         mobile=true ;;
     esac
   done

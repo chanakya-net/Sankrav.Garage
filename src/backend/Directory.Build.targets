@@ -21,7 +21,7 @@
   <!-- Compile against the compiler shipping in the pinned SDK. The analyzer is a build input only. -->
   <PropertyGroup>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <QualitySource>$(MSBuildThisFileDirectory)scripts/quality/SourceSizeAnalyzer.cs</QualitySource>
+    <QualitySource>$(MSBuildThisFileDirectory)../../scripts/quality/SourceSizeAnalyzer.cs</QualitySource>
     <QualityAnalyzer>$(IntermediateOutputPath)Sankrav.Garage.SourceSizeAnalyzer.dll</QualityAnalyzer>
     <_QualityInputs>$(QualitySource);$(MSBuildThisFileFullPath)</_QualityInputs>
     <_QualityInputs Condition="Exists('$(MSBuildThisFileDirectory)global.json')">$(_QualityInputs);$(MSBuildThisFileDirectory)global.json</_QualityInputs>

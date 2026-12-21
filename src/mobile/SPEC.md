@@ -138,7 +138,7 @@ com.sankrav.garage/
 │   ├── photos/                      # CameraX controller, ImageCompressor, ExifEvidenceExtractor, LocationProvider
 │   ├── notifications/               # GarageMessagingService (FCM), PushTokenManager, NotificationRouter
 │   ├── documents/                   # PdfPrintHelper, ShareSheetHelper (FileProvider)
-│   ├── money/                       # MoneyMath (verified against tests/contracts/money-v1.json)
+│   ├── money/                       # MoneyMath (verified against src/contracts/money-v1.json)
 │   ├── favourites/                  # FavouritesEditor and shared editor state
 │   ├── customers/                   # CustomerEdit and VehicleMove sheets
 │   └── ui/                          # Shared Material 3 controls, PlateBadge, FuelGauge, ConflictSheet
@@ -531,7 +531,7 @@ After confirmed success, retire the operation and remove its private request dat
 
 ## 8. Quality, Compliance & Verification Requirements
 
-Every implementation PR must keep all existing Android guardrails green (`bun run check:mobile` and `bun run check:android`):
+Every implementation PR must keep all existing Android guardrails green (`bun run --cwd src check:mobile` and `bun run --cwd src check:android`):
 
 ### 8.1 Static analysis and size caps
 

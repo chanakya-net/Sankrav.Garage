@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-const appDir = path.resolve(__dirname, '../../../src/frontend/sankrav-garage');
+const appDir = path.resolve(__dirname, '../../sankrav-garage');
 
 export default defineConfig({
   testDir: '.',

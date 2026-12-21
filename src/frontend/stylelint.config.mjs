@@ -1,7 +1,7 @@
-import { ignored } from './scripts/quality/scope.mjs';
+import { ignored } from '../../scripts/quality/scope.mjs';
 
 export default {
-  ignoreFiles: ignored,
+  ignoreFiles: [...ignored, '**/coverage/**', '**/tmp/**'],
   overrides: [{ files: ['**/*.scss'], customSyntax: 'postcss-scss' }],
   rules: {
     'block-no-empty': true,
