@@ -20,7 +20,10 @@ export default defineConfig({
   },
   webServer: {
     cwd: appDir,
-    command: 'bun x ng serve --host 127.0.0.1 --port 4300',
+    // CI disables Angular dev-server prebundling. Serve the built app so every full-page
+    // sign-in redirect loads the same optimized bundles and SPA fallback as a deployment.
+    command: 'bun run build && bun run serve',
+    env: { WEB_BIND_HOST: '127.0.0.1', PORT: '4300', API_ORIGIN: '', PUBLIC_ORIGIN: '' },
     url: 'http://127.0.0.1:4300',
     timeout: 120_000,
     reuseExistingServer: false,
