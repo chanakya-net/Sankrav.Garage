@@ -107,29 +107,12 @@ public sealed class DeepCoverageTests
     public void SecretCarryingRecords_NeverPrintSecretsInToString()
     {
         var now = DateTimeOffset.UtcNow;
-        Assert.DoesNotContain("SEC", new RegisterRequest("A", "a@b.in", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new VerifyEmailRequest("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new EmailOnlyRequest("SEC@b.in").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new SignInRequest("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new RefreshRequest("SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new SignOutRequest("SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new ConfirmPasswordResetRequest("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new AcceptInvitationRequest("SEC", "A", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new RegisterCommand("A", "a@b.in", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new ResendVerificationCommand("SEC@b.in").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new VerifyEmailCommand("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new SignInCommand("a@b.in", "SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new RefreshSessionCommand("SEC").ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("SEC", new SignOutCommand("SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new RequestPasswordResetCommand("SEC@b.in").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new ConfirmPasswordResetCommand("a@b.in", "123456", "SEC").ToString(), StringComparison.Ordinal);
         var invCmd = new InviteStaffCommand(Guid.NewGuid(), "SEC@b.in", WorkshopRole.Mechanic);
         Assert.DoesNotContain("SEC", invCmd.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new AcceptInvitationCommand("SEC", "A", "SEC").ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new VerificationEmailMessage("a@b.in", "A", "SEC", now).ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("SEC", new PasswordResetEmailMessage("a@b.in", "A", "SEC", now).ToString(), StringComparison.Ordinal);
-        var invMail = new StaffInvitationEmailMessage("a@b.in", "W", "O", WorkshopRole.Mechanic, "SEC", now);
-        Assert.DoesNotContain("SEC", invMail.ToString(), StringComparison.Ordinal);
         var userDto = new StaffUserDto(Guid.NewGuid(), "A", "a@b.in", null, true);
         Assert.DoesNotContain(
             "SEC",

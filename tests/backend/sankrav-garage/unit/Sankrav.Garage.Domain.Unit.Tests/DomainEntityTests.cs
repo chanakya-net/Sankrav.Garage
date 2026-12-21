@@ -67,69 +67,27 @@ public sealed class DomainEntityTests
     }
 
     [Fact]
-    public void StaffUser_Lifecycle_TracksVerificationPasswordAndDeactivation()
+    public void StaffUser_ProjectsVerifiedAccountAndTracksLocalDeactivation()
     {
-        var user = StaffUser.CreateWithEmail("  Asha  ", "  Asha@Garage.IN ", "hash-1", false, Now, " 999 ");
-
+        var user = StaffUser.FromAccount("  Asha  ", "  Asha@Garage.IN ", Now);
         Assert.Equal("Asha", user.DisplayName);
         Assert.Equal("Asha@Garage.IN", user.Email);
         Assert.Equal("asha@garage.in", user.EmailNormalized);
-        Assert.Equal("999", user.Phone);
-        Assert.False(user.HasVerifiedContact);
+        Assert.True(user.HasVerifiedContact);
         Assert.Equal(1, user.SecurityVersion);
         Assert.True(user.IsActive);
 
-        var t1 = Now.AddMinutes(5);
-        user.MarkEmailVerified(t1);
+        var next = Now.AddMinutes(5);
+        user.Project("Ash", "updated@g.in", next);
+        Assert.Equal("Ash", user.DisplayName);
+        Assert.Equal("updated@g.in", user.Email);
         Assert.True(user.EmailVerified);
-        Assert.True(user.HasVerifiedContact);
-        Assert.Equal(t1, user.UpdatedAt);
-
-        user.MarkEmailVerified(t1.AddMinutes(1));
-        Assert.Equal(t1, user.UpdatedAt);
-
-        var t2 = Now.AddMinutes(10);
-        user.UpdatePassword("hash-2", t2);
-        Assert.Equal("hash-2", user.PasswordHash);
+        Assert.Equal(next, user.UpdatedAt);
+        user.IncrementSecurityVersion(next);
         Assert.Equal(2, user.SecurityVersion);
-
-        user.IncrementSecurityVersion(t2.AddMinutes(1));
-        Assert.Equal(3, user.SecurityVersion);
-
-        user.Deactivate(t2.AddMinutes(2));
+        user.Deactivate(next);
         Assert.False(user.IsActive);
-        Assert.Equal(4, user.SecurityVersion);
-    }
-
-    [Fact]
-    public void AuthVerificationCode_EnforcesExpiryAttemptsAndConsumption()
-    {
-        var code = AuthVerificationCode.Create(
-            Guid.NewGuid(),
-            VerificationPurpose.EmailVerification,
-            "AABB",
-            Now.AddMinutes(15),
-            Now);
-
-        Assert.True(code.IsUsable(Now.AddMinutes(1)));
-        Assert.False(code.IsUsable(Now.AddMinutes(15)));
-
-        for (var i = 0; i < AuthVerificationCode.MaxAttempts; i++)
-        {
-            code.RecordFailedAttempt();
-        }
-
-        Assert.False(code.IsUsable(Now.AddMinutes(1)));
-
-        var fresh = AuthVerificationCode.Create(
-            Guid.NewGuid(),
-            VerificationPurpose.PasswordReset,
-            "CCDD",
-            Now.AddMinutes(15),
-            Now);
-        fresh.Consume(Now.AddMinutes(2));
-        Assert.False(fresh.IsUsable(Now.AddMinutes(3)));
-        Assert.Equal(Now.AddMinutes(2), fresh.ConsumedAt);
+        Assert.Equal(3, user.SecurityVersion);
     }
 
     [Fact]
@@ -163,7 +121,6 @@ public sealed class DomainEntityTests
                 Guid.NewGuid(),
                 "  Ravi@Garage.IN ",
                 WorkshopRole.Mechanic,
-                "DEAD",
                 Now.AddDays(7)),
             Now);
 
@@ -178,7 +135,7 @@ public sealed class DomainEntityTests
         Assert.Equal(GarageErrors.Invitation.InvalidOrExpired, inv.Accept(userId, Now.AddDays(2)).FirstError);
 
         var revocable = StaffInvitation.Create(
-            new InvitationCreateInput(Guid.NewGuid(), Guid.NewGuid(), "a@b.com", WorkshopRole.Adviser, "BEEF", Now.AddDays(7)),
+            new InvitationCreateInput(Guid.NewGuid(), Guid.NewGuid(), "a@b.com", WorkshopRole.Adviser, Now.AddDays(7)),
             Now);
         revocable.Revoke(Now.AddHours(1));
         Assert.False(revocable.IsPending(Now.AddHours(2)));
@@ -194,6 +151,8 @@ public sealed class DomainEntityTests
             new SessionCreateInput(Guid.NewGuid(), workshopA, 1, "HASH1", Now.AddDays(14)),
             Now);
 
+        var proof = new ProviderProof(Guid.NewGuid(), "sid", 7, Now, Now.AddDays(7), true, "android", Guid.NewGuid());
+        session.Bind(proof);
         Assert.True(session.IsUsable(Now.AddDays(1)));
         Assert.Equal(session.Id, session.FamilyId);
 
@@ -206,6 +165,7 @@ public sealed class DomainEntityTests
         var switchedWorkshopNext = sameWorkshopNext.Rotate(workshopB, 1, "HASH3", Now.AddDays(16), Now.AddHours(2));
         Assert.Equal(sameWorkshopNext.FamilyId, switchedWorkshopNext.FamilyId);
         Assert.Equal(workshopB, switchedWorkshopNext.WorkshopId);
+        Assert.Equal(proof, switchedWorkshopNext.Proof());
 
         switchedWorkshopNext.Revoke("signed-out", Now.AddHours(3));
         Assert.True(switchedWorkshopNext.IsRevoked);
@@ -217,9 +177,7 @@ public sealed class DomainEntityTests
     [Fact]
     public void GarageErrors_CatalogPropertiesReturnExpectedCodes()
     {
-        Assert.Equal("Auth.InvalidCredentials", GarageErrors.Auth.InvalidCredentials.Code);
-        Assert.Equal("Auth.EmailNotVerified", GarageErrors.Auth.EmailNotVerified.Code);
-        Assert.Equal("Auth.InvalidVerificationCode", GarageErrors.Auth.InvalidVerificationCode.Code);
+        Assert.Equal("second-factor-needed", GarageErrors.Auth.SecondFactor.Code);
         Assert.Equal("Auth.InvalidRefreshToken", GarageErrors.Auth.InvalidRefreshToken.Code);
         Assert.Equal("Auth.AccountInactive", GarageErrors.Auth.AccountInactive.Code);
         Assert.Equal("Auth.Unauthorized", GarageErrors.Auth.Unauthorized.Code);
@@ -228,8 +186,6 @@ public sealed class DomainEntityTests
         Assert.Equal("Member.NotFound", GarageErrors.Member.NotFound.Code);
         Assert.Equal("Member.LastOwnerProtected", GarageErrors.Member.LastOwnerProtected.Code);
         Assert.Equal("Member.AlreadyActive", GarageErrors.Member.AlreadyActive.Code);
-        Assert.Equal("Invitation.EmailMismatch", GarageErrors.Invitation.EmailMismatch.Code);
         Assert.Equal("Invitation.ContactRequired", GarageErrors.Invitation.ContactRequired.Code);
-        Assert.Equal("Invitation.AccountRegistrationRequired", GarageErrors.Invitation.AccountRegistrationRequired.Code);
     }
 }

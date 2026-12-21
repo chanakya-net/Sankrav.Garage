@@ -1,8 +1,5 @@
 using ErrorOr;
-using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
-using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Auth.Contracts;
@@ -20,17 +17,14 @@ public sealed class WorkshopHandlerTests
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 11, 0, 0, TimeSpan.Zero);
     private readonly IWorkshopPersistence _persistence = Substitute.For<IWorkshopPersistence>();
     private readonly ICurrentStaffContext _currentStaff = Substitute.For<ICurrentStaffContext>();
-    private readonly IPasswordHashing _hashing = Substitute.For<IPasswordHashing>();
     private readonly IOpaqueTokenPrimitives _tokens = Substitute.For<IOpaqueTokenPrimitives>();
     private readonly IAccessTokenIssuer _issuer = Substitute.For<IAccessTokenIssuer>();
-    private readonly IAuthEmailSender _emailSender = Substitute.For<IAuthEmailSender>();
     private readonly TimeProvider _time = CreateFixedTime(Now);
 
     public WorkshopHandlerTests()
     {
         _currentStaff.IsAuthenticated.Returns(true);
         _currentStaff.StaffUserId.Returns(Guid.NewGuid());
-        _hashing.Hash(Arg.Any<string>()).Returns("bcrypt-hash");
         _tokens.CreateToken().Returns(new OpaqueToken("plain-tok", "TOK_HASH"));
         _tokens.HashToken(Arg.Any<string>()).Returns("TOK_HASH");
         _issuer.Issue(Arg.Any<AccessTokenInput>(), Arg.Any<DateTimeOffset>())
@@ -40,7 +34,7 @@ public sealed class WorkshopHandlerTests
     [Fact]
     public async Task CreateWorkshop_ReturnsWorkshopAndScopedSession()
     {
-        var user = StaffUser.CreateWithEmail("Asha", "asha@garage.in", "h", true, Now);
+        var user = StaffUser.FromAccount("Asha", "asha@garage.in", Now);
         var workshop = Workshop.Create(Guid.NewGuid(), new WorkshopProfileInput("Apex", "999", "Road 1"), Now).Value;
         var summary = new WorkshopSummaryDto(workshop.Id, workshop.Name, WorkshopRole.Owner, Guid.NewGuid());
         var session = StaffSession.Create(new SessionCreateInput(user.Id, workshop.Id, 1, "TOK_HASH", Now.AddDays(14)), Now);
@@ -64,7 +58,7 @@ public sealed class WorkshopHandlerTests
     [Fact]
     public async Task CreateWorkshop_WithKey_PassesKeyAndFingerprint_AndReportsReplay()
     {
-        var user = StaffUser.CreateWithEmail("Asha", "asha@garage.in", "h", true, Now);
+        var user = StaffUser.FromAccount("Asha", "asha@garage.in", Now);
         var workshop = Workshop.Create(Guid.NewGuid(), new WorkshopProfileInput("Apex", "999", "Road 1"), Now).Value;
         var summary = new WorkshopSummaryDto(workshop.Id, workshop.Name, WorkshopRole.Owner, Guid.NewGuid());
         var session = StaffSession.Create(new SessionCreateInput(user.Id, workshop.Id, 1, "TOK_HASH", Now.AddDays(14)), Now);
@@ -127,20 +121,16 @@ public sealed class WorkshopHandlerTests
     }
 
     [Fact]
-    public async Task InviteAndListInvitations_TolerateMailOutage()
+    public async Task InviteAndListInvitations_QueueMaskedDelivery()
     {
         var wsId = Guid.NewGuid();
         var inv = StaffInvitation.Create(
-            new InvitationCreateInput(wsId, Guid.NewGuid(), "ravi@garage.in", WorkshopRole.Mechanic, "TOK_HASH", Now.AddDays(7)),
+            new InvitationCreateInput(wsId, Guid.NewGuid(), "ravi@garage.in", WorkshopRole.Mechanic, Now.AddDays(7)),
             Now);
 
         _persistence.CreateInvitationAsync(Arg.Any<CreateInvitationPersistenceInput>(), Arg.Any<CancellationToken>())
             .Returns(new CreatedInvitationResult(inv, "Apex", "Asha"));
-        _emailSender.SendStaffInvitationAsync(Arg.Any<StaffInvitationEmailMessage>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("SMTP down"));
-
-        var inviteHandler = new InviteStaffCommandHandler(
-            _persistence, _currentStaff, _tokens, _emailSender, _time, NullLogger<InviteStaffCommandHandler>.Instance);
+        var inviteHandler = new InviteStaffCommandHandler(_persistence, _currentStaff, _time);
         var invited = await inviteHandler.Handle(
             new InviteStaffCommand(wsId, "ravi@garage.in", WorkshopRole.Mechanic),
             CancellationToken.None);
@@ -154,22 +144,11 @@ public sealed class WorkshopHandlerTests
     }
 
     [Fact]
-    public async Task AcceptInvitationAndManageMembers_DelegateCleanly()
+    public async Task ManageMembers_DelegateCleanly()
     {
         var wsId = Guid.NewGuid();
-        var user = StaffUser.CreateWithEmail("Ravi", "ravi@garage.in", "h", true, Now);
+        var user = StaffUser.FromAccount("Ravi", "ravi@garage.in", Now);
         var summary = new WorkshopSummaryDto(wsId, "Apex", WorkshopRole.Mechanic, Guid.NewGuid());
-        var session = StaffSession.Create(new SessionCreateInput(user.Id, wsId, 1, "TOK_HASH", Now.AddDays(14)), Now);
-        _persistence.AcceptInvitationAsync(Arg.Any<AcceptInvitationPersistenceInput>(), Arg.Any<CancellationToken>())
-            .Returns(new SessionIssueResult(user, session, summary, [summary]));
-
-        var acceptHandler = new AcceptInvitationCommandHandler(_persistence, _currentStaff, _hashing, _tokens, _issuer, _time);
-        var accepted = await acceptHandler.Handle(
-            new AcceptInvitationCommand("raw-invite", "Ravi", "StrongPass123!"),
-            CancellationToken.None);
-        Assert.False(accepted.IsError);
-        Assert.Equal(WorkshopRole.Mechanic, accepted.Value.ActiveWorkshop?.Role);
-
         var memberDto = new WorkshopMemberDto(
             summary.MemberId, user.Id, "Ravi", "ravi@garage.in", null, WorkshopRole.Adviser, MembershipStatus.Active, Now, null);
         _persistence.ListMembersAsync(wsId, Arg.Any<CancellationToken>()).Returns([memberDto]);
@@ -205,7 +184,6 @@ public sealed class WorkshopHandlerTests
             .Validate(new CreateWorkshopCommand("Apex", "999", "Road 1") { RequestKey = Guid.NewGuid() }).IsValid);
         Assert.False(new UpdateWorkshopCommandValidator().Validate(new UpdateWorkshopCommand(Guid.Empty, "", "", "")).IsValid);
         Assert.False(new InviteStaffCommandValidator().Validate(new InviteStaffCommand(Guid.Empty, "bad", (WorkshopRole)99)).IsValid);
-        Assert.False(new AcceptInvitationCommandValidator().Validate(new AcceptInvitationCommand("", null, "123")).IsValid);
         Assert.False(new ChangeMemberRoleCommandValidator()
             .Validate(new ChangeMemberRoleCommand(Guid.Empty, Guid.Empty, (WorkshopRole)99)).IsValid);
         Assert.False(new RemoveMemberCommandValidator().Validate(new RemoveMemberCommand(Guid.Empty, Guid.Empty)).IsValid);

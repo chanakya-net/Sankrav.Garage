@@ -125,14 +125,8 @@ public sealed class FiltersAndPersistenceGuardTests
             Options.Create(new EmailOptions { Host = "" }),
             NullLogger<MailKitAuthEmailSender>.Instance);
         var now = DateTimeOffset.UtcNow;
-        await mail.SendEmailVerificationAsync(
-            new VerificationEmailMessage("a@b.com", "A", "123456", now),
-            CancellationToken.None);
-        await mail.SendPasswordResetAsync(
-            new PasswordResetEmailMessage("a@b.com", "A", "123456", now),
-            CancellationToken.None);
-        await mail.SendStaffInvitationAsync(
-            new StaffInvitationEmailMessage("a@b.com", "Apex", "Owner", WorkshopRole.Mechanic, "tok", now),
+        await mail.SendDocumentAccessCodeAsync(
+            new DocumentAccessCodeEmailMessage("a@b.com", "Apex", "123456", now, "Asia/Kolkata", "en-IN"),
             CancellationToken.None);
     }
 
