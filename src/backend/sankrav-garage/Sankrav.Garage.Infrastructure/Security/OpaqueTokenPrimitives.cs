@@ -42,13 +42,6 @@ public sealed class OpaqueTokenPrimitives : IOpaqueTokenPrimitives
         return value.ToString($"D{digits}", CultureInfo.InvariantCulture);
     }
 
-    public string HashVerificationCode(Guid staffUserId, VerificationPurpose purpose, string code)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(code);
-        var payload = $"{staffUserId:N}:{(int)purpose}:{code.Trim()}";
-        return HashToken(payload);
-    }
-
     public bool FixedTimeEqualsHex(string expectedHex, string actualHex)
     {
         if (string.IsNullOrEmpty(expectedHex) || string.IsNullOrEmpty(actualHex) || expectedHex.Length != actualHex.Length)

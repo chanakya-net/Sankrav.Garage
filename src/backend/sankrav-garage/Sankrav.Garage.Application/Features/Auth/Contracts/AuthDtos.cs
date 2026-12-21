@@ -24,14 +24,15 @@ public sealed record AuthSessionResponse(
     Guid SessionId,
     StaffUserDto User,
     WorkshopSummaryDto? ActiveWorkshop,
-    IReadOnlyList<WorkshopSummaryDto> Workshops)
+    IReadOnlyList<WorkshopSummaryDto> Workshops,
+    string? SignOutToken = null,
+    Guid FamilyId = default)
 {
     public override string ToString() => nameof(AuthSessionResponse);
 }
 
-public sealed record GenericAuthAcceptedResponse(string Message);
-
 public sealed record CurrentStaffResponse(
     StaffUserDto User,
     WorkshopSummaryDto? ActiveWorkshop,
-    IReadOnlyList<WorkshopSummaryDto> Workshops);
+    IReadOnlyList<WorkshopSummaryDto> Workshops,
+    string AccountStatus = "active");

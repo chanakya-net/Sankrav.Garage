@@ -11,7 +11,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
 {
     public DbSet<Workshop> Workshops => Set<Workshop>();
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
-    public DbSet<AuthVerificationCode> AuthVerificationCodes => Set<AuthVerificationCode>();
+
     public DbSet<WorkshopMember> WorkshopMembers => Set<WorkshopMember>();
     public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
     public DbSet<StaffSession> StaffSessions => Set<StaffSession>();
@@ -48,6 +48,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        Identity.IdentityModel.Configure(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GarageDbContext).Assembly);
     }
 }

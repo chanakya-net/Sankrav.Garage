@@ -82,6 +82,7 @@ public sealed class CreateWorkshopCommandHandler(
                 now.Add(RefreshLifetime),
                 now)
             {
+                SessionId = currentStaff.SessionId,
                 RequestKey = ToRequestKey(command.RequestKey, workshopResult.Value),
             },
             cancellationToken);

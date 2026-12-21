@@ -9,7 +9,6 @@ public sealed record InvitationCreateInput(
     Guid InvitedByMemberId,
     string Email,
     WorkshopRole Role,
-    string TokenHash,
     DateTimeOffset ExpiresAt);
 
 public sealed class StaffInvitation
@@ -24,7 +23,12 @@ public sealed class StaffInvitation
     public string Email { get; private set; } = string.Empty;
     public string EmailNormalized { get; private set; } = string.Empty;
     public WorkshopRole Role { get; private set; }
-    public string TokenHash { get; private set; } = string.Empty;
+    public long Version { get; private set; } = 1;
+    public Guid? ChallengeId { get; private set; }
+    public string MaskedEmail { get; private set; } = string.Empty;
+    public string DeliveryState { get; private set; } = "queued";
+    public DateTimeOffset? NextAttempt { get; private set; }
+    public int Attempts { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? AcceptedAt { get; private set; }
     public Guid? AcceptedByUserId { get; private set; }
@@ -43,7 +47,8 @@ public sealed class StaffInvitation
             Email = trimmed,
             EmailNormalized = StaffUser.NormalizeEmail(trimmed),
             Role = input.Role,
-            TokenHash = input.TokenHash,
+            MaskedEmail = "***@" + trimmed.Split('@')[^1],
+            NextAttempt = now,
             ExpiresAt = input.ExpiresAt,
             CreatedAt = now,
         };
@@ -60,6 +65,7 @@ public sealed class StaffInvitation
         }
 
         AcceptedAt = now;
+        NextAttempt = null;
         AcceptedByUserId = staffUserId;
         return Result.Success;
     }
@@ -69,6 +75,8 @@ public sealed class StaffInvitation
         if (RevokedAt is null && AcceptedAt is null)
         {
             RevokedAt = now;
+            NextAttempt = now;
+            Attempts = 0;
         }
     }
 }

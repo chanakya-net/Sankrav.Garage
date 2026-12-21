@@ -19,6 +19,8 @@ public sealed class SafeErrorFactory : ISafeErrorFactory
 
         return exception switch
         {
+            Infrastructure.Identity.AccountUnavailableException => new PublicError(
+                503, "Identity.Unavailable", "Sankrav Account is temporarily unavailable.", traceId),
             ValidationException validation => CreateValidationError(validation, traceId),
             BadHttpRequestException badRequest => new PublicError(
                 badRequest.StatusCode,

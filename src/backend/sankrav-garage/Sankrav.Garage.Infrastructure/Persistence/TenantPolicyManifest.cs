@@ -43,7 +43,7 @@ public static class TenantPolicyManifest
         new(
             "staff_invitations",
             TableTenantCategory.WorkshopData,
-            PolicyNames: ["staff_invitations_workshop_isolation"],
+            PolicyNames: ["staff_invitations_workshop_isolation", "staff_invitations_delivery_scan"],
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
@@ -54,6 +54,7 @@ public static class TenantPolicyManifest
                 "staff_sessions_select",
                 "staff_sessions_insert",
                 "staff_sessions_update",
+                "staff_sessions_evidence",
                 "staff_sessions_delete",
             ],
             PredicateColumn: "workshop_id",
@@ -260,11 +261,31 @@ public static class TenantPolicyManifest
             "staff_users",
             TableTenantCategory.GlobalIdentityData,
             ExemptionReason: "A staff user can belong to zero, one, or multiple workshops and signs in before workshop scoping."),
-        new(
-            "auth_verification_codes",
-            TableTenantCategory.GlobalIdentityData,
-            ExemptionReason:
-                "Email verification and password reset codes belong to global staff identities before workshop context."),
+        new("identity_bindings", TableTenantCategory.GlobalIdentityData, ExemptionReason: "Central session ownership."),
+        new("identity_links", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_streams", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_attempts", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_app_attempts", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_event_inbox", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_logout_inbox", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_tombstones", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_signals", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_terminations", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_reviews", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_join_audit", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
+        new("identity_lease", TableTenantCategory.GlobalIdentityData,
+            ExemptionReason: "Account state shared by all workshops and front-ends."),
         new(
             "rate_limit_buckets",
             TableTenantCategory.GlobalInfrastructureData,
@@ -272,5 +293,19 @@ public static class TenantPolicyManifest
     ];
 
     public static readonly IReadOnlySet<string> UnmappedInfrastructureTables =
-        new HashSet<string>(StringComparer.Ordinal) { "__EFMigrationsHistory" };
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            "__EFMigrationsHistory",
+            "identity_bindings",
+            "identity_attempts",
+            "identity_app_attempts",
+            "identity_event_inbox",
+            "identity_logout_inbox",
+            "identity_tombstones",
+            "identity_signals",
+            "identity_terminations",
+            "identity_reviews",
+            "identity_join_audit",
+            "identity_lease",
+        };
 }

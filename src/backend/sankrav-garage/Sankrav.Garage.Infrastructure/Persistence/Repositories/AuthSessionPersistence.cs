@@ -8,56 +8,19 @@ using Sankrav.Garage.Domain.Errors;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
-public sealed partial class AuthPersistence
+internal sealed partial class AuthPersistence
 {
-    public async Task<ErrorOr<SessionIssueResult>> CreateSignInSessionAsync(
-        SignInPersistenceInput input,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(input);
-        await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-        await dbContext.SetLocalConfigsAsync(
-            [
-                (PostgresSessionSettings.StaffUserIdSetting, input.StaffUserId.ToString("D")),
-                (PostgresSessionSettings.WorkshopIdSetting, string.Empty),
-            ],
-            cancellationToken);
-
-        var user = await dbContext.StaffUsers
-            .AsNoTracking()
-            .SingleOrDefaultAsync(u => u.Id == input.StaffUserId, cancellationToken);
-
-        if (user is null || !user.IsActive || !user.EmailVerified)
-        {
-            return GarageErrors.Auth.InvalidCredentials;
-        }
-
-        var workshops = await QueryActiveWorkshopsAsync(user.Id, cancellationToken);
-        var active = ResolveActiveWorkshop(workshops, input.PreferredWorkshopId);
-        if (input.PreferredWorkshopId.HasValue && active is null)
-        {
-            return GarageErrors.Auth.Forbidden;
-        }
-
-        var session = await CreateScopedSessionAsync(
-            user,
-            active,
-            input.RefreshTokenHash,
-            input.RefreshExpiresAt,
-            input.Now,
-            cancellationToken);
-
-        await dbContext.SaveChangesAsync(cancellationToken);
-        await tx.CommitAsync(cancellationToken);
-
-        return new SessionIssueResult(user, session, active, workshops);
-    }
-
     public async Task<ErrorOr<SessionIssueResult>> RotateSessionAsync(
         RotateSessionPersistenceInput input,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
+        var prior = await evidence.ForHashAsync(input.PresentedRefreshHash, cancellationToken);
+        if (prior is not null && !await evidence.CheckAsync(prior, cancellationToken))
+        {
+            return GarageErrors.Auth.InvalidRefreshToken;
+        }
+
         await using var tx = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
         await dbContext.SetLocalConfigsAsync(
@@ -66,6 +29,11 @@ public sealed partial class AuthPersistence
                 (PostgresSessionSettings.SessionRefreshHashSetting, input.PresentedRefreshHash),
             ],
             cancellationToken);
+
+        if (prior is not null)
+        {
+            await state.LockAsync(prior.Link.Subject, cancellationToken);
+        }
 
         var session = await dbContext.StaffSessions
             .Where(s => s.RefreshHash == input.PresentedRefreshHash)
@@ -84,7 +52,8 @@ public sealed partial class AuthPersistence
             return GarageErrors.Auth.InvalidRefreshToken;
         }
 
-        if (!session.IsUsable(input.Now))
+        if (prior is null || !session.IsUsable(input.Now) || session.ProviderExpiresAt <= input.Now
+            || !await evidence.Valid(input.Now).AnyAsync(e => e.Session.Id == session.Id, cancellationToken))
         {
             return GarageErrors.Auth.InvalidRefreshToken;
         }
@@ -115,8 +84,8 @@ public sealed partial class AuthPersistence
 
             session = await dbContext.StaffSessions
                 .Where(s => s.RefreshHash == refreshTokenHash)
-                .ForUpdate()
-                .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+                .AsNoTracking()
+                .SingleOrDefaultAsync(cancellationToken);
         }
         else if (sessionId.HasValue && staffUserId.HasValue)
         {
@@ -129,8 +98,8 @@ public sealed partial class AuthPersistence
 
             session = await dbContext.StaffSessions
                 .Where(s => s.Id == sessionId.Value && s.StaffUserId == staffUserId.Value)
-                .ForUpdate()
-                .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+                .AsNoTracking()
+                .SingleOrDefaultAsync(cancellationToken);
         }
 
         if (session is null)
@@ -138,24 +107,10 @@ public sealed partial class AuthPersistence
             return;
         }
 
-        var revokeReason = session.IsConsumed ? "refresh-reuse" : reason;
-        await dbContext.SetLocalConfigsAsync(
-            [
-                (PostgresSessionSettings.WorkshopIdSetting, string.Empty),
-                (PostgresSessionSettings.SessionFamilyIdSetting, session.FamilyId.ToString("D")),
-            ],
-            CancellationToken.None);
-
-        await dbContext.StaffSessions
-            .Where(s => s.FamilyId == session.FamilyId && s.RevokedAt == null)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(s => s.RevokedAt, now)
-                    .SetProperty(s => s.RevocationReason, revokeReason),
-                CancellationToken.None);
-
-        // Signed out: the family's phones stop receiving pushes now (the dispatcher would refuse them anyway).
-        await PushBindingCleanup.DeleteForFamilyAsync(dbContext, session.FamilyId, CancellationToken.None);
+        var link = await dbContext.Set<Identity.AccountLink>().AsNoTracking()
+            .SingleAsync(l => l.Id == session.IdentityLinkId, cancellationToken);
+        await state.LockAsync(link.Subject, cancellationToken);
+        await state.SignOutAsync(link, session.ProviderSid, now, cancellationToken);
         await tx.CommitAsync(CancellationToken.None);
     }
 
@@ -174,35 +129,6 @@ public sealed partial class AuthPersistence
         var workshops = await QueryActiveWorkshopsAsync(staffUserId, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return workshops;
-    }
-
-    private async Task<StaffSession> CreateScopedSessionAsync(
-        StaffUser user,
-        WorkshopSummaryDto? active,
-        string refreshTokenHash,
-        DateTimeOffset refreshExpiresAt,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        if (active is not null)
-        {
-            await dbContext.SetLocalConfigAsync(
-                PostgresSessionSettings.WorkshopIdSetting,
-                active.WorkshopId.ToString("D"),
-                cancellationToken);
-        }
-
-        var session = StaffSession.Create(
-            new SessionCreateInput(
-                user.Id,
-                active?.WorkshopId,
-                user.SecurityVersion,
-                refreshTokenHash,
-                refreshExpiresAt),
-            now);
-
-        dbContext.StaffSessions.Add(session);
-        return session;
     }
 
     private async Task<ErrorOr<SessionIssueResult>> CompleteRotationAsync(
@@ -238,6 +164,11 @@ public sealed partial class AuthPersistence
             return input.SwitchWorkshopId.HasValue
                 ? GarageErrors.Auth.Forbidden
                 : GarageErrors.Auth.InvalidRefreshToken;
+        }
+
+        if (active?.Role == WorkshopRole.Owner && !session.SecondFactor)
+        {
+            return GarageErrors.Auth.SecondFactor;
         }
 
         var successor = session.Rotate(
@@ -296,16 +227,4 @@ public sealed partial class AuthPersistence
          orderby workshop.Name
          select new WorkshopSummaryDto(workshop.Id, workshop.Name, member.Role, member.Id, workshop.TimeZone))
         .ToListAsync(cancellationToken);
-
-    private static WorkshopSummaryDto? ResolveActiveWorkshop(
-        List<WorkshopSummaryDto> workshops,
-        Guid? preferredWorkshopId)
-    {
-        if (preferredWorkshopId.HasValue)
-        {
-            return workshops.FirstOrDefault(w => w.WorkshopId == preferredWorkshopId.Value);
-        }
-
-        return workshops.Count == 1 ? workshops[0] : null;
-    }
 }

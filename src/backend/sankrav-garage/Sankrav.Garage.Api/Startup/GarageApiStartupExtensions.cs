@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Sankrav.Garage.Api.Errors;
+using Sankrav.Garage.Api.Identity;
 using Sankrav.Garage.Api.Observability;
 using Sankrav.Garage.Api.RateLimiting;
 using Sankrav.Garage.Api.Security;
@@ -35,6 +36,7 @@ internal static class GarageApiStartupExtensions
 
         services.AddGarageApplication();
         services.AddGarageInfrastructure(config);
+        services.AddAccounts(config, environment);
 
         // After AddGarageInfrastructure, whose RuntimeRoleGuard must start before any worker.
         services.AddHostedService<RateLimitCleanupWorker>();
@@ -60,6 +62,11 @@ internal static class GarageApiStartupExtensions
         {
             context.Response.OnStarting(() =>
             {
+                if (context.Response.StatusCode == 503 && !context.Response.Headers.ContainsKey("Retry-After"))
+                {
+                    context.Response.Headers.RetryAfter = "5";
+                }
+
                 context.Response.Headers.XContentTypeOptions = "nosniff";
                 context.Response.Headers.CacheControl = "no-store";
                 context.Response.Headers.Pragma = "no-cache";
@@ -73,6 +80,7 @@ internal static class GarageApiStartupExtensions
             await next();
         });
         app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.UseAccounts();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapControllers();
@@ -158,7 +166,8 @@ internal static class GarageApiStartupExtensions
 
         services.Configure<ForwardedHeadersOptions>(options =>
         {
-            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+                | ForwardedHeaders.XForwardedHost;
             options.ForwardLimit = forwardLimit;
 
             if (trustPrivateNetworks)

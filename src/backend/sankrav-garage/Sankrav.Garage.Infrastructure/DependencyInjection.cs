@@ -99,7 +99,7 @@ public static class DependencyInjection
     private static void AddServices(IServiceCollection services)
     {
         services.AddSingleton<DatabaseLockTimeouts>();
-        services.AddSingleton<IPasswordHashing>(_ => new BcryptPasswordHashing(12));
+
         services.AddSingleton<IOpaqueTokenPrimitives, OpaqueTokenPrimitives>();
         services.AddSingleton<IDocumentAccessCodePrimitives, DocumentAccessCodePrimitives>();
         services.AddSingleton<IDocumentRenderer, QuestPdfDocumentRenderer>();

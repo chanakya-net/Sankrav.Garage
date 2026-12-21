@@ -7,19 +7,12 @@ public sealed record OpaqueToken(string Plaintext, string Hash)
     public override string ToString() => nameof(OpaqueToken);
 }
 
-public interface IPasswordHashing
-{
-    string Hash(string password);
-    bool Verify(string password, string hash);
-}
-
 public interface IOpaqueTokenPrimitives
 {
     OpaqueToken CreateToken();
     OpaqueToken CreateToken(int secretBytes);
     string HashToken(string plaintext);
     string CreateNumericCode(int digits = 6);
-    string HashVerificationCode(Guid staffUserId, VerificationPurpose purpose, string code);
     bool FixedTimeEqualsHex(string expectedHex, string actualHex);
 }
 
@@ -30,7 +23,13 @@ public sealed record SessionClaims(
     Guid? WorkshopId,
     WorkshopRole? WorkshopRole);
 
-public sealed record IssuedAccessToken(string AccessToken, DateTimeOffset ExpiresAt);
+public sealed record IssuedAccessToken(string AccessToken, DateTimeOffset ExpiresAt, string? SignOutToken = null);
+
+public interface ISignOutTokens
+{
+    string Protect(Guid userId, Guid sessionId);
+    (Guid UserId, Guid SessionId)? Read(string token);
+}
 
 public sealed record AccessTokenInput(
     Guid SessionId,

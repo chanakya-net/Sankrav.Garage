@@ -73,17 +73,13 @@ public static class WolverineHostExtensions
             opts.Policies.MessageFailureLogLevel(LogLevel.None);
             opts.Tracking.RecordExceptionsOnSpans = false;
 
-            opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchVerificationEmailMessage>()
-                .ToLocalQueue("auth-emails");
-            opts.PublishMessage<Sankrav.Garage.Application.Features.Auth.Messages.DispatchPasswordResetEmailMessage>()
-                .ToLocalQueue("auth-emails");
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.DispatchDocumentAccessCodeEmailMessage>()
-                .ToLocalQueue("auth-emails");
+                .ToLocalQueue("customer-emails");
             opts.PublishMessage<Sankrav.Garage.Application.Features.Approvals.Messages.DispatchApprovalRequestEmailMessage>()
-                .ToLocalQueue("auth-emails");
+                .ToLocalQueue("customer-emails");
             opts.PublishMessage<Sankrav.Garage.Application.Features.Approvals.Messages.DispatchApprovalDecisionEmailMessage>()
-                .ToLocalQueue("auth-emails");
-            opts.LocalQueue("auth-emails").MaximumParallelMessages(4);
+                .ToLocalQueue("customer-emails");
+            opts.LocalQueue("customer-emails").MaximumParallelMessages(4);
 
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.RenderDocumentPdfMessage>()
                 .ToLocalQueue("document-pdfs");

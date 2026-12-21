@@ -103,6 +103,19 @@ public sealed class WorkshopsController(IMessageBus bus, ICurrentStaffContext cu
         return result.ToActionResult(this, StatusCodes.Status201Created);
     }
 
+    [HttpDelete("{workshopId:guid}/invitations/{invitationId:guid}")]
+    [RequireGaragePermission(GarageAction.StaffManage)]
+    public async Task<IActionResult> Withdraw(
+        Guid workshopId,
+        Guid invitationId,
+        [FromServices] Application.Features.Workshops.Abstractions.IWorkshopPersistence persistence,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(persistence);
+        var result = await persistence.WithdrawAsync(workshopId, invitationId, currentStaff.StaffUserId, ct);
+        return result.ToActionResult(this, StatusCodes.Status204NoContent);
+    }
+
     [HttpGet("{workshopId:guid}/invitations")]
     [RequireGaragePermission(GarageAction.StaffManage)]
     public async Task<IActionResult> ListInvitations(Guid workshopId, CancellationToken cancellationToken)

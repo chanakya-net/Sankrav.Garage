@@ -20,13 +20,21 @@ BEGIN
 
   IF EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND relkind IN ('r','p')
-    AND relname NOT IN ('__EFMigrationsHistory','staff_users','auth_verification_codes','rate_limit_buckets')
+    AND relname NOT IN ('__EFMigrationsHistory','staff_users','identity_links','identity_streams',
+      'identity_bindings','identity_attempts','identity_app_attempts','identity_event_inbox','identity_logout_inbox',
+      'identity_tombstones','identity_signals','identity_terminations','identity_reviews','identity_join_audit','identity_lease',
+      'rate_limit_buckets')
     AND (NOT relrowsecurity OR NOT relforcerowsecurity OR NOT EXISTS
       (SELECT FROM pg_policy WHERE polrelid=c.oid)))
   THEN RAISE EXCEPTION 'Missing tenant isolation'; END IF;
 
+  IF has_table_privilege(runtime, 'identity_logout_inbox', 'UPDATE')
+    OR EXISTS (SELECT FROM unnest(ARRAY['identity_links','identity_streams','identity_signals',
+      'identity_terminations','identity_lease']) t WHERE has_table_privilege(runtime,t,'DELETE,TRUNCATE'))
+  THEN RAISE EXCEPTION 'Unsafe identity privileges'; END IF;
+
   FOREACH frozen IN ARRAY ARRAY['document_versions','document_photos','estimate_lines','approvals',
-      'approval_lines','work_entries','customer_changes','workshop_creation_keys'] LOOP
+      'approval_lines','work_entries','customer_changes','workshop_creation_keys','identity_reviews','identity_join_audit','identity_bindings'] LOOP
     IF NOT has_table_privilege(runtime, frozen, 'SELECT') OR NOT has_table_privilege(runtime, frozen, 'INSERT')
       OR has_table_privilege(runtime, frozen, 'UPDATE,DELETE,TRUNCATE')
       OR EXISTS (SELECT FROM pg_policy WHERE polrelid=frozen::regclass AND polcmd NOT IN ('r','a'))

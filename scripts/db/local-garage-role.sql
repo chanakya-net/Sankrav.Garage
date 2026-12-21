@@ -44,6 +44,10 @@ REVOKE UPDATE, DELETE ON TABLE estimate_lines, approvals, approval_lines, work_e
 -- Create-workshop request keys are claimed once and never changed; a replay only reads them.
 REVOKE UPDATE, DELETE ON TABLE workshop_creation_keys FROM garage_app;
 
+REVOKE DELETE ON identity_links, identity_streams, identity_signals, identity_terminations, identity_lease FROM garage_app;
+REVOKE UPDATE, DELETE ON identity_reviews, identity_join_audit, identity_bindings FROM garage_app;
+REVOKE UPDATE ON identity_logout_inbox FROM garage_app;
+
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO garage_app;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
