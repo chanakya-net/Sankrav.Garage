@@ -47,7 +47,7 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
         await using var scope = factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<GarageDbContext>();
         Assert.True(await context.Database.SqlQuery<bool>($"""
-            SELECT EXISTS(SELECT FROM identity_terminations WHERE sid={sid}) AS "Value"
+            SELECT EXISTS(SELECT FROM identity_terminations WHERE sid={sid} AND finished_at IS NOT NULL) AS "Value"
             """).SingleAsync());
     }
 
@@ -103,6 +103,31 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
     }
 
     [Fact]
+    public async Task FailedFirstTerminationLeavesOneDurableRetryAndSignOutRemainsLocal()
+    {
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, timeProvider: clock);
+        var session = await factory.Accounts.SignInAsync(factory, "Asha", Email);
+        using var client = GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken);
+        factory.Accounts.Unavailable = true;
+        using var response = await client.PostAsJsonAsync("/api/auth/sign-out", new { session.SignOutToken });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me")).StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<GarageDbContext>();
+        Assert.True(await context.Database.SqlQuery<bool>($"""
+            SELECT attempts=1 AND due IS NOT NULL AND finished_at IS NULL AS "Value" FROM identity_terminations
+            """).SingleAsync());
+        factory.Accounts.Unavailable = false;
+        clock.Advance(TimeSpan.FromSeconds(30));
+        await scope.ServiceProvider.GetRequiredService<AccountMaintenance>().RunAsync(default);
+        Assert.True(await context.Database.SqlQuery<bool>($"""
+            SELECT attempts=2 AND due IS NULL AND finished_at IS NOT NULL AS "Value" FROM identity_terminations
+            """).SingleAsync());
+    }
+
+    [Fact]
     public async Task SignOutRetryCannotAffectAFreshSignIn()
     {
         await using var db = await postgres.CloneDatabaseAsync();
@@ -111,6 +136,8 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
         var old = await accounts.SignInAsync(factory, "Asha", Email);
         var fresh = await accounts.SignInAsync(factory, "Asha", Email);
         using var browser = GarageApiFactory.WithBearer(factory.CreateClient(), fresh.AccessToken);
+        using var invalid = await browser.PostAsJsonAsync("/api/auth/sign-out", new { signOutToken = "malformed" });
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
         for (var i = 0; i < 2; i++)
         {
             using var result = await browser.PostAsJsonAsync("/api/auth/sign-out", new { old.SignOutToken });

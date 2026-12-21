@@ -30,3 +30,8 @@
 artifacts
 src/mobile
 **/Internal/Generated
+**/identity--*
+**/tls.key
+**/tls.crt
+**/ca.pem
+**/key-*.xml

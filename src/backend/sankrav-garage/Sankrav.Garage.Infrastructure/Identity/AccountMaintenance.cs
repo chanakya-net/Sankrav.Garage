@@ -30,8 +30,6 @@ internal sealed class AccountMaintenance(
     GarageDbContext db, IProductIdentityClient client, IdentitySettings settings, TimeProvider clock,
     AccountInbox inbox, IServiceProvider services)
 {
-    private sealed record Pending(string Issuer, string Subject, string Sid, int Attempts);
-
     internal async Task RunAsync(CancellationToken ct)
     {
         var holder = Guid.NewGuid();
@@ -63,36 +61,13 @@ internal sealed class AccountMaintenance(
     private async Task TerminateAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var batch = await db.Database.SqlQuery<Pending>($"""
+        var batch = await db.Database.SqlQuery<Termination>($"""
             SELECT issuer AS issuer,subject AS subject,sid AS sid,attempts AS attempts
             FROM identity_terminations WHERE due<={now} ORDER BY due LIMIT 16
             """).ToListAsync(ct);
         foreach (var row in batch)
         {
-            DateTimeOffset? next = null;
-            var failed = false;
-            try
-            {
-                var receipt = await client.TerminateAsync(new Binding(row.Subject, row.Sid), ct);
-                if (!receipt.Committed || receipt.Id != row.Sid)
-                {
-                    throw new IdentityClientException("missing_receipt");
-                }
-            }
-            catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
-            {
-                failed = true;
-            }
-            catch (Exception ex) when (ProviderCall.Transient(ex) && !ct.IsCancellationRequested)
-            {
-                next = Retry.Next(clock.GetUtcNow(), row.Attempts, ex);
-            }
-
-            await db.Database.ExecuteSqlAsync($"""
-                UPDATE identity_terminations SET attempts=attempts+1,due={next},failed={failed},
-                    finished_at=CASE WHEN {next}::timestamptz IS NULL AND NOT {failed} THEN now() ELSE NULL END
-                WHERE issuer={row.Issuer} AND subject={row.Subject} AND sid={row.Sid}
-                """, ct);
+            await row.SendAsync(db, client, clock, ct);
         }
     }
 
@@ -124,4 +99,35 @@ internal sealed class AccountMaintenance(
 
     private static void Record(string kind, long count) =>
         IdentityMetrics.Pending.Record(count, new KeyValuePair<string, object?>("kind", kind));
+}
+
+internal sealed record Termination(string Issuer, string Subject, string Sid, int Attempts)
+{
+    internal async Task SendAsync(GarageDbContext db, IProductIdentityClient client, TimeProvider clock, CancellationToken ct)
+    {
+        DateTimeOffset? next = null;
+        var failed = false;
+        try
+        {
+            var receipt = await client.TerminateAsync(new Binding(Subject, Sid), ct);
+            if (!receipt.Committed || receipt.Id != Sid)
+            {
+                throw new IdentityClientException("missing_receipt");
+            }
+        }
+        catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
+        {
+            failed = true;
+        }
+        catch (Exception ex) when (ProviderCall.Transient(ex) && !ct.IsCancellationRequested)
+        {
+            next = Retry.Next(clock.GetUtcNow(), Attempts, ex);
+        }
+
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE identity_terminations SET attempts=attempts+1,due={next},failed={failed},
+                finished_at=CASE WHEN {next}::timestamptz IS NULL AND NOT {failed} THEN now() ELSE NULL END
+            WHERE issuer={Issuer} AND subject={Subject} AND sid={Sid} AND due IS NOT NULL
+            """, ct);
+    }
 }
