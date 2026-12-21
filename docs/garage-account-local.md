@@ -77,6 +77,11 @@ export IDENTITY_CERT_FILE="/absolute/path/to/Sankrav.Identity/.local-certs/accou
 GARAGE_TEST_MFA=1 GARAGE_TEST_INVITE=1 bun tests/frontend/local-account.mjs
 ```
 
+Add `GARAGE_TEST_SHARED_JOIN=1` to the invitation check to use a shared phone for the invitee.
+The test must see a second, fresh Account sign-in after membership creation. It checks the resulting
+workshop, Mechanic role and tab-only session. The script waits for a new authenticator time step before
+each fresh sign-in.
+
 Set `IDENTITY_HTTPS_PORT` or `IDENTITY_MAIL_PORT` when using alternative host mappings for Identity's
 8443 and 8125 ports. The issuer remains `https://accounts.sankrav.test:8443`.
 
@@ -88,6 +93,9 @@ docker compose -p garage-account -f docker-compose.yml -f docker-compose.identit
 
 ## Verification on 21 December 2026
 
+- Bun production build before the change measured 362.97 kB of main JavaScript and 440.62 kB initial
+  total. Afterward, main JavaScript was 354.67 kB. The production browser bundle contained no Account
+  client ID, local issuer address, credential name or retired credential endpoint.
 - Tested on macOS with Chromium 151.0.7922.34, Docker Compose 5.5.0, PostgreSQL 17 and local Identity.
   The empty database ran the migration bundle and restricted-role grants. The API, migration and web
   containers built from their Dockerfiles. Public receiver requests returned 404. The association endpoint
@@ -107,5 +115,9 @@ docker compose -p garage-account -f docker-compose.yml -f docker-compose.identit
   authenticator, confirmed the handoff and opened the Owner's workshop from the web choice. The local
   invitation record was marked accepted. The Identity invitation journey requires enrolment even for a
   new non-Owner. Ordinary Garage sign-in requires a second factor only for Owner access.
+- Repeated the invitation journey in shared-phone mode using Identity preview.8. The previous central
+  session ended before the fresh MFA form opened. The mechanic authenticated again and reached the job
+  book with a tab-only session and a string role of `Mechanic`. A separate callback check with a stopped
+  upstream produced a static 502 response containing neither the test code nor the state.
 - These checks do not verify an installed Android app, Android PWA, physical device links, hosted deployment,
   production vaults or a revocation latency percentile.
