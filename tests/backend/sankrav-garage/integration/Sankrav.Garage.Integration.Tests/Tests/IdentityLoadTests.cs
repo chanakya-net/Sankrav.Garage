@@ -38,6 +38,7 @@ public sealed class IdentityLoadTests(SharedPostgresFixture postgres, ITestOutpu
             var body = await result.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("signed-in", body.GetProperty("outcome").GetString());
             Assert.Equal(owner.Workshop.Id, body.GetProperty("session").GetProperty("activeWorkshop").GetProperty("workshopId").GetGuid());
+            Assert.Equal("Owner", body.GetProperty("session").GetProperty("activeWorkshop").GetProperty("role").GetString());
             factory.LogSink.Events.Clear();
         }
 
