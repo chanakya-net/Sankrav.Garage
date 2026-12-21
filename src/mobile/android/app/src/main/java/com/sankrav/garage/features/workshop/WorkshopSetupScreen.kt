@@ -63,6 +63,7 @@ internal fun WorkshopSetupRoute(
             ) {
                 AccountBar(onPreferences, onSignOut)
                 TaskTitle(stringResource(R.string.workshop_setup_title), stringResource(R.string.workshop_setup_subtitle))
+                if (model.needsVerification) NoticeBanner(stringResource(R.string.sso_second_info), Tone.Info)
                 SetupNotice(state)
                 state.error?.let { NoticeBanner(textOf(it), Tone.Danger) }
                 DetailField(

@@ -19,6 +19,7 @@ internal data class Credentials(
     val generation: Long,
     val signOutToken: String? = null,
     val familyId: String? = null,
+    val ownerVerified: Boolean = false,
 ) {
     override fun toString() = "Credentials"
 
@@ -40,6 +41,7 @@ internal data class Credentials(
             generation,
             response.signOutToken,
             response.familyId,
+            response.ownerVerified,
         )
     }
 }

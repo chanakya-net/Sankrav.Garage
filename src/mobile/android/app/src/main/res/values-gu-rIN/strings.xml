@@ -608,11 +608,12 @@
     <string name="sso_paused">સાઇન ઇન અટક્યું છે. આપમેળે ફરી પ્રયાસ થઈ રહ્યો છે…</string>
     <string name="sso_manage">Sankrav ખાતું મેનેજ કરો</string>
     <string name="sso_everywhere">બધા ઉપકરણોમાંથી સાઇન આઉટ કરો</string>
-    <string name="sso_second_info">માલિકો માટે બે પગલાંમાં ચકાસણી જરૂરી છે. Sankrav ખાતામાં ઑથેન્ટિકેટર સેટ કરો અને અહીં પાછા આવીને આગળ વધો.</string>
+    <string name="sso_second_info">વર્કશોપના માલિક તરીકે તમારા વ્યવસાયની સુરક્ષા માટે બે પગલાંમાં ચકાસણી જરૂરી છે.</string>
     <string name="staff_delivery_queued">કતારમાં</string>
     <string name="staff_delivery_failed">નિષ્ફળ</string>
     <string name="staff_delivery_submitted">સબમિટ કર્યું</string>
     <string name="staff_delivery_cancelled">રદ કર્યું</string>
+    <string name="sso_owner_retry">ચકાસણી પૂરી થઈ શકી નથી. તમારી વર્કશોપની વિગતો અહીં જ છે. ફરી પ્રયાસ કરો.</string>
     <string name="back">પાછળ</string>
     <string name="font_licenses">ફૉન્ટ લાઇસન્સ</string>
     <string name="palette_default">ડિફૉલ્ટ</string>

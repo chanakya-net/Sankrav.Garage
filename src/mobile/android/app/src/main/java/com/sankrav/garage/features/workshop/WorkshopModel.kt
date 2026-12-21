@@ -15,6 +15,7 @@ import com.sankrav.garage.core.api.ProtocolFailure
 import com.sankrav.garage.core.api.WorkshopProfileRequest
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.api.WorkshopSummary
+import com.sankrav.garage.core.auth.OwnerAction
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.storage.StorageFailure
@@ -59,7 +60,6 @@ internal data class WorkshopUiState(
     val outcome: SetupOutcome = SetupOutcome.Editing,
     val cooldownUntil: Instant? = null,
     val retry: Boolean = false,
-    val secondFactor: Boolean = false,
 ) {
     val frozen: Boolean
         get() = outcome == SetupOutcome.Checking || outcome == SetupOutcome.Unconfirmed
@@ -97,18 +97,21 @@ internal class WorkshopModel(
     private val session: SessionCoordinator,
     private val saved: SavedStateHandle,
     private val clock: Clock = Clock.systemUTC(),
+    private val verifyOwner: suspend (OwnerAction) -> Unit = { throw ProtocolFailure() },
 ) : ViewModel() {
     val form = SetupForm()
     private val mutable = MutableStateFlow(WorkshopUiState(outcome = resumedOutcome()))
     val state: StateFlow<WorkshopUiState> = mutable.asStateFlow()
     private var attempt = 0L
     private var setupOwner: String? = null
-    private var switchOwner: String? = null
+    val needsVerification get() = !session.ownerVerified
 
     /** Creates the first workshop for the setup state at [epoch]; the nested session activates it. */
-    fun create(epoch: Long) {
-        val current = mutable.value
-        if (current.busy || current.frozen || current.cooldownUntil?.isAfter(clock.instant()) == true) return
+    fun create(
+        epoch: Long,
+        requiredKey: String? = null,
+    ) {
+        if (createBlocked()) return
         val errors =
             listOfNotNull(
                 required(SetupField.Name, form.name, NAME_MAX),
@@ -119,6 +122,10 @@ internal class WorkshopModel(
         if (errors.isNotEmpty()) return
         val userId = setupUser() ?: return
         setupOwner = userId
+        if (needsVerification) {
+            if (requiredKey == null) guideSetup(epoch)
+            return
+        }
         val ticket = ++attempt
         // Marked before sending: if the process dies mid-request, the restart must not offer a blind repeat.
         saved[UNRESOLVED] = userId
@@ -126,7 +133,7 @@ internal class WorkshopModel(
         viewModelScope.launch {
             val failure =
                 try {
-                    workshops.create(epoch, form.name, form.phone, form.address)
+                    workshops.create(epoch, form.name, form.phone, form.address, requiredKey)
                     null
                 } catch (failure: GarageFailure) {
                     failure
@@ -142,9 +149,28 @@ internal class WorkshopModel(
                     busy = false,
                     outcome = SetupOutcome.Editing,
                     error = failureText(failure),
-                    secondFactor = failure is ApiFailure && failure.code == "second-factor-needed",
                     cooldownUntil = cooldown(failure),
                 )
+            }
+        }
+    }
+
+    private fun createBlocked(): Boolean {
+        val current = mutable.value
+        return current.busy || current.frozen || current.cooldownUntil?.isAfter(clock.instant()) == true
+    }
+
+    private fun guideSetup(epoch: Long) {
+        val ticket = ++attempt
+        mutable.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            try {
+                val action = workshops.prepareOwner(epoch, form.name, form.phone, form.address)
+                if (ticket == attempt) verifyOwner(action)
+            } catch (failure: GarageFailure) {
+                if (ticket == attempt) mutable.update { it.copy(error = failureText(failure)) }
+            } finally {
+                if (ticket == attempt) mutable.update { it.copy(busy = false) }
             }
         }
     }
@@ -167,23 +193,15 @@ internal class WorkshopModel(
         mutable.update { it.copy(busy = true, selecting = workshopId, error = null) }
         viewModelScope.launch {
             try {
-                session.selectWorkshop(workshopId)
+                val owner = session.ownerSelection(workshopId)
+                if (owner == null) session.selectWorkshop(workshopId) else verifyOwner(owner)
                 if (ticket == attempt) mutable.update { it.copy(busy = false, selecting = null) }
             } catch (failure: GarageFailure) {
                 // The previous workspace resumed under a new epoch, so this message outlives the reset.
                 if (login != session.loginId) return@launch
-                val second = failure is ApiFailure && failure.code == "second-factor-needed"
-                switchOwner = login.takeIf { second }
-                mutable.update {
-                    it.copy(busy = false, selecting = null, switchError = if (second) null else failureText(failure), secondFactor = second)
-                }
+                mutable.update { it.copy(busy = false, selecting = null, switchError = failureText(failure)) }
             }
         }
-    }
-
-    fun dismissSecondFactor() {
-        switchOwner = null
-        mutable.update { it.copy(secondFactor = false) }
     }
 
     fun switchErrorShown() {
@@ -210,17 +228,25 @@ internal class WorkshopModel(
             setupOwner = null
             form.clear()
         }
-        if (signedOut || session.loginId != switchOwner) switchOwner = null
-        mutable.value =
-            WorkshopUiState(
-                outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing,
-                secondFactor = switchOwner != null,
-            )
-        val setup = session.state.value as? SessionState.NeedsWorkshopSetup
-        if (!signedOut && setup != null) restorePending(setup.epoch)
+        mutable.value = WorkshopUiState(outcome = if (keep) SetupOutcome.Unconfirmed else SetupOutcome.Editing)
+        if (!signedOut) resumeVerifiedAction()
     }
 
-    private fun restorePending(epoch: Long) {
+    private fun resumeVerifiedAction() {
+        val state = session.state.value
+        val action = session.takeOwnerAction()
+        if (state is SessionState.NeedsWorkshopSetup) {
+            restorePending(state.epoch, action?.requestKey)
+        } else if (action?.workshopId != null) {
+            val active = (state as? SessionState.Active)?.workspace?.workshop?.workshopId
+            select(action.workshopId, active)
+        }
+    }
+
+    private fun restorePending(
+        epoch: Long,
+        requiredKey: String?,
+    ) {
         val ticket = ++attempt
         mutable.update { it.copy(busy = true) }
         viewModelScope.launch {
@@ -231,6 +257,11 @@ internal class WorkshopModel(
                     if (ticket == attempt && draft != null) {
                         form.restore(draft)
                         setupOwner = setupUser()
+                        if (draft.requestKey == requiredKey) {
+                            mutable.value = WorkshopUiState()
+                            create(epoch, requiredKey)
+                            return@launch
+                        }
                     }
                     pending
                 } catch (_: GarageFailure) {

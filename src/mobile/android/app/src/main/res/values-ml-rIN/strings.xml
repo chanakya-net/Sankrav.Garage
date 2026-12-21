@@ -608,11 +608,12 @@
     <string name="sso_paused">സൈൻ ഇൻ നിർത്തിവച്ചു. സ്വയം വീണ്ടും ശ്രമിക്കുന്നു…</string>
     <string name="sso_manage">Sankrav അക്കൗണ്ട് നിയന്ത്രിക്കുക</string>
     <string name="sso_everywhere">എല്ലാ ഉപകരണങ്ങളിലും സൈൻ ഔട്ട് ചെയ്യുക</string>
-    <string name="sso_second_info">ഉടമകൾക്ക് രണ്ടുഘട്ട പരിശോധന ആവശ്യമാണ്. Sankrav അക്കൗണ്ടിൽ ഓതന്റിക്കേറ്റർ സജ്ജമാക്കി ഇവിടെ തിരിച്ചെത്തി തുടരുക.</string>
+    <string name="sso_second_info">വർക്ക്‌ഷോപ്പ് ഉടമ എന്ന നിലയിൽ നിങ്ങളുടെ ബിസിനസിന്റെ സുരക്ഷയ്ക്ക് രണ്ടുഘട്ട പരിശോധന ആവശ്യമാണ്.</string>
     <string name="staff_delivery_queued">കാത്തിരിക്കുന്നു</string>
     <string name="staff_delivery_failed">പരാജയപ്പെട്ടു</string>
     <string name="staff_delivery_submitted">സമർപ്പിച്ചു</string>
     <string name="staff_delivery_cancelled">റദ്ദാക്കി</string>
+    <string name="sso_owner_retry">പരിശോധന പൂർത്തിയായില്ല. വർക്ക്‌ഷോപ്പ് വിവരങ്ങൾ ഇവിടെയുണ്ട്. വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="back">മുമ്പത്തെ</string>
     <string name="font_licenses">ഫോണ്ട് ലൈസൻസുകൾ</string>
     <string name="palette_default">ഡീഫോൾട്ട്</string>

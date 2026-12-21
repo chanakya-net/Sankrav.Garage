@@ -608,11 +608,12 @@
     <string name="sso_paused">साइन इन थांबले आहे. आपोआप पुन्हा प्रयत्न होत आहे…</string>
     <string name="sso_manage">Sankrav खाते व्यवस्थापित करा</string>
     <string name="sso_everywhere">सर्व डिव्हाइसवरून साइन आउट करा</string>
-    <string name="sso_second_info">मालकांना दोन टप्प्यांत पडताळणी आवश्यक आहे. Sankrav खात्यात ऑथेंटिकेटर सेट करा आणि येथे परत येऊन पुढे जा.</string>
+    <string name="sso_second_info">वर्कशॉपचे मालक म्हणून तुमच्या व्यवसायाच्या सुरक्षेसाठी दोन टप्प्यांत पडताळणी आवश्यक आहे.</string>
     <string name="staff_delivery_queued">रांगेत</string>
     <string name="staff_delivery_failed">अयशस्वी</string>
     <string name="staff_delivery_submitted">सादर केले</string>
     <string name="staff_delivery_cancelled">रद्द केले</string>
+    <string name="sso_owner_retry">पडताळणी पूर्ण झाली नाही. वर्कशॉपचे तपशील येथेच आहेत. पुन्हा प्रयत्न करा.</string>
     <string name="back">मागे</string>
     <string name="font_licenses">फॉन्ट परवाने</string>
     <string name="palette_default">डीफॉल्ट</string>

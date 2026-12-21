@@ -48,6 +48,7 @@ internal data class AuthSessionResponse(
     val workshops: List<WorkshopSummary> = emptyList(),
     val signOutToken: String? = null,
     val familyId: String? = null,
+    val ownerVerified: Boolean = false,
 ) {
     override fun toString() = "AuthSessionResponse"
 }
@@ -82,6 +83,7 @@ internal class AppStart(
     val installationId: String,
     val forceFresh: Boolean,
     val sharedDevice: Boolean,
+    val requireMfa: Boolean = false,
     val channel: String = "android",
 )
 
@@ -105,5 +107,6 @@ internal class AppComplete(
 @Serializable
 internal class AppCompleted(
     val outcome: String,
+    val userId: String? = null,
     val session: AuthSessionResponse? = null,
 )

@@ -36,10 +36,17 @@ losing in-progress state:
   cannot create a session. A browser close cancels the pending attempt. The account portal opens in the browser. When the saved portal origin is absent, tapping the link
   requests the Garage bootstrap endpoint. Receiving an unsolicited app link cannot trigger this request.
 - **Session continuity.** On a temporary service failure, the app keeps the current refresh token and drafts,
-  respects Retry-After and probes session health without replaying a write. A server refusal of an Owner scope
-  keeps the current session. The user can enable an authenticator in account security and explicitly sign in afresh.
-  Fresh authentication is independent of the shared-device flag. On an Owner refusal, the editable setup draft
-  stays encrypted for up to fifteen minutes, bound to the staff ID, through the browser round trip.
+  respects Retry-After and probes session health without replaying a write.
+- **Guided Owner verification.** The session's `ownerVerified` flag reports second-factor evidence. Workshop
+  permissions still come from membership. Creating a workshop or choosing an Owner membership without that
+  evidence starts an app attempt with `requireMfa`. Fresh login and shared-device mode remain independent.
+  An ordinary sign-in that returns `second-factor-needed` and the staff ID can start one guided attempt.
+  Android never collects authenticator or recovery codes.
+- **Return and cancellation.** An encrypted setup draft retains the exact request key, person, installation and
+  details for up to fifteen minutes. Only a live single-use pending attempt can authorize automatic submission.
+  A verified reply must match the same person and installation, and a switch must still match the selected Owner
+  membership. The new session publishes the intended action once for the workshop model. Cancellation or failure
+  keeps details editable and leaves an existing workspace in place. Ambiguous writes still use explicit recovery.
 - **Central sign-out.** Local sign-out clears credentials and push bindings before network cleanup. Only an
   encrypted revocation capability survives offline. WorkManager retries its delivery over a connected network.
   The screen reports central sign-out as pending. Before another sign-in the app tries to flush queued

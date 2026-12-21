@@ -58,7 +58,6 @@ import com.sankrav.garage.features.auth.AuthCompanion
 import com.sankrav.garage.features.auth.AuthModel
 import com.sankrav.garage.features.auth.AuthRoute
 import com.sankrav.garage.features.auth.PortalButton
-import com.sankrav.garage.features.auth.SecondFactorDialog
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeRoute
 import com.sankrav.garage.features.jobs.JobsModel
@@ -184,6 +183,14 @@ internal fun WindowContent(
         }
     }
     val auth by features.auth.state.collectAsStateWithLifecycle()
+    val ownerMessage = auth.message?.takeIf { state.session !is SessionState.SignedOut && state.session !is SessionState.Restoring }
+    val ownerText = ownerMessage?.let { stringResource(it) }
+    LaunchedEffect(ownerText) {
+        if (ownerText != null) {
+            snackbar.showSnackbar(ownerText)
+            features.auth.clearMessage()
+        }
+    }
     SignOutDialog(state.signOut, onAction, auth.shared)
 }
 
@@ -205,8 +212,6 @@ private fun SwitchFailureNotice(
 
 @Composable
 private fun AccountStatus(features: FeatureModels) {
-    val workshop by features.workshop.state.collectAsStateWithLifecycle()
-    if (workshop.secondFactor) SecondFactorDialog(features.auth, features.workshop::dismissSecondFactor)
     val paused by features.auth.paused.collectAsStateWithLifecycle()
     val deadline = paused ?: return
     LaunchedEffect(deadline) {

@@ -608,11 +608,12 @@
     <string name="sso_paused">साइन इन रुका है। अपने आप फिर कोशिश होगी…</string>
     <string name="sso_manage">Sankrav खाता प्रबंधित करें</string>
     <string name="sso_everywhere">सभी डिवाइस से साइन आउट करें</string>
-    <string name="sso_second_info">मालिकों के लिए दो चरणों में पुष्टि ज़रूरी है। अपने Sankrav खाते में ऑथेंटिकेटर सेट करें, फिर यहाँ लौटकर जारी रखें।</string>
+    <string name="sso_second_info">वर्कशॉप के मालिक के तौर पर अपने कारोबार की सुरक्षा के लिए आपको दो चरणों में पुष्टि करनी होगी।</string>
     <string name="staff_delivery_queued">कतार में</string>
     <string name="staff_delivery_failed">विफल</string>
     <string name="staff_delivery_submitted">भेजने के लिए दिया गया</string>
     <string name="staff_delivery_cancelled">रद्द</string>
+    <string name="sso_owner_retry">पुष्टि पूरी नहीं हो सकी। आपकी वर्कशॉप की जानकारी यहाँ सुरक्षित है। फिर से कोशिश करें।</string>
     <string name="back">पिछला</string>
     <string name="font_licenses">फ़ॉन्ट लाइसेंस</string>
     <string name="palette_default">डिफॉल्ट</string>

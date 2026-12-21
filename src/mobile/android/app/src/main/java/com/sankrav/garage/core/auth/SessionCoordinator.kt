@@ -7,6 +7,7 @@ import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.api.HTTP_UNAUTHORIZED
 import com.sankrav.garage.core.api.ProtocolFailure
+import com.sankrav.garage.core.api.WorkshopRole
 import com.sankrav.garage.core.storage.SecretStore
 import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.CancellationException
@@ -19,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Owns credentials, rotation and workspace epochs (SPEC 3.2). One mutex serializes refresh, restore, install,
@@ -42,6 +44,19 @@ internal class SessionCoordinator(
     val signOuts = SignOutQueue(api, store, scheduleSignOut)
     val pendingLogout: StateFlow<Boolean> = signOuts.pending
     val paused = MutableStateFlow<Instant?>(null)
+    private val continuation = AtomicReference<OwnerAction?>(null)
+    val ownerVerified get() = ledger.credentials?.ownerVerified == true
+    val userId get() = ledger.credentials?.user?.id
+
+    fun takeOwnerAction(): OwnerAction? = continuation.getAndSet(null)?.takeIf { ownerVerified && it.userId == userId }
+
+    fun ownerSelection(id: String): OwnerAction? {
+        val current = ledger.credentials ?: return null
+        val target = current.workshops.firstOrNull { it.workshopId == id } ?: return null
+        if (target.role != WorkshopRole.Owner || current.ownerVerified) return null
+        return OwnerAction(current.user.id, workshopId = id, memberId = target.memberId)
+    }
+
     val loginId get() = ledger.credentials?.let { it.familyId ?: it.sessionId }
     private val cleanup = SessionCleanup(api, vault, ledger, background, signOuts)
     private val rotation = TokenRotation(api, vault, ledger, cleanup, clock)
@@ -95,6 +110,7 @@ internal class SessionCoordinator(
         remember: Boolean,
         expectedEpoch: Long? = null,
         expectedLogin: String? = null,
+        ownerAction: OwnerAction? = null,
     ) = detached {
         mutex.withLock {
             ensureCurrent(expectedEpoch, expectedLogin)
@@ -116,6 +132,7 @@ internal class SessionCoordinator(
             ledger.unverified = false
             ledger.restored = true
             leaving?.let { cleanup.leave(it) }
+            continuation.set(ownerAction)
             if (expectedEpoch == null || ledger.epoch == expectedEpoch) ledger.publish(next)
             if (previous != null && previous.sessionId != next.sessionId) cleanup.removeBindingsLater(previous)
         }
@@ -201,6 +218,7 @@ internal class SessionCoordinator(
             val outgoing =
                 mutex.withLock {
                     val current = ledger.credentials
+                    continuation.set(null)
                     paused.value = null
                     ledger.credentials = null
                     ledger.unverified = false

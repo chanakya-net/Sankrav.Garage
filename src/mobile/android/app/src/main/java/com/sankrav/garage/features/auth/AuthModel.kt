@@ -6,6 +6,7 @@ import com.sankrav.garage.R
 import com.sankrav.garage.core.api.ApiFailure
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.OwnerAction
 import com.sankrav.garage.core.auth.StaleScope
 import com.sankrav.garage.core.storage.StorageFailure
 import com.sankrav.garage.core.text.ErrorText
@@ -74,13 +75,21 @@ internal class AuthModel(
         }
     }
 
+    suspend fun verifyOwner(action: OwnerAction) {
+        val url = auth.start(forceFresh = false, owner = action)
+        mutable.update { it.copy(message = null, retryAt = null) }
+        launches.send(url)
+    }
+
+    fun clearMessage() = mutable.update { it.copy(message = null) }
+
     fun receive(link: String?) {
         val code = auth.code(link) ?: return
         if (completing) return
         completing = true
         runTask {
             try {
-                val outcome = auth.complete(code) ?: return@runTask
+                val outcome = auth.complete(code, ::verifyOwner) ?: return@runTask
                 mutable.update { it.copy(message = message(outcome), retryAt = null) }
             } finally {
                 completing = false
@@ -91,8 +100,15 @@ internal class AuthModel(
     fun cancel(failed: Boolean = false) {
         if (completing) return
         runTask {
-            auth.cancel()
-            if (failed) mutable.update { it.copy(message = R.string.sso_unavailable) }
+            val owner = auth.cancel()
+            val message =
+                when {
+                    failed -> R.string.sso_unavailable
+                    owner?.requestKey != null -> R.string.sso_owner_retry
+                    owner != null -> R.string.sso_second
+                    else -> null
+                }
+            mutable.update { it.copy(message = message) }
         }
     }
 

@@ -610,5 +610,6 @@
   "staff_delivery_queued": "staff.delivery.queued",
   "staff_delivery_failed": "staff.delivery.failed",
   "staff_delivery_submitted": "staff.delivery.submitted",
-  "staff_delivery_cancelled": "staff.delivery.cancelled"
+  "staff_delivery_cancelled": "staff.delivery.cancelled",
+  "sso_owner_retry": "auth.ownerRetry"
 }
