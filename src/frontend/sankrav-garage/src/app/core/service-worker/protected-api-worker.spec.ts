@@ -53,6 +53,12 @@ describe('protected-api-worker.js safety contract', () => {
     expect(apiStopped).toBe(true);
     expect(apiResponded).toBe(false);
 
+    for (const path of ['/join#handoff', '/app-sign-in?attempt=test', '/app-return/android#proof', '/sign-in?complete=1']) {
+      const stopImmediatePropagation = vi.fn();
+      listeners['fetch'][0]({ request: { url: 'https://garage.example' + path }, stopImmediatePropagation });
+      expect(stopImmediatePropagation).toHaveBeenCalledOnce();
+    }
+
     // Static assets still flow through to NGSW
     let staticStopped = false;
     listeners['fetch'][0]({

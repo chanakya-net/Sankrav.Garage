@@ -5,7 +5,8 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import { LucideLogOut } from '@lucide/angular';
 import { IbButtonDirective } from '@sankrav.garage/ui';
-import { extractProblemMessage } from '../../core/api/problem-error';
+import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
+import { PortalLinkComponent } from '../auth/portal-link.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { LocalizationService } from '../../core/i18n/localization.service';
 import { WorkshopService } from '../../core/workshops/workshop.service';
@@ -14,7 +15,7 @@ import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 @Component({
   selector: 'app-workshop-setup',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, LucideLogOut, AuthLayoutComponent],
+  imports: [PortalLinkComponent, ReactiveFormsModule, TranslocoPipe, IbButtonDirective, LucideLogOut, AuthLayoutComponent],
   templateUrl: './workshop-setup.component.html',
 })
 export class WorkshopSetupComponent {
@@ -55,6 +56,10 @@ export class WorkshopSetupComponent {
       );
       await this.router.navigateByUrl('/app/jobs', { replaceUrl: true });
     } catch (err: unknown) {
+      if (extractProblemCode(err) === 'second-factor-needed') {
+        await this.router.navigateByUrl('/two-step');
+        return;
+      }
       this.errorMessage.set(extractProblemMessage(err, this.transloco));
     } finally {
       this.submitting.set(false);

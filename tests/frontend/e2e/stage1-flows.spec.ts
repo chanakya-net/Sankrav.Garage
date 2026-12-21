@@ -1,133 +1,147 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+import { createHash } from 'node:crypto';
 
-test.describe('Stage 1 phone-width (360x800) flows', () => {
-  test('owner signs up, verifies email, creates workshop, and lands on empty job book', async ({ page }) => {
-    await page.route('**/api/auth/register', async (route) => {
-      expect(route.request().headers()['ngsw-bypass']).toBe('true');
-      await route.fulfill({ json: { message: 'Verification code sent.' } });
-    });
+const workshop = { workshopId: 'w1', name: 'Apex Motors', role: 'Owner', memberId: 'm1' };
+const session = {
+  accessToken: 'jwt-owner', refreshToken: 'ref-owner', signOutToken: 'revoke-only', sessionId: 's1',
+  expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+  user: { id: 'u1', displayName: 'Asha', email: 'asha@garage.in', phone: null, emailVerified: true },
+  activeWorkshop: workshop, workshops: [workshop],
+};
 
-    await page.route('**/api/auth/verify-email', async (route) => {
-      await route.fulfill({
-        json: {
-          accessToken: 'jwt-owner-init',
-          refreshToken: 'ref-owner-init',
-          expiresAt: '2027-01-01T00:00:00Z',
-          user: { id: 'u1', displayName: 'Asha', email: 'asha@garage.in', phone: null, emailVerified: true },
-          activeWorkshop: null,
-          workshops: [],
-        },
-      });
-    });
+const portal = 'https://account.example';
+const button = 'Continue with Sankrav Account';
 
-    await page.route('**/api/workshops', async (route) => {
-      await route.fulfill({
-        status: 201,
-        json: {
-          workshop: {
-            id: 'w1',
-            name: 'Apex Motors',
-            phone: '+919876543210',
-            address: '42 Ring Road',
-            timeZone: 'Asia/Kolkata',
-            documentLanguage: 'en-IN',
-            createdAt: '2026-12-16T12:00:00Z',
-          },
-          session: {
-            accessToken: 'jwt-owner-w1',
-            refreshToken: 'ref-owner-w1',
-            expiresAt: '2027-01-01T00:00:00Z',
-            user: { id: 'u1', displayName: 'Asha', email: 'asha@garage.in', phone: null, emailVerified: true },
-            activeWorkshop: { workshopId: 'w1', name: 'Apex Motors', role: 'Owner', memberId: 'm1' },
-            workshops: [{ workshopId: 'w1', name: 'Apex Motors', role: 'Owner', memberId: 'm1' }],
-          },
-        },
-      });
-    });
+// Redirect through a second origin. The API fixture checks the real browser's tab binding.
+async function identity(page: Page, complete: () => object, start?: (body: Record<string, unknown>) => void) {
+  const base = 'http://127.0.0.1:4300';
+  let digest = '';
+  await page.route(portal + '/authorize', (route) => route.fulfill({
+    status: 303, headers: { location: base + '/sign-in?complete=1' },
+  }));
+  await page.route('**/api/identity/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    expect(request.headers()['ngsw-bypass']).toBe('true');
+    expect(request.headers()['authorization']).toBeUndefined();
+    if (path.endsWith('/bootstrap')) {
+      return route.fulfill({ json: { csrf: 'xsrf', accountPortal: portal } });
+    }
+    expect(request.headers()['x-csrf']).toBe('xsrf');
+    const body = request.postDataJSON();
+    if (path.endsWith('/complete')) {
+      expect(createHash('sha256').update(body.tabSecret).digest('base64url')).toBe(digest);
+      return route.fulfill({ json: complete() });
+    }
+    if (path.endsWith('/app/bind')) return route.fulfill({ json: { forceFresh: true } });
+    start?.(body);
+    digest = body.tabDigest;
+    return route.fulfill({ json: { navigationUrl: portal + '/authorize' } });
+  });
+  await page.route('**/api/jobs?**', (route) => route.fulfill({ json: { jobs: [], ageingAfterDays: 7, timeZone: 'Asia/Kolkata' } }));
+  await page.route('**/api/alerts*', (route) => route.fulfill({ json: [] }));
+}
 
-    await page.goto('/sign-up');
-    await page.locator('input[formcontrolname="displayName"]').fill('Asha');
-    await page.locator('input[formcontrolname="email"]').fill('asha@garage.in');
-    await page.getByRole('button', { name: 'Create account' }).click();
+async function signIn(page: Page) {
+  await page.goto('/sign-in');
+  await expect(page.locator('input:not([type=checkbox])')).toHaveCount(0);
+  await page.getByRole('button', { name: button }).click();
+}
 
-    await page.locator('input[formcontrolname="code"]').fill('123456');
-    await page.locator('input[formcontrolname="password"]').fill('StrongPass123!');
-    await page.getByRole('button', { name: 'Verify and continue' }).click();
-
+test('first use creates a workshop, a second factor refusal forces a fresh start', async ({ page }) => {
+  let forceFresh = false;
+  await identity(page, () => ({ outcome: 'signed-in', session: { ...session, activeWorkshop: null, workshops: [] } }),
+    (body) => { forceFresh = body.forceFresh === true; });
+  await page.route('**/api/workshops', (route) => forceFresh
+    ? route.fulfill({ status: 201, json: { workshop: { id: 'w1' }, session } })
+    : route.fulfill({ status: 403, json: { code: 'second-factor-needed' } }));
+  await signIn(page);
+  for (let attempt = 0; attempt < 2; attempt++) {
     await expect(page).toHaveURL(/\/workshop-setup$/);
     await page.locator('input[formcontrolname="name"]').fill('Apex Motors');
     await page.locator('input[formcontrolname="phone"]').fill('+919876543210');
     await page.locator('textarea[formcontrolname="address"]').fill('42 Ring Road');
     await page.getByRole('button', { name: 'Create workshop' }).click();
-
-    await expect(page).toHaveURL(/\/app\/jobs$/);
-    await expect(page.getByText('Apex Motors')).toBeVisible();
-    await expect(page.getByText('No open jobs yet')).toBeVisible();
-  });
-
-  test('shift change on a shared phone clears all previous staff data immediately', async ({ page }) => {
-    let signInCount = 0;
-
-    await page.route('**/api/auth/sign-in', async (route) => {
-      signInCount++;
-      if (signInCount === 1) {
-        await route.fulfill({
-          json: {
-            accessToken: 'jwt-asha',
-            refreshToken: 'ref-asha',
-            expiresAt: '2027-01-01T00:00:00Z',
-            user: { id: 'u1', displayName: 'Asha DayShift', email: 'asha@garage.in', phone: null, emailVerified: true },
-            activeWorkshop: { workshopId: 'w1', name: 'Apex Motors', role: 'Owner', memberId: 'm1' },
-            workshops: [{ workshopId: 'w1', name: 'Apex Motors', role: 'Owner', memberId: 'm1' }],
-          },
-        });
-      } else {
-        await route.fulfill({
-          json: {
-            accessToken: 'jwt-ravi',
-            refreshToken: 'ref-ravi',
-            expiresAt: '2027-01-01T00:00:00Z',
-            user: { id: 'u2', displayName: 'Ravi EveningShift', email: 'ravi@garage.in', phone: null, emailVerified: true },
-            activeWorkshop: { workshopId: 'w1', name: 'Apex Motors', role: 'Mechanic', memberId: 'm2' },
-            workshops: [{ workshopId: 'w1', name: 'Apex Motors', role: 'Mechanic', memberId: 'm2' }],
-          },
-        });
-      }
-    });
-
-    await page.route('**/api/auth/sign-out', async (route) => {
-      await route.fulfill({ status: 204 });
-    });
-
-    await page.goto('/sign-in');
-    await page.locator('input[formcontrolname="email"]').fill('asha@garage.in');
-    await page.locator('input[formcontrolname="password"]').fill('StrongPass123!');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-
-    await expect(page.getByText('Asha DayShift')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Staff' })).toBeVisible();
-
-    // Asha signs out at shift change -> previous user's email must NOT remain pre-filled
-    await page.getByTestId('sign-out-button').click();
-    await expect(page).toHaveURL(/\/sign-in$/);
-    await expect(page.getByText('Asha DayShift')).toHaveCount(0);
-    await expect(page.locator('input[formcontrolname="email"]')).toHaveValue('');
-
-    // Ravi signs in on the same shared phone as Mechanic
-    await page.locator('input[formcontrolname="email"]').fill('ravi@garage.in');
-    await page.locator('input[formcontrolname="password"]').fill('MechPass123!');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-
-    await expect(page).toHaveURL(/\/app\/jobs$/);
-    await expect(page.getByText('Ravi EveningShift')).toBeVisible();
-    await expect(page.getByTestId('active-role-badge')).toContainText('Mechanic');
-    await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
-    await expect(page.getByText('Asha DayShift')).toHaveCount(0);
-
-    // Reloading the page keeps Ravi signed in instead of logging him out
-    await page.reload();
-    await expect(page).toHaveURL(/\/app\/jobs$/);
-    await expect(page.getByText('Ravi EveningShift')).toBeVisible();
-    await expect(page.getByTestId('active-role-badge')).toContainText('Mechanic');
-  });
+    if (attempt === 0) {
+      await expect(page.getByRole('heading', { name: 'Two-step verification needed' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Manage Sankrav Account' })).toHaveAttribute('href', portal + '/Account/Security');
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+  }
+  await expect(page).toHaveURL(/\/app\/jobs$/);
+  await expect(page.getByText('No open jobs yet')).toBeVisible();
 });
+
+test('shared phone forces fresh sign-in, clears before logout and retries offline with only a revocation token', async ({ page }) => {
+  let first = true;
+  await identity(page, () => ({ outcome: 'signed-in', session: first ? session : {
+    ...session, user: { ...session.user, id: 'u2', displayName: 'Ravi' }, activeWorkshop: { ...workshop, role: 'Mechanic' },
+  } }), (body) => expect(body).toMatchObject({ sharedDevice: true, forceFresh: true }));
+  await page.goto('/sign-in');
+  await page.getByLabel('Shared phone').check();
+  await expect(page.getByLabel('Keep me signed in on this device')).toHaveCount(0);
+  await page.getByRole('button', { name: button }).click();
+  await expect(page.getByText('Asha', { exact: false })).toBeVisible();
+  let calls = 0;
+  await page.route('**/api/auth/sign-out', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ signOutToken: 'revoke-only' });
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+    if (++calls === 1) return route.abort('internetdisconnected');
+    return route.fulfill({ json: { centralSignOut: 'pending' } });
+  });
+  await page.getByTestId('sign-out-button').click();
+  await expect(page.getByText(/Signing out of your Sankrav Account/)).toBeVisible();
+  await expect.poll(() => calls).toBe(1);
+  await page.evaluate(() => dispatchEvent(new Event('online')));
+  await expect.poll(() => calls).toBe(2);
+  first = false;
+  await page.getByRole('button', { name: button }).click();
+  await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
+  await expect(page.getByText('Asha', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
+});
+
+test('multiple memberships open a workshop chooser with the returned roles', async ({ page }) => {
+  const other = { workshopId: 'w2', name: 'Second workshop', role: 'Mechanic', memberId: 'm2' };
+  const workshops = [workshop, other];
+  await identity(page, () => ({ outcome: 'signed-in', session: { ...session, workshops, activeWorkshop: null } }));
+  await page.route('**/api/auth/refresh', (route) => {
+    expect(route.request().postDataJSON().workshopId).toBe('w2');
+    return route.fulfill({ json: { ...session, workshops, activeWorkshop: other } });
+  });
+  await signIn(page);
+  await expect(page.getByRole('button', { name: /Apex Motors.*Owner/ })).toBeVisible();
+  await page.getByRole('button', { name: /Second workshop.*Mechanic/ }).click();
+  await expect(page).toHaveURL(/\/app\/jobs$/);
+});
+
+test('join consumes a single fragment and offers the web or app', async ({ page }) => {
+  await identity(page, () => ({ outcome: 'signed-in', session }), (body) => {
+    expect(body.handoff).toBe('abc_123');
+    expect(page.url()).not.toContain('abc_123');
+  });
+  await page.goto('/join#abc_123');
+  await expect(page.getByRole('link', { name: 'Open the Sankrav Garage app' })).toHaveAttribute('href', '/app-open/android');
+  await expect(page.getByRole('link', { name: 'Continue on the web' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('abc_123');
+});
+
+test('wrong tab and fallback do not start a new sign-in or surface a code', async ({ page }) => {
+  await page.goto('/sign-in?complete=1');
+  await expect(page.getByText('This sign-in belongs to another tab')).toBeVisible();
+  await page.goto('/app-return/android#secret');
+  await expect(page.getByText(/Open this link on a phone/)).toBeVisible();
+  expect(page.url()).not.toContain('secret');
+  expect(await page.content()).not.toContain('secret');
+});
+
+for (const [outcome, heading] of [['email-needed', 'Email needed'], ['access-denied', 'Access denied'], ['unavailable', 'Temporarily unavailable']]) {
+  test('safe outcome ' + outcome, async ({ page }) => {
+    await identity(page, () => ({ outcome }));
+    await signIn(page);
+    await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  });
+}

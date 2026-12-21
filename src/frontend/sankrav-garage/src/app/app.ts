@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { AuthService } from './core/auth/auth.service';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { IbConfirmHostComponent, IbToastHostComponent } from '@sankrav.garage/ui';
@@ -10,4 +11,6 @@ import { IbConfirmHostComponent, IbToastHostComponent } from '@sankrav.garage/ui
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App {}
+export class App {
+  protected readonly auth = inject(AuthService);
+}

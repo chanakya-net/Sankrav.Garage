@@ -160,6 +160,9 @@ export const StaffStore = signalStore(
           runChange((workshopId) => store._workshops.changeMemberRole(workshopId, memberId, role)),
         ),
       ),
+      withdraw: rxMethod<string>(
+        concatMap((id) => runChange((workshopId) => store._workshops.withdraw(workshopId, id))),
+      ),
       removeMember: rxMethod<string>(
         concatMap((memberId) => runChange((workshopId) => store._workshops.removeMember(workshopId, memberId))),
       ),

@@ -37,14 +37,15 @@ export function fetchTransport(session: WorkerSession, userId: string, fetcher: 
     async send(item, files) {
       const token = await session.accessToken(userId);
       if (!token) {
-        return { status: 401, body: null };
+        return { status: session.paused ? 503 : 401, body: null };
       }
       const first = await attempt(item, files, token);
       if (first.status !== 401) {
         return first;
       }
       const renewed = await session.refreshAfterRejection(token, userId);
-      return renewed ? attempt(item, files, renewed) : first;
+      if (renewed) return attempt(item, files, renewed);
+      return session.paused ? { status: 503, body: null } : first;
     },
   };
 }

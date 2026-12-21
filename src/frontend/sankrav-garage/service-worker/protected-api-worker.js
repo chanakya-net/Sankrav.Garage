@@ -8,6 +8,7 @@ self.addEventListener('fetch', (event) => {
   if (
     url.origin !== self.location.origin ||
     url.pathname.startsWith('/api/') ||
+    /^\/(?:sign-in|join|app-sign-in|app-return|app-open|auth\/logout-callback|two-step)(?:\/|$)/.test(url.pathname) ||
     url.pathname === '/d' ||
     url.pathname.startsWith('/d/') ||
     url.pathname === '/a' ||

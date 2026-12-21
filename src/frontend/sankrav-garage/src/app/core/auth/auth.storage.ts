@@ -70,18 +70,6 @@ export class AuthStorage {
     return deleteRememberedSession().catch(() => undefined);
   }
 
-  saveLastEmail(email: string): void {
-    try {
-      globalThis.localStorage?.setItem(LAST_EMAIL_KEY, email.trim());
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-
-  getLastEmail(): string {
-    return this.tryRead(() => globalThis.localStorage?.getItem(LAST_EMAIL_KEY) ?? '') ?? '';
-  }
-
   clearLastEmail(): void {
     this.removeWebStorage(globalThis.localStorage, LAST_EMAIL_KEY);
   }

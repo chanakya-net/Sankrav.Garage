@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { AuthSessionResponse } from '../api/garage.contracts';
 import { AuthService } from './auth.service';
+import { isSameDevice } from './session-record';
 import { AuthStorage, LEGACY_LOCAL_SESSION_KEY } from './auth.storage';
 import { readRememberedSession } from './remembered-session.store';
 
@@ -23,6 +24,12 @@ describe('Session on the phone (S3-7)', () => {
     localStorage.clear();
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+  });
+
+  it('compares families even when each refresh changes the session id', () => {
+    const a = TestBed.inject(AuthStorage).toStoredSession({ ...RESPONSE, familyId: 'family' }, true);
+    expect(isSameDevice(a, { ...a, sessionId: 'new-session' })).toBe(true);
+    expect(isSameDevice(a, { ...a, familyId: 'another-family' })).toBe(false);
   });
 
   it('moves a stage 2 "remember me" session from localStorage to IndexedDB once', async () => {

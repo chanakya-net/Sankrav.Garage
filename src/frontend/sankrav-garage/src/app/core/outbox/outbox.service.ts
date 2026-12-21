@@ -1,6 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subject, TimeoutError, firstValueFrom, timeout } from 'rxjs';
+import { isSharedPhone } from '../auth/shared-phone';
 import { AuthService } from '../auth/auth.service';
 import { newClientId } from '../jobs/job.service';
 import type { PhotoKind, PhotoSource } from '../photos/photo-evidence';
@@ -104,6 +105,7 @@ export class OutboxService {
       untracked(() => {
         this.itemsSignal.set([]);
         this.preparingSignal.set([]);
+        if (!owner && isSharedPhone()) this.store.clearMemory();
         if (owner) {
           void this.refresh().then(() => {
             this.kick(true);
@@ -175,7 +177,7 @@ export class OutboxService {
       const processed = await this.processor.capture(file, capturedAt, source);
       const [photo, preview] = await Promise.all([processed.photo.arrayBuffer(), processed.preview.arrayBuffer()]);
       const draft = isIntakeTarget(jobId);
-      if (draft && this.owner() !== ownerKey(session.user.id, workshopId)) return 'signed-out';
+      if (this.owner() !== ownerKey(session.user.id, workshopId)) return 'signed-out';
       // A draft has no server copy. Fail visibly if it cannot be stored durably.
       storing = true;
       await (draft ? indexedDbOutbox : this.store).add(
@@ -213,6 +215,7 @@ export class OutboxService {
       return false;
     }
     if (!(await this.store.get(noteId))) {
+      if (this.owner() !== ownerKey(session.user.id, workshopId)) return false;
       await this.store.add({ ...this.base(noteId, session.user.id, workshopId, jobId), kind: 'note', body }, null);
     }
     void this.registerBackgroundSync();

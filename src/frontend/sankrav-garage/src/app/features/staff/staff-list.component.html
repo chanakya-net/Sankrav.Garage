@@ -101,7 +101,11 @@
       <ul class="divide-y divide-[var(--ib-border)]">
         @for (inv of store.invitationEntities(); track inv.id) {
           <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm">
-            <span class="truncate text-[var(--ib-ink)]">{{ inv.email }}</span>
+            <span class="truncate text-[var(--ib-ink)]">{{ inv.maskedEmail }}</span>
+            <span>{{ ('staff.delivery.' + inv.deliveryState.toLowerCase()) | transloco }}</span>
+            <button ibButton size="sm" variant="secondary" [disabled]="store.busy()" (click)="store.withdraw(inv.id)">
+              {{ 'staff.cancel' | transloco }}
+            </button>
             <ib-tag tone="info">{{ ('roles.' + inv.role) | transloco }}</ib-tag>
           </li>
         }

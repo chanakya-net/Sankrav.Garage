@@ -1,3 +1,8 @@
+@if (auth.paused()) {
+  <div role="status" class="sticky top-0 z-50 bg-[var(--ib-primary-soft)] px-4 py-2 text-center text-[var(--ib-primary-ink)]">
+    {{ 'auth.paused' | transloco }}
+  </div>
+}
 <router-outlet />
 @defer (on immediate) {
   <ib-confirm-host />

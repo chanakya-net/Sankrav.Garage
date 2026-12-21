@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isIP } from 'node:net';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import { isCustomerPage, isDocumentRoute, isPhotoUpload as isPhotoUploadPath } from './proxy-routes';
@@ -7,6 +8,10 @@ import { isCustomerPage, isDocumentRoute, isPhotoUpload as isPhotoUploadPath } f
 const port = Number(process.env['PORT'] ?? '4000');
 const bindHost = process.env['WEB_BIND_HOST'] ?? '0.0.0.0';
 const apiOrigin = process.env['API_ORIGIN']?.trim();
+const publicUrl = process.env['PUBLIC_ORIGIN'] ? new URL(process.env['PUBLIC_ORIGIN']) : null;
+if (publicUrl && (publicUrl.protocol !== 'https:' || publicUrl.href !== publicUrl.origin + '/')) {
+  throw new Error('PUBLIC_ORIGIN must be an HTTPS origin');
+}
 const browserDir = path.resolve('dist/sankrav-garage/browser');
 const indexPath = path.join(browserDir, 'index.html');
 const indexHtml = fs.readFileSync(indexPath, 'utf8');
@@ -42,7 +47,37 @@ const CONTENT_SECURITY_POLICY = [
 const app = express();
 app.disable('x-powered-by');
 
+function setForwardedHeaders(req: express.Request): boolean {
+  // No access logger here. Never trust a caller's proxy chain or pass it on to the API.
+  const peer = req.socket.remoteAddress;
+  const edge = process.env['TRUSTED_EDGE'];
+  const trusted = edge && (peer === edge || peer === '::ffff:' + edge);
+  const forwarded = req.headers['x-forwarded-for'];
+  for (const header of Object.keys(req.headers)) {
+    if (header.startsWith('x-forwarded-') || header === 'forwarded') delete req.headers[header];
+  }
+  if (publicUrl) {
+    if ((edge && !trusted) || req.headers.host?.toLowerCase() !== publicUrl.host) return false;
+    req.headers['x-forwarded-host'] = publicUrl.host;
+    req.headers['x-forwarded-proto'] = 'https';
+  }
+  if (trusted && typeof forwarded === 'string' && isIP(forwarded)) {
+    req.headers['x-forwarded-for'] = forwarded;
+  } else if (peer) {
+    req.headers['x-forwarded-for'] = peer;
+  }
+  return true;
+}
+
 app.use((req, res, next) => {
+  if (!setForwardedHeaders(req)) {
+    res.status(400).end();
+    return;
+  }
+  if (req.path.startsWith('/internal/')) {
+    res.status(404).end();
+    return;
+  }
   // Customer pages under /d/ (documents) and /a/ (approvals) set their own strict no-JS CSP, Referrer-Policy and
   // X-Robots-Tag in the API.
   if (isCustomerPage(req.path)) {
@@ -52,7 +87,7 @@ app.use((req, res, next) => {
   res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
   next();
 });
@@ -67,8 +102,8 @@ if (apiOrigin) {
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
-      changeOrigin: true,
-      xfwd: true,
+      changeOrigin: !publicUrl,
+      xfwd: false,
       proxyTimeout: PHOTO_UPLOAD_TIMEOUT_MS,
       timeout: PHOTO_UPLOAD_TIMEOUT_MS,
       pathFilter: (pathname, req) => isPhotoUpload(pathname, req),
@@ -77,8 +112,8 @@ if (apiOrigin) {
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
-      changeOrigin: true,
-      xfwd: true,
+      changeOrigin: !publicUrl,
+      xfwd: false,
       proxyTimeout: DOCUMENT_TIMEOUT_MS,
       timeout: DOCUMENT_TIMEOUT_MS,
       pathFilter: (pathname, req) => !isPhotoUpload(pathname, req) && isDocumentRoute(pathname),
@@ -87,8 +122,8 @@ if (apiOrigin) {
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
-      changeOrigin: true,
-      xfwd: true,
+      changeOrigin: !publicUrl,
+      xfwd: false,
       proxyTimeout: API_TIMEOUT_MS,
       timeout: API_TIMEOUT_MS,
       pathFilter: (pathname, req) =>
@@ -98,6 +133,20 @@ if (apiOrigin) {
     }),
   );
 }
+
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const packageName = process.env['ANDROID_PACKAGE'] ?? '';
+  const fingerprints = (process.env['ANDROID_CERT_SHA256'] ?? '').split(',').map((v) => v.trim().toUpperCase());
+  if (!/^com\.sankrav\.garage(?:\.staging|\.dev\.cloud)?$/.test(packageName) ||
+      !fingerprints.every((fp) => /^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/.test(fp))) {
+    res.status(404).end();
+    return;
+  }
+  res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name: packageName, sha256_cert_fingerprints: fingerprints },
+  }]);
+});
 
 app.use(
   express.static(browserDir, {
@@ -112,7 +161,7 @@ app.use(
 );
 
 app.use((_req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Cache-Control', 'no-store');
   res.type('html').send(indexHtml);
 });
 

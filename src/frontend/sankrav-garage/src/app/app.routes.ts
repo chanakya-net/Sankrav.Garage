@@ -1,28 +1,18 @@
 import type { Routes } from '@angular/router';
 import { authGuard, deskRoleGuard, guestGuard, ownerGuard, workshopRequiredGuard } from './core/auth/auth.guards';
 
-// Sign-in, sign-up and setup screens are loaded on first visit, so a signed-in person never downloads them.
+const signIn = () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent);
+
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'sign-in' },
-  {
-    path: 'sign-in',
-    canActivate: [guestGuard],
-    loadComponent: () => import('./features/auth/sign-in.component').then((m) => m.SignInComponent),
-  },
-  {
-    path: 'sign-up',
-    canActivate: [guestGuard],
-    loadComponent: () => import('./features/auth/sign-up.component').then((m) => m.SignUpComponent),
-  },
-  {
-    path: 'password-reset',
-    loadComponent: () => import('./features/auth/password-reset.component').then((m) => m.PasswordResetComponent),
-  },
-  {
-    path: 'accept-invitation',
-    loadComponent: () =>
-      import('./features/auth/accept-invitation.component').then((m) => m.AcceptInvitationComponent),
-  },
+  { path: 'sign-in', canActivate: [guestGuard], loadComponent: signIn },
+  { path: 'auth/logout-callback', redirectTo: 'sign-in' },
+  { path: 'join', loadComponent: signIn },
+  { path: 'two-step', loadComponent: signIn },
+  { path: 'app-sign-in', loadComponent: signIn },
+  { path: 'app-return/:channel', loadComponent: signIn },
+  { path: 'app-open/android', loadComponent: signIn },
+  { path: 'choose-workshop', canActivate: [authGuard], loadComponent: signIn },
   {
     path: 'workshop-setup',
     canActivate: [authGuard],
