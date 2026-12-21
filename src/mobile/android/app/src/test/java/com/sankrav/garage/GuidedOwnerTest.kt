@@ -388,6 +388,37 @@ internal class GuidedOwnerTest {
             assertEquals(2, routes.count(REFRESH))
         }
 
+    @Test
+    fun retryAfterTabOpenedReplacesTheAttemptEvenWithoutACloseCallback() =
+        runBlocking {
+            val key = beginSetup()
+            val old = store.read(AuthRepository.PENDING)
+            auth.tabOpened()
+            pollUntil { !workshops.state.value.busy }
+            workshops.create((session.state.value as SessionState.NeedsWorkshopSetup).epoch)
+            assertEquals(url, withTimeout(5_000) { auth.browser.first() })
+            assertEquals(2, routes.count(START))
+            assertFalse(store.read(AuthRepository.PENDING) == old)
+            assertTrue(requireNotNull(store.read(WorkshopRepository.OWNER_DRAFT)).contains(key))
+            assertEquals(0, routes.count(CREATE))
+        }
+
+    @Test
+    fun coldRetryBeforeExpiryUsesFreshVerifierAndPreservesTheActionKey() =
+        runBlocking {
+            val key = beginSetup()
+            val old = store.read(AuthRepository.PENDING)
+            newGraph()
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)), false)
+            workshops.reset()
+            pollUntil { !workshops.state.value.busy }
+            workshops.create((session.state.value as SessionState.NeedsWorkshopSetup).epoch)
+            assertEquals(url, withTimeout(5_000) { auth.browser.first() })
+            assertEquals(2, routes.count(START))
+            assertFalse(store.read(AuthRepository.PENDING) == old)
+            assertTrue(requireNotNull(store.read(WorkshopRepository.OWNER_DRAFT)).contains(key))
+        }
+
     private fun RecordedRequest.field(name: String): String =
         garageJson
             .parseToJsonElement(requireNotNull(body).utf8())
