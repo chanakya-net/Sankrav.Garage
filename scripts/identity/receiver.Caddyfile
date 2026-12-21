@@ -1,0 +1,16 @@
+{
+	admin off
+	auto_https off
+	log default {
+		output discard
+	}
+}
+
+https://garage-receiver.sankrav.test {
+	tls /cert/tls.crt /cert/tls.key
+	@delivery path /internal/identity/events /internal/identity/backchannel-logout
+	handle @delivery {
+		reverse_proxy garage-api:8081
+	}
+	respond 404
+}

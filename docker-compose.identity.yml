@@ -1,0 +1,84 @@
+# Local-only overlay. See docs/garage-account-local.md for the Identity handoff.
+x-https: &https
+  image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+  profiles: ["full"]
+  restart: on-failure
+
+services:
+  garage-api:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: "8080;8081"
+      Proxy__TrustPrivateNetworks: "false"
+      Proxy__KnownProxies__0: "172.30.76.3"
+      Proxy__KnownProxies__1: "172.30.76.4"
+      GarageIdentity__SecretDirectory: /run/garage-identity
+      GarageIdentity__KeyDirectory: /var/garage-keys
+      GarageIdentity__Issuer: https://accounts.sankrav.test:8443
+      GarageIdentity__ClientId: garage-web-local
+      GarageIdentity__PublicOrigin: https://garage.sankrav.test
+      GarageIdentity__ReceiverOrigin: https://garage-receiver.sankrav.test
+      GarageIdentity__Channels__android__ReturnLink: https://garage.sankrav.test/app-return/android
+      Email__PublicAppBaseUrl: https://garage.sankrav.test
+      SSL_CERT_FILE: /run/garage-identity/ca.pem
+    ports: !reset []
+    networks:
+      default: {}
+      identity_clients: {}
+    volumes:
+      - type: bind
+        source: ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}
+        target: /run/garage-identity
+        read_only: true
+        bind:
+          create_host_path: false
+      - garage_keys:/var/garage-keys
+
+  garage-web:
+    environment:
+      PUBLIC_ORIGIN: https://garage.sankrav.test
+      TRUSTED_EDGE: "172.30.76.5"
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-com.sankrav.garage.dev.cloud}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+    ports: !reset []
+    networks:
+      default:
+        ipv4_address: 172.30.76.3
+
+  garage-https:
+    <<: *https
+    depends_on: [garage-web]
+    ports: ["127.0.0.1:443:443"]
+    networks:
+      default:
+        ipv4_address: 172.30.76.5
+    volumes:
+      - ./scripts/identity/public.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.crt:/cert/tls.crt:ro
+      - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.key:/cert/tls.key:ro
+
+  garage-receiver:
+    <<: *https
+    depends_on: [garage-api]
+    networks:
+      default:
+        ipv4_address: 172.30.76.4
+      identity_clients:
+        aliases: [garage-receiver.sankrav.test]
+    volumes:
+      - ./scripts/identity/receiver.Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.crt:/cert/tls.crt:ro
+      - ${GARAGE_IDENTITY_DIR:-${HOME}/.local/share/garage-private/identity}/tls.key:/cert/tls.key:ro
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.76.0/24
+          ip_range: 172.30.76.128/25
+  identity_clients:
+    external: true
+    name: ${IDENTITY_CLIENTS_NETWORK:-identity-local_clients}
+
+volumes:
+  garage_keys:
