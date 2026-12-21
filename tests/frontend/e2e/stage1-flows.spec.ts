@@ -347,3 +347,84 @@ test('a late session change cannot silently complete another workshop creation',
   await expect(page.getByText(/Your workshop details are still here/)).toBeVisible({ timeout: 12_000 });
   expect(writes).toBe(0);
 });
+
+test('cancelling sole Owner verification releases the tab for another user', async ({ page }) => {
+  const starts: Record<string, unknown>[] = [];
+  await identity(page, () => {
+    if (starts.length === 1) return { outcome: 'second-factor-needed', userId: session.user.id };
+    if (starts.length === 2) return { outcome: 'restart' };
+    return { outcome: 'signed-in', session: { ...session, user: { ...session.user, id: 'different', displayName: 'Ravi' },
+      activeWorkshop: { ...workshop, role: 'Mechanic' } } };
+  }, (body) => starts.push(body));
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: 'Start again' })).toBeVisible({ timeout: 12_000 });
+  await page.getByRole('button', { name: button }).click();
+  await expect(page.getByText(/Ravi/)).toBeVisible();
+  expect(starts.map(body => !!body.requireMfa)).toEqual([false, true, false]);
+});
+
+test('cancel returns to the current remembered workshop with a notice', async ({ page }) => {
+  const prior = { ...workshop, memberId: 'm2', workshopId: 'w2', name: 'Current workshop', role: 'Mechanic' };
+  let guided = false;
+  await identity(page, () => guided ? { outcome: 'restart' } : { outcome: 'signed-in', session: {
+    ...setupSession, familyId: 'original', workshops: [workshop, prior], activeWorkshop: prior,
+  } }, body => { guided = !!body.requireMfa; });
+  await page.goto('/sign-in');
+  await page.getByLabel('Keep me signed in on this device').check();
+  await page.getByRole('button', { name: button }).click();
+  await page.getByRole('button', { name: /Apex Motors.*Owner/ }).click();
+  await expect(page.getByText(/Workshop switch cancelled/)).toBeVisible({ timeout: 12_000 });
+  await expect(page).toHaveURL(/\/app\/jobs$/);
+  await expect(page.getByRole('banner').getByText('Current workshop')).toBeVisible();
+});
+
+test('a replaced remembered family cannot silently complete an Owner action', async ({ page }) => {
+  let writes = 0;
+  let guided = false;
+  await identity(page, () => ({ outcome: 'signed-in', session: {
+    ...setupSession, familyId: guided ? 'new' : 'first', ownerVerified: guided,
+  } }), (body) => { guided = !!body.requireMfa; });
+  await page.route('**/api/workshops', route => { writes++; return route.abort(); });
+  await page.goto('/sign-in');
+  await page.getByLabel('Keep me signed in on this device').check();
+  await page.getByRole('button', { name: button }).click();
+  await fillWorkshop(page);
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const db = indexedDB.open('sankrav-garage');
+    db.onsuccess = () => {
+      const tx = db.result.transaction('auth', 'readwrite');
+      const store = tx.objectStore('auth');
+      const saved = store.get('remembered');
+      saved.onsuccess = () => store.put({ ...saved.result, familyId: 'second' }, 'remembered');
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await create(page);
+  await expect(page.getByText(/Your workshop details are still here/)).toBeVisible({ timeout: 12_000 });
+  expect(writes).toBe(0);
+});
+
+test('after MFA a create failure shows the API message, not a verification error, and retries the same operation', async ({ page }) => {
+  let guided = false;
+  const keys: string[] = [];
+  await identity(page, () => ({ outcome: 'signed-in', session: {
+    ...setupSession, familyId: guided ? 'new' : 'previous', ownerVerified: guided,
+  } }), body => { guided = !!body.requireMfa; });
+  await page.route('**/api/workshops', route => {
+    keys.push(route.request().postDataJSON().requestKey);
+    return keys.length === 1 ? route.fulfill({ status: 409, json: { title: 'Workshop limit reached' } })
+      : route.fulfill({ status: 201, json: { session: verified, workshop: { id: 'w1' } } });
+  });
+  await page.goto('/sign-in');
+  await page.getByLabel('Keep me signed in on this device').check();
+  await page.getByRole('button', { name: button }).click();
+  await fillWorkshop(page);
+  await create(page);
+  await expect(page.getByText('Workshop limit reached')).toBeVisible({ timeout: 12_000 });
+  await expect(page.locator('#workshop-name')).toHaveValue(workshopInput.name);
+  expect(keys).toHaveLength(1);
+  await create(page);
+  await expect(page).toHaveURL(/\/app\/jobs$/);
+  expect(keys).toEqual([keys[0], keys[0]]);
+});

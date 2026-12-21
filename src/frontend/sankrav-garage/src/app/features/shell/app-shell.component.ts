@@ -49,10 +49,13 @@ import { OutboxBarComponent } from './outbox-bar.component';
 })
 export class AppShellComponent {
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly verification = inject(OwnerVerification);
+  protected readonly switchCancelled = signal(
+    (this.router.currentNavigation()?.extras.info as { switchCancelled?: boolean } | undefined)?.switchCancelled === true,
+  );
   protected readonly switchFailed = signal(false);
   protected readonly switching = signal(false);
-  private readonly router = inject(Router);
   private readonly outbox = inject(OutboxService);
   private readonly confirm = inject(IbConfirmService);
   private readonly transloco = inject(TranslocoService);
@@ -93,6 +96,7 @@ export class AppShellComponent {
     if (workshopId && !this.switching() && workshopId !== this.auth.activeWorkshop()?.workshopId) {
       this.switching.set(true);
       this.switchFailed.set(false);
+      this.switchCancelled.set(false);
       this.mobileMenuOpen.set(false);
       // Leave the current page first: intake drafts, open jobs and owner-only pages belong to the old
       // workshop and must not load again with the new one's role.

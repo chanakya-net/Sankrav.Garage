@@ -54,7 +54,8 @@
     "wrong-tab": "This sign-in belongs to another tab",
     "reopenInvite": "Reopen the invitation in your email to continue.",
     "retryApp": "Return to the app and start again.",
-    "ownerRetry": "We couldn’t finish verification. Your workshop details are still here. Try again."
+    "ownerRetry": "We couldn’t finish verification. Your workshop details are still here. Try again.",
+    "switchCancelled": "Workshop switch cancelled. You’re still in your previous workshop."
   },
   "workshop": {
     "setupTitle": "Set up your workshop",

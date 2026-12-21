@@ -141,6 +141,12 @@
       }
     </header>
 
+    @if (switchCancelled()) {
+      <div class="flex items-center justify-between gap-2 px-4 py-2">
+        <span role="status">{{ 'auth.switchCancelled' | transloco }}</span>
+        <button ibButton variant="ghost" (click)="switchCancelled.set(false)">{{ 'app.close' | transloco }}</button>
+      </div>
+    }
     @if (switchFailed()) {
       <p class="ib-auth-alert ib-auth-alert--danger" role="alert">{{ 'auth.unavailable' | transloco }}</p>
     }
