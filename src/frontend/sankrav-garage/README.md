@@ -49,7 +49,7 @@ bun run --cwd src test:e2e
 | `WEB_BIND_HOST` | Bind interface | `0.0.0.0` |
 | `PUBLIC_ORIGIN` | Exact HTTPS origin for sign-in behind the TLS edge | unset |
 | `TRUSTED_EDGE` | Trusted TLS proxies: IP addresses or CIDR ranges, separated by commas. Only the last `X-Forwarded-For` entry, which the proxy adds, is believed. When set, other callers are refused | unset |
-| `RECEIVER_ORIGIN` | Second HTTPS origin, used only by Sankrav Identity's messages. Dev only | unset |
+| `RECEIVER_ORIGIN` | Second HTTPS origin, used only by Sankrav Identity's messages. Public in Dev; production is not decided | unset |
 | `RECEIVER_TARGET` | The API's receiver port, for example `http://garage-api:8081`. Required with `RECEIVER_ORIGIN` | unset |
 | `ANDROID_PACKAGE` | Android application ID for this origin | unset |
 | `ANDROID_CERT_SHA256` | Colon-separated certificate fingerprint, or comma-separated list during key rotation | unset |
