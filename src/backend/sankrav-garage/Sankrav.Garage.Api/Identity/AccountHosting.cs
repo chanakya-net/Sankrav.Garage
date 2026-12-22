@@ -107,9 +107,11 @@ internal static class AccountHosting
         services.AddScoped<AccountInbox>();
         services.AddScoped<IIdentityInbox>(sp => sp.GetRequiredService<AccountInbox>());
         services.AddScoped<AccountMaintenance>();
+        services.AddScoped<AccountCleanup>();
         if (!local || !section.GetValue<bool>("DisableWorker"))
         {
             services.AddHostedService<AccountWorker>();
+            services.AddHostedService<AccountCleanupWorker>();
         }
     }
 
