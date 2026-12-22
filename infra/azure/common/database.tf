@@ -66,6 +66,16 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "application" {
   end_ip_address   = each.value
 }
 
+resource "azurerm_postgresql_flexible_server_firewall_rule" "all_azure" {
+  count = var.allow_all_azure_to_database ? 1 : 0
+
+  # Azure reads 0.0.0.0 as "any address inside Azure", not as the whole internet.
+  name             = "allow-all-azure"
+  server_id        = azurerm_postgresql_flexible_server.main.id
+  start_ip_address = "0.0.0.0"
+  end_ip_address   = "0.0.0.0"
+}
+
 resource "azurerm_postgresql_flexible_server_configuration" "main" {
   for_each = {
     "connection_throttle.enable" = "on"

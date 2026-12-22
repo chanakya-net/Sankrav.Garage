@@ -59,19 +59,26 @@ These steps create billable resources and change access. Read every plan before 
 5. **Migration job.** Take the image addresses from the `image-digests` artifact of the latest `main` build. The three packages on
    GHCR must be public, because Azure downloads them without a login. In `envs/dev/`, copy the example settings, set only
    `initial_images.migrate`, run `tofu init` with the `bootstrap` backend values, and apply.
-6. **Database firewall.** Follow the next section, then start the job:
+6. **Database firewall.** Set `allow_all_azure_to_database = true` in `common/terraform.tfvars` and apply there. Start the firewall
+   script from the next section in a second terminal. Without waiting for it, start the job:
    `az containerapp job start -g Sankrav-dev-Garage -n caj-garage-migrate-dev`
-7. **Apps.** Set the API and web images and apply. Run the firewall script again, because new apps can bring new addresses.
+7. **Apps.** Set the API and web images and apply. When the firewall script has finished, complete the next section.
    Confirm `proxy_cidrs` on the live app: if the range is wrong, the web app refuses every request with status 400.
 
 ### Let the apps reach the database
 
-Azure reports about 180 outbound addresses, and OpenTofu needs a minute or more for each rule. This script adds 20 at once, in
-about 20 minutes. It never removes a rule and never opens the server to all of Azure.
+Azure reports about 180 outbound addresses, and OpenTofu needs a minute or more for each rule. The script below adds 20 at once,
+directly in Azure, in about 25 minutes. It never removes a rule. The migration and the apps can run meanwhile.
+
+`allow_all_azure_to_database` covers that time. It lets every Azure customer reach the server's login, though only approved
+identities can sign in. Do not leave it on, and do not use it for an environment with real customer data.
 
 1. Run `python3 scripts/ops/database_firewall.py`. If it stops, run it again.
 2. Put the `application_outbound_ips` line it prints in `common/terraform.tfvars` and apply there. The plan should only import.
    Then delete `common/firewall-import.tf`.
+3. Once the apps exist, run the script again, because new apps can bring new addresses. If it adds any, repeat step 2. If not,
+   just delete the import file.
+4. Remove `allow_all_azure_to_database` and apply. The plan should remove only the `allow-all-azure` rule.
 
 If Garage ever loses the database after an Azure change, repeat this: the addresses may have changed.
 

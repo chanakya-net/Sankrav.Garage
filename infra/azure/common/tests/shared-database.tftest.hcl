@@ -21,6 +21,10 @@ variables {
   subscription_id = "00000000-0000-0000-0000-000000000000"
   alert_email     = "alerts@example.com"
   administrator   = { object_id = "55555555-5555-5555-5555-555555555555", principal_name = "administrator@example.com" }
+
+  # A local terraform.tfvars would otherwise change what these tests see.
+  application_outbound_ips    = {}
+  allow_all_azure_to_database = false
 }
 
 run "server_has_no_passwords_and_nobody_can_connect_at_first" {
@@ -31,6 +35,7 @@ run "server_has_no_passwords_and_nobody_can_connect_at_first" {
       !azurerm_postgresql_flexible_server.main.authentication[0].password_auth_enabled
       && azurerm_postgresql_flexible_server_configuration.main["require_secure_transport"].value == "ON"
       && length(azurerm_postgresql_flexible_server_firewall_rule.application) == 0
+      && length(azurerm_postgresql_flexible_server_firewall_rule.all_azure) == 0
     )
     error_message = "The new server must refuse passwords, unencrypted connections and every address."
   }
@@ -57,7 +62,22 @@ run "applications_may_share_an_address" {
   }
 }
 
-run "the_server_cannot_be_opened_to_all_of_azure" {
+run "all_of_azure_gets_in_only_through_the_temporary_setting" {
+  command = plan
+
+  variables {
+    allow_all_azure_to_database = true
+  }
+
+  assert {
+    condition = [for rule in azurerm_postgresql_flexible_server_firewall_rule.all_azure : "${rule.name} ${rule.start_ip_address}-${rule.end_ip_address}"] == [
+      "allow-all-azure 0.0.0.0-0.0.0.0"
+    ]
+    error_message = "The temporary setting must add exactly Azure's own rule, not a wider range."
+  }
+}
+
+run "the_address_list_cannot_open_the_server_to_all_of_azure" {
   command = plan
 
   variables {
