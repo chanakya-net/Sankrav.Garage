@@ -115,60 +115,33 @@ function proxyError(_error: Error, _request: IncomingMessage, response: ServerRe
   }
 }
 
+/**
+ * Forwards matching requests. The visitor's time limit is set here because the package's own `timeout` option adds a
+ * handler for every request and keeps them all, with their requests, until the connection closes.
+ */
+function forward(target: string, limitMs: number, pathFilter: (pathname: string, req: IncomingMessage) => boolean) {
+  return createProxyMiddleware({
+    target,
+    on: { error: proxyError, start: (req) => { req.socket.setTimeout(limitMs); } },
+    changeOrigin: true,
+    xfwd: false,
+    proxyTimeout: limitMs,
+    pathFilter,
+  });
+}
+
 // Sankrav Identity's messages. The API checks the credential and the signature.
 if (receiverTarget) {
-  app.use(
-    createProxyMiddleware({
-      target: receiverTarget,
-      on: { error: proxyError },
-      changeOrigin: true,
-      xfwd: false,
-      proxyTimeout: API_TIMEOUT_MS,
-      timeout: API_TIMEOUT_MS,
-      pathFilter: (_pathname, req) => receiverRequests.has(req),
-    }),
-  );
+  app.use(forward(receiverTarget, API_TIMEOUT_MS, (_pathname, req) => receiverRequests.has(req)));
 }
 
 // Container Apps picks the app by host name, so requests carry the API's own. X-Forwarded-Host has the public one.
 if (apiOrigin) {
-  const isPhotoUpload = (pathname: string, req: { method?: string }) => isPhotoUploadPath(pathname, req.method);
-  app.use(
-    createProxyMiddleware({
-      target: apiOrigin,
-      on: { error: proxyError },
-      changeOrigin: true,
-      xfwd: false,
-      proxyTimeout: PHOTO_UPLOAD_TIMEOUT_MS,
-      timeout: PHOTO_UPLOAD_TIMEOUT_MS,
-      pathFilter: (pathname, req) => isPhotoUpload(pathname, req),
-    }),
-  );
-  app.use(
-    createProxyMiddleware({
-      target: apiOrigin,
-      on: { error: proxyError },
-      changeOrigin: true,
-      xfwd: false,
-      proxyTimeout: DOCUMENT_TIMEOUT_MS,
-      timeout: DOCUMENT_TIMEOUT_MS,
-      pathFilter: (pathname, req) => !isPhotoUpload(pathname, req) && isDocumentRoute(pathname),
-    }),
-  );
-  app.use(
-    createProxyMiddleware({
-      target: apiOrigin,
-      on: { error: proxyError },
-      changeOrigin: true,
-      xfwd: false,
-      proxyTimeout: API_TIMEOUT_MS,
-      timeout: API_TIMEOUT_MS,
-      pathFilter: (pathname, req) =>
-        (pathname.startsWith('/api/') || pathname === '/health') &&
-        !isPhotoUpload(pathname, req) &&
-        !isDocumentRoute(pathname),
-    }),
-  );
+  const isPhotoUpload = (pathname: string, req: IncomingMessage) => isPhotoUploadPath(pathname, req.method);
+  app.use(forward(apiOrigin, PHOTO_UPLOAD_TIMEOUT_MS, isPhotoUpload));
+  app.use(forward(apiOrigin, DOCUMENT_TIMEOUT_MS, (pathname, req) => !isPhotoUpload(pathname, req) && isDocumentRoute(pathname)));
+  app.use(forward(apiOrigin, API_TIMEOUT_MS, (pathname, req) =>
+    (pathname.startsWith('/api/') || pathname === '/health') && !isPhotoUpload(pathname, req) && !isDocumentRoute(pathname)));
 }
 
 // Preserve the original manual-return document when Chrome ignores an automatic verified-link navigation.
