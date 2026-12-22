@@ -1,11 +1,9 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using Sankrav.Garage.Api.Identity;
 using Sankrav.Garage.Api.RateLimiting;
 using Sankrav.Garage.Api.Security;
 using Sankrav.Garage.Infrastructure.Identity;
-using Sankrav.Identity.Client;
 
 namespace Sankrav.Garage.Api.Controllers;
 
@@ -16,13 +14,16 @@ public sealed record BindApp(string Attempt)
 
 [ApiController]
 [Route("api/identity")]
-public sealed class IdentityController(IAntiforgery csrf, IOptions<IdentityClientOptions> options, TimeProvider clock) : ControllerBase
+public sealed class IdentityController(IAntiforgery csrf, TimeProvider clock) : ControllerBase
 {
     private AppAttempts Apps => HttpContext.RequestServices.GetRequiredService<AppAttempts>();
 
     [HttpGet("bootstrap"), PublicEndpoint, GarageRateLimit("identity.bootstrap", 60, 300)]
-    public IActionResult Bootstrap() =>
-        Ok(new { csrf = csrf.GetAndStoreTokens(HttpContext).RequestToken, accountPortal = options.Value.Issuer });
+    public IActionResult Bootstrap()
+    {
+        var accountPortal = HttpContext.RequestServices.GetRequiredService<IdentitySettings>().Issuer;
+        return Ok(new { csrf = csrf.GetAndStoreTokens(HttpContext).RequestToken, accountPortal });
+    }
 
     [HttpPost("app/start"), PublicEndpoint, GarageRateLimit("identity.app.start", 30, 300)]
     public async Task<IActionResult> Start([FromBody] AppStart request, CancellationToken ct) =>

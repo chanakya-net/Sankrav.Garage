@@ -118,9 +118,9 @@ export class SignInComponent {
         document.cookie = '__Secure-garage-auto=1; Max-Age=5; Path=' + path + '; Secure; SameSite=Strict';
         if (navigator.cookieEnabled) location.assign(link);
       } else if (result.outcome === 'joined') {
-        await this.resumeJoin(result);
+        await this.resumeJoin(result, remember);
       } else if (result.outcome === 'signed-in') {
-        await this.signedIn(result.session, remember, mode === 'join', joined);
+        await this.signedIn(result.session, remember, joined);
       } else if (mode === 'web' && result.outcome === 'second-factor-needed' && result.userId && !this.owner()) {
         this.remember.set(remember);
         await this.verification.begin(result.userId, { kind: 'sign-in', joined }, remember);
@@ -135,7 +135,7 @@ export class SignInComponent {
     }
   }
 
-  private async signedIn(session: AuthSessionResponse, remember: boolean, join: boolean, joined?: Joined): Promise<void> {
+  private async signedIn(session: AuthSessionResponse, remember: boolean, joined?: Joined): Promise<void> {
     const owner = this.owner();
     if (owner && !await this.verification.originalSession(owner)) {
       await this.failed('restart');
@@ -160,10 +160,6 @@ export class SignInComponent {
       await this.selectJoined(joined);
       return;
     }
-    if (join) {
-      this.joined.set(true);
-      return;
-    }
     const destination = session.activeWorkshop ? '/app/jobs' : '/workshop-setup';
     await this.router.navigateByUrl(session.workshops.length > 1 ? '/choose-workshop' : destination, { replaceUrl: true });
   }
@@ -184,11 +180,13 @@ export class SignInComponent {
     }
   }
 
-  private async resumeJoin({ userId, workshopId }: Joined): Promise<void> {
-    // A shared invitation proves membership only. Never install or reuse the Account handoff session.
+  private async resumeJoin({ userId, workshopId }: Joined, remember: boolean): Promise<void> {
+    // An invitation proves membership only. An ordinary sign-in follows. Account usually completes it without
+    // asking again, except on a shared phone.
     this.auth.clearLocalState();
+    const shared = this.shared();
     const navigation = await this.identity.start({
-      mode: 'web', shared: true, forceFresh: true, remember: false, joined: { userId, workshopId },
+      mode: 'web', shared, forceFresh: shared, remember, joined: { userId, workshopId },
     });
     if (!this.destroyRef.destroyed) location.assign(navigation);
   }

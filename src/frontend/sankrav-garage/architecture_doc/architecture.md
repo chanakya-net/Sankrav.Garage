@@ -44,7 +44,8 @@ The rules live in `src/proxy-edge.ts` and are unit tested.
   The return page consumes the secret once, then asks the API to complete sign-in. Only HTTPS navigation
   to the supplied portal origin is accepted.
 - The entry helper removes invitation fragments and app attempt parameters before Angular starts.
-  A join is bound to the freshly proven Account session. An app start binds its attempt, then uses the
+  A join grants only membership. The browser then starts an ordinary sign-in, which opens the joined
+  workshop. Account usually completes it without asking again. An app start binds its attempt, then uses the
   same identity pipeline with a channel return. That result can open a same-origin verified link only.
   A five-second, path-bound cookie with no credential marks the first automatic verified-link attempt.
   If the browser handles that attempt, the edge returns 204 and clears the cookie, leaving a manual
@@ -54,7 +55,7 @@ The rules live in `src/proxy-edge.ts` and are unit tested.
   Front-end checks guide the user through workshop selection, setup or two-step verification. The API
   enforces all membership and Owner rules. Shared-phone mode forces fresh authentication and disables
   persistent sessions. On shared devices, queued uploads and drafts are cleared before installing a
-  session and on sign-out. A shared invitation grants only membership at first. Fresh sign-in is required
+  session and on sign-out. After a shared invitation, a fresh sign-in is required
   before a session is issued. The workshop form survives the Owner verification redirect in this tab for
   up to 30 minutes, scoped to the same person and device mode. Creation and sign-out erase the draft.
 

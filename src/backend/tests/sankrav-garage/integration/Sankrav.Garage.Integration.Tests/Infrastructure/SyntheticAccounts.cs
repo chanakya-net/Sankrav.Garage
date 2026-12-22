@@ -61,12 +61,35 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
     public async Task<AuthSessionResponse> SignInAsync(
         GarageApiFactory factory, string name, string email, string? handoff = null, bool mfa = true)
     {
+        ArgumentNullException.ThrowIfNull(factory);
         using var response = await CompleteAsync(factory, name, email, handoff, mfa);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var result = await response.Content.ReadFromJsonAsync<JsonElement>();
+        if (handoff != null)
+        {
+            Assert.Equal("joined", result.GetProperty("outcome").GetString());
+            var signedIn = await SignInAsync(factory, name, email, mfa: mfa);
+            return await SelectAsync(factory, signedIn, result.GetProperty("workshopId").GetGuid());
+        }
+
         Assert.True(result.TryGetProperty("session", out var session) && session.ValueKind == JsonValueKind.Object,
             result.GetProperty("outcome").GetString());
         return session.Deserialize<AuthSessionResponse>(GarageApiFactory.JsonOptions)!;
+    }
+
+    // As the browser does after a join: open the joined workshop if the sign-in did not choose it.
+    private static async Task<AuthSessionResponse> SelectAsync(GarageApiFactory factory, AuthSessionResponse session, Guid workshop)
+    {
+        if (session.ActiveWorkshop?.WorkshopId == workshop)
+        {
+            return session;
+        }
+
+        using var client = factory.CreateClient();
+        using var response = await client.PostAsJsonAsync(
+            "/api/auth/refresh", new { session.RefreshToken, workshopId = workshop }, GarageApiFactory.JsonOptions);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<AuthSessionResponse>(GarageApiFactory.JsonOptions))!;
     }
 
     public async Task<HttpResponseMessage> CompleteAsync(
@@ -112,8 +135,10 @@ public sealed class SyntheticAccounts(TimeProvider clock) : IIdentityProtocolCli
         var sid = RandomToken();
         Subject = subject;
         Sid = sid;
-        _codes[code] = new IdentityResult(Issuer, "garage-web-local", subject, sid, now, now + 300, query["nonce"].ToString(),
-            now, mfa ? ["password", "totp", "mfa"] : ["password"], Revision, email, VerifiedEmail, Name: name);
+        var identity = new IdentityResult(Issuer, "garage-web-local", subject, sid, now, now + 300, query["nonce"].ToString(),
+            now, mfa ? ["password", "totp", "mfa"] : ["password"], Revision);
+        // The real package accepts an invitation result only without a name and email.
+        _codes[code] = handoff == null ? identity with { Email = email, EmailVerified = VerifiedEmail, Name = name } : identity;
         var path = $"/api/identity/callback?state={query["state"]}&iss={Uri.EscapeDataString(Issuer)}&code={code}";
         return (tabSecret, path);
     }

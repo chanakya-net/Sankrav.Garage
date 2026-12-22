@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Identity.Client;
 
@@ -8,12 +7,12 @@ namespace Sankrav.Garage.Infrastructure.Identity;
 // Orders mutations against event application. Session changes take a shared stream lock then a per-person lock.
 // Receivers take the exclusive stream lock. Neither path holds database locks over a network call.
 internal sealed class AccountState(
-    GarageDbContext db, IOptions<IdentityClientOptions> options, IdentitySettings settings, Npgsql.NpgsqlDataSource source,
+    GarageDbContext db, IdentitySettings settings, Npgsql.NpgsqlDataSource source,
     IProductIdentityClient client, TimeProvider clock)
 {
     internal ValueTask<Npgsql.NpgsqlConnection> OpenAsync(CancellationToken ct) => source.OpenConnectionAsync(ct);
 
-    internal string Issuer => options.Value.Issuer;
+    internal string Issuer => settings.Issuer;
 
     internal async Task<EventStream> LockAsync(string? subject, CancellationToken ct)
     {
