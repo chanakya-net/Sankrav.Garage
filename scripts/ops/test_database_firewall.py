@@ -97,6 +97,14 @@ class DatabaseFirewallTests(unittest.TestCase):
         self.assertEqual((1, None), (code, block))
         self.assertIn('no outbound addresses', output)
 
+    def test_works_before_any_app_exists(self):
+        azure = FakeAzure()
+        azure.apps = []
+        code, output, block = self.run_tool(azure)
+        self.assertEqual(0, code)
+        self.assertIn('only the migration job is covered', output)
+        self.assertIsNotNone(block)
+
 
 if __name__ == '__main__':
     unittest.main()
