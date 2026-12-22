@@ -15,7 +15,6 @@ internal data class Credentials(
     val user: StaffUser,
     val active: WorkshopSummary?,
     val workshops: List<WorkshopSummary>,
-    val remember: Boolean,
     val generation: Long,
     val signOutToken: String? = null,
     val familyId: String? = null,
@@ -26,7 +25,6 @@ internal data class Credentials(
     companion object {
         fun from(
             response: AuthSessionResponse,
-            remember: Boolean,
             generation: Long,
         ) = Credentials(
             response.accessToken,
@@ -37,7 +35,6 @@ internal data class Credentials(
             response.user,
             response.activeWorkshop,
             response.workshops,
-            remember,
             generation,
             response.signOutToken,
             response.familyId,

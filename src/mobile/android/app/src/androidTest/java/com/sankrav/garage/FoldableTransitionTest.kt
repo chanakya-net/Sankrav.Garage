@@ -7,7 +7,6 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -79,16 +78,10 @@ internal class FoldableTransitionTest {
     }
 
     @Test
-    fun sharedPhoneSettingSurvivesUnfoldPosturesLocaleAndShortWindows() {
+    fun signInSurvivesUnfoldPosturesLocaleAndShortWindows() {
         setup(GarageState(appearance = Appearance(), session = SessionState.SignedOut()))
         compose.onNodeWithTag("companion").assertDoesNotExist()
-        compose.waitUntil(5_000) { !features.auth.state.value.busy }
-        val initial = features.auth.state.value.shared
-        if (!initial) {
-            compose.onNodeWithTag("shared-phone").performClick()
-            compose.onNodeWithTag("confirm-shared").performClick()
-        }
-        compose.waitUntil(5_000) { features.auth.state.value.shared && !features.auth.state.value.busy }
+        compose.onNodeWithTag("sign-in").assertIsDisplayed()
         resize(large)
         compose.onNodeWithTag("companion").assertIsDisplayed()
         resize(large, book)
@@ -99,9 +92,7 @@ internal class FoldableTransitionTest {
         resize(short)
         compose.onNodeWithTag("companion").assertDoesNotExist()
         resize(small)
-        compose.onNodeWithTag("shared-phone").assertIsOn()
-        if (!initial) compose.onNodeWithTag("shared-phone").performClick()
-        compose.waitUntil(5_000) { !features.auth.state.value.busy }
+        compose.onNodeWithTag("sign-in").assertIsDisplayed()
     }
 
     @Test

@@ -5,7 +5,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { prepareSetup, readSetup } from '../../core/auth/workshop-setup-draft';
-import { setSharedPhone } from '../../core/auth/shared-phone';
 import type { OwnerAttempt } from './identity-navigation';
 import { OwnerVerification } from './owner-verification';
 
@@ -39,7 +38,7 @@ describe('Pending Owner work belongs to one verified person and one attempt', ()
     };
     const { requestKey } = prepareSetup('u', details);
     const owner: OwnerAttempt = {
-      action: { kind: 'create', requestKey }, userId: 'u', shared: false, expires: Date.now() + 60_000,
+      action: { kind: 'create', requestKey }, userId: 'u', expires: Date.now() + 60_000,
     };
     auth.applySession({ ...session, ownerVerified: false }, false);
     await expect(verification.resume(owner)).rejects.toThrow();
@@ -48,8 +47,6 @@ describe('Pending Owner work belongs to one verified person and one attempt', ()
     expect(readSetup('u')?.requestKey).toBe(requestKey);
     prepareSetup('u', { ...details, name: 'Changed' });
     await expect(verification.resume(owner)).rejects.toThrow();
-    setSharedPhone(true);
-    expect(readSetup('u')).toBeNull();
     http.verify();
   });
 });

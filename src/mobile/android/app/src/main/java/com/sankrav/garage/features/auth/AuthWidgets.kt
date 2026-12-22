@@ -58,23 +58,15 @@ internal fun AuthHeader(
     }
 }
 
-/** The step title, a heading for screen readers, with one optional line of context. */
+/** The step title, a heading for screen readers. */
 @Composable
-internal fun StepTitle(
-    title: String,
-    supporting: String? = null,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-        Text(
-            text = title,
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        if (supporting != null) {
-            Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
+internal fun StepTitle(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
 }
 
 /**

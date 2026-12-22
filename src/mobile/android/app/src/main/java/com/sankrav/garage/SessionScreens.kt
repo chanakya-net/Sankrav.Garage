@@ -135,16 +135,10 @@ private fun RetryPanel(
 internal fun SignOutDialog(
     prompt: SignOutPrompt?,
     onAction: (ShellAction) -> Unit,
-    shared: Boolean = false,
 ) {
     val ready = prompt as? SignOutPrompt.Ready ?: return
     val work = ready.work
-    val parts =
-        if (shared) {
-            listOf(stringResource(R.string.sso_shared_info), stringResource(R.string.sign_out_drafts_warning))
-        } else {
-            signOutText(work, LocalConfiguration.current.locales[0]).map { textOf(it) }
-        }
+    val parts = signOutText(work, LocalConfiguration.current.locales[0]).map { textOf(it) }
     val unsent = work?.hasUploads == true
     ConfirmDialog(
         text =

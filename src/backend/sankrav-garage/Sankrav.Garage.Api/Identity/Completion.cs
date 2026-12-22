@@ -59,7 +59,7 @@ internal sealed class Completion(
                 return Reply(context, Outcome.Denied);
             }
 
-            var target = new Destination("/join", Invite: evidence, SharedJoin: correlation.Completed == AppCorrelation.SharedJoin);
+            var target = new Destination("/join", Invite: evidence);
             return Reply(context, await admission.AdmitAsync(result.Proof!, target, ct));
         }
         catch (IdentityClientException ex) when (ex.StatusCode is 400 or 403 or 404 or 409 or 410)

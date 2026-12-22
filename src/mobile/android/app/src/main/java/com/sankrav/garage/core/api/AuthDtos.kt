@@ -82,7 +82,6 @@ internal class AppStart(
     val challenge: String,
     val installationId: String,
     val forceFresh: Boolean,
-    val sharedDevice: Boolean,
     val requireMfa: Boolean = false,
     val channel: String = "android",
 )

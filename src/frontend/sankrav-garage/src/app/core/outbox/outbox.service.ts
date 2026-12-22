@@ -1,7 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subject, TimeoutError, firstValueFrom, timeout } from 'rxjs';
-import { isSharedPhone } from '../auth/shared-phone';
 import { AuthService } from '../auth/auth.service';
 import { newClientId } from '../jobs/job.service';
 import type { PhotoKind, PhotoSource } from '../photos/photo-evidence';
@@ -100,14 +99,11 @@ export class OutboxService {
   });
 
   constructor() {
-    let previous: string | null = null;
     effect(() => {
       const owner = this.owner();
       untracked(() => {
         this.itemsSignal.set([]);
         this.preparingSignal.set([]);
-        if (previous !== owner && isSharedPhone()) this.store.clearMemory();
-        previous = owner;
         if (owner) {
           void this.refresh().then(() => {
             this.kick(true);

@@ -10,6 +10,7 @@ import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import { AuthStorage } from './auth.storage';
 import { REFRESH_LOCK_MANAGER } from './refresh-coordinator.service';
+import { SignOutQueue } from './sign-out-queue';
 
 function makeSession(overrides: Partial<AuthSessionResponse> = {}): AuthSessionResponse {
   return {
@@ -87,7 +88,7 @@ describe('AuthService lifecycle & persistence', () => {
     expect(await bootPromise).toBe(true);
     expect(auth.getAccessToken()).toBe('jwt-access-2');
 
-    // Shared-phone sign-out clears memory, localStorage, sessionStorage, and last email immediately
+    // Sign-out clears memory, localStorage, sessionStorage, and last email immediately
     sessionStorage.setItem('temp-draft', 'secret');
     const navSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const signOutPromise = auth.signOut();
@@ -129,7 +130,7 @@ describe('AuthService lifecycle & persistence', () => {
     window.dispatchEvent(new Event('online'));
     http.expectOne('/api/auth/sign-out').flush({ centralSignOut: 'pending' });
     await vi.waitFor(() => expect(Object.keys(localStorage)).toEqual(['garage.freshLogin']));
-    expect(auth.signOutNotice()).toBe(true);
+    expect(await TestBed.inject(SignOutQueue).beforeLogin()).toBe(true);
   });
 });
 

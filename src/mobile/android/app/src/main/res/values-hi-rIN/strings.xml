@@ -10,9 +10,7 @@
     <string name="theme_dark">डार्क</string>
     <string name="theme_system">सिस्टम</string>
     <string name="sign_in_title">गैराज में साइन इन करें</string>
-    <string name="sign_in_subtitle">इस शिफ्ट के लिए अपने स्टाफ खाते का उपयोग करें।</string>
     <string name="auth_panel_heading">वर्कशॉप फ्लोर के लिए बना जॉब बुक।</string>
-    <string name="auth_panel_point_shifts">साझा वर्कशॉप फोन पर तुरंत शिफ्ट बदलाव</string>
     <string name="auth_panel_point_roles">मालिक, प्रबंधक, सलाहकार और मैकेनिक अनुमतियां</string>
     <string name="auth_panel_point_languages">9 भारतीय भाषाओं में उपलब्ध</string>
     <string name="app_sign_out">साइन आउट</string>
@@ -602,9 +600,6 @@
     <string name="sso_second">दो चरणों में पुष्टि ज़रूरी है</string>
     <string name="sso_unavailable">अभी उपलब्ध नहीं है</string>
     <string name="sso_restart">फिर से शुरू करें</string>
-    <string name="sso_pending">इस डिवाइस पर आपके Sankrav खाते से साइन आउट हो रहा है।</string>
-    <string name="sso_shared">साझा फ़ोन</string>
-    <string name="sso_shared_info">हर बार फिर से साइन इन करें। साइन आउट करने पर बिना भेजे फ़ोटो और नोट हट जाएँगे।</string>
     <string name="sso_paused">साइन इन रुका है। अपने आप फिर कोशिश होगी…</string>
     <string name="sso_manage">Sankrav खाता प्रबंधित करें</string>
     <string name="sso_everywhere">सभी डिवाइस से साइन आउट करें</string>
@@ -743,5 +738,4 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मैकेनिक ने एस्टिमेट मंज़ूरी के लिए भेजा</string>
     <string name="alerts_kind_approval_request_expired_unversioned">एस्टिमेट का मंज़ूरी लिंक बिना जवाब के एक्सपायर हो गया</string>
     <string name="alerts_kind_answer_flagged_unversioned">यह जवाब जाँचें: एस्टिमेट का जवाब आया, पर कुछ अजीब लग रहा है</string>
-    <string name="sso_shared_confirm">साझा फ़ोन चालू करने पर इस फ़ोन से सभी के न भेजे गए काम, फ़ोटो और ड्राफ़्ट मिट जाएँगे। जारी रखें?</string>
 </resources>

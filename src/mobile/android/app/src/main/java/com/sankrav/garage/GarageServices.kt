@@ -8,7 +8,7 @@ import com.sankrav.garage.core.api.JobRepository
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.auth.AuthRepository
 import com.sankrav.garage.core.auth.SessionCoordinator
-import com.sankrav.garage.core.auth.SharedPhoneCleanup
+import com.sankrav.garage.core.auth.SignInCleanup
 import com.sankrav.garage.core.auth.SignOutWorker
 import com.sankrav.garage.core.db.GarageDatabase
 import com.sankrav.garage.core.db.IntakeDraftStore
@@ -51,20 +51,18 @@ internal class GarageServices(
                     clearPdfs()
                     notifier.createChannels()
                     push.start()
-                    sharedCleanup.clearSharedWork()
                     outbox.start()
                 }
             },
             restore = { session.restore() },
         )
 
-    private val sharedCleanup by lazy { SharedPhoneCleanup(app, secrets, database) }
     val api by lazy { GarageApi(BuildConfig.GARAGE_API, "SankravGarageAndroid/" + BuildConfig.VERSION_NAME) }
     val session by lazy {
         SessionCoordinator(api, secrets, scope, scheduleSignOut = { SignOutWorker.enqueue(app) }).apply {
             register(LocalDataCleanup(database.drafts(), database.operations()))
             register(pdfs)
-            register(sharedCleanup)
+            register(SignInCleanup(secrets))
         }
     }
     val photos by lazy { PhotoProcessor(app) }

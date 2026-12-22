@@ -72,7 +72,7 @@ internal class IntakeFixture : AutoCloseable {
         val api = GarageApi(server.url("/api/").toString(), "test")
         val session = SessionCoordinator(api, FakeSecretStore(), io)
         runBlocking {
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember = false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
         }
         workspace = (session.state.value as SessionState.Active).workspace
         customers = CustomerRepository(api, session)

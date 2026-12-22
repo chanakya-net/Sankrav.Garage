@@ -6,6 +6,7 @@ import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.features.auth.AuthModel
@@ -129,12 +130,8 @@ internal class GuidedOwnerTest {
             "activeWorkshop":$active,"workshops":[$memberships],"ownerVerified":$strong}"""
     }
 
-    private suspend fun beginSetup(
-        shared: Boolean = false,
-        locallyStrong: Boolean = false,
-    ): String {
-        if (shared) store.write(AuthRepository.SHARED, "true")
-        session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", locallyStrong)), false)
+    private suspend fun beginSetup(locallyStrong: Boolean = false): String {
+        session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", locallyStrong)))
         val epoch = (session.state.value as SessionState.NeedsWorkshopSetup).epoch
         workshops.form.name = "Apex"
         workshops.form.phone = "123"
@@ -143,8 +140,7 @@ internal class GuidedOwnerTest {
         assertEquals(url, withTimeout(5_000) { auth.browser.first() })
         val start = routes.requests.single { route(it) == START }
         assertEquals("true", start.field("requireMfa"))
-        assertEquals(shared.toString(), start.field("forceFresh"))
-        assertEquals(shared.toString(), start.field("sharedDevice"))
+        assertEquals("false", start.field("forceFresh"))
         val draft = garageJson.parseToJsonElement(requireNotNull(store.read(WorkshopRepository.OWNER_DRAFT))).jsonObject
         return draft
             .getValue("request")
@@ -156,7 +152,8 @@ internal class GuidedOwnerTest {
     @Test
     fun oneTapCreatesOnceAfterColdVerifiedReturnWithTheSameKey() =
         runBlocking {
-            val key = beginSetup(shared = true)
+            val key = beginSetup()
+            store.write(RememberedSession.CREDENTIAL, "")
             newGraph()
             session.restore()
             auth.receive(link)
@@ -169,7 +166,6 @@ internal class GuidedOwnerTest {
             assertEquals(1, routes.count(COMPLETE))
             assertEquals(1, routes.count(CREATE))
             assertEquals(key, routes.requests.single { route(it) == CREATE }.field("requestKey"))
-            assertFalse(session.remembered)
             assertNull(store.read(WorkshopRepository.OWNER_DRAFT))
         }
 
@@ -239,7 +235,7 @@ internal class GuidedOwnerTest {
     fun previousWorkshopSurvivesCancellationAndOwnerSelectionResumesOnce() =
         runBlocking {
             switch = true
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)))
             workshops.select(WORKSHOP_B, WORKSHOP_A)
             withTimeout(5_000) { auth.browser.first() }
             auth.cancel()
@@ -375,7 +371,7 @@ internal class GuidedOwnerTest {
         runBlocking {
             switch = true
             refuseOwner = true
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("initial", true)), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("initial", true)))
             workshops.select(WORKSHOP_B, WORKSHOP_A)
             assertEquals(url, withTimeout(5_000) { auth.browser.first() })
             assertEquals(1, routes.count(REFRESH))
@@ -409,7 +405,7 @@ internal class GuidedOwnerTest {
             val key = beginSetup()
             val old = store.read(AuthRepository.PENDING)
             newGraph()
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(proof("weak", false)))
             workshops.reset()
             pollUntil { !workshops.state.value.busy }
             workshops.create((session.state.value as SessionState.NeedsWorkshopSetup).epoch)

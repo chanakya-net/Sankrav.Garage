@@ -6,7 +6,6 @@ import { TranslocoPipe } from '@jsverse/transloco';
 import { IbButtonDirective } from '@sankrav.garage/ui';
 import { AuthService } from '../../core/auth/auth.service';
 import { takeEntry } from '../../core/auth/identity-entry';
-import { isSharedPhone, setSharedPhone } from '../../core/auth/shared-phone';
 import { AuthLayoutComponent } from '../../shared/auth-layout.component';
 import { OwnerVerification } from './owner-verification';
 import { IdentityNavigation, type OwnerAttempt, type Joined, type Refusal, appLink } from './identity-navigation';
@@ -25,7 +24,6 @@ export class SignInComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot;
   protected readonly path = this.route.routeConfig?.path;
-  protected readonly shared = signal(isSharedPhone());
   protected readonly remember = signal(this.auth.session()?.rememberMe ?? false);
   protected readonly owner = signal<OwnerAttempt | null>(null);
   protected readonly mode = signal<'web' | 'app' | 'join'>('web');
@@ -56,28 +54,12 @@ export class SignInComponent {
     }
   }
 
-  protected toggleShared(): void {
-    try {
-      setSharedPhone(!this.shared());
-      this.shared.set(isSharedPhone());
-      this.remember.set(false);
-      this.owner.set(null);
-      this.auth.clearLocalState();
-    } catch {
-      this.shared.set(true);
-      this.outcome.set('unavailable');
-    }
-  }
-
   protected async start(mode: 'web' | 'app' | 'join' = 'web'): Promise<void> {
     if (this.busy()) return;
     this.mode.set(mode);
     this.busy.set(true);
     try {
-      const navigation = await this.identity.start({
-        mode, entry: takeEntry(), shared: this.shared(),
-        remember: this.remember(),
-      });
+      const navigation = await this.identity.start({ mode, entry: takeEntry(), remember: this.remember() });
       if (!this.destroyRef.destroyed) location.assign(navigation);
     } catch (error) {
       this.outcome.set(error instanceof HttpErrorResponse && error.status !== 400 ? 'unavailable' : 'restart');
@@ -182,12 +164,9 @@ export class SignInComponent {
 
   private async resumeJoin({ userId, workshopId }: Joined, remember: boolean): Promise<void> {
     // An invitation proves membership only. An ordinary sign-in follows. Account usually completes it without
-    // asking again, except on a shared phone.
+    // asking again.
     this.auth.clearLocalState();
-    const shared = this.shared();
-    const navigation = await this.identity.start({
-      mode: 'web', shared, forceFresh: shared, remember, joined: { userId, workshopId },
-    });
+    const navigation = await this.identity.start({ mode: 'web', remember, joined: { userId, workshopId } });
     if (!this.destroyRef.destroyed) location.assign(navigation);
   }
 

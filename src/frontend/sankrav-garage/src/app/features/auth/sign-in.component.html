@@ -32,7 +32,9 @@
   } @else {
     <header class="ib-auth-header">
       <h1>{{ (outcome() ? 'auth.' + outcome() : 'auth.signInTitle') | transloco }}</h1>
-      <p>{{ (outcome() === 'second-factor-needed' ? 'auth.ownerHint' : 'auth.signInSubtitle') | transloco }}</p>
+      @if (outcome() === 'second-factor-needed') {
+        <p>{{ 'auth.ownerHint' | transloco }}</p>
+      }
     </header>
     <div class="ib-auth-body">
       @if (security()) {
@@ -40,31 +42,18 @@
           {{ 'auth.manage' | transloco }}
         </a>
       }
-      @if (auth.signOutNotice()) {
-        <p role="status" class="ib-auth-alert">{{ 'auth.pending' | transloco }}</p>
-      }
       @if (mode() !== 'web') {
         <p role="status">{{ (mode() === 'join' ? 'auth.reopenInvite' : 'auth.retryApp') | transloco }}</p>
-      } @else if (!auth.session()) {
-        <div>
-          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-[var(--ib-ink-2)]">
-            <input type="checkbox" class="h-4 w-4 accent-[var(--ib-primary)]" [checked]="shared()" (change)="toggleShared()" />
-            {{ 'auth.shared' | transloco }}
-          </label>
-          @if (!shared()) {
-            <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-[var(--ib-ink-2)]">
-              <input type="checkbox" class="h-4 w-4 accent-[var(--ib-primary)]" [checked]="remember()" (change)="remember.set(!remember())" />
-              {{ 'auth.rememberMe' | transloco }}
-            </label>
-          } @else {
-            <p class="text-xs text-[var(--ib-muted)]">{{ 'auth.sharedHint' | transloco }}</p>
-          }
-        </div>
-      }
-      @if (mode() === 'web') {
+      } @else {
         <button ibButton variant="primary" size="lg" type="button" class="w-full" [disabled]="busy()" (click)="start()">
           {{ (outcome() === 'second-factor-needed' ? 'auth.continue' : 'auth.signInButton') | transloco }}
         </button>
+        @if (!auth.session()) {
+          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-[var(--ib-ink-2)]">
+            <input type="checkbox" class="h-4 w-4 accent-[var(--ib-primary)]" [checked]="remember()" (change)="remember.set(!remember())" />
+            {{ 'auth.rememberMe' | transloco }}
+          </label>
+        }
       }
       @if (auth.session() && mode() !== 'app') {
         @if (owner() || outcome() === 'second-factor-needed') {

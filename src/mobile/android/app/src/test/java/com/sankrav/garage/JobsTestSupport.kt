@@ -74,7 +74,7 @@ internal class JobsHarness(
         role: String = "Adviser",
     ) = runBlocking {
         val body = sessionJson(access, refresh, sessionId, active = workshopJson(WORKSHOP_A, MEMBER_A, role), role = role)
-        session.install(garageJson.decodeFromString<AuthSessionResponse>(body), remember = false)
+        session.install(garageJson.decodeFromString<AuthSessionResponse>(body))
     }
 
     /** Runs model calls on the main thread, as the UI does. */

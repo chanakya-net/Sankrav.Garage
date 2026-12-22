@@ -245,7 +245,7 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
         Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         using var good = await browser.PostAsJsonAsync(Root + "app/start", start with { Channel = "android" });
         var attempt = (await ReadAsync(good)).GetProperty("attempt").GetString();
-        var (tabSecret, path) = await factory.Accounts.StartAsync(browser, "Asha", Email, flow: BrowserFlow.SharedApp);
+        var (tabSecret, path) = await factory.Accounts.StartAsync(browser, "Asha", Email, flow: BrowserFlow.FreshApp);
         await SyntheticAccounts.CallbackAsync(browser, path);
         using var completion = await browser.PostAsJsonAsync(Root + "complete", new { tabSecret });
         AssertRestart(await ReadAsync(completion));
@@ -257,13 +257,13 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task SharedAppCannotStageAfterBindingReplacementOrMissingSharedDeviceFlag(bool replaceBinding)
+    public async Task AppCannotStageAfterBindingReplacementOrMissingFreshFlag(bool replaceBinding)
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
         using var browser = await SyntheticAccounts.BrowserAsync(factory);
         await StartAndBindAsync(browser);
-        var flow = replaceBinding ? BrowserFlow.SharedApp : BrowserFlow.App;
+        var flow = replaceBinding ? BrowserFlow.FreshApp : BrowserFlow.App;
         var (tabSecret, path) = await factory.Accounts.StartAsync(browser, "Asha", Email, flow: flow);
         if (replaceBinding)
         {
@@ -279,7 +279,7 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
     {
         using var browser = await SyntheticAccounts.BrowserAsync(factory);
         var pending = await StartAndBindAsync(browser);
-        var (tabSecret, path) = await factory.Accounts.StartAsync(browser, "Asha", Email, flow: BrowserFlow.SharedApp);
+        var (tabSecret, path) = await factory.Accounts.StartAsync(browser, "Asha", Email, flow: BrowserFlow.FreshApp);
         await SyntheticAccounts.CallbackAsync(browser, path);
         using var completion = await browser.PostAsJsonAsync(Root + "complete", new { tabSecret });
         var staged = await ReadAsync(completion);
@@ -295,7 +295,7 @@ public sealed class IdentityBrowserTests(SharedPostgresFixture postgres)
     {
         var verifier = RandomToken();
         var challenge = Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes(verifier)));
-        var start = new AppStart("android", challenge, Guid.NewGuid(), true, SharedDevice: true);
+        var start = new AppStart("android", challenge, Guid.NewGuid(), true);
         using var response = await browser.PostAsJsonAsync(Root + "app/start", start);
         var redirect = await ReadAsync(response);
         var attempt = redirect.GetProperty("attempt").GetString()!;

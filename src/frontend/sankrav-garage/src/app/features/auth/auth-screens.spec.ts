@@ -35,50 +35,50 @@ describe('Identity navigation', () => {
 
   it('rejects malformed invitation and app inputs before bootstrap', async () => {
     const { identity, http } = setup();
-    await expect(identity.start({ mode: 'join', shared: false, entry: 'a'.repeat(1025) })).rejects.toThrow();
-    await expect(identity.start({ mode: 'join', shared: false, entry: '/bad' })).rejects.toThrow();
-    await expect(identity.start({ mode: 'app', shared: false, entry: 'short' })).rejects.toThrow();
+    await expect(identity.start({ mode: 'join', entry: 'a'.repeat(1025) })).rejects.toThrow();
+    await expect(identity.start({ mode: 'join', entry: '/bad' })).rejects.toThrow();
+    await expect(identity.start({ mode: 'app', entry: 'short' })).rejects.toThrow();
     http.verify();
   });
 
-  it('drains a pending sign-out before beginning a fresh login on a personal device', async () => {
+  it('drains a pending sign-out before beginning a fresh login', async () => {
     const { identity, http } = setup();
     localStorage.setItem('garage.revoke.test', 'revoker');
-    const pending = identity.start({ mode: 'web', shared: false });
+    const pending = identity.start({ mode: 'web' });
     http.expectNone(root + 'bootstrap');
     http.expectOne('/api/auth/sign-out').flush({ centralSignOut: 'pending' });
     (await vi.waitFor(() => http.expectOne(root + 'bootstrap'))).flush(bootstrap);
     const request = await vi.waitFor(() => http.expectOne(root + 'start'));
-    expect(request.request.body).toMatchObject({ forceFresh: true, sharedDevice: false });
+    expect(request.request.body).toMatchObject({ forceFresh: true });
     request.flush({ navigationUrl });
     await pending;
     http.verify();
   });
 
-  it('does not turn personal-device reauthentication into a shared-device session', async () => {
+  it('passes the fresh-login and second-factor demands of the app to Account', async () => {
     const { identity, http } = setup();
-    const pending = identity.start({ mode: 'app', shared: false, entry: 'a'.repeat(43) });
+    const pending = identity.start({ mode: 'app', entry: 'a'.repeat(43) });
     (await vi.waitFor(() => http.expectOne(root + 'bootstrap'))).flush(bootstrap);
-    (await vi.waitFor(() => http.expectOne(root + 'app/bind'))).flush({ forceFresh: true, sharedDevice: false, requireMfa: true });
+    (await vi.waitFor(() => http.expectOne(root + 'app/bind'))).flush({ forceFresh: true, requireMfa: true });
     const request = await vi.waitFor(() => http.expectOne(root + 'start'));
-    expect(request.request.body).toMatchObject({ forceFresh: true, sharedDevice: false, requireMfa: true });
+    expect(request.request.body).toMatchObject({ forceFresh: true, requireMfa: true });
     request.flush({ navigationUrl });
     await pending;
     http.verify();
   });
 
-  it('binds a shared app start and returns a link without installing a session in the browser', async () => {
+  it('binds an app start and returns a link without installing a session in the browser', async () => {
     const { identity, http } = setup();
     const attempt = 'a'.repeat(43);
-    const pending = identity.start({ mode: 'app', shared: false, entry: attempt });
+    const pending = identity.start({ mode: 'app', entry: attempt });
     (await vi.waitFor(() => http.expectOne(root + 'bootstrap'))).flush(bootstrap);
     const bind = await vi.waitFor(() => http.expectOne(root + 'app/bind'));
     expect(bind.request.body).toEqual({ attempt });
     expect(bind.request.headers.get('X-CSRF')).toBe(bootstrap.csrf);
-    bind.flush({ forceFresh: false, sharedDevice: true });
+    bind.flush({ forceFresh: false });
     const start = await vi.waitFor(() => http.expectOne(root + 'start'));
     expect(start.request.body).toEqual({
-      tabDigest: expect.stringMatching(/^[a-zA-Z0-9_-]{43}$/), returnPage: '/app-return', forceFresh: true, sharedDevice: true,
+      tabDigest: expect.stringMatching(/^[a-zA-Z0-9_-]{43}$/), returnPage: '/app-return', forceFresh: false,
     });
     start.flush({ navigationUrl });
     expect(await pending).toBe(navigationUrl);

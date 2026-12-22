@@ -54,30 +54,29 @@ The rules live in `src/proxy-edge.ts` and are unit tested.
   without reading it. No app session is installed in the PWA.
 - Identity routes are excluded from the service worker's navigation handling and from HTTP storage.
   Front-end checks guide the user through workshop selection, setup or two-step verification. The API
-  enforces all membership and Owner rules. Shared-phone mode forces fresh authentication and disables
-  persistent sessions. On shared devices, queued uploads and drafts are cleared before installing a
-  session and on sign-out. After a shared invitation, a fresh sign-in is required
-  before a session is issued. The workshop form survives the Owner verification redirect in this tab for
-  up to 30 minutes, scoped to the same person and device mode. Creation and sign-out erase the draft.
+  enforces all membership and Owner rules. After any
+  sign-out, the next sign-in on that browser asks Account for fresh authentication.
+  The workshop form survives the Owner verification redirect in this tab for
+  up to 30 minutes, scoped to the same person. Creation and sign-out erase the draft.
 
 ### Guided Owner verification
 
 `session.ownerVerified` tells the browser whether Account verified a second factor for this session.
 Workshop roles still come from the membership list. On a weak session, Create workshop or selecting
 an Owner membership starts `/api/identity/start` with `requireMfa: true` in this tab. The same flow runs
-once on a server refusal, including sign-in to a sole Owner workshop. The fresh-authentication and shared
-device flags stay independent. Account can reuse a recent primary sign-in and take the owner straight to
+once on a server refusal, including sign-in to a sole Owner workshop. The fresh-authentication
+flag stays independent. Account can reuse a recent primary sign-in and take the owner straight to
 authenticator setup or an existing challenge.
 
 `OwnerVerification` records the intended operation with the tab secret. Completion consumes the attempt
-before contacting the API. The action has a five-minute deadline and requires the same person, matching
-device mode and verified MFA. A saved form alone never triggers a write. Create uses a unique request key
+before contacting the API. The action has a five-minute deadline and requires the same person and
+verified MFA. A saved form alone never triggers a write. Create uses a unique request key
 that stays stable while retrying identical details. If membership appeared during verification, the user
 chooses a workshop instead. A switch rechecks the workshop, member and Owner role. Late create responses
 cannot replace another session family. Cancellation or failure returns the owner to editable workshop
 details or the chooser. A later retry always requires an explicit action.
 
-## Shared-Phone Session Safety
+## Session Safety
 
 - `AuthService` holds the session in a signal. `AuthStorage` keeps the "remember me" copy in IndexedDB (`sankrav-garage` database, `auth` store, key `remembered`) so the service worker can read it for Background Sync uploads (service workers cannot read Web Storage). Sessions without "remember me" stay in `sessionStorage`. A legacy `garage.auth.session.local` copy in `localStorage` is read once, moved to IndexedDB and deleted; if IndexedDB is unavailable the app falls back to `localStorage`.
 - `session-record.ts`, `remembered-session.store.ts`, `core/storage/garage-idb.ts` and everything in `core/outbox/` except `outbox.service.ts` import nothing from Angular, because the service worker bundle (`garage-background-sync.js`) uses them too.
@@ -88,7 +87,7 @@ details or the chooser. A later retry always requires an explicit action.
   A refused refresh ends the session. A 503 pauses sign-in, keeps drafts and queued work and retries with
   backoff. Reads can retry automatically. Writes are left to the owning flow so non-idempotent changes
   are never replayed by the interceptor. Background refresh outages leave uploads waiting and never open a browser.
-- Half-filled intake drafts are the only job data kept on the phone (`localStorage`, key `garage.intake-draft.v1.{userId}.{workshopId}`, see `core/jobs/intake-draft.storage.ts`). They are removed once the job opens, and `AuthService.clearLocalState()` removes every draft synchronously on sign-out, so the next person on a shared phone never sees them.
+- Half-filled intake drafts are the only job data kept on the phone (`localStorage`, key `garage.intake-draft.v1.{userId}.{workshopId}`, see `core/jobs/intake-draft.storage.ts`). They are removed once the job opens, and `AuthService.clearLocalState()` removes every draft synchronously on sign-out, so another person who signs in on that phone never sees them.
 
 ## Jobs: Retries & Two-Person Edits
 
@@ -113,7 +112,7 @@ details or the chooser. A later retry always requires an explicit action.
 - **Parallel, adaptive.** A photo saved while a run is going wakes the run (`WorkNotifier`), and it fills a free slot at once instead of waiting for the sends in flight. 2 uploads at once by default, 3 at most (4G), 1 on 2G or data saver. A timeout drops to 1; three successes in a row climb one step. Photos time out after 90 s, notes after 20 s.
 - **Outcomes.** `200/201` removes the item and emits `sent$` (the photo and note stores merge the server's reply). A `401` stops the run and leaves everything waiting. No network, `408`, `425`, `429`, `5xx`, `Photo.BodyIncomplete`, `Photo.StorageUnavailable` and `409 Concurrency.Conflict` (database lock contention) retry after 10 s, 30 s, 2 min, then every 10 min. Any other answer marks the item `failed` with its code until someone retries or deletes it. `online`, `pageshow` and `visibilitychange` wake the queue and skip the back-off.
 - **Background.** With "remember me", the page registers the Background Sync tag `garage-photo-upload` (Android Chrome) as soon as an item is saved, and again at start-up when items are waiting. So photos taken offline, or an app closed mid-upload, still upload in the background. The service worker refreshes only inside `garage.auth.refresh:{userId}`, the same lock as `RefreshCoordinator`, and never signs anyone out. After a refresh it writes the new tokens only if the stored session is still the same person's session on this device (`isSameDevice`), so a person who signed in meanwhile is never overwritten. `SESSION_CLEARED` stops every background run in progress, not only the latest. iPhone browsers have no Background Sync: items upload when the app is next opened, and the waiting bar asks people to keep the app open (`needsAppOpen`).
-- **Personal-device sign-out** keeps the items on the phone and warns with the count first (`AppShellComponent.signOut`); the count includes photos still being prepared. They upload when the same person signs in again on that phone.
+- **Sign-out** keeps the items on the phone and warns with the count first (`AppShellComponent.signOut`); the count includes photos still being prepared. They upload when the same person signs in again on that phone.
 - The app asks for lasting storage (`navigator.storage.persist()`) at start.
 - **Notes** go through the same queue: `JobDetailStore.addNote` resolves `true` once the note is safely on the phone, and the notes list shows queued notes as Waiting or Failed with retry and delete.
 

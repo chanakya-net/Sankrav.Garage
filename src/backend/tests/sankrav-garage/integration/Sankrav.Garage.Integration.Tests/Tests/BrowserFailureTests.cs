@@ -52,7 +52,7 @@ public sealed class BrowserFailureTests(SharedPostgresFixture postgres)
         using var browser = await SyntheticAccounts.BrowserAsync(factory);
         var pending = await IdentityBrowserTests.StartAndBindAsync(browser);
         accounts.VerifiedEmail = error != "missing_email";
-        var (tabSecret, path) = await accounts.StartAsync(browser, "Alex", Address, flow: BrowserFlow.SharedApp);
+        var (tabSecret, path) = await accounts.StartAsync(browser, "Alex", Address, flow: BrowserFlow.FreshApp);
         await SyntheticAccounts.CallbackAsync(browser, accounts.VerifiedEmail ? Failure(path, error) : path);
         using var completion = await browser.PostAsJsonAsync(Complete, new { tabSecret });
         var body = await AssertSafeAsync(completion, "app-return");

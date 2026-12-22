@@ -31,7 +31,7 @@ internal class CustomerRepositoryTest {
                 repeat(3) { server.enqueue(json(200, customer)) }
                 val api = GarageApi(server.url("/api/").toString(), "test")
                 val session = SessionCoordinator(api, FakeSecretStore(), scope)
-                session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember = false)
+                session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
                 val workspace = (session.state.value as SessionState.Active).workspace
                 val customers = CustomerRepository(api, session)
                 val changes = listOf(EmailChange.Unchanged, EmailChange.Clear, EmailChange.Replace(" ravi@example.test "))

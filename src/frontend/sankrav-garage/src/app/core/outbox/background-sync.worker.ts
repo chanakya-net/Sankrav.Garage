@@ -3,7 +3,7 @@
  * Bundled into garage-background-sync.js by scripts/finalize-service-worker.mjs and loaded by
  * service-worker/protected-api-worker.js before Angular's worker. Android only: iPhone has no
  * Background Sync, and there the page drains the queue when the app is opened (S3-4).
- * Nothing here touches a cache: /api responses are never stored (Shared-Phone & PWA Safety).
+ * Nothing here touches a cache: /api responses are never stored (Sign-Out & PWA Safety).
  */
 import { readRememberedSession, writeRememberedSession } from '../auth/remembered-session.store';
 import type { StoredAuthSession } from '../auth/session-record';

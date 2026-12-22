@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 // Only revocation capabilities survive local sign-out. Neither access nor refresh credentials may be queued.
@@ -14,11 +14,12 @@ export class SignOutQueue {
   private timer?: ReturnType<typeof setTimeout>;
   private delay = 2_000;
   private active: Promise<void> | null = null;
-  readonly notice = signal(false);
+  /** Somebody signed out here and nobody has signed in since, so the next sign-in must ask again. */
+  private signedOut = false;
 
   private load(): void {
     try {
-      if (localStorage.getItem(FRESH)) this.notice.set(true);
+      if (localStorage.getItem(FRESH)) this.signedOut = true;
       for (const key of Object.keys(localStorage)) {
         const token = key.startsWith(PREFIX) && localStorage.getItem(key);
         if (token) {
@@ -39,13 +40,13 @@ export class SignOutQueue {
       clearTimeout(this.timer);
     });
     if (this.pending.size) {
-      this.notice.set(true);
+      this.signedOut = true;
       queueMicrotask(retry);
     }
   }
 
   enqueue(token: string): void {
-    this.notice.set(true);
+    this.signedOut = true;
     const key = PREFIX + crypto.randomUUID();
     this.pending.set(key, token);
     try {
@@ -58,14 +59,14 @@ export class SignOutQueue {
 
   async beforeLogin(): Promise<boolean> {
     this.load();
-    const fresh = this.pending.size > 0 || this.notice();
+    const fresh = this.pending.size > 0 || this.signedOut;
     if (this.pending.size) await this.flush();
     return fresh;
   }
 
   signedIn(): void {
     if (this.pending.size) return;
-    this.notice.set(false);
+    this.signedOut = false;
     try {
       localStorage.removeItem(FRESH);
     } catch {

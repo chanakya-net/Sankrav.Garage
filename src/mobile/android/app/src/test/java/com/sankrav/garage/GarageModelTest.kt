@@ -92,7 +92,7 @@ internal class GarageModelTest {
     private fun signIn() =
         runBlocking {
             val response = garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1"))
-            session.install(response, remember = false)
+            session.install(response)
             pollUntil { model.state.value.workspace != null }
         }
 

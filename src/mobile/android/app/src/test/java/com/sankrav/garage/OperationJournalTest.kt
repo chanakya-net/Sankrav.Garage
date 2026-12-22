@@ -67,7 +67,7 @@ internal class OperationJournalTest {
             server.start()
             val api = GarageApi(server.url("/api/").toString(), "test")
             session = SessionCoordinator(api, FakeSecretStore(), scope)
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember = false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
             jobs = JobRepository(api, session)
             return (session.state.value as SessionState.Active).workspace
         }

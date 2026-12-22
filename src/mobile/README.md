@@ -75,10 +75,9 @@ return link. The Garage API alone uses the shared Sankrav Account registration, 
 service secrets. When an owner needs two-step verification, Garage opens Sankrav Account automatically.
 Tap **Create workshop** once, follow the prompts to set up or use an authenticator, and save any recovery
 codes shown. Garage submits the same workshop details on return. Cancelling keeps the details editable.
-Choosing an Owner workshop also resumes automatically after verification. On shared devices turn on
-**Shared phone** before sign-in. Turning it on deletes existing unsent work for everyone after confirmation.
-Each sign-in then requires fresh authentication and sign-out discards
-unsent work. On a personal device a remembered refresh token is kept in Android Keystore-backed storage.
+Choosing an Owner workshop also resumes automatically after verification. The refresh token is
+kept in Android Keystore-backed storage, so the app stays signed in after a restart. Sign-out deletes it and
+unfinished drafts, keeps unsent uploads for the same person, and makes the next sign-in ask for fresh authentication.
 Sign out everywhere opens the account portal. During temporary service outages Garage keeps drafts and retries
 session checks automatically.
 

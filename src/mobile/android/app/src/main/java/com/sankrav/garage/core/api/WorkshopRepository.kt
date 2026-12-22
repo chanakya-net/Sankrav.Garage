@@ -117,7 +117,7 @@ internal class WorkshopRepository(
             ) {
                 throw ProtocolFailure()
             }
-            session.install(response.session, session.remembered, expectedEpoch = epoch)
+            session.install(response.session, expectedEpoch = epoch)
             forgetConfirmed(slot)
             response.workshop
         }

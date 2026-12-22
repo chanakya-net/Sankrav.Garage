@@ -72,7 +72,7 @@ internal class SessionRestore(
             cleanup.clearDurableQuietly()
             return ledger.signedOut(SignedOutReason.Uncertain)
         }
-        val next = Credentials.from(response, true, ledger.nextGeneration())
+        val next = Credentials.from(response, ledger.nextGeneration())
         if (!rotation.commit(next)) return
         ledger.credentials = next
         verify()

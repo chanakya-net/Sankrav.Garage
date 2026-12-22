@@ -99,7 +99,7 @@ internal sealed class AccountCheck(
 }
 
 internal sealed record Destination(
-    string Page, string Channel = "web", Guid? Installation = null, InvitationEvidence? Invite = null, bool SharedJoin = false);
+    string Page, string Channel = "web", Guid? Installation = null, InvitationEvidence? Invite = null);
 
 internal sealed record Person(StaffUser User, AccountLink Link);
 
@@ -142,14 +142,7 @@ internal sealed class Admission(
         }
 
         // The invitation proves membership only and carries no name. An ordinary sign-in opens the workshop next.
-        // On a shared phone, first end the session that verified the invitation.
-        var queued = target.SharedJoin && await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
         await tx.CommitAsync(ct);
-        if (queued)
-        {
-            await state.DeliverAfterCommitAsync(person.Link.Subject, proof.Account.Sid, ct);
-        }
-
         return new Outcome("joined") { UserId = person.User.Id, WorkshopId = row.WorkshopId };
     }
 

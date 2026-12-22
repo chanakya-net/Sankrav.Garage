@@ -8,7 +8,6 @@ import com.sankrav.garage.core.auth.AuthRepository
 import com.sankrav.garage.core.auth.LockReason
 import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
-import com.sankrav.garage.core.auth.SessionParticipant
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.features.auth.AuthModel
 import kotlinx.coroutines.CoroutineScope
@@ -133,7 +132,7 @@ internal class AuthModelTest {
             assertEquals(listOf("signed-in"), results.filterNotNull())
             assertEquals(1, routes.count(COMPLETE))
             assertTrue(session.state.value is SessionState.Active)
-            assertTrue(session.remembered)
+            assertTrue(store.values.containsKey(RememberedSession.CREDENTIAL))
             assertFalse(store.values.containsKey(AuthRepository.PENDING))
             val start = routes.requests.first()
             val complete = routes.requests.last()
@@ -186,20 +185,6 @@ internal class AuthModelTest {
         }
 
     @Test
-    fun sharedPhoneForcesFreshAuthenticationAndNeverRemembersCredentials() =
-        runTest {
-            session.restore()
-            val auth = repository()
-            auth.shared(true)
-            repository().start(false)
-            assertEquals("true", routes.requests.single().field("forceFresh"))
-            assertEquals("true", routes.requests.single().field("sharedDevice"))
-            auth.complete(code)
-            assertFalse(session.remembered)
-            assertFalse(store.values.containsKey(RememberedSession.CREDENTIAL))
-        }
-
-    @Test
     fun offlineLogoutRemovesCredentialsAndRetriesWithOnlyTheRevocationCapability() =
         runTest {
             session.restore()
@@ -209,7 +194,6 @@ internal class AuthModelTest {
             offline = true
             session.signOut()
             assertTrue(session.state.value is SessionState.SignedOut)
-            assertTrue(session.pendingLogout.value)
             assertFalse(store.values.containsKey(RememberedSession.CREDENTIAL))
             pollUntil { routes.count(SIGN_OUT) == 1 }
             assertTrue(store.values.values.any { it.contains("revoke-only") })
@@ -284,43 +268,26 @@ internal class AuthModelTest {
         }
 
     @Test
-    fun ownerReauthenticationDoesNotEnableSharedDeviceMode() =
+    fun ownerReauthenticationForcesAFreshLogin() =
         runTest {
             session.restore()
             repository().start(true)
             assertEquals("true", routes.requests.single().field("forceFresh"))
-            assertEquals("false", routes.requests.single().field("sharedDevice"))
         }
 
     @Test
-    fun coldSharedOwnerReturnUsesThePendingAttemptEvenThoughTheOldFamilyIsGone() =
+    fun coldOwnerReturnUsesThePendingAttemptEvenThoughTheOldFamilyIsGone() =
         runTest {
             session.restore()
             val auth = repository()
-            var cleared = 0
-            var prepared = 0
-            session.register(
-                object : SessionParticipant {
-                    override suspend fun clearAccount(userId: String) {
-                        cleared++
-                    }
-
-                    override suspend fun prepareSharedLogin() {
-                        prepared++
-                    }
-                },
-            )
-            auth.shared(true)
-            assertEquals(1, cleared)
             auth.start(false)
             auth.complete(code)
-            assertEquals(1, prepared)
             auth.start(true)
+            store.write(RememberedSession.CREDENTIAL, "")
             session = SessionCoordinator(api, store, scope)
             session.restore()
             assertNull(session.loginId)
             assertEquals("signed-in", repository().complete(code))
-            assertFalse(session.remembered)
         }
 
     @Test
@@ -367,7 +334,6 @@ internal class AuthModelTest {
             repository().start(false)
             assertEquals(listOf(SIGN_OUT, START), routes.requests.map(::route))
             assertEquals("true", routes.requests.last().field("forceFresh"))
-            assertEquals("false", routes.requests.last().field("sharedDevice"))
             session = SessionCoordinator(api, store, scope)
             session.restore()
             repository().start(false)

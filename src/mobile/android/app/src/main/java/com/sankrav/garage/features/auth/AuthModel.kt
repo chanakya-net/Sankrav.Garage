@@ -19,8 +19,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 internal data class AuthUiState(
-    val busy: Boolean = true,
-    val shared: Boolean = false,
+    val busy: Boolean = false,
     val message: Int? = null,
     val retryAt: Instant? = null,
 )
@@ -31,41 +30,15 @@ internal class AuthModel(
 ) : ViewModel() {
     private val mutable = MutableStateFlow(AuthUiState())
     val state = mutable.asStateFlow()
-    val pendingLogout = auth.pendingLogout
     val paused = auth.paused
     private val launches = Channel<String>(capacity = 1)
     val browser = launches.receiveAsFlow()
     private var completing = false
     private var launchingOwner = false
 
-    init {
-        viewModelScope.launch {
-            try {
-                val shared = auth.shared()
-                mutable.update { it.copy(shared = shared) }
-            } catch (_: GarageFailure) {
-                mutable.update { it.copy(message = R.string.auth_session_not_saved) }
-            } finally {
-                if (!completing) mutable.update { it.copy(busy = false) }
-            }
-        }
-    }
-
     suspend fun portal() = auth.portal()
 
     suspend fun resume() = auth.resume()
-
-    fun setShared(value: Boolean) {
-        if (state.value.busy) return
-        runTask {
-            try {
-                auth.shared(value)
-            } finally {
-                val current = auth.shared()
-                mutable.update { it.copy(shared = current) }
-            }
-        }
-    }
 
     fun start(forceFresh: Boolean = false) {
         if (state.value.busy || state.value.retryAt?.isAfter(Instant.now()) == true) return

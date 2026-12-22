@@ -194,8 +194,6 @@ Lcom/sankrav/garage/core/auth/SessionState$NeedsWorkshopSetup;
 Lcom/sankrav/garage/core/auth/SessionState$Restoring;
 Lcom/sankrav/garage/core/auth/SessionState$SignedOut;
 Lcom/sankrav/garage/core/auth/SessionState;
-Lcom/sankrav/garage/core/auth/SharedPhoneCleanup$clearSharedWork$1;
-Lcom/sankrav/garage/core/auth/SharedPhoneCleanup;
 Lcom/sankrav/garage/core/auth/SignOutQueue$Companion;
 Lcom/sankrav/garage/core/auth/SignOutQueue$read$1;
 Lcom/sankrav/garage/core/auth/SignOutQueue$recover$1;
@@ -608,7 +606,6 @@ SPLcom/sankrav/garage/GarageServices$startup$2;->invokeSuspend(Ljava/lang/Object
 SPLcom/sankrav/garage/GarageServices;-><clinit>()V
 SPLcom/sankrav/garage/GarageServices;-><init>(Landroid/content/Context;)V
 SPLcom/sankrav/garage/GarageServices;->access$clearPdfs(Lcom/sankrav/garage/GarageServices;)V
-SPLcom/sankrav/garage/GarageServices;->access$getSharedCleanup(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/auth/SharedPhoneCleanup;
 SPLcom/sankrav/garage/GarageServices;->access$getStartup$p(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/ServiceStartup;
 SPLcom/sankrav/garage/GarageServices;->alerts_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/alerts/AlertRepository;
 SPLcom/sankrav/garage/GarageServices;->api_delegate$lambda$0()Lcom/sankrav/garage/core/api/GarageApi;
@@ -633,7 +630,6 @@ SPLcom/sankrav/garage/GarageServices;->getPhotos()Lcom/sankrav/garage/core/photo
 SPLcom/sankrav/garage/GarageServices;->getPush()Lcom/sankrav/garage/core/notifications/PushRegistration;
 SPLcom/sankrav/garage/GarageServices;->getSecrets()Lcom/sankrav/garage/core/storage/AndroidSecretStore;
 SPLcom/sankrav/garage/GarageServices;->getSession()Lcom/sankrav/garage/core/auth/SessionCoordinator;
-SPLcom/sankrav/garage/GarageServices;->getSharedCleanup()Lcom/sankrav/garage/core/auth/SharedPhoneCleanup;
 SPLcom/sankrav/garage/GarageServices;->getWorkshops()Lcom/sankrav/garage/core/api/WorkshopRepository;
 SPLcom/sankrav/garage/GarageServices;->intake_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/db/IntakeSubmitter;
 SPLcom/sankrav/garage/GarageServices;->jobs_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/api/JobRepository;
@@ -645,7 +641,6 @@ SPLcom/sankrav/garage/GarageServices;->photos_delegate$lambda$0(Lcom/sankrav/gar
 SPLcom/sankrav/garage/GarageServices;->push_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/notifications/PushRegistration;
 SPLcom/sankrav/garage/GarageServices;->secrets_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/storage/AndroidSecretStore;
 SPLcom/sankrav/garage/GarageServices;->session_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/auth/SessionCoordinator;
-SPLcom/sankrav/garage/GarageServices;->sharedCleanup_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/auth/SharedPhoneCleanup;
 SPLcom/sankrav/garage/GarageServices;->start(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLcom/sankrav/garage/GarageServices;->workshops_delegate$lambda$0(Lcom/sankrav/garage/GarageServices;)Lcom/sankrav/garage/core/api/WorkshopRepository;
 SPLcom/sankrav/garage/GarageState;-><clinit>()V
@@ -1021,10 +1016,6 @@ SPLcom/sankrav/garage/core/auth/SessionState$SignedOut;-><clinit>()V
 SPLcom/sankrav/garage/core/auth/SessionState$SignedOut;-><init>(Lcom/sankrav/garage/core/auth/SignedOutReason;)V
 SPLcom/sankrav/garage/core/auth/SessionState$SignedOut;->equals(Ljava/lang/Object;)Z
 SPLcom/sankrav/garage/core/auth/SessionState$SignedOut;->getReason()Lcom/sankrav/garage/core/auth/SignedOutReason;
-SPLcom/sankrav/garage/core/auth/SharedPhoneCleanup$clearSharedWork$1;-><init>(Lcom/sankrav/garage/core/auth/SharedPhoneCleanup;Lkotlin/coroutines/Continuation;)V
-SPLcom/sankrav/garage/core/auth/SharedPhoneCleanup;-><clinit>()V
-SPLcom/sankrav/garage/core/auth/SharedPhoneCleanup;-><init>(Landroid/content/Context;Lcom/sankrav/garage/core/storage/SecretStore;Lcom/sankrav/garage/core/db/GarageDatabase;)V
-SPLcom/sankrav/garage/core/auth/SharedPhoneCleanup;->clearSharedWork(Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 SPLcom/sankrav/garage/core/auth/SignOutQueue$Companion;-><init>()V
 SPLcom/sankrav/garage/core/auth/SignOutQueue$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLcom/sankrav/garage/core/auth/SignOutQueue$read$1;-><init>(Lcom/sankrav/garage/core/auth/SignOutQueue;Lkotlin/coroutines/Continuation;)V
@@ -1417,9 +1408,6 @@ SPLcom/sankrav/garage/features/auth/SignInScreenKt$WhenMappings;-><clinit>()V
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->$r8$lambda$VB_6Wa4dEMTMnvQ7tkKI9Mn2OaE()Landroidx/compose/runtime/MutableState;
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->PortalButton$lambda$2(ZLandroidx/compose/foundation/layout/RowScope;Landroidx/compose/runtime/Composer;I)Lkotlin/Unit;
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->PortalButton(Lcom/sankrav/garage/features/auth/AuthModel;ZLandroidx/compose/runtime/Composer;II)V
-SPLcom/sankrav/garage/features/auth/SignInScreenKt;->SharedPhoneSetting$lambda$0$0()Landroidx/compose/runtime/MutableState;
-SPLcom/sankrav/garage/features/auth/SignInScreenKt;->SharedPhoneSetting$lambda$1(Landroidx/compose/runtime/MutableState;)Z
-SPLcom/sankrav/garage/features/auth/SignInScreenKt;->SharedPhoneSetting(ZLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)V
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->SignInForm$lambda$0(Landroidx/compose/runtime/State;)Z
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->SignInForm(Lcom/sankrav/garage/features/auth/AuthModel;Lcom/sankrav/garage/features/auth/AuthUiState;Lcom/sankrav/garage/core/auth/SignedOutReason;Landroidx/compose/runtime/Composer;I)V
 SPLcom/sankrav/garage/features/auth/SignInScreenKt;->reasonText(Lcom/sankrav/garage/core/auth/SignedOutReason;)Ljava/lang/Integer;

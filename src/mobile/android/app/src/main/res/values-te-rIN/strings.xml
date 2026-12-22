@@ -10,9 +10,7 @@
     <string name="theme_dark">డార్క్</string>
     <string name="theme_system">సిస్టమ్</string>
     <string name="sign_in_title">గ్యారేజ్‌లో సైన్ ఇన్ చేయండి</string>
-    <string name="sign_in_subtitle">ఈ షిఫ్ట్ కోసం మీ సిబ్బంది ఖాతాను ఉపయోగించండి.</string>
     <string name="auth_panel_heading">వర్క్‌షాప్ ఫ్లోర్ కోసం రూపొందించిన జాబ్ బుక్.</string>
-    <string name="auth_panel_point_shifts">షేర్డ్ వర్క్‌షాప్ ఫోన్‌లలో తక్షణ షిఫ్ట్ మార్పు</string>
     <string name="auth_panel_point_roles">యజమాని, మేనేజర్, సలహాదారు మరియు మెకానిక్ అనుమతులు</string>
     <string name="auth_panel_point_languages">9 భారతీయ భాషలలో అందుబాటులో ఉంది</string>
     <string name="app_sign_out">సైన్ అవుట్</string>
@@ -602,9 +600,6 @@
     <string name="sso_second">రెండు దశల ధృవీకరణ అవసరం</string>
     <string name="sso_unavailable">తాత్కాలికంగా అందుబాటులో లేదు</string>
     <string name="sso_restart">మళ్లీ ప్రారంభించండి</string>
-    <string name="sso_pending">ఈ పరికరంలో మీ Sankrav ఖాతా నుండి సైన్ అవుట్ అవుతోంది.</string>
-    <string name="sso_shared">ఉమ్మడి ఫోన్</string>
-    <string name="sso_shared_info">ప్రతిసారీ మళ్లీ సైన్ ఇన్ చేయండి. సైన్ అవుట్ చేస్తే పంపని ఫోటోలు, గమనికలు తొలగిపోతాయి.</string>
     <string name="sso_paused">సైన్ ఇన్ ఆగింది. స్వయంచాలకంగా మళ్లీ ప్రయత్నిస్తోంది…</string>
     <string name="sso_manage">Sankrav ఖాతా నిర్వహించండి</string>
     <string name="sso_everywhere">అన్ని పరికరాల నుండి సైన్ అవుట్ చేయండి</string>
@@ -743,5 +738,4 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">మెకానిక్ ఎస్టిమేట్‌ను ఆమోదం కోసం పంపారు</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ఎస్టిమేట్ ఆమోద లింక్ సమాధానం లేకుండానే గడువు ముగిసింది</string>
     <string name="alerts_kind_answer_flagged_unversioned">ఈ సమాధానం చూడండి: ఎస్టిమేట్‌కి సమాధానం వచ్చింది, కానీ ఏదో అసాధారణంగా ఉంది</string>
-    <string name="sso_shared_confirm">షేర్ చేసే ఫోన్ ఆన్ చేస్తే ఈ ఫోన్‌లో అందరి పంపని పని, ఫోటోలు, డ్రాఫ్ట్‌లు తొలగిపోతాయి. కొనసాగించాలా?</string>
 </resources>

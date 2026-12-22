@@ -6,7 +6,6 @@ import { TranslocoService } from '@jsverse/transloco';
 import { extractProblemCode, extractProblemMessage } from '../../core/api/problem-error';
 import { AuthStorage } from '../../core/auth/auth.storage';
 import { AuthService } from '../../core/auth/auth.service';
-import { isSharedPhone } from '../../core/auth/shared-phone';
 import { discardSetup, readSetup } from '../../core/auth/workshop-setup-draft';
 import { WorkshopService } from '../../core/workshops/workshop.service';
 import { IdentityNavigation, type OwnerAction, type OwnerAttempt } from './identity-navigation';
@@ -24,19 +23,16 @@ export class OwnerVerification {
   private readonly workshops = inject(WorkshopService);
 
   async begin(userId: string, action: OwnerAction, remember = this.auth.session()?.rememberMe ?? false): Promise<void> {
-    const shared = isSharedPhone();
     const previousFamily = this.auth.session()?.familyId;
-    const owner = { userId, action, previousFamily, expires: Date.now() + ATTEMPT_MS, shared };
-    const url = await this.identity.start({ mode: 'web', shared, owner, remember });
-    if (this.identity.pendingOwner()?.userId !== userId || isSharedPhone() !== shared ||
-        previousFamily !== this.auth.session()?.familyId) {
+    const owner = { userId, action, previousFamily, expires: Date.now() + ATTEMPT_MS };
+    const url = await this.identity.start({ mode: 'web', owner, remember });
+    if (this.identity.pendingOwner()?.userId !== userId || previousFamily !== this.auth.session()?.familyId) {
       throw new Error('Verification superseded');
     }
     location.assign(url);
   }
 
   async originalSession(owner: OwnerAttempt): Promise<boolean> {
-    if (owner.shared !== isSharedPhone()) return false;
     if (!owner.previousFamily) return true;
     const current = this.auth.session() ?? await this.storage.loadRememberedSession();
     return current?.user.id === owner.userId && current.familyId === owner.previousFamily;
@@ -72,8 +68,9 @@ export class OwnerVerification {
 
   private verifiedSession(owner: OwnerAttempt) {
     const session = this.auth.session();
-    if (!session?.ownerVerified || session.user.id !== owner.userId || owner.expires <= Date.now() ||
-        owner.shared !== isSharedPhone()) throw new Error('Verification expired');
+    if (!session?.ownerVerified || session.user.id !== owner.userId || owner.expires <= Date.now()) {
+      throw new Error('Verification expired');
+    }
     return session;
   }
 

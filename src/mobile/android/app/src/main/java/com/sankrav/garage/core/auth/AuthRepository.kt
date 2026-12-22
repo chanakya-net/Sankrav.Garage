@@ -37,7 +37,6 @@ private data class PendingLogin(
     val verifier: String,
     val installationId: String,
     val expires: Long,
-    val shared: Boolean,
     val previousSession: String?,
     val owner: OwnerAction? = null,
 ) {
@@ -57,17 +56,8 @@ internal class AuthRepository(
     private val origin = "https://$host"
     private var expiry: Job? = null
     val paused get() = session.paused
-    val pendingLogout get() = session.pendingLogout
 
     suspend fun resume() = session.resume()
-
-    suspend fun shared(): Boolean = store.read(SHARED) == "true"
-
-    suspend fun shared(value: Boolean) =
-        mutex.withLock {
-            clear()
-            if (value) session.enableSharedPhone() else store.write(SHARED, "false")
-        }
 
     /** Resolve on demand so simply receiving an unsolicited link never initiates a network request. */
     suspend fun portal(): String {
@@ -94,20 +84,19 @@ internal class AuthRepository(
         owner: OwnerAction?,
     ): String {
         clear()
-        val shared = shared()
         val previous = session.loginId
         if (owner != null && previous != null && session.userId != owner.userId) throw StaleScope()
         val installation = installation(store)
         val verifier = encode(ByteArray(RANDOM_BYTES).also { SecureRandom().nextBytes(it) })
         val challenge = encode(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
         val needsNewSession = session.signOuts.beforeLogin()
-        val request = AppStart(challenge, installation, shared || forceFresh || needsNewSession, shared, requireMfa = owner != null)
+        val request = AppStart(challenge, installation, forceFresh || needsNewSession, requireMfa = owner != null)
         val reply = api.send<AppStarted>(Verb.Post, "identity/app/start", null, jsonOf(request)).value
         if (!reply.attempt.matches(TOKEN) || reply.signInUrl != "$origin/app-sign-in?attempt=${reply.attempt}") throw ProtocolFailure()
         if (!reply.expiresAt.isAfter(clock.instant()) || previous != session.loginId) throw ProtocolFailure()
         store.write(PORTAL, validatePortal(reply.accountPortal))
         val deadline = minOf(reply.expiresAt, clock.instant().plusSeconds(MAX_AGE))
-        val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), shared, previous, owner)
+        val pending = PendingLogin(reply.attempt, verifier, installation, deadline.toEpochMilli(), previous, owner)
         store.write(PENDING, garageJson.encodeToString(PendingLogin.serializer(), pending))
         expiry = expireAfter(Duration.between(clock.instant(), deadline), owner)
         return reply.signInUrl
@@ -177,9 +166,7 @@ internal class AuthRepository(
     private suspend fun validAttempt(
         pending: PendingLogin,
         code: String,
-    ): Boolean =
-        pending.expires > clock.millis() && code.matches(TOKEN) &&
-            pending.shared == shared() && pending.installationId == store.read(INSTALLATION)
+    ): Boolean = pending.expires > clock.millis() && code.matches(TOKEN) && pending.installationId == store.read(INSTALLATION)
 
     private suspend fun accept(
         result: AppCompleted,
@@ -216,7 +203,7 @@ internal class AuthRepository(
             } else {
                 owner
             }
-        session.install(credentials, remember = !pending.shared, expectedLogin = current.orEmpty(), ownerAction = action)
+        session.install(credentials, expectedLogin = current.orEmpty(), ownerAction = action)
         return "signed-in"
     }
 
@@ -252,7 +239,6 @@ internal class AuthRepository(
     private fun encode(bytes: ByteArray) = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
 
     companion object {
-        const val SHARED = "garage-shared"
         const val PENDING = "garage-login"
         const val EXPIRED = "garage-login-expired"
         private const val PORTAL = "garage-portal"

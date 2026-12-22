@@ -6,6 +6,7 @@ import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.auth.AuthRepository
+import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.storage.AndroidSecretStore
@@ -93,12 +94,13 @@ internal class AccountReturnTest {
                     val api = GarageApi(server.baseUrl, "test")
                     val old = SessionCoordinator(api, vault(), before)
                     val weak = garageJson.decodeFromString<AppCompleted>(signedIn())
-                    old.install(requireNotNull(weak.session), remember = false)
+                    old.install(requireNotNull(weak.session))
                     val setup = WorkshopRepository(api, old, vault())
                     val epoch = (old.state.value as SessionState.NeedsWorkshopSetup).epoch
                     val owner = setup.prepareOwner(epoch, "Apex", "123", "Pune")
                     AuthRepository(api, old, vault(), host, before).start(false, owner)
                     before.cancel()
+                    vault().write(RememberedSession.CREDENTIAL, "")
 
                     val fresh = SessionCoordinator(api, vault(), after)
                     fresh.restore()

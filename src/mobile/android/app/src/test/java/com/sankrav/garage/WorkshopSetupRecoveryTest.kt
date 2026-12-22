@@ -5,6 +5,7 @@ import com.sankrav.garage.core.api.AuthSessionResponse
 import com.sankrav.garage.core.api.GarageApi
 import com.sankrav.garage.core.api.WorkshopRepository
 import com.sankrav.garage.core.api.garageJson
+import com.sankrav.garage.core.auth.RememberedSession
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.features.workshop.SetupOutcome
@@ -58,16 +59,13 @@ internal class WorkshopSetupRecoveryTest {
         Dispatchers.resetMain()
     }
 
-    private fun start(
-        remember: Boolean = false,
-        handler: (RecordedRequest) -> MockResponse?,
-    ) {
+    private fun start(handler: (RecordedRequest) -> MockResponse?) {
         routes = PathRoutes(handler)
         server.dispatcher = routes
         server.start()
         api = GarageApi(server.url("/api/").toString(), "test")
         session = SessionCoordinator(api, store, scope)
-        runBlocking { session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a1", "r1", "s1")), remember) }
+        runBlocking { session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a1", "r1", "s1"))) }
     }
 
     private fun model(saved: SavedStateHandle = SavedStateHandle()) =
@@ -160,7 +158,7 @@ internal class WorkshopSetupRecoveryTest {
         runBlocking {
             session.signOut()
             session = SessionCoordinator(api, store, scope)
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a3", "r3", "s3")), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a3", "r3", "s3")))
         }
         val restarted = model()
         restarted.reset()
@@ -177,7 +175,7 @@ internal class WorkshopSetupRecoveryTest {
         assertEquals(2, keys.size)
         assertEquals(keys.first(), keys.last())
         assertEquals(WORKSHOP_A, (session.state.value as SessionState.Active).workspace.workshop.workshopId)
-        pollUntil { store.values.isEmpty() }
+        pollUntil { store.values.keys == setOf(RememberedSession.CREDENTIAL) }
     }
 
     @Test
@@ -217,7 +215,7 @@ internal class WorkshopSetupRecoveryTest {
         val other = setupSession("a3", "r3", "s3").replace(USER, UUID.randomUUID().toString())
         runBlocking {
             session.signOut()
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(other), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(other))
         }
         val second = model()
         second.reset()
@@ -334,7 +332,7 @@ internal class WorkshopSetupRecoveryTest {
 
     @Test
     fun restartRestoresMembershipsFromTheServerBeforeOfferingSetup() {
-        start(remember = true) { request ->
+        start { request ->
             when (route(request)) {
                 "POST /api/auth/refresh" -> json(200, setupSession("a2", "r2", "s2", workshopJson(WORKSHOP_A, MEMBER_A, "Owner")))
                 "GET /api/auth/me" -> json(200, me(workshopJson(WORKSHOP_A, MEMBER_A, "Owner")))
@@ -356,7 +354,7 @@ internal class WorkshopSetupRecoveryTest {
         pollUntil { first.state.value.error != null }
         session = SessionCoordinator(api, store, scope)
         runBlocking {
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a2", "r2", "s2")), false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(setupSession("a2", "r2", "s2")))
         }
         val restored = WorkshopModel(WorkshopRepository(api, session, store), session, SavedStateHandle())
         restored.reset()
@@ -376,7 +374,7 @@ internal class WorkshopSetupRecoveryTest {
         assertEquals(SetupOutcome.Editing, model.state.value.outcome)
         assertEquals(0, routes.count("GET /api/auth/me"))
         assertEquals("Hubballi", model.form.address)
-        assertTrue(store.values.isEmpty())
+        assertEquals(setOf(RememberedSession.CREDENTIAL), store.values.keys)
     }
 
     private fun iso(instant: Instant) = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(instant.atOffset(ZoneOffset.UTC))
