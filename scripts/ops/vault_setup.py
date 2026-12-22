@@ -49,6 +49,7 @@ class Item:
     name: str
     title: str
     what: str
+    where: str
     example: str
     hidden: bool
     check: Callable[[str], str] = lambda value: value
@@ -56,17 +57,25 @@ class Item:
 
 ITEMS = (
     Item(
-        'dotplus-smtp-host', 'SMTP SERVER NAME', 'The mail server Garage sends customer documents through.',
-        'smtp.example.com', False, check_host),
+        'dotplus-smtp-host', 'SMTP SERVER NAME',
+        'The mail server that sends Garage\'s emails to customers.',
+        'Your email provider\'s SMTP settings page, called "SMTP server", "Host" or "Outgoing server".',
+        'smtp.example.com   (only the name: no https:// and no port number)', False, check_host),
     Item(
-        'dotplus-smtp-username', 'SMTP USERNAME', 'The login name for that mail server. It is often an email address or an ID.',
-        'mailer@example.com', True),
+        'dotplus-smtp-username', 'SMTP USERNAME',
+        'The login name for that mail server.',
+        'The same page, called "Username", "Login" or "User ID".',
+        'mailer@example.com, or an ID made of letters and digits', True),
     Item(
-        'dotplus-smtp-password', 'SMTP PASSWORD', 'The password, or SMTP key, that belongs to the username you just entered.',
+        'dotplus-smtp-password', 'SMTP PASSWORD',
+        'The password that belongs to that username. Many providers call it an SMTP key or app password.',
+        'The same page. If it is no longer shown, create a new one there. Your normal mailbox password often does not work.',
         'a long mix of letters, digits and symbols', True),
     Item(
-        'dotplus-smtp-from-email', 'SENDER EMAIL ADDRESS', 'The address people see in the From line. The provider must allow it.',
-        'no-reply@example.com', False, check_sender),
+        'dotplus-smtp-from-email', 'SENDER EMAIL ADDRESS',
+        'The address customers see in the From line.',
+        'Your choice, but the provider must list it, or its domain, as a verified sender.',
+        'no-reply@example.com   (only the address, without a name)', False, check_sender),
 )
 
 
@@ -155,10 +164,15 @@ def generate(vault):
 
 
 def enter(vault):
-    print('Paste each value, then press Enter. To skip an item and add it later, press Enter without pasting anything.')
+    print('You need four values from your email provider. Have its SMTP settings page open:\n')
+    for number, item in enumerate(ITEMS, 1):
+        print(f'  {number}. {item.title}')
+    print('\nPaste one value at a time, then press Enter. Garage always uses port 587, so you are not asked for a port.')
+    print('To skip a value and add it later, press Enter without pasting anything.')
     skipped = []
     for number, item in enumerate(ITEMS, 1):
-        print(f'\n[{number} of {len(ITEMS)}] {item.title}\n  {item.what}\n  Looks like: {item.example}')
+        print(f'\n[{number} of {len(ITEMS)}] {item.title}')
+        print(f'  What it is:  {item.what}\n  Find it at:  {item.where}\n  Looks like:  {item.example}')
         if vault.exists(item.name) and input('  Already saved. Replace it? Type y for yes: ').strip().lower() != 'y':
             print('  Kept the saved value.')
             continue
@@ -176,7 +190,7 @@ def ask(item):
     """Return the checked value, or None when the person skips the item."""
     while True:
         if item.hidden:
-            raw = getpass.getpass(f'  Paste the {item.title} here (it stays invisible): ')
+            raw = getpass.getpass(f'  Paste the {item.title} here (nothing appears while you paste, that is normal): ')
         else:
             raw = input(f'  Paste the {item.title} here: ')
         value = raw.strip()
