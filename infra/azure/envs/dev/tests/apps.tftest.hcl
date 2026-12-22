@@ -115,6 +115,17 @@ run "the_api_runs_once_and_keeps_its_cookie_keys" {
   }
 }
 
+run "two_overlapping_api_copies_fit_the_connection_limit" {
+  command = plan
+
+  assert {
+    condition = 2 * tonumber(local.api_settings.Database__MaxPoolSize) <= tonumber(
+      regex("ALTER ROLE garage_app CONNECTION LIMIT (\\d+);", file("${path.root}/../../../../scripts/db/bootstrap-environment-databases.sql"))[0]
+    )
+    error_message = "A release would run out of database connections."
+  }
+}
+
 run "no_secret_or_password_is_a_plain_setting" {
   command = plan
 

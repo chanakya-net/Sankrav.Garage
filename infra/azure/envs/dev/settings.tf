@@ -26,10 +26,11 @@ locals {
   })
 
   api_settings = merge(local.database_settings, local.account_settings, {
-    ASPNETCORE_ENVIRONMENT                 = "Production"
-    ASPNETCORE_HTTP_PORTS                  = "${local.api_port};${local.receiver_port}"
-    AZURE_CLIENT_ID                        = data.azurerm_user_assigned_identity.app["api"].client_id
-    Database__MaxPoolSize                  = "12"
+    ASPNETCORE_ENVIRONMENT = "Production"
+    ASPNETCORE_HTTP_PORTS  = "${local.api_port};${local.receiver_port}"
+    AZURE_CLIENT_ID        = data.azurerm_user_assigned_identity.app["api"].client_id
+    # During a release the old and new copy overlap. Together they must fit garage_app's connection limit.
+    Database__MaxPoolSize                  = "6"
     Database__RequireRestrictedRuntimeRole = "true"
     Database__Username                     = "garage_app"
     Email__FromName                        = "Sankrav Garage Dev"
