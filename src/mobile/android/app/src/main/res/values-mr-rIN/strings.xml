@@ -10,9 +10,7 @@
     <string name="theme_dark">डार्क</string>
     <string name="theme_system">सिस्टम</string>
     <string name="sign_in_title">गॅरेजमध्ये साइन इन करा</string>
-    <string name="sign_in_subtitle">या शिफ्टसाठी तुमचे कर्मचारी खाते वापरा.</string>
     <string name="auth_panel_heading">वर्कशॉप फ्लोअरसाठी बनवलेले जॉब बुक.</string>
-    <string name="auth_panel_point_shifts">शेअर केलेल्या वर्कशॉप फोनवर तात्काळ शिफ्ट बदल</string>
     <string name="auth_panel_point_roles">मालक, व्यवस्थापक, सल्लागार आणि मेकॅनिक परवानग्या</string>
     <string name="auth_panel_point_languages">९ भारतीय भाषांमध्ये उपलब्ध</string>
     <string name="app_sign_out">साइन आउट</string>
@@ -602,9 +600,6 @@
     <string name="sso_second">दोन टप्प्यांत पडताळणी आवश्यक आहे</string>
     <string name="sso_unavailable">तात्पुरते उपलब्ध नाही</string>
     <string name="sso_restart">पुन्हा सुरू करा</string>
-    <string name="sso_pending">या डिव्हाइसवर तुमच्या Sankrav खात्यातून साइन आउट होत आहे.</string>
-    <string name="sso_shared">सामायिक फोन</string>
-    <string name="sso_shared_info">प्रत्येक वेळी नव्याने साइन इन करा. साइन आउट केल्यावर न पाठवलेले फोटो आणि नोंदी हटतील.</string>
     <string name="sso_paused">साइन इन थांबले आहे. आपोआप पुन्हा प्रयत्न होत आहे…</string>
     <string name="sso_manage">Sankrav खाते व्यवस्थापित करा</string>
     <string name="sso_everywhere">सर्व डिव्हाइसवरून साइन आउट करा</string>
@@ -743,5 +738,4 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मेकॅनिकने अंदाजपत्रक मंजुरीसाठी पाठवले</string>
     <string name="alerts_kind_approval_request_expired_unversioned">अंदाजपत्रकाचा मंजुरी लिंक उत्तराशिवाय संपला</string>
     <string name="alerts_kind_answer_flagged_unversioned">हे उत्तर तपासा: अंदाजपत्रकाचे उत्तर आले, पण काहीतरी संशयास्पद वाटते</string>
-    <string name="sso_shared_confirm">सामायिक फोन सुरू केल्यावर या फोनवरील सर्वांचे न पाठवलेले काम, फोटो आणि मसुदे हटवले जातील. पुढे जायचे?</string>
 </resources>

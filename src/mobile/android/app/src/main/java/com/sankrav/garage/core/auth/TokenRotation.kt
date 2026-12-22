@@ -34,13 +34,13 @@ internal class TokenRotation(
         target: String?,
     ): Credentials =
         withContext(NonCancellable) {
-            if (current.remember) vault.markPending()
+            vault.markPending()
             val response =
                 try {
                     exchange(current.refresh, target)
                 } catch (failure: GarageFailure) {
                     if (notConsumed(failure)) {
-                        if (current.remember) restoreDurable(current)
+                        restoreDurable(current)
                         throw failure
                     }
                     cleanup.end(if (failure is ApiFailure) SignedOutReason.Expired else SignedOutReason.Uncertain)
@@ -50,9 +50,9 @@ internal class TokenRotation(
                 cleanup.end(SignedOutReason.Uncertain)
                 throw SessionEnded()
             }
-            val next = Credentials.from(response, current.remember, ledger.nextGeneration())
-            // SPEC 3.2.3: a remembered successor is committed before any access is published, or not used at all.
-            if (next.remember && !commit(next)) throw SessionEnded()
+            val next = Credentials.from(response, ledger.nextGeneration())
+            // SPEC 3.2.3: a successor is committed before any access is published, or not used at all.
+            if (!commit(next)) throw SessionEnded()
             ledger.credentials = next
             next
         }
@@ -71,7 +71,7 @@ internal class TokenRotation(
             (failure is ApiFailure && (failure.status in UNSERVED || failure.code == "second-factor-needed"))
 
     /**
-     * Stores a remembered successor. On failure the local credentials are cleared, the successor is revoked on a best
+     * Stores a successor. On failure the local credentials are cleared, the successor is revoked on a best
      * effort basis and Sign In explains why; the caller must not use it.
      */
     suspend fun commit(next: Credentials): Boolean =

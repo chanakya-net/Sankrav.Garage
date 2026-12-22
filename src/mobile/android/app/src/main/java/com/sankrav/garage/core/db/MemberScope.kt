@@ -2,7 +2,7 @@ package com.sankrav.garage.core.db
 
 /**
  * One account's membership in one workshop. Local records are keyed by [ownerKey] and [memberId] so a replacement
- * membership or another person on a shared phone can never read or inherit them.
+ * membership or another person on this phone can never read or inherit them.
  */
 internal data class MemberScope(
     val userId: String,

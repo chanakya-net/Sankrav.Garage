@@ -18,7 +18,7 @@ public enum PushSendOutcome
 /// <summary>
 /// One data-only push for one alert to one binding. The payload is exactly
 /// <c>{ "type": "staff_alert", "bindingId": …, "alertId": … }</c>: no job number, names, registration, comments,
-/// prices, emails or credentials, so a notification on a locked or shared phone reveals nothing by itself.
+/// prices, emails or credentials, so a notification on a locked phone reveals nothing by itself.
 /// </summary>
 public sealed record PushMessage(string Token, Guid BindingId, Guid AlertId)
 {

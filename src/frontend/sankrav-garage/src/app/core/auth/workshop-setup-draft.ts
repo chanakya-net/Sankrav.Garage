@@ -1,5 +1,3 @@
-import { isSharedPhone } from './shared-phone';
-
 const KEY = 'garage.workshop-setup-draft';
 const MAX_AGE = 30 * 60_000;
 
@@ -23,9 +21,9 @@ export function prepareSetup(
   return draft;
 }
 
-/** A two-step detour leaves the site. Only this tab, for the same person and phone mode, may resume. */
+/** A two-step detour leaves the site. Only this tab, for the same person, may resume. */
 export function saveSetup(userId: string, details: WorkshopDetails): void {
-  sessionStorage.setItem(KEY, JSON.stringify({ userId, details, shared: isSharedPhone(), expires: Date.now() + MAX_AGE }));
+  sessionStorage.setItem(KEY, JSON.stringify({ userId, details, expires: Date.now() + MAX_AGE }));
 }
 
 export function readSetup(userId: string): WorkshopDetails | null {
@@ -33,7 +31,7 @@ export function readSetup(userId: string): WorkshopDetails | null {
     const value = sessionStorage.getItem(KEY);
     if (!value) return null;
     const draft = JSON.parse(value);
-    if (draft.userId === userId && draft.shared === isSharedPhone() && draft.expires > Date.now()) return draft.details;
+    if (draft.userId === userId && draft.expires > Date.now()) return draft.details;
     sessionStorage.removeItem(KEY);
   } catch {
     return null;

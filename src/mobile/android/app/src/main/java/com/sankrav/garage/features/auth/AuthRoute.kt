@@ -56,10 +56,10 @@ internal fun AuthRoute(
     }
 }
 
-/** The companion pane on unfolded and wide windows: the brand mark and three short points about the job book. */
+/** The companion pane on unfolded and wide windows: the brand mark and two short points about the job book. */
 @Composable
 internal fun AuthCompanion() {
-    val points = listOf(R.string.auth_panel_point_shifts, R.string.auth_panel_point_roles, R.string.auth_panel_point_languages)
+    val points = listOf(R.string.auth_panel_point_roles, R.string.auth_panel_point_languages)
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Scale.section),
         verticalArrangement = Arrangement.spacedBy(Scale.gap, Alignment.CenterVertically),

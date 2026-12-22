@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 internal class SessionCoordinator(
     private val api: GarageApi,
-    private val store: SecretStore,
+    store: SecretStore,
     private val background: CoroutineScope,
     private val clock: Clock = Clock.systemUTC(),
     scheduleSignOut: () -> Unit = {},
@@ -42,7 +42,6 @@ internal class SessionCoordinator(
     private val ledger = SessionLedger()
     private val vault = RememberedSession(store)
     val signOuts = SignOutQueue(api, store, scheduleSignOut)
-    val pendingLogout: StateFlow<Boolean> = signOuts.pending
     val paused = MutableStateFlow<Instant?>(null)
     private val continuation = AtomicReference<OwnerAction?>(null)
     val ownerVerified get() = ledger.credentials?.ownerVerified == true
@@ -66,22 +65,8 @@ internal class SessionCoordinator(
     private val restoration = SessionRestore(api, vault, ledger, cleanup, rotation, clock)
     val state: StateFlow<SessionState> = ledger.state
 
-    /** Whether the current session is kept across process death. */
-    val remembered: Boolean
-        get() = ledger.credentials?.remember == true
-
     /** Registers local cleanup before [restore] runs. */
     fun register(participant: SessionParticipant) = cleanup.register(participant)
-
-    /** The destructive switch requires explicit confirmation while signed out. Block reuse until cleanup succeeds. */
-    suspend fun enableSharedPhone() =
-        detached {
-            mutex.withLock {
-                if (ledger.credentials != null || ledger.cleanupUser != null) throw StorageFailure()
-                store.write(AuthRepository.SHARED, "true")
-                if (!cleanup.clean(RememberedSession.UNKNOWN_ACCOUNT)) throw StorageFailure()
-            }
-        }
 
     /** Startup: finish interrupted sign-out cleanup, then resume a remembered session once. */
     suspend fun restore() =
@@ -106,11 +91,10 @@ internal class SessionCoordinator(
 
     /**
      * Installs a session from sign-in or workshop creation. Waits for
-     * outstanding cleanup. Throws [StorageFailure] when a remembered token cannot be committed.
+     * outstanding cleanup. Throws [StorageFailure] when the token cannot be committed.
      */
     suspend fun install(
         response: AuthSessionResponse,
-        remember: Boolean,
         expectedEpoch: Long? = null,
         expectedLogin: String? = null,
         ownerAction: OwnerAction? = null,
@@ -122,9 +106,9 @@ internal class SessionCoordinator(
             val previous = ledger.credentials
             val leaving = ledger.workspace
             prepareLogin(previous, response.user.id)
-            val next = Credentials.from(response, remember, ledger.nextGeneration())
+            val next = Credentials.from(response, ledger.nextGeneration())
             try {
-                if (remember) vault.commit(next) else vault.clear()
+                vault.commit(next)
             } catch (failure: StorageFailure) {
                 cleanup.revokeLater(next)
                 throw failure
@@ -145,11 +129,7 @@ internal class SessionCoordinator(
         previous: Credentials?,
         user: String,
     ) {
-        if (previous == null) {
-            cleanup.prepareSharedLogin()
-        } else if (previous.user.id != user && !cleanup.clean(previous.user.id)) {
-            throw StorageFailure()
-        }
+        if (previous != null && previous.user.id != user && !cleanup.clean(previous.user.id)) throw StorageFailure()
     }
 
     private fun ensureCurrent(

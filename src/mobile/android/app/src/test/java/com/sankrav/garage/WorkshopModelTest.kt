@@ -56,7 +56,7 @@ internal class WorkshopModelTest {
         session = SessionCoordinator(api, FakeSecretStore(), scope)
         model = WorkshopModel(WorkshopRepository(api, session, FakeSecretStore()), session, SavedStateHandle())
         runBlocking {
-            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember = false)
+            session.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
         }
     }
 

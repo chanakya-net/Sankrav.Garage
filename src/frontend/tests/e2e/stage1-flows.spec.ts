@@ -70,7 +70,6 @@ for (const fallback of [false, true]) {
     await identity(page, () => ({ outcome: 'signed-in', session: { ...setupSession, ownerVerified: fallback || guided } }),
       (body) => {
         expect(body.forceFresh).toBe(false);
-        expect(body.sharedDevice).toBe(false);
         guided = body.requireMfa === true;
       });
     await page.route('**/api/workshops', (route) => {
@@ -148,15 +147,12 @@ test('an Owner selection survives the Account round trip', async ({ page }) => {
   await expect(page).toHaveURL(/\/app\/jobs$/, { timeout: 12_000 });
 });
 
-test('shared phone forces fresh sign-in, clears before logout and retries offline with only a revocation token', async ({ page }) => {
+test('sign-out clears before logout, retries offline with only a revocation token and makes the next sign-in fresh', async ({ page }) => {
   let first = true;
   await identity(page, () => ({ outcome: 'signed-in', session: first ? session : {
     ...session, user: { ...session.user, id: 'u2', displayName: 'Ravi' }, activeWorkshop: { ...workshop, role: 'Mechanic' },
-  } }), (body) => expect(body).toMatchObject({ sharedDevice: true, forceFresh: true }));
-  await page.goto('/sign-in');
-  await page.getByLabel('Shared phone').check();
-  await expect(page.getByLabel('Keep me signed in on this device')).toHaveCount(0);
-  await page.getByRole('button', { name: button }).click();
+  } }), (body) => expect(body).toMatchObject({ forceFresh: !first }));
+  await signIn(page);
   await expect(page.getByText('Asha', { exact: false })).toBeVisible();
   let calls = 0;
   await page.route('**/api/auth/sign-out', async (route) => {
@@ -166,7 +162,8 @@ test('shared phone forces fresh sign-in, clears before logout and retries offlin
     return route.fulfill({ json: { centralSignOut: 'pending' } });
   });
   await page.getByTestId('sign-out-button').click();
-  await expect(page.getByText(/Signing out of your Sankrav Account/)).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByText(/Signing out of your Sankrav Account/)).toHaveCount(0);
   await expect.poll(() => calls).toBe(1);
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await expect.poll(() => calls).toBe(2);
@@ -177,6 +174,19 @@ test('shared phone forces fresh sign-in, clears before logout and retries offlin
   await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
+});
+
+test('the sign-in page shows only the title, the button and the remember option below it', async ({ page }) => {
+  await page.goto('/sign-in');
+  const card = page.getByRole('main');
+  const start = card.getByRole('button', { name: button });
+  const remember = card.getByLabel('Keep me signed in on this device');
+  await expect(card.getByRole('heading', { name: 'Sign in to Garage' })).toBeVisible();
+  await expect(card.getByRole('paragraph')).toHaveCount(0);
+  await expect(card.getByRole('checkbox')).toHaveCount(1);
+  await expect(remember).not.toBeChecked();
+  const [above, below] = [await start.boundingBox(), await remember.boundingBox()];
+  expect(below!.y).toBeGreaterThan(above!.y + above!.height);
 });
 
 test('multiple memberships open a workshop chooser with the returned roles', async ({ page }) => {
@@ -199,7 +209,7 @@ test('join consumes a single fragment and offers the web or app', async ({ page 
     ? { outcome: 'joined', userId: session.user.id, workshopId: workshop.workshopId }
     : { outcome: 'signed-in', session }, (body) => {
       if (++starts === 1) expect(body.handoff).toBe('abc_123');
-      else expect(body).toMatchObject({ returnPage: '/app', forceFresh: false, sharedDevice: false });
+      else expect(body).toMatchObject({ returnPage: '/app', forceFresh: false });
       expect(page.url()).not.toContain('abc_123');
     });
   await page.goto('/join#abc_123');
@@ -253,27 +263,6 @@ test('an enrollment redirect always offers the security portal', async ({ page }
   expect(page.url()).not.toContain('secret');
 });
 
-test('a shared join first proves membership, then starts a fresh shared sign-in without remembering credentials', async ({ page }) => {
-  let joins = 0;
-  let starts = 0;
-  await identity(page, () => ++joins === 1
-    ? { outcome: 'joined', userId: session.user.id, workshopId: workshop.workshopId }
-    : { outcome: 'signed-in', session }, (body) => {
-      if (++starts === 1) expect(body.handoff).toBe('shared-jump');
-      else expect(body).toMatchObject({ forceFresh: true, sharedDevice: true });
-    });
-  await page.goto('/sign-in');
-  await page.getByLabel('Shared phone').check();
-  const invitation = page.waitForRequest('**/api/identity/invitation');
-  await page.goto('/join#shared-jump');
-  expect((await invitation).headers()['x-garage-shared-device']).toBe('true');
-  await expect(page.getByRole('link', { name: 'Continue on the web' })).toBeVisible({ timeout: 15_000 });
-  expect(starts).toBe(2);
-  expect(joins).toBe(2);
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('garage.auth.session.temporary')!).rememberMe)).toBe(false);
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('ref-owner');
-});
-
 test('a refused Owner invitation asks for the original email after enrolment', async ({ page }) => {
   await identity(page, () => ({ outcome: 'second-factor-needed' }));
   await page.goto('/join#inv-owner');
@@ -310,7 +299,7 @@ test('an existing membership on return blocks a second workshop creation', async
   expect(writes).toBe(0);
 });
 
-test('shared invitation steps up the selected Owner membership and returns to the join choices', async ({ page }) => {
+test('an invitation steps up the selected Owner membership and returns to the join choices', async ({ page }) => {
   let starts = 0;
   let refreshes = 0;
   const other = { ...workshop, memberId: 'm2', workshopId: 'w2', name: 'Other', role: 'Mechanic' };
@@ -319,15 +308,13 @@ test('shared invitation steps up the selected Owner membership and returns to th
     if (starts === 1) return { outcome: 'joined', userId: session.user.id, workshopId: workshop.workshopId };
     return { outcome: 'signed-in', session: { ...setupSession, workshops, ownerVerified: starts === 3 } };
   }, (body) => {
-    if (++starts === 3) expect(body).toMatchObject({ requireMfa: true, sharedDevice: true, forceFresh: true });
+    if (++starts === 3) expect(body).toMatchObject({ requireMfa: true, forceFresh: false });
   });
   await page.route('**/api/auth/refresh', (route) => {
     refreshes++;
     expect(route.request().postDataJSON().workshopId).toBe('w1');
     return route.fulfill({ json: { ...verified, workshops } });
   });
-  await page.goto('/sign-in');
-  await page.getByLabel('Shared phone').check();
   await page.goto('/join#step-up');
   await expect(page.getByRole('link', { name: 'Continue on the web' })).toBeVisible({ timeout: 20_000 });
   expect(starts).toBe(3);

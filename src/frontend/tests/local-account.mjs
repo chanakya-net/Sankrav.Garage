@@ -96,7 +96,7 @@ async function verifyOwner() {
     }
     if (url.origin === origin && url.pathname === "/api/identity/start") {
       const body = request.postDataJSON();
-      starts.push([body.requireMfa, body.forceFresh, body.sharedDevice]);
+      starts.push([body.requireMfa, body.forceFresh]);
     }
     if (url.hostname === account && ["/Account/SignIn", "/Account/VerifyAdditional"].includes(url.pathname)) {
       extraPrompt = true;
@@ -132,7 +132,7 @@ async function verifyOwner() {
   assert.equal(writes.length, 1);
   assert.match(writes[0], /^[a-f0-9-]{36}$/);
   assert.equal(starts.length, process.env.GARAGE_TEST_CANCEL === "1" ? 2 : 1);
-  for (const start of starts) assert.deepEqual(start, [true, false, false]);
+  for (const start of starts) assert.deepEqual(start, [true, false]);
   assert.equal(extraPrompt, false);
   assert(
     await page.evaluate(() => {
@@ -191,14 +191,9 @@ async function inviteStaff() {
   const invited = await context.browser().newContext();
   try {
     phase = "invitee registration";
-    const shared = process.env.GARAGE_TEST_SHARED_JOIN === "1";
     const invitePassword = "Test-" + randomUUID() + "-A8!";
     const guest = await invited.newPage();
     guest.setDefaultTimeout(10_000);
-    if (shared) {
-      await guest.goto(origin + "/sign-in");
-      await guest.getByLabel("Shared phone").check();
-    }
     await guest.goto(link);
     await guest.locator("#create-name").fill("Test Mechanic");
     await guest.locator("#create-password").fill(invitePassword);
@@ -216,16 +211,6 @@ async function inviteStaff() {
     const enter = guest.getByRole("link", { name: "Continue on the web" });
     await enter.or(proceed).or(guest.locator("#signin-identifier")).first().waitFor();
     if (await proceed.isVisible()) await proceed.click();
-    if (shared) {
-      phase = "shared join fresh sign-in";
-      await guest.locator("#signin-identifier").fill(address);
-      await guest.locator("#signin-password").fill(invitePassword);
-      await guest.locator("form.auth-form:has(#signin-password) button[type=submit]").click();
-      await guest.locator("#mfa-totp-code").waitFor();
-      await new Promise((resolve) => setTimeout(resolve, 31_000 - (Date.now() % 30_000)));
-      await guest.locator("#mfa-totp-code").fill(authenticatorCode(key));
-      await guest.locator("form:has(#mfa-totp-code) button[type=submit]").click();
-    }
     phase = "joined workshop";
     await enter.or(proceed).first().waitFor();
     if (await proceed.isVisible()) await proceed.click();
@@ -233,15 +218,6 @@ async function inviteStaff() {
     await guest.waitForURL(origin + "/app/jobs");
     await guest.getByText("Local test workshop").first().waitFor();
     await guest.getByText("No open jobs yet").waitFor();
-    if (shared) {
-      phase = "shared role";
-      assert(
-        await guest.evaluate(() => {
-          const session = JSON.parse(sessionStorage.getItem("garage.auth.session.temporary"));
-          return session?.rememberMe === false && session?.activeWorkshop?.role === "Mechanic";
-        }),
-      );
-    }
   } finally {
     await invited.close();
   }
@@ -365,7 +341,7 @@ try {
   const signOut = page.waitForResponse((r) => r.url() === origin + "/api/auth/sign-out");
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   assert.equal((await signOut).status(), 200);
-  await page.getByText(/Signing out of your Sankrav Account/).waitFor();
+  await page.waitForURL(origin + "/sign-in");
   assert(
     await page.evaluate(async () => {
       for (const name of await caches.keys()) {

@@ -39,7 +39,7 @@ losing in-progress state:
   respects Retry-After and probes session health without replaying a write.
 - **Guided Owner verification.** The session's `ownerVerified` flag reports second-factor evidence. Workshop
   permissions still come from membership. Creating a workshop or choosing an Owner membership without that
-  evidence starts an app attempt with `requireMfa`. Fresh login and shared-device mode remain independent.
+  evidence starts an app attempt with `requireMfa`. Fresh login remains independent.
   An ordinary sign-in that returns `second-factor-needed` and the staff ID can start one guided attempt.
   Android never collects authenticator or recovery codes.
 - **Return and cancellation.** An encrypted setup draft retains the exact request key, person, installation and
@@ -49,9 +49,8 @@ losing in-progress state:
   keeps details editable and leaves an existing workspace in place. Ambiguous writes still use explicit recovery.
 - **Central sign-out.** Local sign-out clears credentials and push bindings before network cleanup. Only an
   encrypted revocation capability survives offline. WorkManager retries its delivery over a connected network.
-  The screen reports central sign-out as pending. Before another sign-in the app tries to flush queued
-  revocations and forces fresh authentication even when the server has accepted the sign-out for processing. Shared-phone mode forces fresh authentication, keeps the
-  session in memory and clears local evidence, drafts and the operation journal at sign-out.
+  Before another sign-in the app tries to flush queued
+  revocations and forces fresh authentication even when the server has accepted the sign-out for processing.
 - **State owners.** `GarageModel` renders `SessionState` (restoring, signed out, setup, selection, active, locked)
   and owns the destination, the intake task, the switcher, sign-out counts and lock retry. Each flow has one model in
   the activity's `ViewModelStore`, including `PhotosModel`, `NotesModel` and `WorkModel`. Typed text is
@@ -92,7 +91,7 @@ and a successful send refreshes the matching open job. Only the selected supplie
 Room version 4 preserves the typed estimate on the draft. Intake photos use a local target containing the
 request key and vehicle ID. The worker and its scheduler exclude those targets. The same Room transaction that
 retires the confirmed journal entry moves the photos to the real job ID. An unresolved journal entry protects
-its files across sign-out on a personal phone. A discarded draft loses its photos during cleanup or the next startup sweep.
+its files across sign-out. A discarded draft loses its photos during cleanup or the next startup sweep.
 
 Room version 2 adds `outbox_items`. Version 3 separates automatic retry timing from server Retry-After deadlines.
 The migration preserves existing combined deadlines because version 2 did not record their source. New local
@@ -213,10 +212,10 @@ removed, and auto-init, analytics collection and the Google Services plugin are 
   countdown and disables refresh, retry and mark-all-read, and opening an alert does not mark it read. Only the latest
   notification tap routes.
 
-## Security and shared-phone safety
+## Security
 
 - **Screen privacy**: `MainActivity` sets `WindowManager.LayoutParams.FLAG_SECURE` to prevent screenshots and recents
-  previews of customer/vehicle data on shared workshop phones. Only an opted-in local `developmentDebug` build
+  previews of customer/vehicle data. Only an opted-in local `developmentDebug` build
   (`-Pdevelopment.allowScreenshots=true`) skips it; every other variant compiles `ALLOW_SCREENSHOTS = false`.
 - **Encrypted local storage**: `AndroidSecretStore` encrypts durable installation secrets with an `AndroidKeyStore`
   AES-256-GCM key bound by key-name AAD, written atomically with `AtomicFile` and `fd.sync()` inside `noBackupFilesDir`.
@@ -230,7 +229,7 @@ removed, and auto-init, analytics collection and the Google Services plugin are 
   request path as a strict relative path, and maps server errors through safe problem codes (`ApiFailure`) without
   exposing raw exception text or logging credentials.
 
-## Recovery on a shared phone
+## Recovery after sign-out
 
 - Workshop setup persists the original JSON and UUID in the encrypted secret store before sending. Each account has
   its own record because setup precedes membership. An empty membership check leaves the key in place. Staff can
@@ -239,7 +238,7 @@ removed, and auto-init, analytics collection and the Google Services plugin are 
 - An unconfirmed intake keeps its plate, make and model, customer and phone inside the encrypted journal payload.
   The display summary is local to that membership. Only the original request body goes to the API. Older records
   without a summary still replay unchanged and show an earlier-job label if the editable draft is gone.
-- Personal-device sign-out removes editable drafts and keeps unresolved commands. The confirmation counts a draft with a matching
+- Sign-out removes editable drafts and keeps unresolved commands. The confirmation counts a draft with a matching
   journal record only once, as an unconfirmed job.
 
 ## Code generation and maintainability guardrails

@@ -6,7 +6,7 @@ For the complete HTTPS sign-in stack, use [the local account guide](../../backen
 Only the Garage API talks to Sankrav Account. The PWA never needs credentials for the Identity client.
 The standalone development server is useful for UI work and tests with simulated API responses.
 
-For service-worker API isolation and shared-phone security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
+For service-worker API isolation and session security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
 
 ### Creating a workshop
 

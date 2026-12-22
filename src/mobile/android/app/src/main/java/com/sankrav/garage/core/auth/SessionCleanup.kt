@@ -25,11 +25,6 @@ internal class SessionCleanup(
         participants += participant
     }
 
-    suspend fun prepareSharedLogin() {
-        if (!vault.shared()) return
-        for (participant in participants) participant.prepareSharedLogin()
-    }
-
     suspend fun retry(userId: String) {
         if (clean(userId)) signOuts.recover()
     }
@@ -69,17 +64,12 @@ internal class SessionCleanup(
     /** Ends the session locally: memory, then the durable record, then Sign In. */
     suspend fun end(reason: SignedOutReason) {
         val leaving = ledger.workspace
-        val current = ledger.credentials
         ledger.credentials = null
         ledger.unverified = false
         ledger.generation++
         // Scheduled background work belongs to the ended session. Signing in again reschedules pending items.
         leaving?.let { leave(it) }
-        if (current != null && !current.remember && vault.shared()) {
-            if (!clean(current.user.id)) return
-        } else {
-            clearDurableQuietly()
-        }
+        clearDurableQuietly()
         ledger.signedOut(reason)
     }
 

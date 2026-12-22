@@ -177,13 +177,6 @@ internal static class AccountHosting
     private static async Task<bool> BindBrowserAsync(HttpContext http)
     {
         var request = http.Request;
-        if (string.Equals(request.Path.Value?.TrimEnd('/'), "/api/identity/invitation", StringComparison.OrdinalIgnoreCase)
-            && request.Headers["X-Garage-Shared-Device"] == "true")
-        {
-            http.RequestServices.GetRequiredService<AppCorrelation>().Start = AppCorrelation.SharedJoin;
-            return true;
-        }
-
         var cookie = request.Cookies[AppAttempts.Cookie];
         if (!AppAttempts.Valid(cookie) || !request.HasJsonContentType()
             || !string.Equals(request.Path.Value?.TrimEnd('/'), "/api/identity/start", StringComparison.OrdinalIgnoreCase))
@@ -206,9 +199,8 @@ internal static class AccountHosting
                     && page.ValueKind == System.Text.Json.JsonValueKind.String && page.GetString() == "/app-return")
                 {
                     var hash = http.RequestServices.GetRequiredService<IOpaqueTokenPrimitives>().HashToken(cookie!);
-                    var shared = root.TryGetProperty("sharedDevice", out var flag) && flag.ValueKind == System.Text.Json.JsonValueKind.True;
                     var fresh = root.TryGetProperty("forceFresh", out var force) && force.ValueKind == System.Text.Json.JsonValueKind.True;
-                    http.RequestServices.GetRequiredService<AppCorrelation>().Start = shared ? hash + "!" : fresh ? hash + "+" : hash;
+                    http.RequestServices.GetRequiredService<AppCorrelation>().Start = fresh ? hash + "+" : hash;
                 }
 
                 return true;

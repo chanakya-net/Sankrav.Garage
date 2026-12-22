@@ -70,9 +70,9 @@ internal class SessionVerificationTest {
 
         fun coordinator() = SessionCoordinator(api, store, scope)
 
-        suspend fun installed(remember: Boolean = true) =
+        suspend fun installed() =
             coordinator().apply {
-                install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember)
+                install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
             }
 
         fun revoked() = routes.requests.filter { route(it) == "POST /api/auth/sign-out" }.map { it.body!!.utf8() }
@@ -177,16 +177,5 @@ internal class SessionVerificationTest {
                 // Either way the new workshop must not open.
             }
             assertEquals(SessionState.SignedOut(SignedOutReason.NotSaved), switching.state.value)
-        }
-
-    @Test
-    fun memoryOnlySessionIsUnaffectedByStorage() =
-        rigTest { rig ->
-            val coordinator = rig.installed(remember = false)
-            rig.store.failWrites = true
-            val epoch = (coordinator.state.value as SessionState.Active).workspace.epoch
-            assertEquals(emptyList<JobAssigneeDto>(), coordinator.read(epoch) { rig.api.get<List<JobAssigneeDto>>("jobs/assignees", it) })
-            assertTrue(coordinator.state.value is SessionState.Active)
-            assertTrue(rig.store.values[RememberedSession.CREDENTIAL] == null)
         }
 }

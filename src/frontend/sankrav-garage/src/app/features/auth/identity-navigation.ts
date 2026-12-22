@@ -25,7 +25,6 @@ export interface OwnerAttempt {
   action: OwnerAction;
   userId: string;
   expires: number;
-  shared: boolean;
 }
 
 type Result =
@@ -46,8 +45,6 @@ export interface StartOptions {
   joined?: Joined;
   mode: Mode;
   entry?: string | null;
-  shared: boolean;
-  forceFresh?: boolean;
   remember?: boolean;
 }
 
@@ -78,15 +75,13 @@ function validEntry(mode: Mode, value?: string | null): boolean {
 
 interface AppBinding {
   forceFresh: boolean;
-  sharedDevice: boolean;
   requireMfa?: boolean;
 }
 
 function requestFlags(options: StartOptions, bind: AppBinding | null, afterSignOut: boolean) {
-  const sharedDevice = options.shared || !!bind?.sharedDevice;
-  const forceFresh = afterSignOut || !!options.forceFresh || sharedDevice || !!bind?.forceFresh;
+  const forceFresh = afterSignOut || !!bind?.forceFresh;
   const requireMfa = options.owner || bind?.requireMfa ? true : undefined;
-  return { sharedDevice, forceFresh, requireMfa };
+  return { forceFresh, requireMfa };
 }
 
 function encode(bytes: Uint8Array): string {
@@ -106,7 +101,7 @@ export class IdentityNavigation {
 
   async start(options: StartOptions): Promise<string> {
     this.discard();
-    const { mode, entry, shared } = options;
+    const { mode, entry } = options;
     if (!validEntry(mode, entry)) {
       throw new Error('Invalid entry');
     }
@@ -117,7 +112,7 @@ export class IdentityNavigation {
       : null;
     const tabSecret = encode(crypto.getRandomValues(new Uint8Array(32)));
     const tabDigest = encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tabSecret))));
-    const remember = !shared && !!options.remember;
+    const remember = !!options.remember;
     sessionStorage.setItem(KEY, JSON.stringify({ tabSecret, mode, remember, joined: options.joined, owner: options.owner }));
     try {
       // An invitation is bound to the session which has just proved the invited address.
@@ -126,7 +121,7 @@ export class IdentityNavigation {
         tabDigest, returnPage, ...requestFlags(options, bind, afterSignOut),
       };
       const path = mode === 'join' ? 'invitation' : 'start';
-      const { navigationUrl } = await this.post<{ navigationUrl: string }>(path, body, csrf, mode === 'join' && shared);
+      const { navigationUrl } = await this.post<{ navigationUrl: string }>(path, body, csrf);
       return safeNavigation(navigationUrl, accountPortal);
     } catch (error) {
       this.discard();
@@ -173,11 +168,9 @@ export class IdentityNavigation {
     sessionStorage.removeItem(KEY);
   }
 
-  private post<T>(path: string, body: object, csrf: string, sharedInvite = false): Promise<T> {
-    const headers: Record<string, string> = { 'X-CSRF': csrf };
-    if (sharedInvite) headers['X-Garage-Shared-Device'] = 'true';
+  private post<T>(path: string, body: object, csrf: string): Promise<T> {
     return firstValueFrom(this.http.post<T>(BASE + path, body, {
-      headers, cache: 'no-store', redirect: 'error',
+      headers: { 'X-CSRF': csrf }, cache: 'no-store', redirect: 'error',
     }));
   }
 }

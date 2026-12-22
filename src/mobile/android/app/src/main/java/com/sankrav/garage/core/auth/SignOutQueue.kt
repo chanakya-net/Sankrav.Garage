@@ -18,7 +18,6 @@ import com.sankrav.garage.core.api.garageJson
 import com.sankrav.garage.core.api.jsonOf
 import com.sankrav.garage.core.storage.SecretStore
 import com.sankrav.garage.core.storage.StorageFailure
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -37,13 +36,15 @@ internal class SignOutQueue(
 ) {
     private val storage = Mutex()
     private val sending = Mutex()
-    val pending = MutableStateFlow(false)
+
+    @Volatile
+    private var pending = false
 
     suspend fun recover() {
         val retry =
             storage.withLock {
                 val queued = read().isNotEmpty()
-                pending.value = queued || store.read(FRESH) != null
+                pending = queued || store.read(FRESH) != null
                 queued
             }
         if (retry) schedule()
@@ -53,14 +54,14 @@ internal class SignOutQueue(
         storage.withLock {
             store.write(FRESH, "true")
             write(read() + token)
-            pending.value = true
+            pending = true
         }
 
     /** Even a successfully submitted revocation is asynchronous at Account. The next login must get a new SID. */
     suspend fun beforeLogin(): Boolean {
         val queued = storage.withLock { read().isNotEmpty() }
         if (queued && withTimeoutOrNull(FLUSH_LIMIT_MS) { drain() } != true) schedule()
-        return queued || pending.value || storage.withLock { store.read(FRESH) != null }
+        return queued || pending || storage.withLock { store.read(FRESH) != null }
     }
 
     suspend fun loggedIn() =
@@ -70,7 +71,7 @@ internal class SignOutQueue(
             } catch (_: StorageFailure) {
                 // Keeping the marker forces a conservative fresh authentication on the next start.
             }
-            pending.value = false
+            pending = false
         }
 
     suspend fun send() {

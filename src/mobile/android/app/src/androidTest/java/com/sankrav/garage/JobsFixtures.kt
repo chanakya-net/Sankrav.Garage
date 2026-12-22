@@ -108,7 +108,7 @@ internal class JobsFixture(
 
     init {
         val response = garageJson.decodeFromString<AuthSessionResponse>(signedIn(role))
-        runBlocking { session.install(response, remember = false) }
+        runBlocking { session.install(response) }
         workspace = (session.state.value as SessionState.Active).workspace
         model = JobsModel(JobRepository(api, session), CustomerRepository(api, session))
     }

@@ -35,7 +35,7 @@ export const indexedDbOutbox: OutboxStore = {
   update: (item) =>
     inTransaction(OUTBOX_STORE, 'readwrite', async (tx) => {
       const store = tx.objectStore(OUTBOX_STORE);
-      // A late upload failure must not recreate a record removed at shared-phone sign-out.
+      // A late upload failure must not recreate a record removed at sign-out.
       if (await requestResult(store.getKey(item.id))) store.put(item);
     }),
   remove: (id) =>

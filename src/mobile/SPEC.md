@@ -67,7 +67,7 @@ Use native Material 3 controls and keep frequent workshop actions easy to reach.
 
 ---
 
-## 3. Roles, Permissions & Shared-Phone Security Model
+## 3. Roles, Permissions & Phone Security Model
 
 ### 3.1 Workshop Roles & Capability Matrix
 All permissions are enforced by the server and mirrored in UI visibility via `activeWorkshop.role`, `JobDetailDto.allowedStatuses`, and `JobWorkDto.permissions`:
@@ -93,23 +93,21 @@ These are role ceilings. Apply `canEditLines`, `canSeePrices`, `canSetPrices`, `
 
 **Closed jobs.** Delivered and Cancelled jobs still accept notes from authorized members. Keep photos viewable, but block new uploads and removal for every role. An exact replay of a photo already saved may reconcile a lost response. A queued photo that was never saved stays local with an error and may be discarded. Loss of visibility still blocks access.
 
-### 3.2 Shared-Phone Security Invariants
-Workshops frequently share a single Android phone across shifts:
+### 3.2 Phone Security Invariants
+Each person uses their own phone. There is no shared-phone mode:
 1. **Screen Privacy**: `MainActivity` applies `WindowManager.LayoutParams.FLAG_SECURE` so customer phone numbers, plates, estimates, and photos never appear in Android Recents thumbnails or screenshots.
 2. **Access vs. Refresh Credentials**:
    - **Access token**: Held strictly in process memory (`SessionManager`). Never written to disk.
-   - **Refresh token (one-use rotating)**:
-     - On a shared phone: held in memory only; process death requires sign-in.
-     - On a personal phone: encrypted via `AndroidSecretStore` (Android Keystore AES-256-GCM, key `garage-secrets-v1`, AAD bound to storage key name, `AtomicFile` + `fd.sync()`, stored in `noBackupFilesDir`).
+   - **Refresh token (one-use rotating)**: encrypted via `AndroidSecretStore` (Android Keystore AES-256-GCM, key `garage-secrets-v1`, AAD bound to storage key name, `AtomicFile` + `fd.sync()`, stored in `noBackupFilesDir`).
 3. **Single-Use Refresh Token Rotation**:
    - Serialize foreground, worker, restore and switch exchanges with one coordinator. Inside the mutex recheck account, workshop, epoch and token generation. Reuse a completed refresh for concurrent callers in the same scope. Never let an old request authorize work in a new scope.
-   - Remembered sessions atomically replace the old durable refresh token with a pending marker before sending. Commit the validated successor to secure storage before publishing access. For memory-only sessions perform both steps in memory, with no credential or rotation marker on disk.
+   - Remembered sessions atomically replace the old durable refresh token with a pending marker before sending. Commit the validated successor to secure storage before publishing access.
    - Validate user, expiries, replacement token, returned session ID, active workshop, membership and current role. Garage issues a successor session row on rotation. Adopt its new ID. A routine rotation keeps the push binding, which the server ties to the session family; a rotation that changes workshop, membership or role ends the workspace and registers a fresh binding. A lost reply, unresolved marker or invalid successor requires local credential cleanup and sign-in. Reusing a consumed token can revoke the entire family.
    - Retry an authorized read once after refresh. Never automatically replay ordinary writes. Only reconcile keyed operations under §7.2. Authentication failures on sign-in and refresh must never trigger recursive refresh.
-4. **Shared-phone sign-out**
+4. **Sign-out**
    - Count preparing, waiting, uploading, failed and blocked items across all workshops of the outgoing account. Show counts and warn that editable drafts will be discarded. Exclude frozen submissions from the draft count and explain that unconfirmed jobs stay on this phone for the same member. Explain that eligible items resume only after the same member returns to the relevant workshop and blocked items require review.
    - On confirmation immediately lock the old workspace, increment its epoch, stop new work, cancel capture and uploads, dismiss notifications and clear UI, access, images and PDF grants. Ignore late callbacks. Keep only a short-lived in-memory copy of the outgoing revocation credentials for cleanup.
-   - Serialize credential removal with rotation. Off the UI thread durably invalidate remembered access, clear editable drafts across all workshops, purge caches and discard incomplete temporary captures. Preserve isolated queued items and unresolved operation records only on personal phones. On shared phones clear the journal, photos and queued work. A new login must wait for local cleanup. On failure show `logoutIncomplete` and retry cleanup before unlocking. Resume interrupted cleanup at startup.
+   - Serialize credential removal with rotation. Off the UI thread durably invalidate remembered access, clear editable drafts across all workshops, purge caches and discard incomplete temporary captures. Preserve isolated queued items and unresolved operation records for the same member. A new login must wait for local cleanup. On failure show `logoutIncomplete` and retry cleanup before unlocking. Resume interrupted cleanup at startup.
    - Show Sign In without waiting for the network. Attempt scoped push deletion with the outgoing bearer, then `POST /api/auth/sign-out` with an encrypted, revocation-only token. Retry after connectivity returns. Central sign-out remains pending.
 5. **Workshop switching**
    - Suspend old work, advance the workspace epoch and clear prior stores, notification UI, images and PDF grants. Under the same coordinator send `POST /api/auth/refresh` with `{refreshToken, workshopId}`. Only a verified target membership can activate that workshop. Apply role changes before rendering. On denied or uncertain switch remain locked pending fresh authentication. Never switch by editing a local ID.
@@ -163,7 +161,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 | Column | Type | Purpose |
 |---|---|---|
 | `id` | `TEXT PK` | Client-generated UUID (`photoId` for photos, `noteId` for notes) — server idempotency key. |
-| `owner_key` | `TEXT NOT NULL` | `"{userId}:{workshopId}"` — strict shared-phone isolation index. |
+| `owner_key` | `TEXT NOT NULL` | `"{userId}:{workshopId}"` — strict per-person isolation index. |
 | `member_id` | `TEXT NOT NULL` | Original workshop membership UUID. A replacement membership cannot inherit queued items. |
 | `job_id` | `TEXT NOT NULL` | Target job UUID (indexed with `owner_key`). |
 | `item_type` | `TEXT NOT NULL` | `PHOTO` or `NOTE`. |
@@ -259,7 +257,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 
 #### Backend Push Delivery Rules
 
-- Use **active workshop only** on shared phones. A fresh random binding ID represents the current installation login and scope. Replace old bindings atomically, serialize client registration changes and reject stale or revoked sessions. Rebind on rotation, switch or token change. Invalidate on sign-out, revocation, removal and FCM UNREGISTERED. Enforce workshop isolation and recipient checks server-side.
+- Use **active workshop only**. A fresh random binding ID represents the current installation login and scope. Replace old bindings atomically, serialize client registration changes and reject stale or revoked sessions. Rebind on rotation, switch or token change. Invalidate on sign-out, revocation, removal and FCM UNREGISTERED. Enforce workshop isolation and recipient checks server-side.
 - Dispatch asynchronously after committing the recipient’s StaffAlert. Recheck active membership, current binding and recipient before sending. Deduplicate by recipient, alert and binding. Retry transient dispatcher failures with bounded backoff.
 - Register `device_push_tokens` in `TenantPolicyManifest.cs` and migrate with enabled and forced PostgreSQL row-level security. Test read, update and deletion isolation under the restricted runtime role. Invalidate bindings on role changes and require fresh registration. At dispatch recheck current job visibility using the same rule as `JobQueries.CanSee` and the alerts query. Reassignment must suppress an old mechanic’s hint even if the alert was queued earlier.
 - Use data-only hints such as `{"type":"staff_alert","bindingId":"<opaque>","alertId":"<uuid>"}`. Exclude job details, contact data, comments, prices and credentials. Never trust a push to authorize navigation.
@@ -300,7 +298,7 @@ Database name: `sankrav_garage.db` (inside private app database dir, excluded fr
 
 ### Screen 1. Sign in
 
-- Offer Continue with Sankrav Account, a shared-phone setting and Preferences. Open the verified Garage sign-in URL in a system Custom Tab.
+- Offer Continue with Sankrav Account and Preferences. Open the verified Garage sign-in URL in a system Custom Tab.
 - Use the one-shot Garage app start and complete API with one encrypted verifier, the installation ID and an expiring single-use return code. Never put a verifier or credential in an intent or saved state.
 - Preserve the attempt across folds and process death. Clear it on cancellation, expiry, completion and sign-out. Ignore unsolicited or duplicate links.
 - Explain verified-email, access, second-factor and temporary-service outcomes. Start one guided Account verification for an Owner sign-in that needs a second factor.
@@ -565,7 +563,7 @@ Every implementation PR must keep all existing Android guardrails green (`bun ru
 Run connected UI tests and measured benchmarks separately from build and JVM checks. Record device, app variant, test result and benchmark measurements. Include a physical foldable and builds with and without Firebase.
 
 1. Remove a mechanic’s assignment during viewing and uploading. Verify restricted UI clears and the original uploader cannot silently change.
-2. Race two 401 reads, a worker and workshop switch. Verify each token is consumed at most once, no stale state appears and memory-only sign-in leaves no credentials after process death.
+2. Race two 401 reads, a worker and workshop switch. Verify each token is consumed at most once and no stale state appears.
 3. Sign out during preparation with work across two workshops. Sign another member into the same phone. Deliver a delayed push, compression result and unregister request. Verify isolation and correct counts.
 4. Drop replies after committing jobs, notes, photos, receipts, estimates, completions and entries. Assert one operation on retry and two entries for two intentional identical uses. Verify 204 responses, nested work, multipart evidence, photo order and query names against Garage.
 5. Advance a job through multiple revisions. Verify unrelated fields survive reapplication and blocked line IDs match the server. Cover declined use, nothing charged and stale completion.

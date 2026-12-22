@@ -19,7 +19,7 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
     private const string Email = "asha@example.test";
 
     [Fact]
-    public async Task SharedJoinAcceptsOnlyTheVerifiedOfferWithoutIssuingCredentialsForThePriorSid()
+    public async Task JoinAcceptsOnlyTheVerifiedOfferWithoutIssuingCredentialsForItsSid()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
@@ -29,10 +29,8 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
             $"/api/workshops/{owner.Workshop.Id}/invitations", new InviteStaffRequest(Email, WorkshopRole.Mechanic));
         offer.EnsureSuccessStatusCode();
         using var browser = await SyntheticAccounts.BrowserAsync(factory);
-        browser.DefaultRequestHeaders.Add("X-Garage-Shared-Device", "true");
         var handoff = await accounts.HandoffAsync(factory, Email);
         var (tabSecret, path) = await accounts.StartAsync(browser, "Asha", Email, handoff);
-        browser.DefaultRequestHeaders.Remove("X-Garage-Shared-Device");
         await SyntheticAccounts.CallbackAsync(browser, path);
         using var completion = await browser.PostAsJsonAsync("/api/identity/complete", new { tabSecret });
         var result = await completion.Content.ReadFromJsonAsync<JsonElement>();
@@ -44,11 +42,6 @@ public sealed class IdentityReviewTests(SharedPostgresFixture postgres)
         Assert.NotEqual(sid, accounts.Sid);
         Assert.Equal(result.GetProperty("userId").GetGuid(), fresh.User.Id);
         Assert.Equal(WorkshopRole.Mechanic, fresh.ActiveWorkshop!.Role);
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<GarageDbContext>();
-        Assert.True(await context.Database.SqlQuery<bool>($"""
-            SELECT EXISTS(SELECT FROM identity_terminations WHERE sid={sid} AND finished_at IS NOT NULL) AS "Value"
-            """).SingleAsync());
     }
 
     [Fact]

@@ -10,9 +10,7 @@
     <string name="theme_dark">ಡಾರ್ಕ್</string>
     <string name="theme_system">ಸಿಸ್ಟಮ್</string>
     <string name="sign_in_title">ಗ್ಯಾರೇಜ್‌ಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ</string>
-    <string name="sign_in_subtitle">ಈ ಶಿಫ್ಟ್‌ಗಾಗಿ ನಿಮ್ಮ ಸಿಬ್ಬಂದಿ ಖಾತೆಯನ್ನು ಬಳಸಿ.</string>
     <string name="auth_panel_heading">ವರ್ಕ್‌ಶಾಪ್ ಫ್ಲೋರ್‌ಗಾಗಿ ನಿರ್ಮಿಸಿದ ಜಾಬ್ ಬುಕ್.</string>
-    <string name="auth_panel_point_shifts">ಹಂಚಿಕೊಂಡ ವರ್ಕ್‌ಶಾಪ್ ಫೋನ್‌ಗಳಲ್ಲಿ ತಕ್ಷಣದ ಶಿಫ್ಟ್ ಬದಲಾವಣೆ</string>
     <string name="auth_panel_point_roles">ಮಾಲೀಕ, ಮ್ಯಾನೇಜರ್, ಸಲಹೆಗಾರ ಮತ್ತು ಮೆಕ್ಯಾನಿಕ್ ಅನುಮತಿಗಳು</string>
     <string name="auth_panel_point_languages">9 ಭಾರತೀಯ ಭಾಷೆಗಳಲ್ಲಿ ಲಭ್ಯವಿದೆ</string>
     <string name="app_sign_out">ಸೈನ್ ಔಟ್</string>
@@ -602,9 +600,6 @@
     <string name="sso_second">ಎರಡು ಹಂತದ ಪರಿಶೀಲನೆ ಅಗತ್ಯ</string>
     <string name="sso_unavailable">ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ</string>
     <string name="sso_restart">ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ</string>
-    <string name="sso_pending">ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ Sankrav ಖಾತೆಯಿಂದ ಸೈನ್ ಔಟ್ ಆಗುತ್ತಿದೆ.</string>
-    <string name="sso_shared">ಹಂಚಿಕೊಂಡ ಫೋನ್</string>
-    <string name="sso_shared_info">ಪ್ರತಿ ಬಾರಿ ಹೊಸದಾಗಿ ಸೈನ್ ಇನ್ ಮಾಡಿ. ಸೈನ್ ಔಟ್ ಮಾಡಿದಾಗ ಕಳುಹಿಸದ ಫೋಟೋಗಳು ಮತ್ತು ಟಿಪ್ಪಣಿಗಳು ಅಳಿಯುತ್ತವೆ.</string>
     <string name="sso_paused">ಸೈನ್ ಇನ್ ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಂತಿದೆ. ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಲಾಗುತ್ತಿದೆ…</string>
     <string name="sso_manage">Sankrav ಖಾತೆಯನ್ನು ನಿರ್ವಹಿಸಿ</string>
     <string name="sso_everywhere">ಎಲ್ಲಾ ಸಾಧನಗಳಿಂದ ಸೈನ್ ಔಟ್ ಮಾಡಿ</string>
@@ -743,5 +738,4 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">ಮೆಕಾನಿಕ್ ಎಸ್ಟಿಮೇಟ್ ಅನ್ನು ಒಪ್ಪಿಗೆಗಾಗಿ ಕಳುಹಿಸಿದ್ದಾರೆ</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ಎಸ್ಟಿಮೇಟ್‌ನ ಒಪ್ಪಿಗೆ ಲಿಂಕ್ ಉತ್ತರವಿಲ್ಲದೆ ಅವಧಿ ಮುಗಿದಿದೆ</string>
     <string name="alerts_kind_answer_flagged_unversioned">ಈ ಉತ್ತರ ಪರಿಶೀಲಿಸಿ: ಎಸ್ಟಿಮೇಟ್‌ಗೆ ಉತ್ತರ ಬಂದಿದೆ, ಆದರೆ ಏನೋ ವಿಚಿತ್ರವಾಗಿದೆ</string>
-    <string name="sso_shared_confirm">ಹಂಚಿದ ಫೋನ್ ಆನ್ ಮಾಡಿದರೆ ಈ ಫೋನ್‌ನಲ್ಲಿರುವ ಎಲ್ಲರ ಕಳುಹಿಸದ ಕೆಲಸ, ಫೋಟೋ ಮತ್ತು ಕರಡು ಅಳಿಯುತ್ತದೆ. ಮುಂದುವರಿಯಬೇಕೇ?</string>
 </resources>

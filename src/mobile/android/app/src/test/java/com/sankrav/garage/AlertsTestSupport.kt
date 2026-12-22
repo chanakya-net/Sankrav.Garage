@@ -36,7 +36,7 @@ internal fun alertsJson(vararg alerts: Pair<String, Boolean>): String {
 internal fun outgoingOf(
     access: String,
     userId: String = USER,
-) = Credentials(access, Instant.EPOCH, "refresh", Instant.EPOCH, "session", StaffUser(userId, "Test"), null, emptyList(), false, 0)
+) = Credentials(access, Instant.EPOCH, "refresh", Instant.EPOCH, "session", StaffUser(userId, "Test"), null, emptyList(), 0)
 
 /** A map-backed SharedPreferences whose writes are visible at once, like apply() within one process. */
 internal class MapPreferences : SharedPreferences {

@@ -119,9 +119,6 @@ internal data class PendingWork(
 internal interface SessionParticipant {
     suspend fun pendingWork(userId: String): PendingWork = PendingWork()
 
-    /** Before admitting a signed-out person to a shared device, finish purging prior work. */
-    suspend fun prepareSharedLogin() = Unit
-
     /** Removes data that must not survive sign-out, across every workshop of [userId]. */
     suspend fun clearAccount(userId: String) = Unit
 

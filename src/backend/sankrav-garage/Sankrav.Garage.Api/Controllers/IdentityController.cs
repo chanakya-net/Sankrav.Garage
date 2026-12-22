@@ -46,7 +46,7 @@ public sealed class IdentityController(IAntiforgery csrf, TimeProvider clock) : 
         var cookie = Completion.CookieOptions();
         cookie.MaxAge = binding.Expires - clock.GetUtcNow();
         Response.Cookies.Append(AppAttempts.Cookie, request.Attempt, cookie);
-        return Ok(new { binding.ForceFresh, binding.SharedDevice, binding.RequireMfa });
+        return Ok(new { binding.ForceFresh, binding.RequireMfa });
     }
 
     [HttpPost("app/complete"), PublicEndpoint, GarageRateLimit("identity.app.complete", 30, 300)]

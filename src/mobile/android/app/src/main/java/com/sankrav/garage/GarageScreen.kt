@@ -191,7 +191,7 @@ internal fun WindowContent(
             features.auth.clearMessage()
         }
     }
-    SignOutDialog(state.signOut, onAction, auth.shared)
+    SignOutDialog(state.signOut, onAction)
 }
 
 /** A workshop switch the server never processed: the previous workshop is still open, so say why nothing changed. */

@@ -59,7 +59,7 @@ describe('Intake drafts on the phone', () => {
     expect(localStorage.getItem('sg.language')).toBe('ml-IN');
   });
 
-  it('shared phone: sign-out clears intake drafts synchronously before the network call', async () => {
+  it('sign-out clears intake drafts synchronously before the network call', async () => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const auth = TestBed.inject(AuthService);
     const http = TestBed.inject(HttpTestingController);

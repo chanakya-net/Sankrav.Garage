@@ -10,7 +10,7 @@ import java.time.Instant
 /**
  * The durable side of a remembered session in [SecretStore]. One key holds either the current refresh token or a
  * pending-rotation marker, replaced atomically. A second key holds the logout-incomplete marker (an account ID,
- * never a credential). Memory-only sessions never write the credential key.
+ * never a credential).
  */
 internal class RememberedSession(
     private val store: SecretStore,
@@ -92,13 +92,6 @@ internal class RememberedSession(
 
     /** Deletes the credential or marker. Throws [StorageFailure] when the file survives. */
     suspend fun clear() = store.write(CREDENTIAL, "")
-
-    suspend fun shared(): Boolean =
-        try {
-            store.read(AuthRepository.SHARED) == "true"
-        } catch (_: StorageFailure) {
-            true
-        }
 
     suspend fun logoutIncomplete(): String? =
         try {

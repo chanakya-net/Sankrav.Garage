@@ -4,7 +4,7 @@ Sankrav Garage is a mobile-first workshop job book for managing vehicle intake, 
 
 ## Features
 
-- Workshop setup, staff invitations, roles and permissions, workshop switching and shared-phone sign-out.
+- Workshop setup, staff invitations, roles and permissions, workshop switching and sign-out.
 - Customer and vehicle records, job book, guided intake, rough estimates, notes and photos.
 - Work lines, labour and parts usage, estimates, customer approvals, work completion, reopening and delivery.
 - Intake receipts and customer documents, PDF preview and sharing, access codes, expiry and revocation.

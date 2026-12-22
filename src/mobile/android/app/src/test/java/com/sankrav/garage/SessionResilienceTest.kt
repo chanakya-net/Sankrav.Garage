@@ -79,8 +79,7 @@ internal class SessionResilienceTest {
                 }
             }
 
-        suspend fun install(remember: Boolean = true) =
-            coordinator.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")), remember)
+        suspend fun install() = coordinator.install(garageJson.decodeFromString<AuthSessionResponse>(sessionJson("a1", "r1", "s1")))
 
         fun epoch() = (coordinator.state.value as SessionState.Active).workspace.epoch
 

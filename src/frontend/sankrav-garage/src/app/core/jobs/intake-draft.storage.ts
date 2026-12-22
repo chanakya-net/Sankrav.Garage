@@ -92,7 +92,7 @@ export function removeIntakeDraft(userId: string, workshopId: string): void {
   }
 }
 
-/** Shared-phone rule: sign-out removes every intake draft on this phone, for every person and workshop. */
+/** Sign-out removes every intake draft on this phone, for every person and workshop. */
 export function clearAllIntakeDrafts(): void {
   try {
     const storage = globalThis.localStorage;

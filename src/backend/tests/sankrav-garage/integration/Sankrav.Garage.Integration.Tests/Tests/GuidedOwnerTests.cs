@@ -98,7 +98,6 @@ public sealed class GuidedOwnerTests(SharedPostgresFixture postgres)
         var (tabSecret, path) = await accounts.StartAsync(browser, "Owner", Email, mfa: strong, flow: BrowserFlow.GuidedWeb);
         Assert.True(accounts.LastAuthorization?.RequireMfa);
         Assert.False(accounts.LastAuthorization?.ForceFresh);
-        Assert.False(accounts.LastAuthorization?.SharedDevice);
         await SyntheticAccounts.CallbackAsync(browser, path);
         using var completion = await browser.PostAsJsonAsync(Api + "complete", new { tabSecret });
         var result = await completion.Content.ReadFromJsonAsync<JsonElement>();
@@ -123,7 +122,7 @@ public sealed class GuidedOwnerTests(SharedPostgresFixture postgres)
     [InlineData(true, true)]
     [InlineData(false, true)]
     [InlineData(false, false)]
-    public async Task AppAttemptRequiresActualMfaWithoutForcingSharedOrFreshLogin(bool strong, bool forwardRequirement)
+    public async Task AppAttemptRequiresActualMfaWithoutForcingAFreshLogin(bool strong, bool forwardRequirement)
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db);
@@ -144,7 +143,6 @@ public sealed class GuidedOwnerTests(SharedPostgresFixture postgres)
         var flags = await bind.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(flags.GetProperty("requireMfa").GetBoolean());
         Assert.False(flags.GetProperty("forceFresh").GetBoolean());
-        Assert.False(flags.GetProperty("sharedDevice").GetBoolean());
 
         // Even an old or altered browser that drops requireMfa cannot deliver a weak session.
         var flow = forwardRequirement ? BrowserFlow.GuidedApp : BrowserFlow.App;

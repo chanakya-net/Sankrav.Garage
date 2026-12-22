@@ -140,17 +140,17 @@ public sealed class PushRegistrationIntegrationTests(SharedPostgresFixture postg
         var actors = new GarageActors(factory);
         var asha = await actors.CreateOwnerWithWorkshopAsync("Asha", "push-reg6@g.in", "Apex Motors");
         var bala = await actors.CreateOwnerWithWorkshopAsync("Bala", "push-reg6b@g.in", "Bala Motors");
-        var (installation, _) = await PushCalls.RegisterPhoneAsync(asha, "shared-phone-token");
+        var (installation, _) = await PushCalls.RegisterPhoneAsync(asha, "same-phone-token");
 
         // Bala signs in on the same phone (same installation, new token): Asha's binding in her workshop is gone.
         var balaBinding = Guid.NewGuid();
-        var taken = await PushCalls.RegisterAsync(bala.Client, bala.Workshop.Id, installation, balaBinding, "shared-phone-token-2");
+        var taken = await PushCalls.RegisterAsync(bala.Client, bala.Workshop.Id, installation, balaBinding, "same-phone-token-2");
         Assert.Equal(HttpStatusCode.NoContent, taken.StatusCode);
         Assert.Equal(1L, await PushCalls.BindingCountAsync(db, $"installation_id = '{installation}'"));
         Assert.Equal(1L, await PushCalls.BindingCountAsync(db, $"binding_id = '{balaBinding}' AND workshop_id = '{bala.Workshop.Id}'"));
 
         // The same FCM token arriving from another installation also moves: a token belongs to one device.
-        var (_, ashaAgain) = await PushCalls.RegisterPhoneAsync(asha, "shared-phone-token-2");
+        var (_, ashaAgain) = await PushCalls.RegisterPhoneAsync(asha, "same-phone-token-2");
         Assert.Equal(1L, await PushCalls.BindingCountAsync(db, "true"));
         Assert.Equal(1L, await PushCalls.BindingCountAsync(db, $"binding_id = '{ashaAgain}' AND member_id = '{asha.MemberId}'"));
     }

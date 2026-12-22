@@ -14,7 +14,6 @@ import { isExpired, isSameDevice } from './session-record';
 import { RefreshCoordinator } from './refresh-coordinator.service';
 import { readSetup, saveSetup } from './workshop-setup-draft';
 import { SignOutQueue } from './sign-out-queue';
-import { clearSharedData, isSharedPhone } from './shared-phone';
 import { extractProblemCode } from '../api/problem-error';
 
 /** source 'worker': new tokens from the service worker's background refresh. */
@@ -42,7 +41,6 @@ export class AuthService {
   private proactiveTimerId: ReturnType<typeof setTimeout> | null = null;
 
   private readonly signOutQueue = inject(SignOutQueue);
-  readonly signOutNotice = this.signOutQueue.notice.asReadonly();
   readonly paused = signal(false);
   private failures = 0;
   private epoch = 0;
@@ -85,19 +83,14 @@ export class AuthService {
   }
 
   async acceptSession(session: AuthSessionResponse, remember: boolean): Promise<void> {
-    const shared = isSharedPhone();
-    const draft = readSetup(session.user.id);
-    if (shared) {
-      this.clearLocalState();
-      await this.clearing;
-      if (draft) saveSetup(session.user.id, draft);
-    }
+    // Drops a workshop draft that another person left in this tab.
+    readSetup(session.user.id);
     this.signOutQueue.signedIn();
-    await this.installSession(this.storage.toStoredSession(session, !shared && remember), true);
+    await this.installSession(this.storage.toStoredSession(session, remember), true);
   }
 
   applySession(session: AuthSessionResponse, rememberMe?: boolean): void {
-    const keep = !isSharedPhone() && (rememberMe ?? this.sessionSignal()?.rememberMe ?? true);
+    const keep = rememberMe ?? this.sessionSignal()?.rememberMe ?? true;
     const stored = this.storage.toStoredSession(session, keep);
     void this.installSession(stored, true);
   }
@@ -108,7 +101,7 @@ export class AuthService {
     this.retryOnResume = false;
     this.paused.set(false);
     this.sessionSignal.set(null);
-    const cleanup = [this.storage.clearSession(), isSharedPhone() ? clearSharedData() : finishIntakePhotos(null)];
+    const cleanup = [this.storage.clearSession(), finishIntakePhotos(null)];
     this.clearing = Promise.allSettled(cleanup).then(() => undefined);
     this.storage.clearLastEmail();
     clearAllIntakeDrafts();
@@ -128,7 +121,7 @@ export class AuthService {
     const user = this.user();
     const draft = user && readSetup(user.id);
     this.clearLocalState();
-    if (user && draft && !isSharedPhone()) saveSetup(user.id, draft);
+    if (user && draft) saveSetup(user.id, draft);
   }
 
   async bootstrapSession(): Promise<boolean> {
@@ -303,7 +296,7 @@ export class AuthService {
     this.sessionSignal.set(session);
     const saved = this.storage.saveSession(session);
     this.scheduleProactiveRefresh(session);
-    if (broadcast && !isSharedPhone()) {
+    if (broadcast) {
       this.postBroadcast({ type: 'SESSION_UPDATED', session });
     }
     return saved;
@@ -312,7 +305,6 @@ export class AuthService {
   /** The "remember me" session is in IndexedDB, which has no synchronous read. */
   private async restoreRemembered(): Promise<StoredAuthSession | null> {
     const epoch = this.epoch;
-    if (isSharedPhone()) return null;
     const remembered = await this.storage.loadRememberedSession();
     // Someone signed in or out while IndexedDB was being read: theirs wins.
     if (epoch !== this.epoch || !remembered || this.sessionSignal() !== null) {
@@ -358,7 +350,6 @@ export class AuthService {
 
   private handleBroadcast(message: SessionBroadcastMessage): void {
     if (message.type === 'SESSION_UPDATED') {
-      if (isSharedPhone()) return;
       readSetup(message.session.user.id);
       const current = this.sessionSignal();
       // The service worker only refreshes; it must never sign this tab in or switch its person.

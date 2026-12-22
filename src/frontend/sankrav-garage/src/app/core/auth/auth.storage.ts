@@ -60,7 +60,7 @@ export class AuthStorage {
   }
 
   /**
-   * Shared-phone rule: Web Storage is cleared before this returns, and the IndexedDB delete is issued in
+   * Sign-out rule: Web Storage is cleared before this returns, and the IndexedDB delete is issued in
    * the same tick. Callers also broadcast SESSION_CLEARED so a running service worker stops.
    */
   clearSession(): Promise<void> {

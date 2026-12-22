@@ -114,7 +114,7 @@ internal class SessionCoordinatorTest {
                 }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 val epoch = active(coordinator).epoch
                 val results = List(2) { async(Dispatchers.IO) { assignees(harness, coordinator, epoch) } }.awaitAll()
                 assertEquals(listOf(emptyList<JobAssigneeDto>(), emptyList()), results)
@@ -149,7 +149,7 @@ internal class SessionCoordinatorTest {
                 }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 val workspace = active(coordinator)
                 val failure = runCatching { assignees(harness, coordinator, workspace.epoch) }.exceptionOrNull()
                 assertTrue(failure != null)
@@ -185,7 +185,7 @@ internal class SessionCoordinatorTest {
                 }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = false)
+                coordinator.install(session("a1", "r1", "s1"))
                 val old = active(coordinator)
                 val late = async(Dispatchers.IO) { runCatching { assignees(harness, coordinator, old.epoch) } }
                 received.await()
@@ -194,40 +194,6 @@ internal class SessionCoordinatorTest {
                 assertTrue(late.await().exceptionOrNull() is StaleScope)
                 assertEquals(WORKSHOP_B, active(coordinator).workshop.workshopId)
                 assertTrue(harness.routes.requests.any { it.body?.utf8()?.contains(WORKSHOP_B) == true })
-            } finally {
-                harness.close()
-            }
-        }
-
-    @Test
-    fun uncheckedSessionWritesNothingToDisk() =
-        runTest {
-            val harness =
-                harness { request ->
-                    when (route(request)) {
-                        "GET /api/jobs/assignees" -> {
-                            if (request.headers["Authorization"] == "Bearer a2") json(200, "[]") else json(401, "{}")
-                        }
-
-                        "POST /api/auth/refresh" -> {
-                            json(200, sessionJson("a2", "r2", "s2"))
-                        }
-
-                        else -> {
-                            null
-                        }
-                    }
-                }
-            try {
-                val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = false)
-                assignees(harness, coordinator, active(coordinator).epoch)
-                assertTrue(harness.store.writes.all { it.second.isEmpty() })
-                assertTrue(harness.store.values.isEmpty())
-                // A new process with the same storage finds nothing to restore.
-                val restarted = harness.coordinator()
-                restarted.restore()
-                assertEquals(SessionState.SignedOut(), restarted.state.value)
             } finally {
                 harness.close()
             }
@@ -258,7 +224,7 @@ internal class SessionCoordinatorTest {
             store = harness.store
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 try {
                     assignees(harness, coordinator, active(coordinator).epoch)
                     fail("Expected the session to end")
@@ -279,7 +245,7 @@ internal class SessionCoordinatorTest {
             val harness = harness { request -> if (route(request) == "POST /api/auth/sign-out") empty(204) else null }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 harness.store.failDeletes = true
                 coordinator.signOut()
                 assertEquals(SessionState.Locked(LockReason.LogoutIncomplete), coordinator.state.value)
@@ -313,7 +279,7 @@ internal class SessionCoordinatorTest {
                 }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 val old = active(coordinator)
                 coordinator.selectWorkshop(WORKSHOP_B)
                 assertEquals(SessionState.SignedOut(SignedOutReason.SwitchDenied), coordinator.state.value)
@@ -338,7 +304,7 @@ internal class SessionCoordinatorTest {
                 }
             try {
                 val coordinator = harness.coordinator()
-                coordinator.install(session("a1", "r1", "s1"), remember = true)
+                coordinator.install(session("a1", "r1", "s1"))
                 val before = active(coordinator)
                 try {
                     coordinator.selectWorkshop(WORKSHOP_B)
@@ -349,7 +315,11 @@ internal class SessionCoordinatorTest {
                 val after = active(coordinator)
                 assertEquals(before.workshop, after.workshop)
                 assertTrue(after.epoch > before.epoch)
-                assertTrue(coordinator.remembered)
+                assertTrue(
+                    harness.store.values
+                        .getValue(RememberedSession.CREDENTIAL)
+                        .contains("r1"),
+                )
                 assertTrue(harness.cleared.isEmpty())
             } finally {
                 harness.close()
@@ -378,7 +348,7 @@ internal class SessionCoordinatorTest {
                     }
                 }
             try {
-                harness.coordinator().install(session("a1", "r1", "s1"), remember = true)
+                harness.coordinator().install(session("a1", "r1", "s1"))
                 val restarted = harness.coordinator()
                 restarted.restore()
                 val workspace = active(restarted)
