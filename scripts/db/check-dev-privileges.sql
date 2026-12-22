@@ -1,15 +1,17 @@
 DO $$
 DECLARE
-  runtime CONSTANT name := 'id-garage-app-dev';
+  runtime CONSTANT name := 'garage_app';
   frozen text;
 BEGIN
-  IF current_database() <> 'sankrav_garage_dev'
+  IF current_database() <> 'sankrav_garage'
     OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname = runtime AND rolcanlogin AND NOT
       (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls OR rolreplication))
     OR has_schema_privilege(runtime, 'public', 'CREATE')
     OR has_database_privilege(runtime, current_database(), 'CREATE,TEMPORARY')
-    OR has_database_privilege(runtime, 'intelibill_dev', 'CONNECT')
-    OR has_database_privilege(runtime, 'intelibill_licensing_dev', 'CONNECT')
+    -- Every other application's database on the shared server, whatever its name.
+    OR EXISTS (SELECT FROM pg_database WHERE datallowconn AND NOT datistemplate
+      AND datname NOT IN (current_database(), 'postgres', 'azure_maintenance', 'azure_sys')
+      AND has_database_privilege(runtime, oid, 'CONNECT'))
     OR EXISTS (SELECT FROM pg_tables WHERE schemaname='public' AND tableowner=runtime)
     OR EXISTS (SELECT FROM pg_auth_members WHERE member=to_regrole(quote_ident(runtime)))
   THEN RAISE EXCEPTION 'Runtime role is not isolated'; END IF;

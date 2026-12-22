@@ -5,6 +5,10 @@ name: Android dev APK
       hostname:
         required: true
         type: string
+    secrets:
+      dev_apk_keystore:
+        description: Base64 of the fixed Dev debug.keystore. Without it, every build gets a different signature.
+        required: false
 
 permissions:
   contents: read
@@ -31,10 +35,23 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmdline-tools;24.0"
           echo "$ANDROID_HOME/cmdline-tools/24.0/bin" >>"$GITHUB_PATH"
 
+      # Sign-in links open the app only while its signature matches the fingerprint that the web app publishes.
+      - name: Use the fixed Dev signing key
+        env:
+          DEV_APK_KEYSTORE: ${{ secrets.dev_apk_keystore }}
+        run: |
+          if [[ -z "$DEV_APK_KEYSTORE" ]]; then
+            echo '::warning::No fixed Dev signing key. Sign-in will not return to this APK.'
+            exit 0
+          fi
+          keys="${ANDROID_USER_HOME:-$HOME/.android}"
+          mkdir -p "$keys"
+          (umask 077 && base64 --decode <<<"$DEV_APK_KEYSTORE" >"$keys/debug.keystore")
+          keytool -list -keystore "$keys/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+
       - name: Build phone APK for the public Garage endpoint
         env:
           GARAGE_HOSTNAME: ${{ inputs.hostname }}
-          PHOTO_STORAGE_ACCOUNT: ${{ vars.TOFU_DEV_PHOTO_STORAGE_ACCOUNT_NAME }}
         run: bun run --cwd src android:dev
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

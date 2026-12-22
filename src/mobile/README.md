@@ -8,13 +8,15 @@ distribution and baseline profile checks.
 ## Install the cloud dev APK
 
 With JDK 21 and the Android SDK configured, run `bun run --cwd src android:dev` from the repository root. The script uses
-`GARAGE_HOSTNAME`, the ignored `src/mobile/android/dev-host.local`, or the Azure CLI to discover the shared
-environment domain. The first successful discovery saves the public web host for Android Studio. Set
+`GARAGE_HOSTNAME`, then the ignored `src/mobile/android/dev-host.local`, then `garage.sankrav.com`. Android Studio
+reads only the first two, so put the host name in that file to build the cloud app there. Set
 `PHOTO_STORAGE_ACCOUNT` if using a different account. HTTPS requests go to the public proxy under `/api/`.
 
 Install `artifacts/mobile/Sankrav-Garage-dev.apk` on Android 13 or newer. Cloud builds use `com.sankrav.garage.dev.cloud`
 and local Docker builds use `com.sankrav.garage.dev`. Download the same artifact from a configured main Build,
-manual Native mobile run or a successful dev app deployment. CI debug keys can differ between runs. A signature
+manual Native mobile run or a successful dev app deployment. CI uses the fixed key in the
+`DEV_APK_KEYSTORE` secret (a base64 `debug.keystore` with the standard Android debug passwords). Without it, keys
+differ between runs and sign-in cannot return to the app. A signature
 mismatch requires reinstalling the cloud app, which deletes its unsynced local data. Sync first.
 
 ## Run locally

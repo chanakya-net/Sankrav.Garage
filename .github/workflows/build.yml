@@ -189,6 +189,8 @@ jobs:
     uses: ./.github/workflows/dev-apk.yml
     with:
       hostname: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME || vars.GARAGE_DEV_WEB_HOST }}
+    secrets:
+      dev_apk_keystore: ${{ secrets.DEV_APK_KEYSTORE }}
 
   images:
     name: Build and scan ${{ matrix.image.name }} image

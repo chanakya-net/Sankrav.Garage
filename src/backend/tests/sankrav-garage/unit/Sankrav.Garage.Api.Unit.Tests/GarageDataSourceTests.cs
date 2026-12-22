@@ -12,8 +12,8 @@ public sealed class GarageDataSourceTests
         using var configuration = new ConfigurationManager
         {
             ["Database:Host"] = "example.postgres.database.azure.com",
-            ["Database:Username"] = "id-garage-app-dev",
-            ["Database:Database"] = "sankrav_garage_dev",
+            ["Database:Username"] = "garage_app",
+            ["Database:Database"] = "sankrav_garage",
             ["Database:MaxPoolSize"] = "60",
             ["ConnectionStrings:GarageDatabase"] = "Host=localhost;Password=unused",
         };
@@ -22,7 +22,7 @@ public sealed class GarageDataSourceTests
         Assert.Equal(12, settings.MaxPoolSize);
         Assert.Equal(5432, settings.Port);
         Assert.Null(settings.Password);
-        Assert.Equal("id-garage-app-dev", settings.Username);
+        Assert.Equal("garage_app", settings.Username);
     }
 
     [Fact]

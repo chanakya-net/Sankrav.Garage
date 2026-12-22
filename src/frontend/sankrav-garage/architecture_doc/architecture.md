@@ -31,8 +31,13 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 ## Sign-in through Sankrav Account
 
 All Garage front-ends share one confidential registration per environment. Only the backend loads the
-five credentials for code exchange, invitations, status, signals and event delivery. Private receivers
-live on a separate listener behind a private HTTPS proxy and are never routed through this web server.
+five credentials for code exchange, invitations, status, signals and event delivery. Receivers live on a
+separate API listener. In production they sit behind a private HTTPS proxy, never behind this web server.
+
+Azure Dev has no private network, so there `server.ts` also answers on `RECEIVER_ORIGIN`. On that host it
+passes `POST` and `HEAD` for the two exact delivery paths to `RECEIVER_TARGET` and returns 404 for everything
+else. The public host always refuses `/internal/`. The API still checks HTTPS, host, credential and signature.
+The rules live in `src/proxy-edge.ts` and are unit tested.
 
 - The PWA asks `/api/identity/bootstrap` for the portal origin and antiforgery token. Each start creates
   a random tab secret in session storage and submits only its digest. The callback belongs to the API.
