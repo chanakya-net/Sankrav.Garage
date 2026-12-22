@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Sankrav.Garage.Api.Controllers;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Infrastructure.Identity;
@@ -75,6 +76,27 @@ public sealed class AssignedAccountTests(SharedPostgresFixture postgres) : IDisp
         Assert.Equal(HttpStatusCode.ServiceUnavailable, await StartAsync(browser, "/api/identity/start"));
     }
 
+    [Fact]
+    public async Task AppliesAChangeWhileARequestIsHeldOpenAndStillStopsPromptly()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var db = await postgres.CloneDatabaseAsync();
+        _publisher.HoldsRequests = true;
+        await using var factory = Factory(db);
+        var assigned = factory.Services.GetRequiredService<AssignedAccount>();
+        await _publisher.HeldAsync(1, ct);
+        Assert.Null(assigned.Current);
+
+        // No RefreshAsync here: the package's own background request must collect the registration.
+        _publisher.Assign("garage-web-local", generation: 3);
+        await _publisher.HeldAsync(2, ct);
+        Assert.Equal(3, assigned.Current?.Generation);
+
+        await factory.Services.GetRequiredService<IHost>().StopAsync(ct).WaitAsync(TimeSpan.FromSeconds(10), ct);
+        Assert.Equal(2, _publisher.Abandoned + _publisher.Answered);
+        Assert.Equal(1, _publisher.Abandoned);
+    }
+
     private static async Task<HttpStatusCode> StartAsync(HttpClient browser, string path)
     {
         using var response = await browser.PostAsJsonAsync(path, new { tabDigest = new string('a', 43), returnPage = "/app" });
@@ -115,6 +137,15 @@ public sealed class AssignedAccountTests(SharedPostgresFixture postgres) : IDisp
         internal const string Workload = "garage-test";
         private object? _profile;
         private Dictionary<string, string> _secrets = [];
+        private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _held;
+        private int _abandoned;
+        private int _answered;
+
+        /// <summary>Answer like the newer Publisher: keep a request that asks to wait until something changes.</summary>
+        internal bool HoldsRequests { get; set; }
+        internal int Abandoned => Volatile.Read(ref _abandoned);
+        internal int Answered => Volatile.Read(ref _answered);
 
         internal bool? SignInReport { get; private set; }
 
@@ -141,7 +172,43 @@ public sealed class AssignedAccountTests(SharedPostgresFixture postgres) : IDisp
                 eventConfirmation = false,
                 versions = _secrets.ToDictionary(p => p.Key, p => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(p.Value)))),
             };
+            Interlocked.Exchange(ref _changed, new(TaskCreationOptions.RunContinuationsAsynchronously)).SetResult();
         }
+
+        internal async Task HeldAsync(int count, CancellationToken ct)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(20));
+            while (Volatile.Read(ref _held) < count)
+            {
+                await Task.Delay(20, limit.Token);
+            }
+        }
+
+        private async Task HoldAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var changed = Volatile.Read(ref _changed).Task;
+            var known = request.Headers.IfNoneMatch.SingleOrDefault()?.Tag;
+            if (!HoldsRequests || !request.Headers.Contains("Prefer") || known != Tag)
+            {
+                return;
+            }
+
+            Interlocked.Increment(ref _held);
+            try
+            {
+                await changed.WaitAsync(ct);
+                Interlocked.Increment(ref _answered);
+            }
+            catch (OperationCanceledException)
+            {
+                Interlocked.Increment(ref _abandoned);
+                throw;
+            }
+        }
+
+        private string? Tag => _profile is null ? null
+            : "\"" + Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(_profile))) + "\"";
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -149,8 +216,19 @@ public sealed class AssignedAccountTests(SharedPostgresFixture postgres) : IDisp
             Assert.Equal(Address, uri.GetLeftPart(UriPartial.Authority));
             if (uri.AbsolutePath == "/binding")
             {
-                return _profile is null ? new(HttpStatusCode.NoContent)
-                    : new(HttpStatusCode.OK) { Content = JsonContent.Create(new[] { _profile }) };
+                await HoldAsync(request, cancellationToken);
+                if (_profile is null)
+                {
+                    return new(HttpStatusCode.NoContent);
+                }
+
+                var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new[] { _profile }) };
+                if (HoldsRequests)
+                {
+                    response.Headers.ETag = new(Tag!);
+                }
+
+                return response;
             }
 
             if (uri.Segments[^1] != "ack")

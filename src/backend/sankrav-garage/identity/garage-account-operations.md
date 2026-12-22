@@ -8,7 +8,7 @@ Mount the five files named in `GarageIdentity:CredentialReferences` read-only. T
 
 ### Registration assigned by Publisher
 
-With `GarageIdentity:Publisher` set, the API presents its client certificate to Publisher, polls for its registration every two seconds and keeps the credentials in memory only. Never mount the five files as well.
+With `GarageIdentity:Publisher` set, the API presents its client certificate to Publisher, asks for its registration and keeps the credentials in memory only. One request stays open for up to 200 seconds and Publisher answers it when something changes; a Publisher that does not support this is asked every two seconds instead. After failures the pause doubles from two seconds. While Publisher is unreachable it stops at one minute without a registration in memory and at 30 minutes with one. Rejected settings or keys also pause for up to 30 minutes; changed settings are read at once, but after correcting the API's own settings, restart it. Never mount the five files as well.
 
 - Before activation `/health` answers normally and sign-in answers 503. Background work retries until a registration arrives. No restart is needed.
 - Garage accepts only a `garage-web-*` registration for product `garage` whose issuer, addresses and paths match its own settings. A mismatch looks the same as no registration, so compare both sides first.
