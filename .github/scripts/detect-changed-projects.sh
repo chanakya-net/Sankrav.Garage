@@ -8,7 +8,7 @@ else
   while IFS= read -r file; do
     case "$file" in
       *.md) continue ;;
-      .github/scripts/*|.github/workflows/build.yml|.github/workflows/deploy-dev.yml|.dockerignore|src/backend/docker-compose.yml|src/backend/docker-compose.identity.yml|scripts/identity/*|src/contracts/*|src/.editorconfig)
+      .github/scripts/*|.github/workflows/build.yml|.dockerignore|src/backend/docker-compose.yml|src/backend/docker-compose.identity.yml|scripts/identity/*|src/contracts/*|src/.editorconfig)
         backend=true web=true ;;
       src/backend/*|src/backend/tests/*|scripts/db/*|eng/*|scripts/quality/SourceSizeAnalyzer.cs)
         backend=true ;;
@@ -28,5 +28,5 @@ images="$(jq -cn --argjson backend "$backend" --argjson web "$web" '
   else empty end,
   if $web then {name:"web",dockerfile:"src/frontend/sankrav-garage/Dockerfile"} else empty end]
   | map(. + {tag:("garage-" + .name)})')"
-printf 'garage_backend=%s\ngarage_web=%s\nimages=%s\nrelease_images=%s\n' "$backend" "$web" "$images" "$images"
+printf 'garage_backend=%s\ngarage_web=%s\nimages=%s\n' "$backend" "$web" "$images"
 printf 'mobile_checks=%s\nmobile_android=%s\n' "$mobile" "$mobile"

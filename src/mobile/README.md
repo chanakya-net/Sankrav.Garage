@@ -13,8 +13,8 @@ reads only the first two, so put the host name in that file to build the cloud a
 `PHOTO_STORAGE_ACCOUNT` if using a different account. HTTPS requests go to the public proxy under `/api/`.
 
 Install `artifacts/mobile/Sankrav-Garage-dev.apk` on Android 13 or newer. Cloud builds use `com.sankrav.garage.dev.cloud`
-and local Docker builds use `com.sankrav.garage.dev`. Download the same artifact from a configured main Build,
-manual Native mobile run or a successful dev app deployment. CI uses the fixed key in the
+and local Docker builds use `com.sankrav.garage.dev`. Download the same artifact from an approved Dev release
+or a manual Native mobile run on `main`. CI uses the fixed key in the
 `DEV_APK_KEYSTORE` secret (a base64 `debug.keystore` with the standard Android debug passwords). Without it, keys
 differ between runs and sign-in cannot return to the app. A signature
 mismatch requires reinstalling the cloud app, which deletes its unsynced local data. Sync first.

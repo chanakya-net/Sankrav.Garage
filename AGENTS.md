@@ -33,7 +33,7 @@ Run commands from the repository root unless a command specifies another directo
 - Build: `(cd src/backend && dotnet build Sankrav.Garage.slnx -c Release)`.
 - Backend tests: `(cd src/backend && dotnet test --solution Sankrav.Garage.slnx -c Release --no-build)`; integration tests require Docker.
 - Web: `bun run --cwd src lint:frontend`, `bun run --cwd src build:frontend`, `bun run --cwd src test:frontend`, and `bun run --cwd src test:e2e` (Playwright Chromium required).
-- Delivery checks: `bash .github/scripts/test-delivery-contracts.sh`. See [Dev delivery](.tofu/README.md) for infrastructure and deployment checks.
+- Delivery checks: `bash .github/scripts/test-delivery-contracts.sh`, and `bash .github/scripts/test-infrastructure.sh` for `infra/azure` (needs OpenTofu, no Azure access). See [Garage on Azure Dev](infra/azure/README.md) before changing infrastructure or deployment.
 - Docker Compose files are in `src/backend/`; use the exact commands and private `.env` setup in [local account instructions](src/backend/sankrav-garage/identity/garage-account-local.md). The build context remains the repository root.
 
 ## Sankrav Identity dependency

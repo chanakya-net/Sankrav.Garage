@@ -6,7 +6,7 @@ name: Build
       - .github/scripts/**
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
-      - .github/workflows/deploy-dev.yml
+      - .github/workflows/deploy.yml
       - src/backend/**
       - src/frontend/**
       - src/backend/tests/**
@@ -19,6 +19,8 @@ name: Build
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
       - scripts/identity/**
+      - scripts/ops/**
+      - infra/azure/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
       - src/mobile/**
@@ -29,7 +31,7 @@ name: Build
       - .github/scripts/**
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
-      - .github/workflows/deploy-dev.yml
+      - .github/workflows/deploy.yml
       - src/backend/**
       - src/frontend/**
       - src/backend/tests/**
@@ -42,6 +44,8 @@ name: Build
       - scripts/quality/SourceSizeAnalyzer.cs
       - scripts/db/**
       - scripts/identity/**
+      - scripts/ops/**
+      - infra/azure/**
       - .dockerignore
       - scripts/mobile/build-dev-apk.sh
       - src/mobile/**
@@ -62,7 +66,6 @@ jobs:
       garage_backend: ${{ steps.detect.outputs.garage_backend }}
       garage_web: ${{ steps.detect.outputs.garage_web }}
       images: ${{ steps.detect.outputs.images }}
-      release_images: ${{ steps.detect.outputs.release_images }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +98,19 @@ jobs:
         with:
           persist-credentials: false
       - run: bash .github/scripts/test-delivery-contracts.sh
+
+  infrastructure:
+    name: Check the Azure setup offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@9d84900f3238fab8cd84ce47d658d25dd008be2f # v1.0.8
+        with:
+          tofu_version_file: infra/azure/.opentofu-version
+          tofu_wrapper: false
+      - run: bash .github/scripts/test-infrastructure.sh
 
   backend_analysis:
     needs: changes
@@ -184,14 +200,6 @@ jobs:
             **/playwright-report/
             **/test-results/
 
-  dev_apk:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (vars.TOFU_DEV_GARAGE_HOSTNAME != '' || vars.GARAGE_DEV_WEB_HOST != '' || vars.RELEASE_DEPLOYMENTS_ENABLED == 'true')
-    uses: ./.github/workflows/dev-apk.yml
-    with:
-      hostname: ${{ vars.TOFU_DEV_GARAGE_HOSTNAME || vars.GARAGE_DEV_WEB_HOST }}
-    secrets:
-      dev_apk_keystore: ${{ secrets.DEV_APK_KEYSTORE }}
-
   images:
     name: Build and scan ${{ matrix.image.name }} image
     needs: changes
@@ -240,11 +248,11 @@ jobs:
     needs:
       - changes
       - contracts
+      - infrastructure
       - backend_analysis
       - backend
       - web
       - web_e2e
-      - dev_apk
       - images
     if: always()
     runs-on: ubuntu-latest
@@ -254,20 +262,22 @@ jobs:
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           CONTRACTS_RESULT: ${{ needs.contracts.result }}
+          INFRASTRUCTURE_RESULT: ${{ needs.infrastructure.result }}
           PROJECT_RESULTS: >-
             ${{ needs.backend_analysis.result }}
             ${{ needs.backend.result }}
             ${{ needs.web.result }}
             ${{ needs.web_e2e.result }}
-            ${{ needs.dev_apk.result }}
             ${{ needs.images.result }}
         run: |
           set -euo pipefail
 
-          if [ "${CHANGES_RESULT}" != success ] || [ "${CONTRACTS_RESULT}" != success ]; then
-            echo "Change detection (${CHANGES_RESULT}) and contract tests (${CONTRACTS_RESULT}) must both succeed."
-            exit 1
-          fi
+          for result in "${CHANGES_RESULT}" "${CONTRACTS_RESULT}" "${INFRASTRUCTURE_RESULT}"; do
+            if [ "${result}" != success ]; then
+              echo "Change detection (${CHANGES_RESULT}), contract tests (${CONTRACTS_RESULT}) and the Azure checks (${INFRASTRUCTURE_RESULT}) must all succeed."
+              exit 1
+            fi
+          done
 
           for result in ${PROJECT_RESULTS}; do
             case "${result}" in
@@ -279,14 +289,14 @@ jobs:
             esac
           done
 
+  # Every main build publishes all three images, so one build number always names a complete release.
   publish_images:
     name: Publish and scan ${{ matrix.image.name }} image
-    needs: [changes, validate]
+    needs: validate
     if: >-
       !cancelled() && needs.validate.result == 'success' &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      needs.changes.outputs.release_images != '[]'
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -294,7 +304,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ${{ fromJSON(needs.changes.outputs.release_images) }}
+        image:
+          - { name: api, dockerfile: src/backend/sankrav-garage/Dockerfile }
+          - { name: migrate, dockerfile: src/backend/sankrav-garage/Dockerfile.migrate }
+          - { name: web, dockerfile: src/frontend/sankrav-garage/Dockerfile }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -365,34 +378,30 @@ jobs:
           overwrite: true
           if-no-files-found: error
 
-  publish_manifest:
-    name: Record the Dev release manifest
+  record_digests:
+    name: Keep the digests for deployment
     needs: publish_images
     # Scoped validation can skip ancestor jobs even when the publish matrix succeeds.
     if: "!cancelled() && github.ref == 'refs/heads/main' && needs.publish_images.result == 'success'"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: dev-image-*
           merge-multiple: true
           path: dev-images
 
-      - name: Assemble the manifest
+      - name: List the three images
         run: |
-          bash .github/scripts/dev-release-manifest.sh write dev-release.json dev-images/*.json
-          {
-            printf '## Dev publish run %s\n\n' "$GITHUB_RUN_ID"
-            jq -r '.images[] | "- `" + . + "`"' dev-release.json
-          } >>"$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          jq --slurp --exit-status '{initial_images: add} | select(.initial_images | keys == ["api", "migrate", "web"])' \
+            dev-images/*.json > images.tfvars.json
+          { echo '### Published images'; echo '```json'; cat images.tfvars.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dev-release-${{ github.run_attempt }}
-          path: dev-release.json
+          name: image-digests-${{ github.sha }}
+          path: images.tfvars.json
           overwrite: true
           if-no-files-found: error
+          retention-days: 90

@@ -8,10 +8,11 @@ if ! command -v actionlint >/dev/null; then
   export PATH="$tools:$PATH"
 fi
 actionlint
-for script in .github/scripts/*.sh .tofu/scripts/*.sh scripts/db/*.sh scripts/mobile/*.sh; do
+for script in .github/scripts/*.sh scripts/db/*.sh scripts/mobile/*.sh; do
   bash -n "$script"
 done
-for test_file in .github/scripts/tests/*.test.sh .tofu/{bootstrap,scripts}/tests/*.test.sh; do
+for test_file in .github/scripts/tests/*.test.sh; do
   printf 'Testing %s\n' "$test_file"
   bash "$test_file"
 done
+python3 -m unittest discover -s scripts/ops
