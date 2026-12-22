@@ -31,8 +31,11 @@ def outbound_addresses():
     query = '[].properties.outboundIpAddresses[]'
     apps = az('containerapp', 'list', '-g', GROUP, '--query', query)
     jobs = az('containerapp', 'job', 'list', '-g', GROUP, '--query', query)
-    if not apps or not jobs:
-        raise ReleaseError('Azure reported no outbound addresses for the apps or the jobs. Create them first.')
+    # The migration job needs the database before any app exists.
+    if not jobs:
+        raise ReleaseError('Azure reported no outbound addresses for the migration job. Create it first.')
+    if not apps:
+        print('No app exists yet, so only the migration job is covered. Run this again once the apps exist.', flush=True)
     return sorted({*apps, *jobs}, key=ipaddress.IPv4Address)
 
 
