@@ -22,7 +22,8 @@ SERVER = 'psql-sankrav-common-dev'
 APPS = {'api': 'ca-garage-api-dev', 'web': 'ca-garage-web-dev'}
 MIGRATE_JOB = 'caj-garage-migrate-dev'
 IMAGE = r'ghcr\.io/chanakya-net/sankrav\.garage/{}@sha256:[0-9a-f]{{64}}'
-# The web app answers the first page itself and passes the second to the API, which checks the database.
+# The web app answers the first page itself and passes the second to the API. The database is covered earlier: Azure reports the
+# API as ready only after it has reached its database.
 PAGES = ('/', '/health')
 POLL_SECONDS = 10
 JOB_MINUTES = 35
@@ -141,7 +142,7 @@ def check_pages():
         "properties.template.containers[0].env[?name=='PUBLIC_ORIGIN'].value | [0]")
     for page in PAGES:
         wait_for(lambda page=page: answers(f'{origin}{page}'), 2, f'{page} does not answer.')
-    print('Garage opens, and the API reaches its database.')
+    print('Garage opens, and the API answers through it.')
 
 
 def answers(url):

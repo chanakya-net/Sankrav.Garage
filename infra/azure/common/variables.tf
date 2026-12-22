@@ -44,6 +44,12 @@ variable "application_outbound_ips" {
   }
 }
 
+variable "allow_all_azure_to_database" {
+  description = "Temporary: lets every Azure address, including other customers', reach the server until application_outbound_ips is complete. Then remove it."
+  type        = bool
+  default     = false
+}
+
 variable "connection_alert_threshold" {
   description = "Open connections that trigger an alert. Keep it well below the server's max_connections."
   type        = number

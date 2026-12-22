@@ -35,7 +35,7 @@ resource "azapi_resource" "api" {
           external      = false
           allowInsecure = false
           targetPort    = local.api_port
-          transport     = "auto"
+          transport     = "Auto" # Azure's own spelling. Any other shows as a change in every plan.
           traffic       = [{ latestRevision = true, weight = 100 }]
 
           # Identity's messages. The API answers them on this port only.
