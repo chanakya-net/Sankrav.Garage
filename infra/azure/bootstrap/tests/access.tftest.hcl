@@ -125,6 +125,18 @@ run "storage_refuses_keys_and_public_access" {
   }
 }
 
+run "deleted_photos_stay_recoverable_for_a_week" {
+  command = plan
+
+  assert {
+    condition = (
+      azurerm_storage_account.photos.blob_properties[0].delete_retention_policy[0].days == 7
+      && azurerm_storage_account.photos.blob_properties[0].container_delete_retention_policy[0].days == 7
+    )
+    error_message = "Deleted photos must be recoverable for as long as the database backups."
+  }
+}
+
 run "vault_access_is_per_secret_and_on_record" {
   command = plan
 

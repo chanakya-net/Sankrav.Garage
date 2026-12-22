@@ -95,9 +95,12 @@ Until this is done Garage runs, but nobody can sign in.
 1. Identity's Admin and Publisher must run in Azure. Connect the `receiver` address.
 2. Save Garage's certificate for Publisher in the vault as `garage-publisher-certificate`: one PEM text with the certificate and its
    private key. Create it directly in the vault, so the key never touches a disk.
-3. Request the server `garage-api-dev` and register `garage-web-dev` in Identity's Admin.
-4. Set `publisher_origin` and apply. Sign-in opens by itself when Publisher activates the registration.
-5. Identity approves a server for at most 30 days at a time. If the approval lapses, sign-in stops, so set a reminder. After
+3. Set `publisher_origin` and apply. Garage now contacts Publisher with that certificate.
+4. In Identity's Admin, request the server `garage-api-dev`, wait a minute and approve it. Identity approves a server only if its
+   certificate contacted Publisher in the last five minutes. If it reports a certificate problem, check that the API is running.
+5. Register `garage-web-dev`. Leave "Confirm that access changes were applied?" off: Garage does not send those confirmations and
+   refuses a registration that asks for them. Sign-in opens by itself when Publisher activates the registration.
+6. Identity approves a server for at most 30 days at a time. If the approval lapses, sign-in stops, so set a reminder. After
    replacing the certificate, restart the API.
 
 See also [account operations](../../src/backend/sankrav-garage/identity/garage-account-operations.md).

@@ -8,6 +8,17 @@ resource "azurerm_storage_account" "photos" {
   shared_access_key_enabled       = false
   allow_nested_items_to_be_public = false
 
+  # As long as the database backups, so a restored database still finds its photos.
+  blob_properties {
+    delete_retention_policy {
+      days = 7
+    }
+
+    container_delete_retention_policy {
+      days = 7
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
   }
