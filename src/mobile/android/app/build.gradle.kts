@@ -12,7 +12,7 @@ plugins {
 val devWebHost = providers.environmentVariable("GARAGE_HOSTNAME")
     .orElse(providers.fileContents(rootProject.layout.projectDirectory.file("dev-host.local")).asText.map { it.trim() })
     .orElse("10.0.2.2").get()
-val devPhotoHost = "sankravgaragedevphotos.blob.core.windows.net"
+val devPhotoHost = "stsankravgaragephotos.blob.core.windows.net"
 
 fun garageHost(environment: String): String {
     val host = providers.gradleProperty("$environment.garageHost").orElse("$environment.invalid").get()
@@ -108,7 +108,9 @@ android {
             } else {
                 // Keep cloud sessions and offline evidence separate from the local Docker install.
                 applicationIdSuffix = ".dev.cloud"
-                require(host.matches(Regex("(garage|sankrav-garage-dev-web)([.][a-z0-9-]+)+[.][a-z]{2,63}")))
+                require(host.matches(Regex("garage([.][a-z0-9-]+)+[.][a-z]{2,63}"))) {
+                    "The Garage host must start with garage., such as garage.sankrav.com. Check GARAGE_HOSTNAME and dev-host.local."
+                }
                 require(URI("https://$host/").host == host)
                 buildConfigField("String", "GARAGE_API", "\"https://$host/api/\"")
                 trustedHosts(this, host, "")

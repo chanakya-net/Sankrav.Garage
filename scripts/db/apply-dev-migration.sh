@@ -4,7 +4,7 @@ host="${Database__Host:?}"
 port="${Database__Port:-5432}"
 database="${Database__Database:?}"
 migrator="${Database__Username:?}"
-[[ "$database" == sankrav_garage_dev && "$migrator" == id-garage-migrator-dev &&
+[[ "$database" == sankrav_garage && "$migrator" == garage_migrator &&
    "$host" == *.postgres.database.azure.com && "${Database__UseEntraAuth:-}" == true ]]
 # Fetch a fresh password for psql after the bundle has finished.
 /app/efbundle

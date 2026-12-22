@@ -2,17 +2,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ServerResponse, IncomingMessage } from 'node:http';
 import type { Socket } from 'node:net';
-import { isIP } from 'node:net';
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { decide, originHost, parseTrustedEdge } from './proxy-edge';
 import { isCustomerPage, isDocumentRoute, isPhotoUpload as isPhotoUploadPath } from './proxy-routes';
 
 const port = Number(process.env['PORT'] ?? '4000');
 const bindHost = process.env['WEB_BIND_HOST'] ?? '0.0.0.0';
 const apiOrigin = process.env['API_ORIGIN']?.trim();
-const publicUrl = process.env['PUBLIC_ORIGIN'] ? new URL(process.env['PUBLIC_ORIGIN']) : null;
-if (publicUrl && (publicUrl.protocol !== 'https:' || publicUrl.href !== publicUrl.origin + '/')) {
-  throw new Error('PUBLIC_ORIGIN must be an HTTPS origin');
+const receiverTarget = process.env['RECEIVER_TARGET']?.trim();
+const edge = {
+  publicHost: originHost('PUBLIC_ORIGIN', process.env['PUBLIC_ORIGIN']),
+  receiverHost: originHost('RECEIVER_ORIGIN', process.env['RECEIVER_ORIGIN']),
+  trust: parseTrustedEdge(process.env['TRUSTED_EDGE']),
+};
+const receiverReady = receiverTarget && edge.publicHost && edge.receiverHost !== edge.publicHost;
+if (edge.receiverHost ? !receiverReady : receiverTarget) {
+  throw new Error('RECEIVER_ORIGIN needs RECEIVER_TARGET and a different PUBLIC_ORIGIN');
 }
 const browserDir = path.resolve('dist/sankrav-garage/browser');
 const indexPath = path.join(browserDir, 'index.html');
@@ -49,35 +55,35 @@ const CONTENT_SECURITY_POLICY = [
 const app = express();
 app.disable('x-powered-by');
 
-function setForwardedHeaders(req: express.Request): boolean {
+/** Set by the first handler for requests that go to the API's receiver port instead of the site. */
+const receiverRequests = new WeakSet<IncomingMessage>();
+
+app.use((req, res, next) => {
   // No access logger here. Never trust a caller's proxy chain or pass it on to the API.
-  const peer = req.socket.remoteAddress;
-  const edge = process.env['TRUSTED_EDGE'];
-  const trusted = edge && (peer === edge || peer === '::ffff:' + edge);
-  const forwarded = req.headers['x-forwarded-for'];
+  const forwardedFor = req.headers['x-forwarded-for'];
+  const decision = decide({
+    method: req.method,
+    url: req.url,
+    host: req.headers.host,
+    peer: req.socket.remoteAddress,
+    forwardedFor: Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor,
+  }, edge);
+  if (decision.kind === 'refuse') {
+    res.status(decision.status).end();
+    return;
+  }
+  if (decision.kind === 'health') {
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('text').send('ok');
+    return;
+  }
   for (const header of Object.keys(req.headers)) {
     if (header.startsWith('x-forwarded-') || header === 'forwarded') delete req.headers[header];
   }
-  if (publicUrl) {
-    if ((edge && !trusted) || req.headers.host?.toLowerCase() !== publicUrl.host) return false;
-    req.headers['x-forwarded-host'] = publicUrl.host;
-    req.headers['x-forwarded-proto'] = 'https';
-  }
-  if (trusted && typeof forwarded === 'string' && isIP(forwarded)) {
-    req.headers['x-forwarded-for'] = forwarded;
-  } else if (peer) {
-    req.headers['x-forwarded-for'] = peer;
-  }
-  return true;
-}
-
-app.use((req, res, next) => {
-  if (!setForwardedHeaders(req)) {
-    res.status(400).end();
-    return;
-  }
-  if (req.path.startsWith('/internal/')) {
-    res.status(404).end();
+  Object.assign(req.headers, decision.headers);
+  if (decision.kind === 'receiver') {
+    receiverRequests.add(req);
+    next();
     return;
   }
   // Customer pages under /d/ (documents) and /a/ (approvals) set their own strict no-JS CSP, Referrer-Policy and
@@ -109,13 +115,29 @@ function proxyError(_error: Error, _request: IncomingMessage, response: ServerRe
   }
 }
 
+// Sankrav Identity's messages. The API checks the credential and the signature.
+if (receiverTarget) {
+  app.use(
+    createProxyMiddleware({
+      target: receiverTarget,
+      on: { error: proxyError },
+      changeOrigin: true,
+      xfwd: false,
+      proxyTimeout: API_TIMEOUT_MS,
+      timeout: API_TIMEOUT_MS,
+      pathFilter: (_pathname, req) => receiverRequests.has(req),
+    }),
+  );
+}
+
+// Container Apps picks the app by host name, so requests carry the API's own. X-Forwarded-Host has the public one.
 if (apiOrigin) {
   const isPhotoUpload = (pathname: string, req: { method?: string }) => isPhotoUploadPath(pathname, req.method);
   app.use(
     createProxyMiddleware({
       target: apiOrigin,
       on: { error: proxyError },
-      changeOrigin: !publicUrl,
+      changeOrigin: true,
       xfwd: false,
       proxyTimeout: PHOTO_UPLOAD_TIMEOUT_MS,
       timeout: PHOTO_UPLOAD_TIMEOUT_MS,
@@ -126,7 +148,7 @@ if (apiOrigin) {
     createProxyMiddleware({
       target: apiOrigin,
       on: { error: proxyError },
-      changeOrigin: !publicUrl,
+      changeOrigin: true,
       xfwd: false,
       proxyTimeout: DOCUMENT_TIMEOUT_MS,
       timeout: DOCUMENT_TIMEOUT_MS,
@@ -137,7 +159,7 @@ if (apiOrigin) {
     createProxyMiddleware({
       target: apiOrigin,
       on: { error: proxyError },
-      changeOrigin: !publicUrl,
+      changeOrigin: true,
       xfwd: false,
       proxyTimeout: API_TIMEOUT_MS,
       timeout: API_TIMEOUT_MS,

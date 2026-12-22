@@ -48,9 +48,16 @@ bun run --cwd src test:e2e
 | `PORT` | HTTP listen port | `4000` |
 | `WEB_BIND_HOST` | Bind interface | `0.0.0.0` |
 | `PUBLIC_ORIGIN` | Exact HTTPS origin for sign-in behind the TLS edge | unset |
-| `TRUSTED_EDGE` | Single trusted TLS proxy address for forwarded browser IPs | unset |
+| `TRUSTED_EDGE` | Trusted TLS proxies: IP addresses or CIDR ranges, separated by commas. Only the last `X-Forwarded-For` entry, which the proxy adds, is believed. When set, other callers are refused | unset |
+| `RECEIVER_ORIGIN` | Second HTTPS origin, used only by Sankrav Identity's messages. Dev only | unset |
+| `RECEIVER_TARGET` | The API's receiver port, for example `http://garage-api:8081`. Required with `RECEIVER_ORIGIN` | unset |
 | `ANDROID_PACKAGE` | Android application ID for this origin | unset |
 | `ANDROID_CERT_SHA256` | Colon-separated certificate fingerprint, or comma-separated list during key rotation | unset |
+
+`/healthz` answers container health probes on any host name except the receiver's. It does not check the API.
+
+The API receives its own host name in `Host` and the public one in `X-Forwarded-Host`. In Azure Container Apps, set
+`API_ORIGIN` to the API's internal `https` address, because the API accepts sign-in requests only over HTTPS.
 
 The public origin must be served over HTTPS at the edge. Restrict access to the web server to the
 edge and disable access logging of queries on the callback and app sign-in paths. See the
