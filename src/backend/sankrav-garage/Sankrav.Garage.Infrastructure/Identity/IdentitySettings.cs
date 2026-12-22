@@ -5,12 +5,22 @@ namespace Sankrav.Garage.Infrastructure.Identity;
 
 internal sealed class IdentitySettings
 {
+    public string Issuer { get; set; } = "";
+    public string PublicOrigin { get; set; } = "";
     public string SecretDirectory { get; set; } = "";
     public string KeyDirectory { get; set; } = "";
     public bool AdmissionPaused { get; set; }
     public int ReceiverPort { get; set; } = 8081;
     public int RetentionDays { get; set; } = 37;
     public Dictionary<string, Channel> Channels { get; set; } = [];
+
+    /// <summary>Set to collect the registration and its secrets from Publisher. Empty reads them from files.</summary>
+    public string Publisher { get; set; } = "";
+    public string Workload { get; set; } = "";
+    public string ClientCertificate { get; set; } = "";
+    public string ClientPrivateKey { get; set; } = "";
+
+    public bool Assigned => Publisher.Length > 0;
 
     public sealed class Channel
     {
@@ -22,7 +32,7 @@ internal sealed class IdentitySettings
         if (client.Product != "garage" || !client.ClientId.StartsWith("garage-web-", StringComparison.Ordinal)
             || client.ClientId.Length == "garage-web-".Length || client.CallbackPath != "/api/identity/callback"
             || client.LogoutReturnPath != "/auth/logout-callback" || client.CredentialReferences.Invitations is null
-            || client.RequiredMethods.Length != 0 || !client.RequireVerifiedEmail
+            || client.RequiredMethods.Length != 0 || client.RequireVerifiedEmail
             || !client.Scopes.SequenceEqual(["openid", "profile", "email"]) || client.StatusFreshnessSeconds != 300
             || client.ReceiverOrigin is null || ReceiverPort is < 1 or > 65535 || RetentionDays is < 1 or > 3650)
         {
@@ -35,10 +45,14 @@ internal sealed class IdentitySettings
             return false;
         }
 
-        return Path.IsPathFullyQualified(SecretDirectory) && Channels.ContainsKey("android")
+        return Path.IsPathFullyQualified(SecretDirectory) && ValidAssignment(local) && Channels.ContainsKey("android")
             && Channels.All(c => c.Key.Length is > 0 and < 32 && c.Key.All(char.IsAsciiLetterLower)
                 && c.Value.ReturnLink == $"{client.PublicOrigin}/app-return/{c.Key}");
     }
+
+    private bool ValidAssignment(bool local) =>
+        !Assigned || !string.IsNullOrWhiteSpace(Workload) && Path.IsPathFullyQualified(ClientCertificate)
+            && Path.IsPathFullyQualified(ClientPrivateKey) && (local || DeploymentOrigin(Publisher));
 
     private static bool DeploymentOrigin(string origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsDefaultPort

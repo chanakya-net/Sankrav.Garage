@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using Sankrav.Garage.Api.RateLimiting;
@@ -18,10 +19,15 @@ internal static class AccountHosting
         var settings = section.Get<IdentitySettings>() ?? throw new InvalidOperationException("GarageIdentity is required.");
         var local = environment.IsDevelopment() || environment.IsEnvironment("Testing");
         services.AddSingleton(settings);
-        services.AddSankravIdentity(section, new IdentityWebRoutes(["/app", "/workshop-setup", "/app-return"], "/sign-in", "/sign-in"));
-        services.AddOptions<IdentityClientOptions>()
-            .Validate(o => settings.Valid(o, local), "Invalid Garage Account settings.").ValidateOnStart();
-        var keys = services.AddDataProtection().SetApplicationName($"Sankrav.Garage.{environment.EnvironmentName}.{section["ClientId"]}");
+        var client = ReadClient(section);
+        if (!settings.Valid(client, local))
+        {
+            throw new InvalidOperationException("Invalid Garage Account settings.");
+        }
+
+        AddConnection(services, section, settings, client);
+        var registration = settings.Assigned ? settings.Workload : section["ClientId"];
+        var keys = services.AddDataProtection().SetApplicationName($"Sankrav.Garage.{environment.EnvironmentName}.{registration}");
         if (!string.IsNullOrWhiteSpace(settings.KeyDirectory))
         {
             keys.PersistKeysToFileSystem(new DirectoryInfo(settings.KeyDirectory));
@@ -34,7 +40,6 @@ internal static class AccountHosting
             o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
             o.Cookie.SameSite = SameSiteMode.Strict;
         });
-        services.AddSingleton<IIdentityCredentialSource, GarageCredentials>();
         services.AddSingleton<ISignOutTokens, SignOutTokens>();
         services.AddSingleton<StatusGate>();
         services.AddScoped<AccountState>();
@@ -54,6 +59,47 @@ internal static class AccountHosting
         RegisterDelivery(services, section, local);
     }
 
+    // Binding appends configured lists to the package defaults. Replace them, as the package does.
+    private static IdentityClientOptions ReadClient(IConfigurationSection section)
+    {
+        var client = new IdentityClientOptions();
+        var (scopes, methods) = (client.Scopes, client.RequiredMethods);
+        section.Bind(client);
+        client.Scopes = section.GetSection(nameof(client.Scopes)).Get<string[]>() ?? scopes;
+        client.RequiredMethods = section.GetSection(nameof(client.RequiredMethods)).Get<string[]>() ?? methods;
+        return client;
+    }
+
+    private static void AddConnection(
+        IServiceCollection services, IConfigurationSection section, IdentitySettings settings, IdentityClientOptions client)
+    {
+        var routes = new IdentityWebRoutes(["/app", "/workshop-setup", "/app-return"], "/sign-in", "/sign-in");
+        if (!settings.Assigned)
+        {
+            services.AddSankravIdentity(section, routes);
+            services.AddSingleton<IIdentityCredentialSource, GarageCredentials>();
+            return;
+        }
+
+        var trust = new IdentityBindingTrust(
+            settings.Issuer, settings.Publisher, settings.Workload, [settings.PublicOrigin], client.ReceiverOrigin ?? "")
+        {
+            CallbackPath = client.CallbackPath,
+            LogoutReturnPath = client.LogoutReturnPath,
+            RequiredMethods = client.RequiredMethods,
+            AllowInvitations = true,
+        };
+#pragma warning disable CA2000 // The package holds the certificate for the life of the process. A renewed one needs a restart.
+        var certificate = X509Certificate2.CreateFromPemFile(settings.ClientCertificate, settings.ClientPrivateKey);
+#pragma warning restore CA2000
+        services.AddRuntimeSankravIdentity(trust, certificate, routes,
+            http => http.RequestServices.GetRequiredService<AssignedAccount>().Current?.ClientId ?? "");
+        services.AddSingleton<AssignedAccount>();
+        // The package ties these to a web request. Background work needs them too.
+        services.AddSingleton<IProductIdentityClient>(sp => sp.GetRequiredService<AssignedAccount>());
+        services.AddSingleton<IInvitationClient>(sp => sp.GetRequiredService<AssignedAccount>());
+    }
+
     private static void RegisterDelivery(IServiceCollection services, IConfiguration section, bool local)
     {
         services.AddScoped<InvitationDelivery>();
@@ -69,13 +115,13 @@ internal static class AccountHosting
 
     internal static void UseAccounts(this WebApplication app)
     {
-        var port = app.Services.GetRequiredService<IdentitySettings>().ReceiverPort;
-        var origin = app.Services.GetRequiredService<IOptions<IdentityClientOptions>>().Value.PublicOrigin;
+        var settings = app.Services.GetRequiredService<IdentitySettings>();
+        var origin = settings.PublicOrigin;
         app.Use(async (http, next) =>
         {
             var request = http.Request;
             var receiver = request.Path.StartsWithSegments("/internal/identity");
-            if (receiver != (http.Connection.LocalPort == port))
+            if (receiver != (http.Connection.LocalPort == settings.ReceiverPort) || request.Path.StartsWithSegments(PackagePrefix))
             {
                 http.Response.StatusCode = 404;
                 return;
@@ -98,13 +144,33 @@ internal static class AccountHosting
                 {
                     return;
                 }
+
+                if (settings.Assigned && IsPackageRoute(request))
+                {
+                    request.Path = PackagePrefix + request.Path.Value!["/api/identity".Length..];
+                }
             }
 
             await next();
         });
+        // Match routes only after the checks and the rename above.
+        app.UseRouting();
+        if (settings.Assigned)
+        {
+            app.MapRuntimeSankravIdentity();
+            return;
+        }
+
         app.MapSankravIdentityWeb("/api/identity");
         app.MapSankravIdentityReceivers();
     }
+
+    // The package fixes this prefix for assigned registrations. Garage's own address stays /api/identity.
+    private const string PackagePrefix = "/auth/identity";
+
+    private static bool IsPackageRoute(HttpRequest request) =>
+        IsStart(request)
+        || string.Equals(request.Path.Value?.TrimEnd('/'), "/api/identity/complete", StringComparison.OrdinalIgnoreCase);
 
     private static async Task<bool> BindBrowserAsync(HttpContext http)
     {

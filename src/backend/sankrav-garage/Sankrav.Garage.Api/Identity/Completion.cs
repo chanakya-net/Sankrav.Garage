@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using Sankrav.Garage.Infrastructure.Identity;
 using Sankrav.Identity.AspNetCore;
 using Sankrav.Identity.Client;
@@ -8,7 +7,7 @@ namespace Sankrav.Garage.Api.Identity;
 
 internal sealed class Completion(
     AccountCheck check, Admission admission, AppAttempts apps, AppCorrelation correlation,
-    IInvitationClient invitations, IOptions<IdentityClientOptions> options)
+    IInvitationClient invitations, IdentitySettings settings, AssignedAccount? assigned = null)
     : IIdentityCompletion, IIdentityInvitationCompletion, IIdentityFailureCompletion
 {
     public async Task<IResult> CompleteAsync(HttpContext context, IdentityResult verified, string returnPage, CancellationToken ct)
@@ -84,6 +83,11 @@ internal sealed class Completion(
     internal IResult Reply(HttpContext context, Outcome result)
     {
         IdentityMetrics.Outcomes.Add(1, new KeyValuePair<string, object?>("outcome", result.OutcomeName));
+        if (result.Session is not null)
+        {
+            assigned?.SignedIn();
+        }
+
         if (result.OutcomeName == "unavailable")
         {
             context.Response.Headers.RetryAfter = "5";
@@ -98,7 +102,7 @@ internal sealed class Completion(
             result.ReturnPage,
             result.ReturnUrl,
             reference = Errors.SafeTraceId.Resolve(context),
-            accountPortal = options.Value.Issuer,
+            accountPortal = settings.Issuer,
         });
     }
 }

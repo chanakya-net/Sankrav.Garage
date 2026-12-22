@@ -6,6 +6,16 @@ Use one disabled-until-activated `garage-web-<environment>` registration per env
 
 Mount the five files named in `GarageIdentity:CredentialReferences` read-only. The API reads them by exact name when needed. Mount the Data Protection key directory on private encrypted storage shared across API replicas. A new key ring invalidates outstanding sign-in attempts and queued sign-out capabilities. Pass the original host and HTTPS scheme only from explicitly trusted proxies. Never expose the private listener to the public route. Verify grants with the migration role and confirm the runtime role cannot create objects, bypass RLS or edit audit history.
 
+### Registration assigned by Publisher
+
+With `GarageIdentity:Publisher` set, the API presents its client certificate to Publisher, polls for its registration every two seconds and keeps the credentials in memory only. Never mount the five files as well.
+
+- Before activation `/health` answers normally and sign-in answers 503. Background work retries until a registration arrives. No restart is needed.
+- Garage accepts only a `garage-web-*` registration for product `garage` whose issuer, addresses and paths match its own settings. A mismatch looks the same as no registration, so compare both sides first.
+- Publisher waits for proof of a real sign-in before it finishes a change. Garage reports it after the first session issued on each new version of the registration. Sign in once after every change.
+- The certificate is read at startup. Restart every replica after renewing it, before the old one expires.
+- The Data Protection key ring is named after `Workload`. Changing that name invalidates attempts in progress and queued sign-outs.
+
 ## Failure and recovery
 
 - Set `GarageIdentity:AdmissionPaused` and restart replicas to pause new sessions. Keep workers, receiver traffic, status checks and sign-out running. A 503 on protected work means retry with the same credentials. On browser or app completion, use the `unavailable` outcome and start a new attempt. Each attempt is single-use.

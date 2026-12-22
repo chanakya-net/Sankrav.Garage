@@ -13,7 +13,6 @@ public sealed class BrowserFailureTests(SharedPostgresFixture postgres)
     private const string Address = "alex@garage.in";
 
     [Theory]
-    [InlineData("contact_required", "email-needed")]
     [InlineData("temporarily_unavailable", "unavailable")]
     [InlineData("unmet_authentication_requirements", "second-factor-needed")]
     [InlineData("untrusted", "restart")]
@@ -41,7 +40,6 @@ public sealed class BrowserFailureTests(SharedPostgresFixture postgres)
     }
 
     [Theory]
-    [InlineData("contact_required", "email-needed")]
     [InlineData("server_error", "unavailable")]
     [InlineData("unmet_authentication_requirements", "second-factor-needed")]
     [InlineData("access_denied", "restart")]

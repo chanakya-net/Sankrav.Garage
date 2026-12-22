@@ -62,8 +62,8 @@ internal sealed class AppAttempts(
             VALUES({handle.Hash},{request.Challenge},{request.Channel},{request.InstallationId},
               {request.ForceFresh || request.SharedDevice},{expires},{request.SharedDevice},{request.RequireMfa})
             """, ct);
-        var url = $"{options.Value.PublicOrigin}/app-sign-in?attempt={handle.Plaintext}";
-        return new(handle.Plaintext, url, expires, options.Value.Issuer);
+        var url = $"{settings.PublicOrigin}/app-sign-in?attempt={handle.Plaintext}";
+        return new(handle.Plaintext, url, expires, settings.Issuer);
     }
 
     internal async Task<AppBinding?> BindAsync(string handle, CancellationToken ct)

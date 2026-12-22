@@ -12,6 +12,10 @@ One confidential registration, `garage-web-<environment>`, serves every channel.
 
 The `GarageIdentity` settings in `appsettings.json` describe local development. Supply the environment's exact issuer, registration, HTTPS public origin, distinct receiver origin, credential references, secret directory, channel return links and a persistent `KeyDirectory` shared only by replicas in that environment. Keep the key files on an access-controlled encrypted volume. Production refuses test domains and nonstandard HTTPS ports. Set `AdmissionPaused=true` and restart all replicas to pause new sessions while still processing revocations. See the [operations notes](identity/garage-account-operations.md).
 
+A hosted environment can collect the registration and its five credentials from Sankrav Identity's Publisher instead of mounted files. Set `Publisher` (HTTPS address), `Workload` (the name Publisher knows this deployment by), `ClientCertificate` and `ClientPrivateKey` (absolute paths to PEM files), and keep `Issuer`, `PublicOrigin`, `ReceiverOrigin` and `ClientId`. The API then starts without a registration, answers `503` to sign-in, and opens it when Publisher activates one. An empty `Publisher` keeps the mounted files, as in local development.
+
+`RequireVerifiedEmail` must stay `false`. Garage checks for a verified email itself at ordinary sign-in, and invitation results carry no email.
+
 ## Build, Run, Test
 
 ```bash
@@ -66,7 +70,7 @@ Override ports in a git-ignored root `.env` (see `src/backend/.env.example`) whe
 
 ## Guided Owner sign-in
 
-Use the matching Account host with the scoped MFA request and the pinned preview.9 SDK. Deploy Identity first. On an existing SSO database, apply the additive `GuidedOwnerMfa` migration before updating the Garage API. This adds a default-false flag for mobile sign-in attempts and preserves staff, workshops and jobs. The original credential cutover's fresh database requirement applies only to pre-SSO installations. Keep the column during an application rollback.
+Use the matching Account host with the scoped MFA request and the SDK pinned in `src/backend/Directory.Packages.props`. Deploy Identity first. On an existing SSO database, apply the additive `GuidedOwnerMfa` migration before updating the Garage API. This adds a default-false flag for mobile sign-in attempts and preserves staff, workshops and jobs. The original credential cutover's fresh database requirement applies only to pre-SSO installations. Keep the column during an application rollback.
 
 The [local HTTPS guide](identity/garage-account-local.md) explains how to run Garage with Sankrav Account. For a targeted PostgreSQL integration run use `dotnet test --project src/backend/tests/sankrav-garage/integration/Sankrav.Garage.Integration.Tests --filter-class '*GuidedOwnerTests'`.
 

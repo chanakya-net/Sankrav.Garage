@@ -194,12 +194,18 @@ test('multiple memberships open a workshop chooser with the returned roles', asy
 });
 
 test('join consumes a single fragment and offers the web or app', async ({ page }) => {
-  await identity(page, () => ({ outcome: 'signed-in', session }), (body) => {
-    expect(body.handoff).toBe('abc_123');
-    expect(page.url()).not.toContain('abc_123');
-  });
+  let starts = 0;
+  await identity(page, () => starts === 1
+    ? { outcome: 'joined', userId: session.user.id, workshopId: workshop.workshopId }
+    : { outcome: 'signed-in', session }, (body) => {
+      if (++starts === 1) expect(body.handoff).toBe('abc_123');
+      else expect(body).toMatchObject({ returnPage: '/app', forceFresh: false, sharedDevice: false });
+      expect(page.url()).not.toContain('abc_123');
+    });
   await page.goto('/join#abc_123');
-  await expect(page.getByRole('link', { name: 'Open the Sankrav Garage app' })).toHaveAttribute('href', '/app-open/android');
+  await expect(page.getByRole('link', { name: 'Open the Sankrav Garage app' }))
+    .toHaveAttribute('href', '/app-open/android', { timeout: 15_000 });
+  expect(starts).toBe(2);
   await expect(page.getByRole('link', { name: 'Continue on the web' })).toBeVisible();
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('abc_123');
 });

@@ -20,6 +20,10 @@ internal sealed partial class AccountWorker(IServiceScopeFactory scopes, ILogger
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(50));
         await scope.ServiceProvider.GetRequiredService<AccountMaintenance>().RunAsync(timeout.Token);
+        if (scope.ServiceProvider.GetService<AssignedAccount>() is { } assigned)
+        {
+            await assigned.ReportAsync(timeout.Token);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Garage account maintenance failed with {FailureType}.")]

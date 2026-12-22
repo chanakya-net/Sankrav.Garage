@@ -16,6 +16,10 @@ public sealed class IdentitySettingsTests
     [InlineData("missing-keys")]
     [InlineData("scopes")]
     [InlineData("mfa")]
+    [InlineData("package-email-rule")]
+    [InlineData("no-workload")]
+    [InlineData("no-certificate")]
+    [InlineData("test-publisher")]
     public void UnsafeDeploymentIsRejected(string defect)
     {
         var (settings, client) = Hosted();
@@ -45,6 +49,19 @@ public sealed class IdentitySettingsTests
                 break;
             case "mfa":
                 client.RequiredMethods = ["mfa"];
+                break;
+            case "package-email-rule":
+                // With this rule the package refuses every invitation. AccountCheck requires the email instead.
+                client.RequireVerifiedEmail = true;
+                break;
+            case "no-workload":
+                settings.Workload = "";
+                break;
+            case "no-certificate":
+                settings.ClientCertificate = "tls.crt";
+                break;
+            case "test-publisher":
+                settings.Publisher = "https://publisher.sankrav.test";
                 break;
         }
 
@@ -103,10 +120,11 @@ public sealed class IdentitySettingsTests
             ReceiverOrigin = "https://receiver.example",
             RequiredMethods = [],
             Scopes = ["openid", "profile", "email"],
-            RequireVerifiedEmail = true,
             CredentialReferences = new() { Invitations = "identity--product-invitation--garage-web-production" },
         };
         var settings = new IdentitySettings { SecretDirectory = Path.GetTempPath(), KeyDirectory = Path.GetTempPath() };
+        (settings.Publisher, settings.Workload) = ("https://publisher.example", "garage-production");
+        (settings.ClientCertificate, settings.ClientPrivateKey) = ("/run/garage-client/tls.crt", "/run/garage-client/tls.key");
         settings.Channels.Add("android", new IdentitySettings.Channel { ReturnLink = client.PublicOrigin + "/app-return/android" });
         return (settings, client);
     }

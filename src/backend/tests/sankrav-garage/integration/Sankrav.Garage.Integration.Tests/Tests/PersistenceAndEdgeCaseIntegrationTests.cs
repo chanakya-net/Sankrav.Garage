@@ -153,6 +153,7 @@ public sealed class PersistenceAndEdgeCaseIntegrationTests(SharedPostgresFixture
         var handoff = await factory.Accounts.HandoffAsync(factory, "existing@garage.in");
         var mgrScoped = await factory.Accounts.SignInAsync(factory, "Mgr", "existing@garage.in", handoff);
         Assert.Equal(mgr.User.Id, mgrScoped.User.Id);
+        Assert.Equal("Mgr", mgrScoped.User.DisplayName);
         Assert.Equal(WorkshopRole.Manager, mgrScoped.ActiveWorkshop?.Role);
     }
 }

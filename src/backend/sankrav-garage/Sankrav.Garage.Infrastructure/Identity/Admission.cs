@@ -39,6 +39,12 @@ internal sealed record AdmissionProof(IdentityResult Account, Confirmation Statu
     internal bool Current(DateTimeOffset now) =>
         Status.Expires > now && Status.Verified > now.AddSeconds(-300) && Account.Exp > now.ToUnixTimeSeconds();
 
+    /// <summary>
+    /// Identity confirms an invitation only for the account that owns the invited, verified address, and sends no
+    /// name or email with it. Use the address that Garage invited.
+    /// </summary>
+    internal AdmissionProof Invited(string email) => this with { Account = Account with { Email = email, EmailVerified = true } };
+
     internal Person NewPerson(DateTimeOffset now)
     {
         var user = StaffUser.FromAccount(Name, Account.Email!, now);
@@ -75,7 +81,7 @@ internal sealed class AccountCheck(
             return new(null, Outcome.Restart);
         }
 
-        if (id.EmailVerified != true || string.IsNullOrWhiteSpace(id.Email) || id.Email.Length > 254)
+        if (!joining && (id.EmailVerified != true || string.IsNullOrWhiteSpace(id.Email) || id.Email.Length > 254))
         {
             return new(null, new Outcome("email-needed"));
         }
@@ -108,11 +114,13 @@ internal sealed class Admission(
             return await SignInAsync(proof, target, ct);
         }
 
-        var refusal = await PrepareJoinAsync(proof, target.Invite, ct);
-        if (refusal is not null)
+        var prepared = await PrepareJoinAsync(proof, target.Invite, ct);
+        if (prepared.Proof is null)
         {
-            return refusal;
+            return prepared.Refusal!;
         }
+
+        proof = prepared.Proof;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var stream = await state.LockAsync(proof.Account.Sub, ct);
@@ -133,27 +141,16 @@ internal sealed class Admission(
             return Outcome.Denied;
         }
 
-        // Account handoffs are bound to the exact SID that verified the invitation. On a shared phone
-        // finish the join without issuing credentials, then require a new shared-device sign-in.
-        if (target.SharedJoin)
+        // The invitation proves membership only and carries no name. An ordinary sign-in opens the workshop next.
+        // On a shared phone, first end the session that verified the invitation.
+        var queued = target.SharedJoin && await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
+        await tx.CommitAsync(ct);
+        if (queued)
         {
-            var queued = await state.SignOutAsync(person.Link, proof.Account.Sid, clock.GetUtcNow(), ct);
-            await tx.CommitAsync(ct);
-            if (queued)
-            {
-                await state.DeliverAfterCommitAsync(person.Link.Subject, proof.Account.Sid, ct);
-            }
-
-            return new Outcome("joined") { UserId = person.User.Id, WorkshopId = row.WorkshopId };
+            await state.DeliverAfterCommitAsync(person.Link.Subject, proof.Account.Sid, ct);
         }
 
-        var result = await IssueAsync(person, proof, target, row.WorkshopId, ct);
-        if (result.Session is not null)
-        {
-            await tx.CommitAsync(ct);
-        }
-
-        return result;
+        return new Outcome("joined") { UserId = person.User.Id, WorkshopId = row.WorkshopId };
     }
 
     private async Task<Outcome> SignInAsync(AdmissionProof proof, Destination target, CancellationToken ct)
@@ -245,7 +242,7 @@ internal sealed class Admission(
 
         if (id.Iat >= link.ProjectedAt)
         {
-            user.Project(proof.Name, id.Email!, now);
+            user.Project(string.IsNullOrWhiteSpace(id.Name) ? user.DisplayName : proof.Name, id.Email!, now);
             link.ContactVersion = proof.Status.ContactVersion;
             link.ProjectedAt = id.Iat;
             await db.SaveChangesAsync(ct);
@@ -254,91 +251,36 @@ internal sealed class Admission(
         return user.EmailVerified ? new(user, link) : null;
     }
 
-    private async Task<Outcome> IssueAsync(Person person, AdmissionProof proof, Destination target, Guid selected, CancellationToken ct)
-    {
-        var (user, link) = person;
-        await state.UserScopeAsync(user.Id, ct);
-        var workshops = await MembershipsAsync(user, ct);
-        var active = workshops.Find(w => w.WorkshopId == selected);
-        if (active is null)
-        {
-            return Outcome.Denied;
-        }
-
-        if (active.Role == WorkshopRole.Owner && !proof.Strong)
-        {
-            return Outcome.SecondFactor;
-        }
-
-        var now = clock.GetUtcNow();
-        var (session, token) = CreateSession(person, proof, target, active, now);
-        var account = proof.Account;
-        await db.SetLocalConfigAsync(PostgresSessionSettings.WorkshopIdSetting, active?.WorkshopId.ToString("D") ?? "", ct);
-        if (!await BindAsync(link, account, ct))
-        {
-            return Outcome.Denied;
-        }
-
-        db.Add(session);
-        await db.SaveChangesAsync(ct);
-        var issued = new SessionIssueResult(user, session, active, workshops);
-        return new("signed-in", AuthResponseFactory.Create(issued, token.Plaintext, issuer, now), target.Page);
-    }
-
-    private Task<List<WorkshopSummaryDto>> MembershipsAsync(StaffUser user, CancellationToken ct) =>
-        (from m in db.WorkshopMembers.AsNoTracking()
-         join w in db.Workshops.AsNoTracking() on m.WorkshopId equals w.Id
-         where m.StaffUserId == user.Id && m.Status == MembershipStatus.Active
-         orderby w.Name
-         select new WorkshopSummaryDto(w.Id, w.Name, m.Role, m.Id, w.TimeZone)).ToListAsync(ct);
-
-    private async Task<bool> BindAsync(AccountLink link, IdentityResult account, CancellationToken ct)
-    {
-        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({account.Sid},1104))", ct);
-        var bound = await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO identity_bindings VALUES({link.Issuer},{account.Sid},{link.Subject})
-            ON CONFLICT(issuer,sid) DO NOTHING
-            """, ct);
-        if (bound == 0 && !await db.Database.SqlQuery<bool>($"""
-            SELECT EXISTS(SELECT FROM identity_bindings WHERE issuer={link.Issuer}
-                AND sid={account.Sid} AND subject={link.Subject}) AS "Value"
-            """).SingleAsync(ct))
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    private async Task<Outcome?> PrepareJoinAsync(AdmissionProof proof, InvitationEvidence evidence, CancellationToken ct)
+    private async Task<CheckedAccount> PrepareJoinAsync(AdmissionProof proof, InvitationEvidence evidence, CancellationToken ct)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var stream = await state.LockAsync(proof.Account.Sub, ct);
         if (stream.Uncertain || stream.Quarantined)
         {
-            return Outcome.Unavailable;
+            return new(null, Outcome.Unavailable);
         }
 
         var row = await InvitationAsync(evidence, proof, ct);
         if (row is null)
         {
-            return Outcome.Denied;
+            return new(null, Outcome.Denied);
         }
 
         if (row.Role == WorkshopRole.Owner && !proof.Strong)
         {
-            return Outcome.SecondFactor;
+            return new(null, Outcome.SecondFactor);
         }
 
-        var person = await FindOrCreateAsync(proof, ct);
+        var invited = proof.Invited(row.Email);
+        var person = await FindOrCreateAsync(invited, ct);
         if (person is null || row.AcceptedByUserId is { } accepted && accepted != person.User.Id)
         {
-            return Outcome.Denied;
+            return new(null, Outcome.Denied);
         }
 
         await tx.CommitAsync(ct);
         db.ChangeTracker.Clear();
-        return await protection.EnsureAsync(person.Link, ct) ? null : Outcome.Unavailable;
+        return await protection.EnsureAsync(person.Link, ct) ? new(invited, null) : new(null, Outcome.Unavailable);
     }
 
     private async Task<StaffInvitation?> InvitationAsync(InvitationEvidence evidence, AdmissionProof proof, CancellationToken ct)
@@ -357,7 +299,7 @@ internal sealed class Admission(
         var row = await db.StaffInvitations.Where(i => i.Id == offer.InvitationId && i.WorkshopId == workshop)
             .ForUpdate().LockSingleOrDefaultAsync(db, ct);
         return row is not null && row.Version == offer.Version && row.ChallengeId == evidence.Invitation.ChallengeId
-            && row.EmailNormalized == StaffUser.NormalizeEmail(account.Email!) && row.RevokedAt is null && row.ExpiresAt > now ? row : null;
+            && row.RevokedAt is null && row.ExpiresAt > now ? row : null;
     }
 
     private async Task<bool> JoinAsync(Person person, StaffInvitation row, AdmissionProof proof, CancellationToken ct)

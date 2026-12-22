@@ -299,6 +299,7 @@ public sealed class GarageApiFactory(
     public RecordingPushSender PushSender { get; } = new();
     public SyntheticAccounts Accounts { get; } = new(timeProvider ?? TimeProvider.System);
     public CapturingLogSink LogSink { get; } = new();
+    public Action<IWebHostBuilder>? Configure { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -347,6 +348,7 @@ public sealed class GarageApiFactory(
                 services.AddSingleton(timeProvider);
             }
         });
+        Configure?.Invoke(builder);
     }
 
     public static HttpClient WithBearer(HttpClient client, string accessToken)
