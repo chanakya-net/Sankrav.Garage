@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 python3 - <<'PY'
-import pathlib, re
+import pathlib, re, subprocess
 root = pathlib.Path('.github/workflows')
 for file in root.glob('*.yml'):
     text = file.read_text()
@@ -20,6 +20,10 @@ check('build','test-infrastructure.sh','needs.infrastructure.result','image-dige
 check('deploy','workflows: [Build]','environment: dev','required_reviewers','PLAN_SHA256','image-digests-','docker buildx imagetools inspect')
 version = pathlib.Path('infra/azure/.opentofu-version').read_text().strip()
 assert set(re.findall(r'tofu_version: "([^"]+)"', (root / 'deploy.yml').read_text())) == {version}
+# The release accepts a build only when its commit ID has this repository's length.
+commit = subprocess.run(['git','rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
+commit_check = re.search(r'\[\[ "\$commit" =~ (\S+) \]\]', (root / 'deploy.yml').read_text())
+assert commit_check and re.fullmatch(commit_check[1],commit),'deploy.yml refuses the commit IDs of this repository'
 check('mobile','bun run --cwd src check:android','37.2','api: "33"','dependency-review-action','android_devices.result')
 check('frontend-quality','bun run --cwd src lint:frontend')
 PY

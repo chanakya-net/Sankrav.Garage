@@ -61,7 +61,8 @@ jobs:
           commit=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" --jq '
             select(.path == ".github/workflows/build.yml" and .event == "push" and .head_branch == "main" and .conclusion == "success")
             | .head_sha')
-          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::That is not a successful main build."; exit 1; }
+          # This repository uses the longer SHA-256 commit IDs.
+          [[ "$commit" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::That is not a successful main build."; exit 1; }
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
