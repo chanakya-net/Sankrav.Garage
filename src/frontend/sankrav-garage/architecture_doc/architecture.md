@@ -32,9 +32,10 @@ Scope: `src/frontend/sankrav-garage/`. Commands: [README](README.md). Backend pe
 
 All Garage front-ends share one confidential registration per environment. Only the backend loads the
 five credentials for code exchange, invitations, status, signals and event delivery. Receivers live on a
-separate API listener. In production they sit behind a private HTTPS proxy, never behind this web server.
+separate API listener, which is never published itself.
 
-Azure Dev has no private network, so there `server.ts` also answers on `RECEIVER_ORIGIN`. On that host it
+In Azure Dev, Garage and Identity communicate over public HTTPS addresses only, so `server.ts` also answers on
+`RECEIVER_ORIGIN`. The network for production is not decided yet. On that host it
 passes `POST` and `HEAD` for the two exact delivery paths to `RECEIVER_TARGET` and returns 404 for everything
 else. The public host always refuses `/internal/`. The API still checks HTTPS, host, credential and signature.
 The rules live in `src/proxy-edge.ts` and are unit tested.

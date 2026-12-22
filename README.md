@@ -58,7 +58,7 @@ The backend integration suite starts PostgreSQL containers. Android device tests
 
 **Android:** Configure the appropriate HTTPS Garage host and signing credentials, then build and verify the APK as described in the [Android guide](src/mobile/README.md). App Links require the published package ID and signing certificate fingerprint. Push requires both the server and Android Firebase settings.
 
-Deployment is not complete until the Identity registration, private event receiver, persistent data-protection keys, database migrations and restricted runtime role are configured for the target environment. Do not expose the API's private receiver publicly.
+Deployment is not complete until the Identity registration, event receiver, persistent data-protection keys, database migrations and restricted runtime role are configured for the target environment. In Dev, Identity reaches the receiver at a public address through the web app. Never publish the API's receiver port itself.
 
 ## Agent instructions
 
