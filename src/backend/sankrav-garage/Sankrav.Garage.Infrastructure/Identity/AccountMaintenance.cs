@@ -31,8 +31,7 @@ internal sealed partial class AccountWorker(IServiceScopeFactory scopes, ILogger
 }
 
 internal sealed class AccountMaintenance(
-    GarageDbContext db, IProductIdentityClient client, IdentitySettings settings, TimeProvider clock,
-    AccountInbox inbox, IServiceProvider services)
+    GarageDbContext db, IProductIdentityClient client, TimeProvider clock, AccountInbox inbox, IServiceProvider services)
 {
     internal async Task RunAsync(CancellationToken ct)
     {
@@ -49,7 +48,6 @@ internal sealed class AccountMaintenance(
 
         try
         {
-            await CleanupAsync(ct);
             await TerminateAsync(ct);
             await services.GetRequiredService<ProtectionGate>().RunAsync(ct);
             await services.GetRequiredService<InvitationDelivery>().RunAsync(ct);
@@ -74,35 +72,6 @@ internal sealed class AccountMaintenance(
             await row.SendAsync(db, client, clock, ct);
         }
     }
-
-    private sealed record Backlog(long Events, long Terminations, long Signals, long Failed);
-
-    private async Task CleanupAsync(CancellationToken ct)
-    {
-        var now = clock.GetUtcNow();
-        var cutoff = now.AddDays(-settings.RetentionDays);
-        await db.Database.ExecuteSqlAsync($"""
-            DELETE FROM identity_attempts WHERE ctid IN (SELECT ctid FROM identity_attempts WHERE expires<={now} LIMIT 500);
-            DELETE FROM identity_app_attempts WHERE ctid IN (SELECT ctid FROM identity_app_attempts WHERE expires<={now} LIMIT 500);
-            DELETE FROM identity_tombstones WHERE ctid IN (SELECT ctid FROM identity_tombstones WHERE retain_until<={now} LIMIT 500);
-            DELETE FROM identity_event_inbox WHERE ctid IN (SELECT ctid FROM identity_event_inbox WHERE applied<{cutoff} LIMIT 500);
-            DELETE FROM identity_logout_inbox WHERE ctid IN (SELECT ctid FROM identity_logout_inbox WHERE received<{cutoff} LIMIT 500);
-            """, ct);
-        var counts = await db.Database.SqlQuery<Backlog>($"""
-            SELECT (SELECT count(*) FROM identity_event_inbox WHERE applied IS NULL) AS events,
-                   (SELECT count(*) FROM identity_terminations WHERE due IS NOT NULL) AS terminations,
-                   (SELECT count(*) FROM identity_signals WHERE due IS NOT NULL) AS signals,
-                   (SELECT count(*) FROM identity_signals WHERE failed)
-                   + (SELECT count(*) FROM identity_terminations WHERE failed) AS failed
-            """).SingleAsync(ct);
-        Record("failed", counts.Failed);
-        Record("events", counts.Events);
-        Record("terminations", counts.Terminations);
-        Record("signals", counts.Signals);
-    }
-
-    private static void Record(string kind, long count) =>
-        IdentityMetrics.Pending.Record(count, new KeyValuePair<string, object?>("kind", kind));
 }
 
 internal sealed record Termination(string Issuer, string Subject, string Sid, int Attempts)
