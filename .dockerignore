@@ -26,7 +26,7 @@
 **/*.pfx
 **/*.p12
 
-.tofu
+infra
 artifacts
 src/mobile
 **/Internal/Generated

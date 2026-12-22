@@ -280,6 +280,8 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
+# Written by scripts/ops/database_firewall.py, used once
+/infra/azure/common/firewall-import.tf
 
 # Python bytecode
 __pycache__/

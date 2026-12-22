@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars, which Git ignores.
+subscription_id = "00000000-0000-0000-0000-000000000000"
+alert_email     = "alerts@example.com"
+
+administrator = {
+  object_id      = "00000000-0000-0000-0000-000000000000"
+  principal_name = "administrator@example.com"
+}
