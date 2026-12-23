@@ -290,6 +290,10 @@ public static class TenantPolicyManifest
             "rate_limit_buckets",
             TableTenantCategory.GlobalInfrastructureData,
             ExemptionReason: "Shared cross-replica rate-limiting buckets protect unauthenticated and authenticated endpoints globally."),
+        new(
+            "message_templates",
+            TableTenantCategory.GlobalInfrastructureData,
+            ExemptionReason: "Messages publishes templates to Garage as one application. They hold no workshop or customer data."),
     ];
 
     public static readonly IReadOnlySet<string> UnmappedInfrastructureTables =

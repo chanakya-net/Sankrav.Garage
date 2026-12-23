@@ -16,6 +16,8 @@
     <PackageReference Include="EFCore.NamingConventions" />
     <PackageReference Include="Google.Apis.Auth" />
     <PackageReference Include="MailKit" />
+    <PackageReference Include="MessageBridge.Contracts" />
+    <PackageReference Include="MessageBridge.Publisher" />
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
@@ -34,6 +36,7 @@
     <PackageReference Include="OpenTelemetry.Instrumentation.Http" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" />
     <PackageReference Include="QuestPDF" />
+    <PackageReference Include="RabbitMQ.Client" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" />
     <PackageReference Include="WolverineFx" />
   </ItemGroup>

@@ -19,8 +19,9 @@ A hosted environment can collect the registration and its five credentials from 
 ## Build, Run, Test
 
 ```bash
-# Verify the pinned local Identity package feed before restore
+# Verify the pinned local package feeds before restore
 bash eng/verify-identity.sh
+bash eng/verify-messaging.sh
 
 # Build all backend projects and analyzers
 (cd src/backend && dotnet build Sankrav.Garage.slnx)
@@ -68,6 +69,31 @@ Override ports in a git-ignored root `.env` (see `src/backend/.env.example`) whe
 - Push notifications (`Push` section, Android only): set **both** `Push:Firebase:ProjectId` and `Push:Firebase:ServiceAccountJson` (or `ServiceAccountFile`) to send FCM pushes; leave both empty and pushes are off (phones can still register, nothing is sent, the dispatcher does not run). Setting only one fails startup. `Push:PollIntervalSeconds` (default `5`) is the dispatcher interval. In Docker set `GARAGE_FIREBASE_PROJECT_ID` and `GARAGE_FIREBASE_SERVICE_ACCOUNT_JSON` in `.env`. The service-account JSON is a secret: keep it in a secret store. Contract, error codes and guarantees: [architecture](architecture_doc/architecture.md#push-notifications-stage-3--s3-05).
 - When `Email:Host` is empty in local development, `MailKitAuthEmailSender` skips customer mail. Staff mail comes from Sankrav Account.
 - `Program.cs` hands over to JasperFx only when the first argument is a command (`dotnet run -- codegen write`). The Docker build runs that command so Production loads Wolverine handlers statically; the generated code goes into the Api assembly, which is why Wolverine's `ApplicationAssembly` stays the entry assembly and handlers are found through `Discovery.IncludeAssembly`.
+
+## Customer messages
+
+Garage can send WhatsApp messages to customers through Sankrav Messages. The connection is in place, but no business flow uses it yet; the [handoff](messaging/garage-messaging-handoff.md) lists what is left. It is off unless `Messaging:Enabled` is `true`; the API then refuses to start with an incomplete connection.
+
+- Code: `ICustomerMessaging` (Application) sends a message and reads its status. `IMessageTemplateCatalog` lists the templates published to Garage from Garage's own database. The caller must check the workshop, customer, consent and template first. See the [architecture](architecture_doc/architecture.md#customer-messages).
+- Templates: when messaging is on, the API downloads the published templates once at start and saves them in `message_templates`. If Messages is down, the API still starts, keeps the last saved copy and tries again every minute until it succeeds. Restart the API to pick up a template published or withdrawn later. Migration `MessageTemplates` adds this one empty table (keep it when rolling the application back); re-run the grants stage of `scripts/db/local-garage-role.sql` (or its equivalent) after it. No extra revoke is needed.
+- Packages: `MessageBridge.Contracts` and `MessageBridge.Publisher` come from `eng/messaging`. Run `bash eng/verify-messaging.sh` before restore. `2.0.0-preview.1.local.1` was packed on 2026-12-23 from the code now in [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93), before it was committed, so the commit named inside the packages does not contain that code. Replace them once that PR is merged: pack both with a new version, then update `Directory.Packages.props`, `eng/verify-messaging.sh` and `SHA256SUMS`.
+- Settings: `Messaging:EnvironmentPrefix`, `ApplicationId`, `ApiBaseUrl`, `StatusToken` and, for a private certificate authority, `CaCertificateFile`. The publisher reads `GARAGE_MESSAGING_AMQP_URI` and `GARAGE_MESSAGING_ENCRYPTION_KEY` straight from the environment. Outside Development and Testing the broker address must be `amqps://`.
+
+To connect a local stack, create the application in Messages (**Applications → New application**) and save its credentials in `~/.local/share/garage-private/messaging/messaging.env`, readable only by you. Percent-encode the broker password:
+
+```sh
+GARAGE_MESSAGING_AMQP_URI=amqp://<broker username>:<encoded broker password>@messages-broker:5672/%2F
+GARAGE_MESSAGING_ENCRYPTION_KEY=<encryption key>
+Messaging__StatusToken=<template and status token>
+```
+
+The contact and file token is not used yet. Add `-f src/backend/docker-compose.messaging.yml` after the identity overlay in the Compose command. `GARAGE_MESSAGING_DIR`, `MESSAGES_CA_FILE` and `MESSAGES_NETWORK` override the locations. Then check the connection, which publishes nothing:
+
+```sh
+docker exec <prefix>_api dotnet Sankrav.Garage.Api.dll messaging-check
+```
+
+The check cannot prove that the encryption key is right. Only a real message does.
 
 ## Guided Owner sign-in
 

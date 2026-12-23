@@ -72,6 +72,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash eng/verify-identity.sh
+      - run: bash eng/verify-messaging.sh
       - id: detect
         env:
           EVENT: ${{ github.event_name }}

@@ -1,0 +1,67 @@
+# Optional local overlay: connects the API to a local Sankrav Messages (metatest) stack.
+# Use it after docker-compose.identity.yml. See "Customer messages" in sankrav-garage/README.md.
+services:
+  garage-api:
+    env_file:
+      - path: ${GARAGE_MESSAGING_DIR:-${HOME}/.local/share/garage-private/messaging}/messaging.env
+        required: true
+    environment:
+      Messaging__Enabled: "true"
+      Messaging__EnvironmentPrefix: metatest
+      Messaging__ApplicationId: sankrav-garage
+      Messaging__ApiBaseUrl: https://messages-meta.sankrav.test:8443
+      Messaging__CaCertificateFile: /run/garage-messaging/ca.pem
+    depends_on:
+      garage-messages-relay:
+        condition: service_started
+    volumes:
+      - type: bind
+        source: ${MESSAGES_CA_FILE:-${HOME}/.local/share/sankrav/messages-metatest-local/identity/ca.pem}
+        target: /run/garage-messaging/ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # The API stays off the Messages network, which also holds its database. This relay forwards two fixed
+  # destinations only. TLS passes through, so the API still checks the Messages certificate itself.
+  garage-messages-relay:
+    image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+    profiles: ["full"]
+    networks:
+      default:
+        aliases: [messages-meta.sankrav.test, messages-broker]
+      messages: {}
+    configs:
+      - source: messages_relay
+        target: /usr/local/etc/haproxy/haproxy.cfg
+    restart: on-failure
+
+configs:
+  messages_relay:
+    content: |
+      global
+          maxconn 128
+
+      # The broker connection stays open and idle between messages; its heartbeat is shorter than this.
+      defaults
+          mode tcp
+          timeout connect 5s
+          timeout client 3m
+          timeout server 3m
+
+      resolvers docker
+          nameserver dns 127.0.0.11:53
+          hold valid 10s
+
+      listen api
+          bind :8443
+          server admin admin:8443 resolvers docker init-addr last,libc,none
+
+      listen broker
+          bind :5672
+          server rabbitmq rabbitmq:5672 resolvers docker init-addr last,libc,none
+
+networks:
+  messages:
+    external: true
+    name: ${MESSAGES_NETWORK:-messagebridge-metatest_default}

@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221085542_GuidedOwnerMfa";
+    public override string LastMigrationId => "20261223151506_MessageTemplates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2290,6 +2290,42 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_identity_streams");
 
                 b.ToTable("identity_streams");
+            });
+
+        modelBuilder.Entity("Sankrav.Garage.Infrastructure.Notifications.Messaging.MessageTemplateRecord", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("key");
+
+                b.Property<string>("Locale")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("locale");
+
+                b.Property<string>("Variant")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("variant");
+
+                b.Property<int>("Number")
+                    .HasColumnType("integer")
+                    .HasColumnName("number");
+
+                b.Property<string>("Definition")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("definition");
+
+                b.Property<DateTimeOffset>("DownloadedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("downloaded_at");
+
+                b.HasKey("Key", "Locale", "Variant", "Number")
+                    .HasName("pk_message_templates");
+
+                b.ToTable("message_templates");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Infrastructure.Persistence.JobBook.JobNumberCounterRecord", b =>

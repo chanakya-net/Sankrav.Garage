@@ -17,6 +17,7 @@ See the [backend](src/backend/sankrav-garage/README.md), [PWA](src/frontend/sank
 ## Dependencies
 
 - **[Sankrav Identity / Sankrav Account](https://github.com/chanakya-net/Sankrav.Identity)** provides registration, sign-in, invitations, MFA and account lifecycle. Garage has no independent identity provider. Its API uses the pinned Identity SDK packages in `eng/identity` and a confidential Garage registration; the web and Android clients do not receive Identity credentials. Deploy and configure a compatible Identity service before exercising real sign-in.
+- **Sankrav Messages** sends WhatsApp messages to customers. Optional and off by default; the API uses the pinned packages in `eng/messaging`. See [Customer messages](src/backend/sankrav-garage/README.md#customer-messages).
 - **PostgreSQL** stores application data. The migration identity owns schema changes; the runtime identity has restricted access. Local integration tests use Testcontainers and Docker.
 - **Azure Blob Storage** stores job photos; local development can use Azurite. SMTP delivers customer documents and approvals; local development can use Mailpit. Firebase Cloud Messaging is optional for Android push.
 - The PWA uses Angular, Bun and Node.js. Android uses Kotlin, Jetpack Compose, JDK 21 and the Android SDK. The .NET SDK version is pinned in [global.json](src/backend/global.json).
@@ -27,7 +28,7 @@ See the [backend](src/backend/sankrav-garage/README.md), [PWA](src/frontend/sank
 - `src/frontend/` — Angular PWA, shared UI, lint configuration and browser tests.
 - `src/mobile/` — native Android application and verification documentation.
 - `src/contracts/` — shared test contracts; `src/package.json` and `src/bun.lock` define the Bun workspace and install dependencies under `src/node_modules`.
-- `eng/identity/` — pinned Identity SDK feed; `scripts/` — quality, database, identity and mobile tooling.
+- `eng/identity/`, `eng/messaging/` — pinned Identity and Messages package feeds; `scripts/` — quality, database, identity and mobile tooling.
 - `infra/azure/`, `scripts/ops/` and `.github/` — Azure setup, its operating scripts and the delivery workflows; backend Identity guides are in `src/backend/sankrav-garage/identity/`.
 
 ## Build and test
@@ -36,6 +37,7 @@ Run these commands from the repository root. Install the pinned .NET SDK and Bun
 
 ```sh
 bash eng/verify-identity.sh
+bash eng/verify-messaging.sh
 bun install --cwd src --frozen-lockfile
 (cd src/backend && dotnet build Sankrav.Garage.slnx -c Release)
 (cd src/backend && dotnet test --solution Sankrav.Garage.slnx -c Release --no-build)

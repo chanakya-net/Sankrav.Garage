@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Sankrav.Garage.Domain.Entities;
+using Sankrav.Garage.Infrastructure.Notifications.Messaging;
 using Sankrav.Garage.Infrastructure.Persistence.JobBook;
 using Sankrav.Garage.Infrastructure.Persistence.Workshops;
 using Sankrav.Garage.Infrastructure.RateLimiting;
@@ -44,6 +45,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<CustomerChange> CustomerChanges => Set<CustomerChange>();
     public DbSet<DevicePushBinding> DevicePushBindings => Set<DevicePushBinding>();
     public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
+    public DbSet<MessageTemplateRecord> MessageTemplates => Set<MessageTemplateRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

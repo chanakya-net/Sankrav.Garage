@@ -22,6 +22,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         // Push:Firebase:ServiceAccountJson holds a whole service-account key (with its private_key).
         "serviceaccountjson",
 
+        // The Sankrav Messages connection.
+        "amqpuri", "encryptionkey",
+
         // The two identity-check answers on the approval page.
         "phonedigits", "jobnumber",
     ];
@@ -88,6 +91,7 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         result = QuerySecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = KeyValueSecretPattern().Replace(result, "$1" + MaskedSentinel);
         result = DocumentSharePathPattern().Replace(result, "$1" + MaskedSentinel);
+        result = BrokerCredentialPattern().Replace(result, "$1" + MaskedSentinel + "@");
         result = PrivateKeyBlockPattern().Replace(result, MaskedSentinel);
 
         if (_maskPersonalData)
@@ -274,6 +278,9 @@ public sealed partial class LogEventRedactor(bool maskPersonalData = true)
         @"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)",
         RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex PrivateKeyBlockPattern();
+
+    [GeneratedRegex(@"(?i)(\bamqps?://)[^@/\s]+@", RegexOptions.CultureInvariant)]
+    private static partial Regex BrokerCredentialPattern();
 
     // /d/{token} share links and /a/{token} approval links.
     [GeneratedRegex(@"(?i)(/[da]/)[A-Za-z0-9\-_]{8,}", RegexOptions.CultureInvariant)]
