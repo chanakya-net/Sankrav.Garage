@@ -29,7 +29,7 @@ Standalone mobile workshop job book (.NET backend + Angular PWA frontend). No pr
 
 Run commands from the repository root unless a command specifies another directory. The Bun workspace and lockfile are in `src/`; run `bun install --cwd src --frozen-lockfile` and keep generated `node_modules` under `src/`. Backend tests live in `src/backend/tests`, frontend browser tests in `src/frontend/tests`, and cross-platform test fixtures in `src/contracts`. Keep their references and CI path filters synchronized when moving files.
 
-- Verify the pinned SDK feed: `bash eng/verify-identity.sh`.
+- Verify the pinned package feeds: `bash eng/verify-identity.sh` and `bash eng/verify-messaging.sh`.
 - Build: `(cd src/backend && dotnet build Sankrav.Garage.slnx -c Release)`.
 - Backend tests: `(cd src/backend && dotnet test --solution Sankrav.Garage.slnx -c Release --no-build)`; integration tests require Docker.
 - Web: `bun run --cwd src lint:frontend`, `bun run --cwd src build:frontend`, `bun run --cwd src test:frontend`, and `bun run --cwd src test:e2e` (Playwright Chromium required).

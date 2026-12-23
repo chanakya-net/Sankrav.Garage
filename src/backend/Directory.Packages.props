@@ -19,6 +19,13 @@
     <PackageVersion Include="Sankrav.Identity.Contracts" Version="1.1.0-preview.10.local.3" />
   </ItemGroup>
 
+  <ItemGroup Label="Sankrav Messages">
+    <PackageVersion Include="MessageBridge.Contracts" Version="2.0.0-preview.1.local.1" />
+    <PackageVersion Include="MessageBridge.Publisher" Version="2.0.0-preview.1.local.1" />
+    <!-- The version the publisher is built with. Garage opens a connection itself only for the connection check. -->
+    <PackageVersion Include="RabbitMQ.Client" Version="7.1.2" />
+  </ItemGroup>
+
   <!-- Infrastructure -->
   <ItemGroup Label="Infrastructure">
     <PackageVersion Include="Azure.Identity" Version="1.21.0" />
@@ -32,7 +39,7 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
-    <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.1" />
     <PackageVersion Include="Npgsql" Version="11.0.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
     <PackageVersion Include="OpenTelemetry.Api" Version="1.21.0" />

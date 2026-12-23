@@ -25,7 +25,7 @@ BEGIN
     AND relname NOT IN ('__EFMigrationsHistory','staff_users','identity_links','identity_streams',
       'identity_bindings','identity_attempts','identity_app_attempts','identity_event_inbox','identity_logout_inbox',
       'identity_tombstones','identity_signals','identity_terminations','identity_reviews','identity_join_audit','identity_lease',
-      'rate_limit_buckets')
+      'rate_limit_buckets','message_templates')
     AND (NOT relrowsecurity OR NOT relforcerowsecurity OR NOT EXISTS
       (SELECT FROM pg_policy WHERE polrelid=c.oid)))
   THEN RAISE EXCEPTION 'Missing tenant isolation'; END IF;

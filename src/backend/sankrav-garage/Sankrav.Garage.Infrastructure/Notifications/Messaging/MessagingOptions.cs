@@ -1,0 +1,89 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
+
+namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
+
+/// <summary>Garage's connection to Sankrav Messages. Off by default.</summary>
+public sealed class MessagingOptions
+{
+    public const string SectionName = "Messaging";
+
+    // The publisher package reads these two secrets from environment variables, by name.
+    public const string ConnectionVariable = "GARAGE_MESSAGING_AMQP_URI";
+    public const string EncryptionKeyVariable = "GARAGE_MESSAGING_ENCRYPTION_KEY";
+
+    public bool Enabled { get; init; }
+
+    /// <summary>The Messages environment, such as metatest.</summary>
+    public string EnvironmentPrefix { get; init; } = "";
+
+    public string ApplicationId { get; init; } = "sankrav-garage";
+
+    public string ApiBaseUrl { get; init; } = "";
+
+    /// <summary>A private certificate authority to trust for ApiBaseUrl instead of the system's. Local use.</summary>
+    public string CaCertificateFile { get; init; } = "";
+
+    /// <summary>The template and status token. Read-only: it cannot send.</summary>
+    public string StatusToken { get; init; } = "";
+
+    /// <summary>Read straight from configuration so the services can be chosen before the container is built.</summary>
+    public static bool IsEnabledIn(IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        return configuration.GetSection(SectionName).GetValue<bool>(nameof(Enabled));
+    }
+
+    public override string ToString() => nameof(MessagingOptions);
+}
+
+/// <summary>Refuses an incomplete or unprotected connection at startup. Failures never repeat a value.</summary>
+internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = null) : IValidateOptions<MessagingOptions>
+{
+    public ValidateOptionsResult Validate(string? name, MessagingOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (!options.Enabled)
+        {
+            return ValidateOptionsResult.Success;
+        }
+
+        var isLocal = environment is not null && (environment.IsDevelopment() || environment.IsEnvironment("Testing"));
+        var failures = Failures(options, isLocal, Environment.GetEnvironmentVariable).ToList();
+        return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
+    }
+
+    internal static IEnumerable<string> Failures(MessagingOptions options, bool isLocal, Func<string, string?> read)
+    {
+        if (string.IsNullOrWhiteSpace(options.EnvironmentPrefix) || string.IsNullOrWhiteSpace(options.ApplicationId)
+            || string.IsNullOrWhiteSpace(options.StatusToken))
+        {
+            yield return "Messaging needs EnvironmentPrefix, ApplicationId and StatusToken when it is enabled.";
+        }
+
+        if (!Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out var api) || api.Scheme != Uri.UriSchemeHttps
+            || api.PathAndQuery != "/")
+        {
+            yield return "Messaging:ApiBaseUrl must be an https:// address without a path.";
+        }
+
+        if (options.CaCertificateFile.Length > 0 && !File.Exists(options.CaCertificateFile))
+        {
+            yield return "Messaging:CaCertificateFile does not exist.";
+        }
+
+        // Unencrypted AMQP is only for the local Docker network.
+        if (!Uri.TryCreate(read(MessagingOptions.ConnectionVariable), UriKind.Absolute, out var broker)
+            || broker.UserInfo.Length == 0 || !(broker.Scheme == "amqps" || isLocal && broker.Scheme == "amqp"))
+        {
+            yield return MessagingOptions.ConnectionVariable + " must be an amqps:// address with credentials.";
+        }
+
+        var key = new byte[33];
+        if (!Convert.TryFromBase64String(read(MessagingOptions.EncryptionKeyVariable) ?? "", key, out var length) || length != 32)
+        {
+            yield return MessagingOptions.EncryptionKeyVariable + " must be 32 bytes in base64.";
+        }
+    }
+}

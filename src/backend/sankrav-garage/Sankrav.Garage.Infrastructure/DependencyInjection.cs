@@ -1,3 +1,4 @@
+using MessageBridge.Publisher;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ using Sankrav.Garage.Application.Features.Workshops.Abstractions;
 using Sankrav.Garage.Infrastructure.Documents;
 using Sankrav.Garage.Application.Features.Push.Abstractions;
 using Sankrav.Garage.Infrastructure.Notifications;
+using Sankrav.Garage.Infrastructure.Notifications.Messaging;
 using Sankrav.Garage.Infrastructure.Notifications.Push;
 using Sankrav.Garage.Infrastructure.Persistence;
 using Sankrav.Garage.Infrastructure.Persistence.Repositories;
@@ -62,6 +64,7 @@ public static class DependencyInjection
         AddServices(services);
         AddPhotoStorage(services, configuration);
         AddPush(services, configuration);
+        AddMessaging(services, configuration);
         return services;
     }
 
@@ -168,6 +171,34 @@ public static class DependencyInjection
         {
             services.AddSingleton<IPushSender, DisabledPushSender>();
         }
+    }
+
+    // Off unless Messaging:Enabled is true. Then the publisher is not even registered.
+    private static void AddMessaging(IServiceCollection services, IConfiguration configuration)
+    {
+        var section = configuration.GetSection(MessagingOptions.SectionName);
+        services.AddOptions<MessagingOptions>().Bind(section).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
+        services.AddSingleton<MessagingConnectionCheck>();
+        services.AddScoped<MessageTemplateCatalog>();
+        services.AddScoped<IMessageTemplateCatalog>(provider => provider.GetRequiredService<MessageTemplateCatalog>());
+        if (!MessagingOptions.IsEnabledIn(configuration))
+        {
+            services.AddSingleton<ICustomerMessaging, DisabledCustomerMessaging>();
+            return;
+        }
+
+        var settings = section.Get<MessagingOptions>()!;
+        services.AddMessageBridgePublisher(publisher =>
+        {
+            publisher.ApplicationOnly = true;
+            publisher.UtilityApplication = settings.ApplicationId;
+            publisher.EnvironmentPrefix = settings.EnvironmentPrefix;
+            publisher.UtilityConnectionVariable = MessagingOptions.ConnectionVariable;
+            publisher.UtilityKeyVariable = MessagingOptions.EncryptionKeyVariable;
+        });
+        services.AddSingleton<ICustomerMessaging, SankravMessaging>();
+        services.AddHostedService<MessageTemplateWorker>();
     }
 
     internal static string EnforcePoolBudget(string connectionString)
