@@ -23,6 +23,7 @@ variables {
   administrator   = { object_id = "55555555-5555-5555-5555-555555555555", principal_name = "administrator@example.com" }
 
   # A local terraform.tfvars would otherwise change what these tests see.
+  databases                   = ["sankrav_garage"]
   application_outbound_ips    = {}
   allow_all_azure_to_database = false
 }
@@ -44,19 +45,48 @@ run "server_has_no_passwords_and_nobody_can_connect_at_first" {
     condition     = keys(azurerm_postgresql_flexible_server_database.application) == ["sankrav_garage"]
     error_message = "Garage needs its own database."
   }
+
+  # Read from the file, because a local terraform.tfvars would hide the default.
+  assert {
+    condition     = jsondecode(regex("variable \"databases\" \\{[^}]*default\\s*=\\s*(\\[[^\\]]*\\])", file("${path.root}/variables.tf"))[0]) == ["sankrav_garage"]
+    error_message = "By default the server must hold only Garage's database."
+  }
+}
+
+run "each_product_gets_its_own_database" {
+  command = plan
+
+  variables {
+    databases = ["sankrav_garage", "sankrav_retail"]
+  }
+
+  assert {
+    condition = { for key, database in azurerm_postgresql_flexible_server_database.application : key => database.name } == {
+      sankrav_garage = "sankrav_garage"
+      sankrav_retail = "sankrav_retail"
+    }
+    error_message = "Adding a product must add its database and keep Garage's."
+  }
+
+  assert {
+    condition     = length(azurerm_postgresql_flexible_server_firewall_rule.application) == 0
+    error_message = "A new database must not let any address in."
+  }
 }
 
 run "applications_may_share_an_address" {
   command = plan
 
   variables {
-    application_outbound_ips = { garage = ["20.0.0.9", "4.0.0.1"], other = ["20.0.0.9"] }
+    databases                = ["sankrav_garage", "sankrav_retail"]
+    application_outbound_ips = { garage = ["20.0.0.9", "4.0.0.1"], retail = ["20.0.0.9", "4.0.0.2"] }
   }
 
   assert {
     condition = { for rule in azurerm_postgresql_flexible_server_firewall_rule.application : rule.name => "${rule.start_ip_address}-${rule.end_ip_address}" } == {
       "allow-20-0-0-9" = "20.0.0.9-20.0.0.9"
       "allow-4-0-0-1"  = "4.0.0.1-4.0.0.1"
+      "allow-4-0-0-2"  = "4.0.0.2-4.0.0.2"
     }
     error_message = "Each address needs exactly one rule for exactly that address."
   }
