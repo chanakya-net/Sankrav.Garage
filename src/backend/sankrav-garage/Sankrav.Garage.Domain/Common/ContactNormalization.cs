@@ -55,6 +55,10 @@ public static class ContactNormalization
         return digits.Length == 12 && IsMobileStart(digits[2]) ? "+" + digits : null;
     }
 
+    /// <summary>The same number, whether or not +91 was saved with it.</summary>
+    public static bool IsSameNumber(string? first, string? second) =>
+        string.Equals(IndianMobile(first) ?? first?.Trim(), IndianMobile(second) ?? second?.Trim(), StringComparison.Ordinal);
+
     private static bool IsMobileStart(char digit) => digit is >= '6' and <= '9';
 
     private static bool IsPhoneCharacter(char c) => char.IsAsciiDigit(c) || c is ' ' or '-' or '(' or ')';

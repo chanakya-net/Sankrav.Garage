@@ -36,6 +36,8 @@ internal enum class JobMessageBlock {
     PhoneNotIndian,
     TemplateUnavailable,
     AlreadySent,
+    ConsentDeclined,
+    ConsentMissing,
     Unknown,
 }
 

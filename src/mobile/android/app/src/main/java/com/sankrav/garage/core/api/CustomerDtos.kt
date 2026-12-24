@@ -21,12 +21,15 @@ internal data class CustomerDto(
     @Serializable(with = InstantSerializer::class)
     val createdAt: Instant,
     val vehicles: List<VehicleDto> = emptyList(),
+    /** Whether the customer agrees to WhatsApp messages. Null means nobody has asked yet. */
+    val messagesAllowed: Boolean? = null,
 )
 
 @Serializable
 internal class CustomerRequest(
     val name: String,
     val phone: String,
+    val messagesAllowed: Boolean,
     val email: String? = null,
 )
 

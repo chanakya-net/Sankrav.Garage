@@ -1,6 +1,7 @@
 export type JobMessageKind = 'JobReceived';
 export type JobMessageStatus = 'Waiting' | 'Queued' | 'Sent' | 'Delivered' | 'Read' | 'Failed' | 'Unconfirmed';
-export type JobMessageBlock = 'Off' | 'JobClosed' | 'PhoneNotIndian' | 'TemplateUnavailable' | 'AlreadySent';
+export type JobMessageBlock =
+  | 'Off' | 'JobClosed' | 'PhoneNotIndian' | 'ConsentDeclined' | 'ConsentMissing' | 'TemplateUnavailable' | 'AlreadySent';
 
 export interface JobMessageDto {
   readonly id: string;

@@ -107,6 +107,8 @@ export interface CustomerDto {
   readonly name: string;
   readonly phone: string;
   readonly email: string | null;
+  /** The answer about WhatsApp messages. Null, or missing in older saved data, means never asked. */
+  readonly messagesAllowed?: boolean | null;
   readonly createdAt: string;
   readonly vehicles: readonly VehicleDto[];
 }
@@ -208,6 +210,8 @@ export interface CreateCustomerRequest {
   readonly name: string;
   readonly phone: string;
   readonly email?: string | null;
+  /** The server accepts a request without it, but a saved form always records an answer. */
+  readonly messagesAllowed: boolean;
 }
 
 export interface CreateVehicleRequest {

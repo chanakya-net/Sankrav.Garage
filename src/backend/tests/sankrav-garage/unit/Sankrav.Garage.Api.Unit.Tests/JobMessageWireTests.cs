@@ -39,12 +39,20 @@ public sealed class JobMessageWireTests
             new JobMessageFacts("Apex Motors", "+91 98765 43210", "MH12AB1234", "1042"))!;
         var message = JobMessage.Create(
             new JobMessageInput(
-                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), JobMessageKind.JobReceived, "+919876543210", content, Guid.NewGuid()),
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), JobMessageKind.JobReceived, "+919876543210", content, Guid.NewGuid())
+            {
+                Consent = new JobMessageConsent(Guid.NewGuid(), now, "notice-v1"),
+            },
             now);
 
         var command = SankravMessaging.ToCommand(JobMessageDispatcher.ToCustomerMessage(message), "sankrav-garage");
 
         Assert.True(UtilityWire.Valid(command, now));
+        var update = SankravMessaging.ToUpdate(JobMessageDispatcher.ToConsent(message), "notice-v1");
+        Assert.Equal(
+            (command.ConsentRef, command.TemplateId, command.TenantId, command.PhoneNumber),
+            (update.Reference, update.Purpose, update.Tenant, update.Recipient));
+        Assert.True(UtilityWire.ValidId(update.EventId));
         Assert.Equal(message.DispatchId.ToString("D"), Guid.Parse(command.MessageId).ToString("D"));
     }
 }

@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">गाडी या ग्राहकाकडे आणली</string>
     <string name="jobs_fields_vehicle_moved_out">गाडी या ग्राहकाकडून हलवली</string>
     <string name="jobs_fields_message">संदेश</string>
+    <string name="jobs_fields_messages">WhatsApp संदेश</string>
     <string name="jobs_history_opened">जॉब उघडला</string>
     <string name="jobs_history_intake_changed">इनटेक बदलला</string>
     <string name="jobs_history_status_changed">स्थिती बदलली</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">ग्राहकाची माहिती बदलली</string>
     <string name="jobs_history_customer_message_requested">WhatsApp संदेश पाठवण्यास सांगितले</string>
     <string name="jobs_messages_title">WhatsApp संदेश</string>
+    <string name="jobs_messages_allowed_yes">परवानगी आहे</string>
+    <string name="jobs_messages_allowed_no">परवानगी नाही</string>
     <string name="jobs_messages_kind_job_received">वाहन मिळाले</string>
     <string name="jobs_messages_about_job_received">वाहन तुमच्याकडे आहे हे ग्राहकाला कळवते आणि जॉब क्रमांक देते.</string>
     <string name="jobs_messages_send">%1$s वर पाठवा</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">तुमच्या भूमिकेला हा स्थिती बदल करता येत नाही.</string>
     <string name="error_job_closed">हा जॉब बंद आहे आणि बदलता येत नाही.</string>
     <string name="error_message_already_sent">हा संदेश या क्रमांकावर आधीच पाठवला आहे.</string>
+    <string name="error_message_consent_declined">या ग्राहकाला WhatsApp संदेश नको आहेत. तुम्ही हे ग्राहकाच्या माहितीत बदलू शकता.</string>
+    <string name="error_message_consent_missing">या ग्राहकाला WhatsApp संदेशांबद्दल विचारलेले नाही. उत्तर जतन करण्यासाठी ग्राहकाची माहिती बदला.</string>
     <string name="error_message_id_taken">हा संदेश जतन करता आला नाही. पुन्हा प्रयत्न करा.</string>
     <string name="error_message_off">ग्राहक संदेश बंद आहेत.</string>
     <string name="error_message_phone_not_indian">संदेश फक्त भारतीय मोबाइल क्रमांकावर जाऊ शकतो. आधी ग्राहकाचा क्रमांक दुरुस्त करा.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">ग्राहक जतन केला</string>
     <string name="intake_customer_email">ग्राहक ईमेल (ऐच्छिक)</string>
     <string name="intake_customer_email_hint">शेअर केलेल्या दस्तऐवजाचा प्रवेश कोड पाठवण्यासाठी आवश्यक</string>
+    <string name="intake_messages_consent">ग्राहक त्यांच्या वाहनाबद्दल %1$s कडून WhatsApp संदेश मिळण्यास सहमत आहेत</string>
+    <string name="intake_messages_consent_hint">ग्राहकाला सांगा. ते नाही म्हणाले तर हे बंद करा.</string>
     <string name="outbox_sign_out_title">अजून अपलोड झाले नाही</string>
     <string name="outbox_sign_out_confirm">साइन आउट</string>
     <string name="outbox_stay">साइन इन राहा</string>

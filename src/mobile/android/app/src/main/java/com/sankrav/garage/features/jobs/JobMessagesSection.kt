@@ -40,7 +40,7 @@ internal fun JobMessagesSection(
     job: JobDetailDto,
 ) {
     val state by messages.state.collectAsStateWithLifecycle()
-    // Closing the job changes the answer. A corrected number does not change the job: see customerChanged.
+    // Closing the job changes the answer. An edited customer does not change the job: see customerChanged.
     LaunchedEffect(workspace.epoch, job) { messages.follow(workspace, job.id) }
     val view = state.view?.takeIf { it.enabled && state.jobId == job.id } ?: return
     Column(
@@ -130,6 +130,8 @@ private val JobMessageBlock.explanation: Int?
         when (this) {
             JobMessageBlock.PhoneNotIndian -> R.string.error_message_phone_not_indian
             JobMessageBlock.TemplateUnavailable -> R.string.error_message_template_unavailable
+            JobMessageBlock.ConsentDeclined -> R.string.error_message_consent_declined
+            JobMessageBlock.ConsentMissing -> R.string.error_message_consent_missing
             else -> null
         }
 

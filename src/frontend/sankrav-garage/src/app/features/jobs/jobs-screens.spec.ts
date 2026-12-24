@@ -158,7 +158,7 @@ describe('CustomerPickerComponent', () => {
     fixture.componentInstance.picked.subscribe((p) => picked.push(p));
     fixture.detectChanges();
     const comp = fixture.componentInstance as unknown as {
-      customerForm: { setValue: (v: { name: string; phone: string; email: string }) => void };
+      customerForm: { patchValue: (v: { name: string; phone: string; email: string }) => void };
       vehicleForm: { setValue: (v: { registrationNumber: string; makeModel: string }) => void };
       submitCustomer: () => Promise<void>;
       createAnyway: () => Promise<void>;
@@ -166,7 +166,7 @@ describe('CustomerPickerComponent', () => {
     };
     const store = fixture.debugElement.injector.get(CustomerPickerStore);
 
-    comp.customerForm.setValue({ name: 'Meera Kumar', phone: '98470 12345', email: 'meera@example.com' });
+    comp.customerForm.patchValue({ name: 'Meera Kumar', phone: '98470 12345', email: 'meera@example.com' });
     const submitted = comp.submitCustomer();
     const search = http.expectOne((r) => r.url === '/api/customers' && r.method === 'GET');
     expect(search.request.params.get('search')).toBe('9847012345');
@@ -177,7 +177,9 @@ describe('CustomerPickerComponent', () => {
 
     const created = comp.createAnyway();
     const post = http.expectOne((r) => r.url === '/api/customers' && r.method === 'POST');
-    expect(post.request.body).toEqual({ name: 'Meera Kumar', phone: '98470 12345', email: 'meera@example.com' });
+    expect(post.request.body).toEqual({
+      name: 'Meera Kumar', phone: '98470 12345', email: 'meera@example.com', messagesAllowed: true,
+    });
     post.flush({ ...CUSTOMER, id: 'c2', name: 'Meera Kumar', vehicles: [] });
     await created;
     expect(store.mode()).toBe('newVehicle');
@@ -390,7 +392,7 @@ describe('CustomerEditComponent', () => {
   function openEdit(): {
     http: HttpTestingController;
     comp: {
-      form: { setValue: (v: { name: string; phone: string; email: string }) => void };
+      form: { patchValue: (v: { name: string; phone: string; email: string }) => void };
       save: () => Promise<void>;
       onQuery: (e: Event) => void;
       moveTo: (c: CustomerDto) => Promise<void>;
@@ -415,11 +417,13 @@ describe('CustomerEditComponent', () => {
 
   it('saves a corrected name, phone and email', async () => {
     const { http, comp, events } = openEdit();
-    comp.form.setValue({ name: '  Ravi K  ', phone: '+91 98470 99999', email: 'ravi.k@example.com' });
+    comp.form.patchValue({ name: '  Ravi K  ', phone: '+91 98470 99999', email: 'ravi.k@example.com' });
     const saving = comp.save();
     const req = http.expectOne('/api/customers/c1');
     expect(req.request.method).toBe('PATCH');
-    expect(req.request.body).toEqual({ name: 'Ravi K', phone: '+91 98470 99999', email: 'ravi.k@example.com' });
+    expect(req.request.body).toEqual({
+      name: 'Ravi K', phone: '+91 98470 99999', email: 'ravi.k@example.com', messagesAllowed: true,
+    });
     req.flush({ ...CUSTOMER, name: 'Ravi K', phone: '+91 98470 99999', email: 'ravi.k@example.com' });
     await saving;
     expect(events).toEqual(['saved:Ravi K']);

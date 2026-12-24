@@ -27,8 +27,17 @@ internal sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(c => c.CreatedAt).IsRequired();
         builder.Property(c => c.UpdatedAt).IsRequired();
 
-        builder.HasOne<Workshop>().WithMany().HasForeignKey(c => c.WorkshopId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(c => c.MessagesNotice).HasMaxLength(Customer.NoticeMaxLength);
 
+        builder.HasOne<Workshop>().WithMany().HasForeignKey(c => c.WorkshopId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<WorkshopMember>()
+            .WithMany()
+            .HasForeignKey(c => new { c.WorkshopId, c.MessagesAnsweredBy })
+            .HasPrincipalKey(m => new { m.WorkshopId, m.Id })
+            .HasConstraintName("fk_customers_messages_answered_by")
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(c => new { c.WorkshopId, c.MessagesAnsweredBy }).HasDatabaseName("ix_customers_messages_answered_by");
         builder.HasIndex(c => new { c.WorkshopId, c.PhoneNormalized }).HasDatabaseName("ix_customers_workshop_phone");
         builder.HasIndex(c => new { c.WorkshopId, c.Name }).HasDatabaseName("ix_customers_workshop_name");
     }

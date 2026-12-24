@@ -96,6 +96,64 @@ public sealed class JobMessageTests
     }
 
     [Fact]
+    public void AnAttemptHeldBack_DoesNotCountAsOneThatMayHaveLeft()
+    {
+        var message = Waiting();
+        message.Claim(Now);
+        message.HoldBack(Now);
+        Assert.Equal(Now.AddMinutes(1), message.NextActionAt);
+        message.Claim(Now);
+        Assert.False(message.MayHaveLeft);
+
+        // Each claim keeps its own number, so a late result of an earlier one is recognised.
+        Assert.Equal(2, message.Attempts);
+
+        // An earlier attempt that may have left is not forgotten.
+        message.Claim(Now);
+        message.HoldBack(Now);
+        message.Claim(Now);
+        Assert.True(message.MayHaveLeft);
+    }
+
+    [Fact]
+    public void ACustomersAnswer_KeepsItsReference_UntilItOrTheNumberChanges()
+    {
+        var staff = Guid.NewGuid();
+        var customer = Customer.Create(Guid.NewGuid(), "Ravi", "98765 43210", Now).Value;
+        Assert.Null(customer.MessagesAllowed);
+        customer.AnswerMessages(true, "v1", staff, Now);
+        var first = customer.MessagesAnswerId;
+        Assert.NotNull(first);
+        Assert.Equal((Now, staff), (customer.MessagesAnsweredAt, customer.MessagesAnsweredBy));
+
+        customer.AnswerMessages(true, "v1", Guid.NewGuid(), Now.AddYears(5));
+        customer.AnswerMessages(true, null, Guid.NewGuid(), Now.AddYears(5));
+        customer.AnswerMessages(null, "v2", staff, Now.AddYears(5));
+        Assert.False(customer.Update("Ravi K", "+91 98765-43210", Now.AddYears(5)).IsError);
+        Assert.Equal((first, Now), (customer.MessagesAnswerId, customer.MessagesAnsweredAt));
+
+        Assert.False(customer.Update("Ravi K", "98765 43211", Now).IsError);
+        Assert.Null(customer.MessagesAllowed);
+        Assert.Null(customer.MessagesAnswerId);
+        Assert.Null(customer.MessagesNotice);
+        customer.AnswerMessages(true, "v1", staff, Now);
+        Assert.NotEqual(first, customer.MessagesAnswerId);
+    }
+
+    [Fact]
+    public void TheSameAnswer_SavedUnderANewWording_IsANewAnswer()
+    {
+        var customer = Customer.Create(Guid.NewGuid(), "Ravi", "98765 43210", Now).Value;
+        customer.AnswerMessages(true, "v1", Guid.NewGuid(), Now);
+        var first = customer.MessagesAnswerId;
+
+        customer.AnswerMessages(true, "v2", Guid.NewGuid(), Now.AddDays(1));
+
+        Assert.NotEqual(first, customer.MessagesAnswerId);
+        Assert.Equal(("v2", Now.AddDays(1)), (customer.MessagesNotice, customer.MessagesAnsweredAt));
+    }
+
+    [Fact]
     public void AFailure_KeepsAShortReason_AndEndsTheMessage()
     {
         var message = Queued();
@@ -134,7 +192,10 @@ public sealed class JobMessageTests
         var content = new JobMessageContent("garage_job_received", "en-US", 1, "UTILITY");
         return JobMessage.Create(
             new JobMessageInput(
-                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), JobMessageKind.JobReceived, "+919876543210", content, Guid.NewGuid()),
+                Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), JobMessageKind.JobReceived, "+919876543210", content, Guid.NewGuid())
+            {
+                Consent = new JobMessageConsent(Guid.NewGuid(), Now, "v1"),
+            },
             Now);
     }
 }

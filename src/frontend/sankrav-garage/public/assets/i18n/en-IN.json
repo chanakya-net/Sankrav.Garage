@@ -135,7 +135,8 @@
       "email": "Email",
       "vehicleMovedIn": "Vehicle moved in",
       "vehicleMovedOut": "Vehicle moved out",
-      "message": "Message"
+      "message": "Message",
+      "messages": "WhatsApp messages"
     },
     "history": {
       "Opened": "Job opened",
@@ -230,6 +231,10 @@
     "overdue": "Overdue, was due {{ date }}",
     "messages": {
       "title": "WhatsApp message",
+      "allowed": {
+        "yes": "Allowed",
+        "no": "Not allowed"
+      },
       "kind": {
         "JobReceived": "Vehicle received"
       },
@@ -392,7 +397,9 @@
       "Message_RecipientChanged": "The customer's number changed. Check it and send again.",
       "Message_TemplateUnavailable": "This message is not ready to be sent yet.",
       "Message_AlreadySent": "This message was already sent to this number.",
-      "Message_IdTaken": "This message could not be saved. Try again."
+      "Message_IdTaken": "This message could not be saved. Try again.",
+      "Message_ConsentDeclined": "This customer does not want WhatsApp messages. You can change this in the customer's details.",
+      "Message_ConsentMissing": "This customer has not been asked about WhatsApp messages. Edit the customer's details to save an answer."
     }
   },
   "theme": {
@@ -463,7 +470,9 @@
     "vehicleMoved": "{{ registration }} now belongs to {{ name }}",
     "customerSaved": "Customer saved",
     "customerEmail": "Customer email (optional)",
-    "customerEmailHint": "Needed to send a shared document access code"
+    "customerEmailHint": "Needed to send a shared document access code",
+    "messagesConsent": "Customer agrees to receive WhatsApp messages about their vehicle from {{ workshop }}",
+    "messagesConsentHint": "Tell the customer. Turn this off if they say no."
   },
   "photos": {
     "take": "Take photo",

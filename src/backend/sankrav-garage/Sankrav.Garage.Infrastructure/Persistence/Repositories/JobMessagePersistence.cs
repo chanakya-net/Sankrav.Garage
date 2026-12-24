@@ -26,7 +26,10 @@ public sealed class JobMessagePersistence(
     IMessageTemplateCatalog templates) : IJobMessagePersistence
 {
     /// <summary>What a message would hold now, or why it cannot be sent.</summary>
-    private sealed record Draft(JobMessageBlock? Blocked, string? Phone, JobMessageContent? Content);
+    private sealed record Draft(JobMessageBlock? Blocked, string? Phone, JobMessageContent? Content)
+    {
+        public JobMessageConsent? Consent { get; init; }
+    }
 
     public async Task<ErrorOr<JobMessagesDto>> GetAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
     {
@@ -105,7 +108,10 @@ public sealed class JobMessagePersistence(
         var scope = input.Scope;
         dbContext.JobMessages.Add(JobMessage.Create(
             new JobMessageInput(
-                input.MessageId, scope.WorkshopId, job.Id, input.Kind, draft.Phone!, draft.Content!, scope.MemberId),
+                input.MessageId, scope.WorkshopId, job.Id, input.Kind, draft.Phone!, draft.Content!, scope.MemberId)
+            {
+                Consent = draft.Consent!,
+            },
             input.Now));
         dbContext.JobEvents.Add(JobEvent.Record(
             job,
@@ -121,11 +127,11 @@ public sealed class JobMessagePersistence(
     private async Task<Draft> DraftAsync(Job job, JobMessageKind kind, CancellationToken cancellationToken)
     {
         // The customer's number as it is now, so a corrected number works for a job already open.
-        var customerPhone = await dbContext.Customers.AsNoTracking()
+        var customer = await dbContext.Customers.AsNoTracking()
             .Where(c => c.WorkshopId == job.WorkshopId && c.Id == job.CustomerId)
-            .Select(c => c.Phone)
+            .Select(c => new { c.Phone, c.MessagesAllowed, c.MessagesAnswerId, c.MessagesAnsweredAt, c.MessagesNotice })
             .SingleAsync(cancellationToken);
-        var phone = ContactNormalization.IndianMobile(customerPhone);
+        var phone = ContactNormalization.IndianMobile(customer.Phone);
         if (!messaging.IsEnabled)
         {
             return new Draft(JobMessageBlock.Off, phone, null);
@@ -150,6 +156,12 @@ public sealed class JobMessagePersistence(
             return new Draft(JobMessageBlock.AlreadySent, phone, null);
         }
 
+        if (customer is not { MessagesAllowed: true, MessagesAnswerId: { } answerId, MessagesAnsweredAt: { } answeredAt })
+        {
+            var block = customer.MessagesAllowed == false ? JobMessageBlock.ConsentDeclined : JobMessageBlock.ConsentMissing;
+            return new Draft(block, phone, null);
+        }
+
         var workshop = await dbContext.Workshops.AsNoTracking()
             .Where(w => w.Id == job.WorkshopId)
             .Select(w => new { w.Name, w.Phone })
@@ -158,7 +170,10 @@ public sealed class JobMessagePersistence(
             kind,
             await templates.ListAsync(cancellationToken),
             new JobMessageFacts(workshop.Name, workshop.Phone, job.RegistrationAtIntake, job.JobNumber));
-        return new Draft(content is null ? JobMessageBlock.TemplateUnavailable : null, phone, content);
+        return new Draft(content is null ? JobMessageBlock.TemplateUnavailable : null, phone, content)
+        {
+            Consent = new JobMessageConsent(answerId, answeredAt, customer.MessagesNotice),
+        };
     }
 
     private async Task<JobMessagesDto> BuildAsync(Job job, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using MessageBridge.Contracts.V2;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -28,6 +29,16 @@ public sealed class MessagingOptions
     /// <summary>The template and status token. Read-only: it cannot send.</summary>
     public string StatusToken { get; init; } = "";
 
+    /// <summary>
+    /// The contact and file token, which registers consents. May stay empty only locally, where Messages checks none.
+    /// </summary>
+    public string ContactToken { get; init; } = "";
+
+    /// <summary>
+    /// The version of the consent wording Messages expects. Changing it there cancels every consent registered so far.
+    /// </summary>
+    public string ConsentNotice { get; init; } = "";
+
     /// <summary>Read straight from configuration so the services can be chosen before the container is built.</summary>
     public static bool IsEnabledIn(IConfiguration configuration)
     {
@@ -54,12 +65,25 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
+    private static bool IsNotToken(char c) => char.IsWhiteSpace(c) || char.IsControl(c);
+
     internal static IEnumerable<string> Failures(MessagingOptions options, bool isLocal, Func<string, string?> read)
     {
         if (string.IsNullOrWhiteSpace(options.EnvironmentPrefix) || string.IsNullOrWhiteSpace(options.ApplicationId)
             || string.IsNullOrWhiteSpace(options.StatusToken))
         {
             yield return "Messaging needs EnvironmentPrefix, ApplicationId and StatusToken when it is enabled.";
+        }
+
+        if (string.IsNullOrWhiteSpace(options.ContactToken) ? !isLocal : !UtilityWire.ValidId(options.ConsentNotice))
+        {
+            yield return "Messaging needs ContactToken and a valid ConsentNotice to register customer consents.";
+        }
+
+        // A line break left in a secret file would otherwise fail every request.
+        if (options.StatusToken.Any(IsNotToken) || options.ContactToken.Any(IsNotToken))
+        {
+            yield return "Messaging:StatusToken and Messaging:ContactToken must not contain spaces or line breaks.";
         }
 
         if (!Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out var api) || api.Scheme != Uri.UriSchemeHttps

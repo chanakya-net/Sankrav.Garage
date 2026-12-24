@@ -1,6 +1,6 @@
 # Job received message: what is done and what is pending
 
-Status on 2026-12-24. The code is finished and reviewed. It cannot send yet: messaging is off by default, and the template still has to be published to Garage.
+Status on 2026-12-25. The code is finished; customer consent was added after the review. It cannot send yet: messaging is off by default, and the template still has to be published to Garage.
 
 Technical details are in the [handoff](garage-messaging-handoff.md) and the [architecture guide](../architecture_doc/architecture.md#customer-messages).
 
@@ -31,6 +31,7 @@ Code: [phone rules](../Sankrav.Garage.Domain/Common/ContactNormalization.cs) · 
 - If it is not clear whether a message arrived, the screen says "Not confirmed" and offers no second send.
 - If the customer's number changed after the screen was opened, nothing is sent. Staff see the new number first.
 - A workshop can see and send only its own messages.
+- A message goes only to a customer whose saved answer is Yes. See [Customer consent](#customer-consent).
 
 ### Review and tests
 
@@ -49,9 +50,9 @@ Tests: [backend flow](../../tests/sankrav-garage/integration/Sankrav.Garage.Inte
 
 ### Before it works on Azure
 
-- [ ] **Owner's decision:** Messages on Azure refuses a message without a recorded customer consent. Garage asks for none, so either that rule changes in Messages or Garage starts asking. See [Customer consent](#customer-consent).
-- [ ] Add the messaging settings and the three secrets for Garage. That environment sends real WhatsApp messages.
-- [ ] Approve the deployment after the merge. It updates the database (migrations `MessageTemplates` and `JobMessages`) and the access rights.
+- [ ] Merge and deploy the Messages change that lets a consent last longer than 30 days. See [Customer consent](#customer-consent).
+- [ ] Add the messaging settings and the four secrets for Garage. The fourth is the contact and file token, which registers consents. That environment sends real WhatsApp messages.
+- [ ] Approve the deployment after the merge. It updates the database (migrations `MessageTemplates`, `JobMessages` and `CustomerConsent`) and the access rights.
 - [ ] Check that the template is approved and published there. This is separate from the local setup.
 
 ### Checks not done yet
@@ -69,47 +70,31 @@ Tests: [backend flow](../../tests/sankrav-garage/integration/Sankrav.Garage.Inte
 
 ## Customer consent
 
-Not built in Garage and not decided. The decision of 2026-12-24 is still that Garage asks for no consent. This section records what asking would take. The facts about Messages come from reading its code and settings; nothing was tried with a real consent record.
+Owner's decisions of 2026-12-25. They replace the decision of 2026-12-24 that Garage asks for no consent.
 
-### How Messages knows
+- The new customer form has a switch, "Customer agrees to receive WhatsApp messages about their vehicle from (workshop)". It is **on by default**, so staff need no extra click. They turn it off if the customer says no.
+- An answer has **no time limit**. It stays until someone changes it.
+- Customers saved before this have no answer. They are never treated as agreeing. The edit form shows the switch on, and saving that form saves the answer.
+- The owner knows and accepts the risk of on by default: WhatsApp expects a real opt-in, and India's data protection law will ask for a clear action by the customer.
 
-Messages cannot ask the customer. It trusts the record that Garage sends.
+### What Garage does
 
-1. The customer agrees, and Garage saves who recorded it and when.
-2. Garage sends a consent record to Messages: the number, the message type, a reference, the version of the wording, how it was collected, and from when until when it is valid.
-3. Messages stores it, with a scrambled code in place of the number.
-4. Each message carries the reference of the consent. Messages looks for a record with the same number, message type and reference that has not expired or been withdrawn.
-5. Without one, it blocks the message with `ConsentRequired` and Garage shows "Not sent".
+- It saves the answer, who saved it and when, and shows a change in the history of the customer's open jobs.
+- Without a Yes, **Send** is not available and the screen says why. The answer is checked again just before a message leaves.
+- A Yes belongs to the phone number. If the number changes and the app sends no answer (an older Android version), the customer counts as not asked. A No stays.
+- Before each message it registers the consent with Messages, then sends the message with the same reference. The record says that it came from a staff form that is on by default (`garage-staff-default-on`), not that the customer ticked anything.
+- Messages wants an end date, so Garage sends one 100 years after the answer.
+- When staff turn it off, Garage stops sending. It does not withdraw the consent in Messages, because Messages sees all workshops as one application and one workshop's No would block the others. A message that Messages already holds can still arrive.
 
-Today every message carries the fixed text `staff-sent-service-message`, which matches no consent record. The local setup does not check consent.
+### What to know about Messages
 
-If the customer changes their mind, staff record it and Garage sends a withdrawal. A customer who replies STOP on WhatsApp is blocked by Messages itself, for every message from that WhatsApp sender, until they agree again.
+- It must accept long consents. Azure Dev allows 30 days. A new setting there, `Utility__Rules__ConsentUntilEndDate`, ignores the age and uses only the end date Garage sends. It is made in the Messages repository and needs both its new image and its settings deployed.
+- A new version of the consent wording there (`Notice`) cancels every consent registered so far. `Messaging:ConsentNotice` must always be the same as in Messages. Garage saves the version with each answer and never moves an answer to a newer one, so after such a change messages for earlier answers fail with `ConsentRejected`. Saving the customer form again records an answer for the new wording. An answer saved while messaging was off has no version; it is registered with the version in use when it is sent.
+- A customer who replies STOP is blocked by Messages, whatever Garage has saved. Garage then shows "Not sent". Turning the switch off and on does not lift this.
+- The local MetaTest setup checks no consent and refuses registrations, so leave `Messaging:ContactToken` empty there.
 
-### What is built
+### Pending
 
-| Part | Messages | Garage |
-|---|---|---|
-| Receive a consent or withdrawal | Built (`POST /product/contact`, or through the queue) | Not built: nothing sends it |
-| Store it and check it before every message | Built, and switched on in the Azure Dev settings | Not needed |
-| Block messages after a STOP reply | Built | Shows "Not sent" only |
-| Agree again after STOP | Built | Not built |
-| Ask the customer and save the answer | Not its job | Not built |
-
-### Ways to ask the customer
-
-| Option | What happens | Good and bad |
-|---|---|---|
-| Staff tick box (suggested) | Staff ask at the counter and tick "Customer agreed" on the intake form | Quickest and simplest. The proof is only the staff member's word |
-| Customer taps "I agree" | The customer reads one line on the workshop's phone or tablet | Better proof, slower at the counter |
-| Customer messages first | The customer scans a QR code and sends a ready-made WhatsApp message | Strongest proof, most work, and some customers will not do it |
-
-Never record a consent that the customer did not give, for example by ticking the box automatically.
-
-### Pending if Garage asks for consent
-
-- [ ] **Owner's decision:** ask for consent, or have the rule changed in Messages.
-- [ ] **Owner's decision:** how long a consent lasts. Azure Dev is set to 30 days, so returning customers would be asked again. It can be made longer in Messages.
-- [ ] Agree the sentence that customers agree to. Each message type needs its own consent record, but one question can cover all six if the sentence says so.
-- [ ] Confirm that Garage's login to Messages may send consent records.
-- [ ] Build the tick box on web and Android, and save the answer with the customer.
-- [ ] Send the consent or its withdrawal to Messages, and use its reference on each message in place of the fixed text.
+- [ ] Try it against a Messages environment that checks consent. So far it is tested only with stand-ins.
+- [ ] Start again after STOP: not built.
+- [ ] Decide what happens to saved consents when the wording changes.

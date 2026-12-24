@@ -17,6 +17,7 @@ internal class CompiledStringsTest {
             "sign_out_unconfirmed_jobs" to listOf("ARG1"),
             "sign_out_queue_summary" to listOf("ARG1", "ARG2", "ARG3", "ARG4", "ARG5"),
             "intake_vehicle_moved" to listOf("ARG1", "ARG2"),
+            "intake_messages_consent" to listOf("ARG1"),
         )
 
     private fun compiled(

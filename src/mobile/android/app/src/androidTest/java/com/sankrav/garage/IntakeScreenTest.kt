@@ -18,6 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
@@ -73,7 +75,7 @@ internal class IntakeScreenTest {
                         IntakeNavigation({ actions.calls += "back" }, { actions.calls += "close" }, { jobBook++ }),
                         posture = posture,
                     )
-                    CustomerSheetHost(sheet, sheets)
+                    CustomerSheetHost(sheet, sheets, "Pai Motors")
                 }
             }
         }
@@ -199,5 +201,15 @@ internal class IntakeScreenTest {
         compose.onAllNodesWithTag("use-customer").assertCountEquals(2)
         compose.onNodeWithTag("create-anyway").performClick()
         compose.runOnIdle { assertTrue("createAnyway" in sheets.calls) }
+    }
+
+    @Test
+    fun newCustomerAgreesToMessagesUntilStaffTurnItOff() {
+        show(IntakeSamples.picking(), sheet = CustomerSheet.NewCustomer())
+        val switch = compose.onNodeWithTag("customer-messages")
+        switch.performScrollTo().assertIsOn()
+        switch.assertTextContains("Customer agrees to receive WhatsApp messages about their vehicle from Pai Motors")
+        switch.performClick()
+        compose.runOnIdle { assertEquals(listOf("changeCustomer"), sheets.calls) }
     }
 }

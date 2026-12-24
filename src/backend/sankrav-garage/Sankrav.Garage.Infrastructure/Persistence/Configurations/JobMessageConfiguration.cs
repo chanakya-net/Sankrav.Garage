@@ -26,6 +26,7 @@ internal sealed class JobMessageConfiguration : IEntityTypeConfiguration<JobMess
         builder.Property(m => m.TemplateKey).HasMaxLength(JobMessage.TemplateTextMaxLength).IsRequired();
         builder.Property(m => m.Locale).HasMaxLength(JobMessage.TemplateTextMaxLength).IsRequired();
         builder.Property(m => m.Category).HasMaxLength(32).IsRequired();
+        builder.Property(m => m.ConsentNotice).HasMaxLength(Customer.NoticeMaxLength);
         builder.Property(m => m.Outcome).HasMaxLength(JobMessage.OutcomeMaxLength);
         builder.Property(m => m.Body)
             .HasConversion(

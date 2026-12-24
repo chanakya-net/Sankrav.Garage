@@ -1,0 +1,14 @@
+<div class="grid gap-1.5">
+  <label class="ib-switch-field" [for]="inputId()">
+    <span class="min-w-0 break-words">{{ 'intake.messagesConsent' | transloco: { workshop: workshop() } }}</span>
+    <input
+      class="ib-switch"
+      type="checkbox"
+      role="switch"
+      [id]="inputId()"
+      [attr.data-testid]="inputId()"
+      [attr.aria-describedby]="inputId() + '-hint'"
+      [formControl]="control()" />
+  </label>
+  <p class="text-sm text-[var(--ib-muted)]" [id]="inputId() + '-hint'">{{ 'intake.messagesConsentHint' | transloco }}</p>
+</div>

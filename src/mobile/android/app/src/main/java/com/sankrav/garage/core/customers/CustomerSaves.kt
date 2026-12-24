@@ -26,7 +26,8 @@ internal class CustomerSaves(
         return PhoneMatches(results.filter { PhoneFormat.isSameNumber(it.phone, phone) }, results.size < CustomerLimits.RESULTS)
     }
 
-    suspend fun create(form: CustomerForm) = attemptWrite { customers.create(workspace, form.name, form.phone, form.email) }
+    suspend fun create(form: CustomerForm) =
+        attemptWrite { customers.create(workspace, form.name, form.phone, form.email, form.messagesAllowed) }
 
     suspend fun addVehicle(
         owner: CustomerDto,
@@ -37,7 +38,7 @@ internal class CustomerSaves(
         customer: CustomerDto,
         form: CustomerForm,
         change: EmailChange,
-    ) = attemptWrite { customers.update(workspace, customer.id, form.name, form.phone, change) }
+    ) = attemptWrite { customers.update(workspace, customer.id, form.name, form.phone, change, form.messagesAllowed) }
 
     suspend fun move(
         vehicle: VehicleDto,
@@ -87,7 +88,10 @@ internal class CustomerSaves(
                     EmailChange.Clear -> null
                     is EmailChange.Replace -> change.email
                 }
-            return fresh.name == form.name.trim() && fresh.phone == PhoneFormat.saved(form.phone) && fresh.email == email
+            return fresh.name == form.name.trim() &&
+                fresh.phone == PhoneFormat.saved(form.phone) &&
+                fresh.email == email &&
+                fresh.messagesAllowed == form.messagesAllowed
         }
     }
 }

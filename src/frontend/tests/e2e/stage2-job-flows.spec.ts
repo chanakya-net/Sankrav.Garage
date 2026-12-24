@@ -132,7 +132,7 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     });
     await page.route('**/api/customers', async (route) => {
       expect(route.request().method()).toBe('POST');
-      expect(json(route)).toEqual({ name: 'Anu Kumar', phone: SHARED_PHONE, email: null });
+      expect(json(route)).toEqual({ name: 'Anu Kumar', phone: SHARED_PHONE, email: null, messagesAllowed: false });
       await route.fulfill({ status: 201, json: { ...RAVI, id: 'c3', name: 'Anu Kumar', email: null, vehicles: [] } });
     });
     await page.route('**/api/vehicles', async (route) => {
@@ -168,6 +168,11 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await page.getByTestId('new-customer').click();
     await page.getByTestId('new-customer-name').fill('Anu Kumar');
     await page.getByTestId('new-customer-phone').fill(SHARED_PHONE);
+    const consent = page.getByRole('switch', { name: /WhatsApp/ });
+    await expect(consent).toBeChecked();
+    await consent.press('Space');
+    await expect(consent).not.toBeChecked();
+    await expectNoHorizontalOverflow(page);
     await page.getByTestId('save-customer').click();
     await expect(page.getByTestId('phone-matches')).toBeVisible();
     await expect(page.getByTestId('phone-match')).toHaveCount(2);

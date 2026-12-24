@@ -14,7 +14,14 @@ public sealed record CustomerUpdateInput(
     string? Email,
     DateTimeOffset Now,
     bool UpdateEmail = true,
-    Guid? MemberId = null);
+    Guid? MemberId = null)
+{
+    /// <summary>The WhatsApp answer staff saved. Null leaves it as it is.</summary>
+    public bool? MessagesAllowed { get; init; }
+
+    /// <summary>The consent wording in use when it was saved.</summary>
+    public string? MessagesNotice { get; init; }
+}
 
 public sealed record VehicleInput(Guid CustomerId, string RegistrationNumber, string? MakeModel);
 

@@ -46,4 +46,10 @@ public enum JobMessageBlock
 
     /// <summary>The same message already went to the same number.</summary>
     AlreadySent = 5,
+
+    /// <summary>The customer does not want WhatsApp messages.</summary>
+    ConsentDeclined = 6,
+
+    /// <summary>Nobody saved whether the customer agrees to WhatsApp messages.</summary>
+    ConsentMissing = 7,
 }

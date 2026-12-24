@@ -52,16 +52,17 @@ describe('CustomerService', () => {
   });
 
   it('creates and updates customers and vehicles', async () => {
-    const created = firstValueFrom(service.create({ name: 'Anu', phone: '9847012345' }));
+    const created = firstValueFrom(service.create({ name: 'Anu', phone: '9847012345', messagesAllowed: true }));
     const createReq = http.expectOne('/api/customers');
     expect(createReq.request.method).toBe('POST');
-    expect(createReq.request.body).toEqual({ name: 'Anu', phone: '9847012345' });
+    expect(createReq.request.body).toEqual({ name: 'Anu', phone: '9847012345', messagesAllowed: true });
     createReq.flush({ ...SHARED_PHONE[0], id: 'c3', vehicles: [] }, { status: 201, statusText: 'Created' });
     expect((await created).id).toBe('c3');
 
-    const updated = firstValueFrom(service.update('c3', { name: 'Anu M', phone: '9847012345' }));
+    const updated = firstValueFrom(service.update('c3', { name: 'Anu M', phone: '9847012345', messagesAllowed: false }));
     const updateReq = http.expectOne('/api/customers/c3');
     expect(updateReq.request.method).toBe('PATCH');
+    expect(updateReq.request.body).toEqual({ name: 'Anu M', phone: '9847012345', messagesAllowed: false });
     updateReq.flush({ ...SHARED_PHONE[0], id: 'c3', name: 'Anu M' });
     expect((await updated).name).toBe('Anu M');
 

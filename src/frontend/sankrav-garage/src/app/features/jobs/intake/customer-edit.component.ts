@@ -13,6 +13,7 @@ import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.garage/ui';
 import type { CustomerDto } from '../../../core/api/jobs.contracts';
 import { PlateComponent } from '../../../shared/plate.component';
 import { CustomerEditStore } from './customer-edit.store';
+import { MessagesConsentComponent } from './messages-consent.component';
 
 /** Matches Customer.NameMaxLength and Customer.EmailMaxLength on the server. */
 const NAME_MAX_LENGTH = 160;
@@ -30,7 +31,15 @@ function optionalEmail(control: AbstractControl<string>): ValidationErrors | nul
 @Component({
   selector: 'app-customer-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbErrorBannerComponent, LucideSearch, PlateComponent],
+  imports: [
+    ReactiveFormsModule,
+    TranslocoPipe,
+    IbButtonDirective,
+    IbErrorBannerComponent,
+    LucideSearch,
+    PlateComponent,
+    MessagesConsentComponent,
+  ],
   templateUrl: './customer-edit.component.html',
   providers: [CustomerEditStore],
 })
@@ -51,12 +60,19 @@ export class CustomerEditComponent {
       nonNullable: true,
       validators: [optionalEmail, Validators.maxLength(EMAIL_MAX_LENGTH)],
     }),
+    messagesAllowed: new FormControl(true, { nonNullable: true }),
   });
 
   constructor() {
     effect(() => {
       const customer = this.customer();
-      untracked(() => this.form.reset({ name: customer.name, phone: customer.phone, email: customer.email ?? '' }));
+      untracked(() => this.form.reset({
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email ?? '',
+        // Never asked is shown as on; it becomes an answer only when staff save the form.
+        messagesAllowed: customer.messagesAllowed ?? true,
+      }));
     });
   }
 
@@ -65,11 +81,12 @@ export class CustomerEditComponent {
       this.form.markAllAsTouched();
       return;
     }
-    const { name, phone, email } = this.form.getRawValue();
+    const { name, phone, email, messagesAllowed } = this.form.getRawValue();
     const updated = await this.store.save(this.customer(), {
       name: name.trim(),
       phone: phone.trim(),
       email: email.trim() || null,
+      messagesAllowed,
     });
     if (updated) {
       this.saved.emit(updated);

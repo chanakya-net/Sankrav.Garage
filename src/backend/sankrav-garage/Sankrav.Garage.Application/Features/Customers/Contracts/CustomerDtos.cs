@@ -13,4 +13,8 @@ public sealed record CustomerDto(
     string Phone,
     string? Email,
     DateTimeOffset CreatedAt,
-    IReadOnlyList<VehicleDto> Vehicles);
+    IReadOnlyList<VehicleDto> Vehicles)
+{
+    /// <summary>Whether the customer agrees to WhatsApp messages. Null when nobody asked.</summary>
+    public bool? MessagesAllowed { get; init; }
+}

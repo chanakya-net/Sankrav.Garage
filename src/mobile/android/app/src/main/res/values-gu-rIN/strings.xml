@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">વાહન આ ગ્રાહક પાસે લવાયું</string>
     <string name="jobs_fields_vehicle_moved_out">વાહન આ ગ્રાહક પાસેથી ખસેડાયું</string>
     <string name="jobs_fields_message">સંદેશ</string>
+    <string name="jobs_fields_messages">WhatsApp સંદેશ</string>
     <string name="jobs_history_opened">જૉબ ખોલ્યો</string>
     <string name="jobs_history_intake_changed">ઇનટેક બદલ્યું</string>
     <string name="jobs_history_status_changed">સ્થિતિ બદલી</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">ગ્રાહકની વિગતો બદલાઈ</string>
     <string name="jobs_history_customer_message_requested">WhatsApp સંદેશ મોકલવા કહ્યું</string>
     <string name="jobs_messages_title">WhatsApp સંદેશ</string>
+    <string name="jobs_messages_allowed_yes">મંજૂરી છે</string>
+    <string name="jobs_messages_allowed_no">મંજૂરી નથી</string>
     <string name="jobs_messages_kind_job_received">વાહન મળ્યું</string>
     <string name="jobs_messages_about_job_received">વાહન તમારી પાસે છે તે ગ્રાહકને જણાવે છે અને જોબ નંબર આપે છે.</string>
     <string name="jobs_messages_send">%1$s પર મોકલો</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">તમારી ભૂમિકા આ સ્થિતિ ફેરફાર કરી શકતી નથી.</string>
     <string name="error_job_closed">આ જૉબ બંધ છે, બદલી શકાય નહીં.</string>
     <string name="error_message_already_sent">આ સંદેશ આ નંબર પર પહેલેથી મોકલ્યો છે.</string>
+    <string name="error_message_consent_declined">આ ગ્રાહકને WhatsApp સંદેશ જોઈતા નથી. તમે ગ્રાહકની વિગતોમાં આ બદલી શકો છો.</string>
+    <string name="error_message_consent_missing">આ ગ્રાહકને WhatsApp સંદેશ વિશે પૂછવામાં આવ્યું નથી. જવાબ સાચવવા ગ્રાહકની વિગતો બદલો.</string>
     <string name="error_message_id_taken">આ સંદેશ સાચવી શકાયો નહીં. ફરી પ્રયાસ કરો.</string>
     <string name="error_message_off">ગ્રાહક સંદેશ બંધ છે.</string>
     <string name="error_message_phone_not_indian">સંદેશ ફક્ત ભારતીય મોબાઇલ નંબર પર જઈ શકે છે. પહેલાં ગ્રાહકનો નંબર સુધારો.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">ગ્રાહક સાચવ્યો</string>
     <string name="intake_customer_email">ગ્રાહક ઇમેઇલ (વૈકલ્પિક)</string>
     <string name="intake_customer_email_hint">શેર કરેલા દસ્તાવેજનો ઍક્સેસ કોડ મોકલવા જરૂરી</string>
+    <string name="intake_messages_consent">ગ્રાહક પોતાના વાહન વિશે %1$s તરફથી WhatsApp સંદેશ મેળવવા સંમત છે</string>
+    <string name="intake_messages_consent_hint">ગ્રાહકને જણાવો. તેઓ ના પાડે તો આ બંધ કરો.</string>
     <string name="outbox_sign_out_title">હજી અપલોડ થયું નથી</string>
     <string name="outbox_sign_out_confirm">સાઇન આઉટ</string>
     <string name="outbox_stay">સાઇન ઇન રહો</string>

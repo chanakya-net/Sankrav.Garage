@@ -131,6 +131,7 @@
             formControlName="email"
             [attr.aria-invalid]="customerForm.controls.email.touched && customerForm.controls.email.invalid" />
         </div>
+        <app-messages-consent inputId="new-customer-messages" [control]="customerForm.controls.messagesAllowed" />
         <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer" [disabled]="store.busy()" [loading]="store.busy()">
           {{ 'intake.saveCustomer' | transloco }}
         </button>

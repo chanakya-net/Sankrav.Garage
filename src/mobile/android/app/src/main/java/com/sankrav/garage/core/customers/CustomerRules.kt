@@ -24,6 +24,8 @@ internal data class CustomerForm(
     val name: String = "",
     val phone: String = "",
     val email: String = "",
+    /** The switch for WhatsApp messages. It starts on, also for a customer who was never asked. */
+    val messagesAllowed: Boolean = true,
 )
 
 internal data class CustomerErrors(

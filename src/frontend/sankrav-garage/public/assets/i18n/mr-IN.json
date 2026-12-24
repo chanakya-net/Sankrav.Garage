@@ -135,7 +135,8 @@
       "email": "ईमेल",
       "vehicleMovedIn": "गाडी या ग्राहकाकडे आणली",
       "vehicleMovedOut": "गाडी या ग्राहकाकडून हलवली",
-      "message": "संदेश"
+      "message": "संदेश",
+      "messages": "WhatsApp संदेश"
     },
     "history": {
       "Opened": "जॉब उघडला",
@@ -230,6 +231,10 @@
     "overdue": "उशीर झाला, {{ date }} ला द्यायची होती",
     "messages": {
       "title": "WhatsApp संदेश",
+      "allowed": {
+        "yes": "परवानगी आहे",
+        "no": "परवानगी नाही"
+      },
       "kind": {
         "JobReceived": "वाहन मिळाले"
       },
@@ -392,7 +397,9 @@
       "Message_RecipientChanged": "ग्राहकाचा क्रमांक बदलला आहे. तो तपासा आणि पुन्हा पाठवा.",
       "Message_TemplateUnavailable": "हा संदेश अजून पाठवण्यासाठी तयार नाही.",
       "Message_AlreadySent": "हा संदेश या क्रमांकावर आधीच पाठवला आहे.",
-      "Message_IdTaken": "हा संदेश जतन करता आला नाही. पुन्हा प्रयत्न करा."
+      "Message_IdTaken": "हा संदेश जतन करता आला नाही. पुन्हा प्रयत्न करा.",
+      "Message_ConsentDeclined": "या ग्राहकाला WhatsApp संदेश नको आहेत. तुम्ही हे ग्राहकाच्या माहितीत बदलू शकता.",
+      "Message_ConsentMissing": "या ग्राहकाला WhatsApp संदेशांबद्दल विचारलेले नाही. उत्तर जतन करण्यासाठी ग्राहकाची माहिती बदला."
     }
   },
   "theme": {
@@ -463,7 +470,9 @@
     "vehicleMoved": "{{ registration }} आता {{ name }} यांची आहे",
     "customerSaved": "ग्राहक जतन केला",
     "customerEmail": "ग्राहक ईमेल (ऐच्छिक)",
-    "customerEmailHint": "शेअर केलेल्या दस्तऐवजाचा प्रवेश कोड पाठवण्यासाठी आवश्यक"
+    "customerEmailHint": "शेअर केलेल्या दस्तऐवजाचा प्रवेश कोड पाठवण्यासाठी आवश्यक",
+    "messagesConsent": "ग्राहक त्यांच्या वाहनाबद्दल {{ workshop }} कडून WhatsApp संदेश मिळण्यास सहमत आहेत",
+    "messagesConsentHint": "ग्राहकाला सांगा. ते नाही म्हणाले तर हे बंद करा."
   },
   "photos": {
     "take": "फोटो काढा",

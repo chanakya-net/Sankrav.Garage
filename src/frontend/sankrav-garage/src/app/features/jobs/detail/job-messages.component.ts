@@ -36,7 +36,7 @@ export class JobMessagesComponent {
   readonly job = input.required<JobDetailDto>();
   private readonly jobId = computed(() => this.job().id);
 
-  /** Closing the job changes the answer; a new note does not. A corrected number calls {@link refresh}. */
+  /** Closing the job changes the answer; a new note does not. An edited customer calls {@link refresh}. */
   private readonly version = computed(() => this.job().revision);
   private readonly refreshes = signal(0);
   private readonly loaded = rxResource({
@@ -74,8 +74,9 @@ export class JobMessagesComponent {
     });
   }
 
-  /** The customer's number was corrected, so another number, or none, can get the next message. */
+  /** The customer was edited: the number or the answer may differ, so an earlier refusal may no longer hold. */
   refresh(): void {
+    this.sendError.set(null);
     this.refreshes.update((count) => count + 1);
   }
 
@@ -104,10 +105,10 @@ export class JobMessagesComponent {
         this.pending = null;
       }
       if (this.jobId() === jobId) {
-        this.sendError.set(extractProblemMessage(err, this.transloco));
         if (refused) {
           this.refresh();
         }
+        this.sendError.set(extractProblemMessage(err, this.transloco));
       }
     } finally {
       this.sending.set(false);

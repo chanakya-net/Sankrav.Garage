@@ -94,6 +94,7 @@
           formControlName="email"
           [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid" />
       </div>
+      <app-messages-consent inputId="edit-customer-messages" [control]="form.controls.messagesAllowed" />
       <div class="grid grid-cols-2 gap-2">
         <button ibButton variant="primary" size="lg" type="submit" data-testid="save-customer-edit" [disabled]="store.busy()" [loading]="store.busy()">
           {{ 'intake.saveChanges' | transloco }}

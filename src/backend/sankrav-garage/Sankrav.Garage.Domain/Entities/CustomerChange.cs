@@ -11,6 +11,7 @@ public sealed class CustomerChange
     public const string NameField = "name";
     public const string PhoneField = "phone";
     public const string EmailField = "email";
+    public const string MessagesField = "messages";
     public const string VehicleMovedInField = "vehicleMovedIn";
     public const string VehicleMovedOutField = "vehicleMovedOut";
 
@@ -58,7 +59,7 @@ public sealed class CustomerChange
         }
 
         // +91 added to a number saved without it is the same number: nobody changed the contact.
-        if (!string.Equals(SameForm(before.Phone), SameForm(customer.Phone), StringComparison.Ordinal))
+        if (!ContactNormalization.IsSameNumber(before.Phone, customer.Phone))
         {
             changes.Add(Record(customer, PhoneField, before.Phone, customer.Phone, memberId, now));
         }
@@ -71,7 +72,22 @@ public sealed class CustomerChange
         return changes;
     }
 
-    private static string SameForm(string phone) => ContactNormalization.IndianMobile(phone) ?? phone;
+    /// <summary>The change of the WhatsApp answer, or null when it is the same.</summary>
+    public static CustomerChange? MessagesAnswer(Customer customer, bool? before, Guid memberId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(customer);
+        return before == customer.MessagesAllowed
+            ? null
+            : Record(customer, MessagesField, YesNo(before), YesNo(customer.MessagesAllowed), memberId, now);
+    }
+
+    private static string? YesNo(bool? answer) =>
+        answer switch
+        {
+            true => "yes",
+            false => "no",
+            _ => null,
+        };
 
     public static string? Mask(string field, string? value)
     {

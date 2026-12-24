@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">வாகனம் இந்த வாடிக்கையாளருக்கு மாற்றப்பட்டது</string>
     <string name="jobs_fields_vehicle_moved_out">வாகனம் இந்த வாடிக்கையாளரிடமிருந்து மாற்றப்பட்டது</string>
     <string name="jobs_fields_message">செய்தி</string>
+    <string name="jobs_fields_messages">WhatsApp செய்திகள்</string>
     <string name="jobs_history_opened">வேலை திறக்கப்பட்டது</string>
     <string name="jobs_history_intake_changed">உள்வரவு மாற்றப்பட்டது</string>
     <string name="jobs_history_status_changed">நிலை மாற்றப்பட்டது</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">வாடிக்கையாளர் விவரங்கள் மாற்றப்பட்டன</string>
     <string name="jobs_history_customer_message_requested">WhatsApp செய்தி அனுப்பக் கோரப்பட்டது</string>
     <string name="jobs_messages_title">WhatsApp செய்தி</string>
+    <string name="jobs_messages_allowed_yes">அனுமதி உண்டு</string>
+    <string name="jobs_messages_allowed_no">அனுமதி இல்லை</string>
     <string name="jobs_messages_kind_job_received">வாகனம் பெறப்பட்டது</string>
     <string name="jobs_messages_about_job_received">வாகனம் உங்களிடம் உள்ளது என்று வாடிக்கையாளருக்குத் தெரிவித்து, வேலை எண்ணைத் தரும்.</string>
     <string name="jobs_messages_send">%1$s எண்ணுக்கு அனுப்பு</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">உங்கள் பொறுப்பில் இந்த நிலை மாற்றம் செய்ய முடியாது.</string>
     <string name="error_job_closed">இந்த வேலை மூடப்பட்டுள்ளது, மாற்ற முடியாது.</string>
     <string name="error_message_already_sent">இந்தச் செய்தி இந்த எண்ணுக்கு ஏற்கனவே அனுப்பப்பட்டது.</string>
+    <string name="error_message_consent_declined">இந்த வாடிக்கையாளருக்கு WhatsApp செய்திகள் வேண்டாம். வாடிக்கையாளர் விவரங்களில் இதை மாற்றலாம்.</string>
+    <string name="error_message_consent_missing">இந்த வாடிக்கையாளரிடம் WhatsApp செய்திகள் பற்றிக் கேட்கப்படவில்லை. பதிலைச் சேமிக்க வாடிக்கையாளர் விவரங்களைத் திருத்தவும்.</string>
     <string name="error_message_id_taken">இந்தச் செய்தியைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.</string>
     <string name="error_message_off">வாடிக்கையாளர் செய்திகள் நிறுத்தப்பட்டுள்ளன.</string>
     <string name="error_message_phone_not_indian">இந்திய மொபைல் எண்களுக்கு மட்டுமே செய்தி அனுப்ப முடியும். முதலில் வாடிக்கையாளரின் எண்ணைச் சரிசெய்யவும்.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">வாடிக்கையாளர் சேமிக்கப்பட்டார்</string>
     <string name="intake_customer_email">வாடிக்கையாளர் மின்னஞ்சல் (விருப்பம்)</string>
     <string name="intake_customer_email_hint">பகிரப்பட்ட ஆவண அணுகல் குறியீட்டை அனுப்ப தேவை</string>
+    <string name="intake_messages_consent">வாடிக்கையாளர் தங்கள் வாகனம் பற்றி %1$s அனுப்பும் WhatsApp செய்திகளைப் பெற ஒப்புக்கொள்கிறார்</string>
+    <string name="intake_messages_consent_hint">வாடிக்கையாளரிடம் சொல்லுங்கள். அவர் வேண்டாம் என்றால் இதை அணைக்கவும்.</string>
     <string name="outbox_sign_out_title">இன்னும் பதிவேறவில்லை</string>
     <string name="outbox_sign_out_confirm">வெளியேறு</string>
     <string name="outbox_stay">உள்நுழைந்தே இரு</string>

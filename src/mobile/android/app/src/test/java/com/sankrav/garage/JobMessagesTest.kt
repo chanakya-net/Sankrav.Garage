@@ -204,6 +204,26 @@ internal class JobMessagesTest {
     }
 
     @Test
+    fun savingTheCustomersAnswerOffersTheMessageAgain() {
+        val read = { count: Int -> json(200, messagesJson("ConsentMissing".takeIf { count > 1 && !corrected.get() })) }
+        harness(read) { json(409, """{"code":"Message.ConsentMissing"}""") }.use { harness ->
+            harness.opened {
+                assertEquals(R.string.error_message_consent_missing, harness.press().problem?.message)
+                harness.settled { state -> state.view?.options?.any { it.blocked == JobMessageBlock.ConsentMissing } == true }
+                val current = harness.workspace
+                harness.act { customer.open(current, checkNotNull(state.value.detail?.job)) {} }
+                harness.waitFor { harness.model.customer.sheet.value != null }
+                harness.act { checkNotNull(customer.editor).saveEdit() }
+                val state = harness.settled { it.view?.recipientKey == "key-2" }
+                val option = checkNotNull(state.view).options.single()
+                assertNull(option.blocked)
+                assertNull(state.problem)
+                assertEquals(1, sent.size)
+            }
+        }
+    }
+
+    @Test
     fun aReadStartedBeforeARefusalDoesNotBringTheOldNumberBack() {
         val release = CountDownLatch(1)
         val read = { count: Int ->

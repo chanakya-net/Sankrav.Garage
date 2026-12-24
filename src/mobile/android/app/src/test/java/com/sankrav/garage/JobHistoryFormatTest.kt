@@ -58,7 +58,7 @@ internal class JobHistoryFormatTest {
                 "assignee customerName registrationNumber note jobNumber recipient endsAt version days reason method line " +
                 "quantity kind description reasonNeeded impactIfNotDone unit unitPricePaise priceChanged estimate " +
                 "approvalRequest approval differenceReason externalBillNumber completedAt name phone email vehicleMovedIn " +
-                "vehicleMovedOut message"
+                "vehicleMovedOut message messages"
         for (field in fields.split(" ")) {
             val id = JobFieldFormat.label(field).id
             assertFalse(field, TestStrings.name(id) == "jobs_history_unknown_field")
@@ -81,6 +81,10 @@ internal class JobHistoryFormatTest {
         assertEquals("Shared from phone", value("method", "share"))
         assertEquals("Changed (amount hidden)", value("priceChanged", "true"))
         assertEquals("Vehicle received", value("message", "JobReceived"))
+        assertEquals("WhatsApp messages", label("messages"))
+        assertEquals("Allowed", value("messages", "yes"))
+        assertEquals("Not allowed", value("messages", "no"))
+        assertEquals("Not recorded", value("messages", null))
         assertEquals("Front brake pads", value("line", "Front brake pads"))
     }
 

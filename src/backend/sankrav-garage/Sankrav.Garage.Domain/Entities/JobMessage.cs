@@ -22,7 +22,14 @@ public sealed record JobMessageInput(
     JobMessageKind Kind,
     string RecipientPhone,
     JobMessageContent Content,
-    Guid RequestedBy);
+    Guid RequestedBy)
+{
+    /// <summary>The customer's answer this message relies on.</summary>
+    public required JobMessageConsent Consent { get; init; }
+}
+
+/// <summary>The customer's saved Yes: which answer it was and when staff saved it.</summary>
+public sealed record JobMessageConsent(Guid AnswerId, DateTimeOffset AnsweredAt, string? Notice);
 
 /// <summary>
 /// One WhatsApp message staff asked for on a job. It is saved in the transaction of the request and sent afterwards.
@@ -43,6 +50,9 @@ public sealed class JobMessage
 
     /// <summary>A claim not recorded by then was lost in a crash; the message is due again.</summary>
     public static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(5);
+
+    /// <summary>The pause before trying again when nothing was handed over yet.</summary>
+    private static readonly TimeSpan HoldBackDelay = TimeSpan.FromMinutes(1);
 
     private static readonly int[] DelaySeconds = [5, 15, 30, 60, 120, 300, 900, 1800, 3600];
 
@@ -66,19 +76,29 @@ public sealed class JobMessage
     public string Category { get; private set; } = string.Empty;
     public IReadOnlyList<JobMessageField> Body { get; private set; } = [];
     public Guid RequestedBy { get; private set; }
+
+    /// <summary>The customer's answer this message relies on. Null only for messages saved before Garage asked.</summary>
+    public Guid? ConsentAnswerId { get; private set; }
+    public DateTimeOffset? ConsentAnsweredAt { get; private set; }
+    public string? ConsentNotice { get; private set; }
     public DateTimeOffset RequestedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
     /// <summary>When to send or to read the status next. Null when nothing is left to do.</summary>
     public DateTimeOffset? NextActionAt { get; private set; }
+
+    /// <summary>Counts every claim and never goes down while the message waits: a late result is recognised by it.</summary>
     public int Attempts { get; private set; }
+
+    /// <summary>How many of the claims ended before the message was handed over.</summary>
+    public int HeldBack { get; private set; }
 
     /// <summary>
     /// An earlier attempt was claimed and never confirmed, so Messages may hold the message. Read it on a claimed
     /// message that is still waiting: the claim itself is the first attempt.
     /// </summary>
-    public bool MayHaveLeft => Attempts > 1;
+    public bool MayHaveLeft => Attempts - HeldBack > 1;
     public long DeliveryVersion { get; private set; }
 
     /// <summary>Why it failed, as a short code. Never provider text.</summary>
@@ -102,6 +122,9 @@ public sealed class JobMessage
             Category = input.Content.Category,
             Body = input.Content.Body,
             RequestedBy = input.RequestedBy,
+            ConsentAnswerId = input.Consent.AnswerId,
+            ConsentAnsweredAt = input.Consent.AnsweredAt,
+            ConsentNotice = input.Consent.Notice,
             RequestedAt = now,
             ExpiresAt = now + SendWindow,
             UpdatedAt = now,
@@ -118,6 +141,15 @@ public sealed class JobMessage
     /// <summary>Messages could not be reached. The message or its status is tried again later.</summary>
     public void RetryLater(DateTimeOffset now) => Schedule(now);
 
+    /// <summary>
+    /// This attempt stopped before the message was handed over, so it does not count as one that may have left.
+    /// </summary>
+    public void HoldBack(DateTimeOffset now)
+    {
+        HeldBack++;
+        NextActionAt = now + HoldBackDelay;
+    }
+
     public void MarkQueued(DateTimeOffset now)
     {
         if (Status != JobMessageStatus.Waiting)
@@ -127,7 +159,7 @@ public sealed class JobMessage
 
         Status = JobMessageStatus.Queued;
         UpdatedAt = now;
-        Attempts = 0;
+        (Attempts, HeldBack) = (0, 0);
         Schedule(now);
     }
 
@@ -182,6 +214,6 @@ public sealed class JobMessage
             || now >= ExpiresAt + StatusWindow;
         NextActionAt = finished
             ? null
-            : now.AddSeconds(DelaySeconds[Math.Clamp(Attempts - 1, 0, DelaySeconds.Length - 1)]);
+            : now.AddSeconds(DelaySeconds[Math.Clamp(Attempts - HeldBack - 1, 0, DelaySeconds.Length - 1)]);
     }
 }

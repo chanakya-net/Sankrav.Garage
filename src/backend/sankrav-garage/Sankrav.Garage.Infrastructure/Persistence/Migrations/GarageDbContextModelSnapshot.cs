@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224142049_JobMessages";
+    public override string LastMigrationId => "20261224210511_CustomerConsent";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -366,6 +366,27 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(254)")
                     .HasColumnName("email");
 
+                b.Property<bool?>("MessagesAllowed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("messages_allowed");
+
+                b.Property<Guid?>("MessagesAnswerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("messages_answer_id");
+
+                b.Property<DateTimeOffset?>("MessagesAnsweredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("messages_answered_at");
+
+                b.Property<Guid?>("MessagesAnsweredBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("messages_answered_by");
+
+                b.Property<string>("MessagesNotice")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("messages_notice");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(160)
@@ -397,6 +418,9 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
                 b.HasAlternateKey("WorkshopId", "Id")
                     .HasName("ak_customers_workshop_id_id");
+
+                b.HasIndex("WorkshopId", "MessagesAnsweredBy")
+                    .HasDatabaseName("ix_customers_messages_answered_by");
 
                 b.HasIndex("WorkshopId", "Name")
                     .HasDatabaseName("ix_customers_workshop_name");
@@ -1368,6 +1392,19 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(32)")
                     .HasColumnName("category");
 
+                b.Property<Guid?>("ConsentAnswerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("consent_answer_id");
+
+                b.Property<DateTimeOffset?>("ConsentAnsweredAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("consent_answered_at");
+
+                b.Property<string>("ConsentNotice")
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("consent_notice");
+
                 b.Property<long>("DeliveryVersion")
                     .HasColumnType("bigint")
                     .HasColumnName("delivery_version");
@@ -1379,6 +1416,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
+
+                b.Property<int>("HeldBack")
+                    .HasColumnType("integer")
+                    .HasColumnName("held_back");
 
                 b.Property<Guid>("JobId")
                     .HasColumnType("uuid")
@@ -2667,6 +2708,13 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_customers_workshops_workshop_id");
+
+                b.HasOne("Sankrav.Garage.Domain.Entities.WorkshopMember", null)
+                    .WithMany()
+                    .HasForeignKey("WorkshopId", "MessagesAnsweredBy")
+                    .HasPrincipalKey("WorkshopId", "Id")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_customers_messages_answered_by");
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.CustomerChange", b =>

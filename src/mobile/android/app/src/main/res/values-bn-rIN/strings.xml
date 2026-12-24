@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">গাড়ি এই গ্রাহকের কাছে আনা হয়েছে</string>
     <string name="jobs_fields_vehicle_moved_out">গাড়ি এই গ্রাহকের থেকে সরানো হয়েছে</string>
     <string name="jobs_fields_message">বার্তা</string>
+    <string name="jobs_fields_messages">WhatsApp বার্তা</string>
     <string name="jobs_history_opened">জব খোলা হয়েছে</string>
     <string name="jobs_history_intake_changed">ইনটেক বদলানো হয়েছে</string>
     <string name="jobs_history_status_changed">অবস্থা বদলানো হয়েছে</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">গ্রাহকের তথ্য বদলানো হয়েছে</string>
     <string name="jobs_history_customer_message_requested">WhatsApp বার্তা পাঠাতে বলা হয়েছে</string>
     <string name="jobs_messages_title">WhatsApp বার্তা</string>
+    <string name="jobs_messages_allowed_yes">অনুমতি আছে</string>
+    <string name="jobs_messages_allowed_no">অনুমতি নেই</string>
     <string name="jobs_messages_kind_job_received">গাড়ি পাওয়া গেছে</string>
     <string name="jobs_messages_about_job_received">গাড়িটি আপনার কাছে আছে তা গ্রাহককে জানায় এবং জব নম্বর দেয়।</string>
     <string name="jobs_messages_send">%1$s নম্বরে পাঠান</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">আপনার ভূমিকায় এই অবস্থা পরিবর্তন করা যায় না।</string>
     <string name="error_job_closed">এই জব বন্ধ, বদলানো যাবে না।</string>
     <string name="error_message_already_sent">এই বার্তা এই নম্বরে আগেই পাঠানো হয়েছে।</string>
+    <string name="error_message_consent_declined">এই গ্রাহক WhatsApp বার্তা চান না। গ্রাহকের তথ্যে গিয়ে এটি বদলাতে পারেন।</string>
+    <string name="error_message_consent_missing">এই গ্রাহককে WhatsApp বার্তার বিষয়ে জিজ্ঞাসা করা হয়নি। উত্তর সংরক্ষণ করতে গ্রাহকের তথ্য সম্পাদনা করুন।</string>
     <string name="error_message_id_taken">এই বার্তা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="error_message_off">গ্রাহক বার্তা বন্ধ আছে।</string>
     <string name="error_message_phone_not_indian">শুধু ভারতীয় মোবাইল নম্বরে বার্তা যেতে পারে। আগে গ্রাহকের নম্বর ঠিক করুন।</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">গ্রাহক সংরক্ষিত</string>
     <string name="intake_customer_email">গ্রাহকের ইমেল (ঐচ্ছিক)</string>
     <string name="intake_customer_email_hint">শেয়ার করা নথির অ্যাক্সেস কোড পাঠানোর জন্য প্রয়োজন</string>
+    <string name="intake_messages_consent">গ্রাহক তাঁর গাড়ি সম্পর্কে %1$s থেকে WhatsApp বার্তা পেতে রাজি</string>
+    <string name="intake_messages_consent_hint">গ্রাহককে জানান। তিনি না বললে এটি বন্ধ করে দিন।</string>
     <string name="outbox_sign_out_title">এখনও আপলোড হয়নি</string>
     <string name="outbox_sign_out_confirm">সাইন আউট</string>
     <string name="outbox_stay">সাইন ইন থাকুন</string>

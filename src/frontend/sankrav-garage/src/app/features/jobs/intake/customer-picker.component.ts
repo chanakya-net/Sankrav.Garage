@@ -10,10 +10,11 @@ import {
 import { TranslocoPipe } from '@jsverse/transloco';
 import { LucidePencil, LucidePlus, LucideSearch, LucideUserPlus } from '@lucide/angular';
 import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.garage/ui';
-import type { CustomerDto, VehicleDto } from '../../../core/api/jobs.contracts';
+import type { CreateCustomerRequest, CustomerDto, VehicleDto } from '../../../core/api/jobs.contracts';
 import { PlateComponent } from '../../../shared/plate.component';
 import { CustomerEditComponent } from './customer-edit.component';
 import { CustomerPickerStore } from './customer-picker.store';
+import { MessagesConsentComponent } from './messages-consent.component';
 import { UppercaseInputDirective } from '../../../shared/uppercase-input.directive';
 
 export interface PickedCustomerVehicle {
@@ -55,6 +56,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
     PlateComponent,
     UppercaseInputDirective,
     CustomerEditComponent,
+    MessagesConsentComponent,
   ],
   templateUrl: './customer-picker.component.html',
   providers: [CustomerPickerStore],
@@ -71,6 +73,7 @@ export class CustomerPickerComponent {
       nonNullable: true,
       validators: [optionalEmail, Validators.maxLength(EMAIL_MAX_LENGTH)],
     }),
+    messagesAllowed: new FormControl(true, { nonNullable: true }),
   });
 
   protected readonly vehicleForm = new FormGroup({
@@ -92,7 +95,12 @@ export class CustomerPickerComponent {
   protected startNewCustomer(): void {
     const typed = this.store.query().trim();
     const looksLikePhone = /^[+\d][\d\s-]{5,}$/.test(typed);
-    this.customerForm.reset({ name: looksLikePhone ? '' : typed, phone: looksLikePhone ? typed : '', email: '' });
+    this.customerForm.reset({
+      name: looksLikePhone ? '' : typed,
+      phone: looksLikePhone ? typed : '',
+      email: '',
+      messagesAllowed: true,
+    });
     this.store.showNewCustomer();
   }
 
@@ -111,15 +119,18 @@ export class CustomerPickerComponent {
       this.customerForm.markAllAsTouched();
       return;
     }
-    const { name, phone, email } = this.customerForm.getRawValue();
     this.vehicleForm.reset({ registrationNumber: '', makeModel: '' });
-    await this.store.submitCustomer(name.trim(), phone.trim(), email.trim() || null);
+    await this.store.submitCustomer(this.typedCustomer());
   }
 
   protected async createAnyway(): Promise<void> {
-    const { name, phone, email } = this.customerForm.getRawValue();
     this.vehicleForm.reset({ registrationNumber: '', makeModel: '' });
-    await this.store.createAnyway(name.trim(), phone.trim(), email.trim() || null);
+    await this.store.createAnyway(this.typedCustomer());
+  }
+
+  private typedCustomer(): CreateCustomerRequest {
+    const { name, phone, email, messagesAllowed } = this.customerForm.getRawValue();
+    return { name: name.trim(), phone: phone.trim(), email: email.trim() || null, messagesAllowed };
   }
 
   protected async submitVehicle(): Promise<void> {

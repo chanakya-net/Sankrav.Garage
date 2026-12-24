@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">गाड़ी इस ग्राहक को जोड़ी गई</string>
     <string name="jobs_fields_vehicle_moved_out">गाड़ी इस ग्राहक से हटाई गई</string>
     <string name="jobs_fields_message">संदेश</string>
+    <string name="jobs_fields_messages">WhatsApp संदेश</string>
     <string name="jobs_history_opened">जॉब खोला गया</string>
     <string name="jobs_history_intake_changed">इनटेक बदला गया</string>
     <string name="jobs_history_status_changed">स्थिति बदली गई</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">ग्राहक की जानकारी बदली गई</string>
     <string name="jobs_history_customer_message_requested">WhatsApp संदेश भेजने को कहा गया</string>
     <string name="jobs_messages_title">WhatsApp संदेश</string>
+    <string name="jobs_messages_allowed_yes">अनुमति है</string>
+    <string name="jobs_messages_allowed_no">अनुमति नहीं है</string>
     <string name="jobs_messages_kind_job_received">वाहन मिल गया</string>
     <string name="jobs_messages_about_job_received">ग्राहक को बताता है कि वाहन आपके पास है, और जॉब नंबर देता है।</string>
     <string name="jobs_messages_send">%1$s पर भेजें</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">आपकी भूमिका यह स्थिति बदलाव नहीं कर सकती।</string>
     <string name="error_job_closed">यह जॉब बंद है और बदला नहीं जा सकता।</string>
     <string name="error_message_already_sent">यह संदेश इस नंबर पर पहले ही भेजा जा चुका है।</string>
+    <string name="error_message_consent_declined">यह ग्राहक WhatsApp संदेश नहीं चाहते। आप इसे ग्राहक की जानकारी में बदल सकते हैं।</string>
+    <string name="error_message_consent_missing">इस ग्राहक से WhatsApp संदेशों के बारे में नहीं पूछा गया है। जवाब सहेजने के लिए ग्राहक की जानकारी बदलें।</string>
     <string name="error_message_id_taken">यह संदेश सहेजा नहीं जा सका। फिर से कोशिश करें।</string>
     <string name="error_message_off">ग्राहक संदेश बंद हैं।</string>
     <string name="error_message_phone_not_indian">संदेश केवल भारतीय मोबाइल नंबर पर जा सकता है। पहले ग्राहक का नंबर ठीक करें।</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">ग्राहक सहेजा गया</string>
     <string name="intake_customer_email">ग्राहक ईमेल (वैकल्पिक)</string>
     <string name="intake_customer_email_hint">साझा दस्तावेज़ का एक्सेस कोड भेजने के लिए आवश्यक</string>
+    <string name="intake_messages_consent">ग्राहक अपने वाहन के बारे में %1$s से WhatsApp संदेश पाने के लिए सहमत हैं</string>
+    <string name="intake_messages_consent_hint">ग्राहक को बताएँ। वे मना करें तो इसे बंद कर दें।</string>
     <string name="outbox_sign_out_title">अभी अपलोड नहीं हुआ</string>
     <string name="outbox_sign_out_confirm">साइन आउट</string>
     <string name="outbox_stay">साइन इन रहें</string>

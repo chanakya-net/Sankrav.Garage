@@ -34,8 +34,9 @@ internal class CustomerRepository(
         name: String,
         phone: String,
         email: String?,
+        messagesAllowed: Boolean,
     ): CustomerDto {
-        val body = jsonOf(CustomerRequest(name.trim(), phone.trim(), email?.trim()?.takeIf { it.isNotEmpty() }))
+        val body = jsonOf(CustomerRequest(name.trim(), phone.trim(), messagesAllowed, email?.trim()?.takeIf { it.isNotEmpty() }))
         return session.write(workspace.epoch) { token -> api.send<CustomerDto>(Verb.Post, "customers", token, body).value }
     }
 
@@ -45,8 +46,9 @@ internal class CustomerRepository(
         name: String,
         phone: String,
         email: EmailChange,
+        messagesAllowed: Boolean,
     ): CustomerDto {
-        val body = updateBody(name, phone, email)
+        val body = updateBody(name, phone, email, messagesAllowed)
         return session.write(workspace.epoch) { token ->
             api.send<CustomerDto>(Verb.Patch, "customers/$customerId", token, body).value
         }
@@ -85,8 +87,14 @@ internal class CustomerRepository(
             name: String,
             phone: String,
             email: EmailChange,
+            messagesAllowed: Boolean,
         ): JsonObject {
-            val fields = linkedMapOf("name" to JsonPrimitive(name.trim()), "phone" to JsonPrimitive(phone.trim()))
+            val fields =
+                linkedMapOf(
+                    "name" to JsonPrimitive(name.trim()),
+                    "phone" to JsonPrimitive(phone.trim()),
+                    "messagesAllowed" to JsonPrimitive(messagesAllowed),
+                )
             when (email) {
                 EmailChange.Unchanged -> Unit
                 EmailChange.Clear -> fields["email"] = JsonNull

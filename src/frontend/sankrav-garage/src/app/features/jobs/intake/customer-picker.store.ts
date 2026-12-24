@@ -4,7 +4,7 @@ import { tapResponse } from '@ngrx/operators';
 import { patchState, signalStore, withMethods, withProps, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import { EMPTY, type MonoTypeOperatorFunction, debounce, firstValueFrom, pipe, switchMap, tap, timer } from 'rxjs';
-import type { CustomerDto, VehicleDto } from '../../../core/api/jobs.contracts';
+import type { CreateCustomerRequest, CustomerDto, VehicleDto } from '../../../core/api/jobs.contracts';
 import { extractProblemMessage } from '../../../core/api/problem-error';
 import { CustomerService } from '../../../core/customers/customer.service';
 import {
@@ -112,30 +112,31 @@ export const CustomerPickerStore = signalStore(
     };
   }),
   withMethods((store) => {
-    const create = async (name: string, phone: string, email: string | null): Promise<void> => {
-      const customer = await firstValueFrom(store._customers.create({ name, phone, email }));
+    const create = async (request: CreateCustomerRequest): Promise<void> => {
+      const customer = await firstValueFrom(store._customers.create(request));
       patchState(store, { phoneMatches: [] });
       store.showNewVehicle(customer);
     };
     return {
       /** Before creating, look up the phone and show existing customers first. Staff decide; no auto-merge. */
-      async submitCustomer(name: string, phone: string, email: string | null = null): Promise<void> {
+      async submitCustomer(request: CreateCustomerRequest): Promise<void> {
         if (store.busy()) {
           return;
         }
         await trackRequest(store, store._problem, async () => {
-          const found = await firstValueFrom(store._customers.search(lastDigits(phone) || phone));
-          const matches = found.filter((c) => lastDigits(c.phone) === lastDigits(phone));
+          const digits = lastDigits(request.phone);
+          const found = await firstValueFrom(store._customers.search(digits || request.phone));
+          const matches = found.filter((c) => lastDigits(c.phone) === digits);
           if (matches.length > 0) {
             patchState(store, { phoneMatches: matches, mode: 'phoneMatches' });
             return;
           }
-          await create(name, phone, email);
+          await create(request);
         });
       },
-      async createAnyway(name: string, phone: string, email: string | null = null): Promise<void> {
+      async createAnyway(request: CreateCustomerRequest): Promise<void> {
         if (!store.busy()) {
-          await trackRequest(store, store._problem, () => create(name, phone, email));
+          await trackRequest(store, store._problem, () => create(request));
         }
       },
       /** Resolves the new vehicle with its owner, or null when it could not be added. */
