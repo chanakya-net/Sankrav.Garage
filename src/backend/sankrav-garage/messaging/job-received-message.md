@@ -35,7 +35,7 @@ Code: [phone rules](../Sankrav.Garage.Domain/Common/ContactNormalization.cs) · 
 ### Review and tests
 
 - The Sankrav Messages session reviewed the code four times. It raised 18 points. 17 were fixed, 1 was answered with reasons, and the last review had no findings.
-- Passing: 703 backend, 262 web and 449 Android tests, with builds and lint.
+- Passing: 703 backend, 262 web and 449 Android tests, with builds and lint. All checks of [pull request 21](https://github.com/chanakya-net/Sankrav.Garage/pull/21) passed too, including the browser tests, the Android emulator tests and the mobile icon check.
 
 Tests: [backend flow](../../tests/sankrav-garage/integration/Sankrav.Garage.Integration.Tests/Tests/JobMessageIntegrationTests.cs) · [web](../../../frontend/sankrav-garage/src/app/features/jobs/detail/job-messages.spec.ts) · [Android](../../../mobile/android/app/src/test/java/com/sankrav/garage/JobMessagesTest.kt)
 
@@ -51,13 +51,12 @@ Tests: [backend flow](../../tests/sankrav-garage/integration/Sankrav.Garage.Inte
 
 - [ ] **Owner's decision:** Messages on Azure refuses a message without a recorded customer consent. Garage asks for none, so either that rule changes in Messages or Garage starts asking.
 - [ ] Add the messaging settings and the three secrets for Garage. That environment sends real WhatsApp messages.
-- [ ] Approve the deployment after the merge. It updates the database (migrations `MessageTemplates` and `JobMessages`).
+- [ ] Approve the deployment after the merge. It updates the database (migrations `MessageTemplates` and `JobMessages`) and the access rights.
 - [ ] Check that the template is approved and published there. This is separate from the local setup.
 
 ### Checks not done yet
 
-- [ ] Browser tests (Playwright) and the mobile icon check. They did not run locally, because the test browser is not installed.
-- [ ] Android tests on a device or emulator.
+- [ ] A browser or emulator test that presses the new button. The existing ones do not cover it.
 - [ ] A check of the new wording in the eight Indian languages by someone who speaks them.
 
 ### Later
