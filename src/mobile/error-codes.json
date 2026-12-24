@@ -62,6 +62,8 @@
   "Job.StatusMoveForbidden": "error_job_status_move_forbidden",
   "Job.VehicleNotOwnedByCustomer": "error_job_vehicle_not_owned_by_customer",
   "Message.AlreadySent": "error_message_already_sent",
+  "Message.ConsentDeclined": "error_message_consent_declined",
+  "Message.ConsentMissing": "error_message_consent_missing",
   "Message.IdTaken": "error_message_id_taken",
   "Message.Off": "error_message_off",
   "Message.PhoneNotIndian": "error_message_phone_not_indian",

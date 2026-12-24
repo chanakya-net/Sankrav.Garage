@@ -154,6 +154,73 @@ internal class CustomerEditorTest {
         }
 
     @Test
+    fun messagesStartAllowedOnEveryNewFormAndTheChoiceIsSent() =
+        editorTest { harness, fixture ->
+            fixture.customersBody = "[]"
+            harness.run {
+                newCustomer()
+                changeCustomer(CustomerForm("Kiran", "9000011111", messagesAllowed = false))
+                dismiss()
+                newCustomer()
+            }
+            assertTrue((harness.sheet.value as CustomerSheet.NewCustomer).form.messagesAllowed)
+            for (allowed in listOf(true, false)) {
+                harness.run {
+                    newCustomer()
+                    changeCustomer(CustomerForm("Kiran", "9000011111", messagesAllowed = allowed))
+                    saveCustomer()
+                }
+                assertTrue(harness.awaitResult() is CustomerResult.Created)
+            }
+            assertEquals(listOf("true", "false"), fixture.answers("POST /api/customers"))
+        }
+
+    @Test
+    fun editShowsTheSavedAnswerAndSendsItOnlyOnSave() =
+        editorTest { harness, fixture ->
+            val ravi = customer(RAVI)
+            assertNull(ravi.messagesAllowed)
+            for (saved in listOf(null, false, true)) {
+                harness.run { editCustomer(ravi.copy(messagesAllowed = saved)) }
+                assertEquals(saved ?: true, (harness.sheet.value as CustomerSheet.EditCustomer).form.messagesAllowed)
+                harness.run { dismiss() }
+            }
+            assertTrue(fixture.routes.requests.isEmpty())
+            for (saved in listOf(null, false)) {
+                harness.run {
+                    editCustomer(ravi.copy(messagesAllowed = saved))
+                    saveEdit()
+                }
+                assertTrue(harness.awaitResult() is CustomerResult.Updated)
+            }
+            assertEquals(listOf("true", "false"), fixture.answers("PATCH /api/customers/c1"))
+        }
+
+    @Test
+    fun anUnconfirmedEditIsSavedOnlyWhenTheServerHasTheAnswer() =
+        editorTest { harness, fixture ->
+            val stored =
+                """{"id":"c1","name":"Ravi","phone":"+919845000000","createdAt":"2026-12-01T10:00:00+00:00",
+                "messagesAllowed":true}"""
+            val ravi = customer(stored)
+            fixture.customersBody = "[$stored]"
+            fixture.overrides["PATCH /api/customers/c1"] = { dropped() }
+            harness.run {
+                editCustomer(ravi)
+                changeCustomer(CustomerForm(ravi.name, ravi.phone, messagesAllowed = false))
+                saveEdit()
+            }
+            val sheet = harness.sheet.await { it?.notice == UNCONFIRMED && !it.busy } as CustomerSheet.EditCustomer
+            assertFalse(sheet.form.messagesAllowed)
+            fixture.customersBody = "[" + stored.replace("true", "false") + "]"
+            harness.run { saveEdit() }
+            assertEquals(false, (harness.awaitResult() as CustomerResult.Updated).customer.messagesAllowed)
+        }
+
+    private fun IntakeFixture.answers(route: String) =
+        bodies(route).map { garageJson.parseToJsonElement(it).jsonObject["messagesAllowed"].toString() }
+
+    @Test
     fun vehicleForAMissingCustomerShowsTheServerReason() =
         editorTest { harness, fixture ->
             fixture.overrides["POST /api/vehicles"] = { json(404, """{"status":404,"code":"Customer.NotFound"}""") }

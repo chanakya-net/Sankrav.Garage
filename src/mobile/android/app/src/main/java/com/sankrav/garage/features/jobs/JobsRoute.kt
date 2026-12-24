@@ -69,7 +69,7 @@ internal fun JobsRoute(
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     JobSheets(state, model)
-    JobCustomerSheet(model.customer)
+    JobCustomerSheet(model.customer, workspace.workshop.name)
 }
 
 private class PaneContent(

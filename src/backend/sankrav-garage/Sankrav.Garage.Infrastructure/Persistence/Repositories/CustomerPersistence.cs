@@ -91,6 +91,7 @@ public sealed class CustomerPersistence(
         }
 
         var before = (customer.Name, customer.Phone, customer.Email);
+        var allowedBefore = customer.MessagesAllowed;
         var updated = customer.Update(input.Name, input.Phone, input.Now, input.Email, input.UpdateEmail);
         if (updated.IsError)
         {
@@ -99,10 +100,14 @@ public sealed class CustomerPersistence(
 
         if (input.MemberId is { } memberId)
         {
-            await CustomerChangeLog.RecordAsync(
-                dbContext,
-                CustomerChange.Diff(customer, before, memberId, input.Now),
-                cancellationToken);
+            customer.AnswerMessages(input.MessagesAllowed, input.MessagesNotice, memberId, input.Now);
+            var changes = CustomerChange.Diff(customer, before, memberId, input.Now);
+            if (CustomerChange.MessagesAnswer(customer, allowedBefore, memberId, input.Now) is { } answer)
+            {
+                changes.Add(answer);
+            }
+
+            await CustomerChangeLog.RecordAsync(dbContext, changes, cancellationToken);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -255,5 +260,8 @@ public sealed class CustomerPersistence(
             customer.Phone,
             customer.Email,
             customer.CreatedAt,
-            vehicles.Where(v => v.CustomerId == customer.Id).ToArray());
+            vehicles.Where(v => v.CustomerId == customer.Id).ToArray())
+        {
+            MessagesAllowed = customer.MessagesAllowed,
+        };
 }

@@ -57,8 +57,14 @@ internal class JobMessages(
         mutable.value = MessagesState()
     }
 
-    /** The customer's number was corrected. The job keeps the number of the day it came in, so it looks unchanged. */
-    fun customerChanged() = corrections.update { it + 1 }
+    /**
+     * The customer's number or answer about messages was saved. The job keeps the details of the day it came in, so it
+     * looks unchanged. An earlier refusal may no longer be true, so it goes away.
+     */
+    fun customerChanged() {
+        mutable.update { it.copy(problem = null) }
+        corrections.update { it + 1 }
+    }
 
     /** Loads the job's messages and, while one is on its way, checks its status for about two minutes. */
     suspend fun follow(

@@ -162,7 +162,9 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
     await page.route('**/api/customers/c1', async (route) => {
       if (route.request().method() === 'PATCH') {
         updates++;
-        expect(json(route)).toEqual({ name: contact.name, phone: contact.phone, email: 'customer@example.test' });
+        expect(json(route)).toEqual({
+          name: contact.name, phone: contact.phone, email: 'customer@example.test', messagesAllowed: true,
+        });
         email = 'customer@example.test';
       }
       await route.fulfill({ json: { ...contact, email } });
@@ -176,6 +178,7 @@ test.describe('Stage 5 estimates, approval and handover at 360x800', () => {
     await page.getByRole('button', { name: 'Edit customer' }).click();
     await expect(page.getByTestId('edit-customer-name')).toHaveValue(contact.name);
     await expect(page.getByTestId('edit-customer-phone')).toHaveValue(contact.phone);
+    await expect(page.getByRole('switch', { name: /WhatsApp messages about their vehicle from Apex Motors/ })).toBeChecked();
     await page.getByTestId('edit-customer-email').fill('customer@example.test');
     await page.getByTestId('save-customer-edit').click();
     await expect(page.getByTestId('customer-edit')).toHaveCount(0);

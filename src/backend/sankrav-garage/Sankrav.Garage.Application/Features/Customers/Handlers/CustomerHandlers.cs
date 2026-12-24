@@ -1,5 +1,6 @@
 using ErrorOr;
 using FluentValidation;
+using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Contracts;
@@ -59,7 +60,7 @@ public sealed class GetCustomerQueryHandler(ICustomerPersistence persistence, IC
     }
 }
 
-public sealed record CreateCustomerCommand(string Name, string Phone, string? Email = null);
+public sealed record CreateCustomerCommand(string Name, string Phone, string? Email = null, bool? MessagesAllowed = null);
 
 public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCustomerCommand>
 {
@@ -74,6 +75,7 @@ public sealed class CreateCustomerCommandValidator : AbstractValidator<CreateCus
 public sealed class CreateCustomerCommandHandler(
     ICustomerPersistence persistence,
     ICurrentStaffContext currentStaff,
+    ICustomerMessaging messaging,
     TimeProvider timeProvider)
 {
     public async Task<ErrorOr<CustomerDto>> Handle(CreateCustomerCommand command, CancellationToken cancellationToken)
@@ -96,6 +98,8 @@ public sealed class CreateCustomerCommandHandler(
             return customer.Errors;
         }
 
+        customer.Value.AnswerMessages(
+            command.MessagesAllowed, messaging.ConsentNotice, scope.Value.MemberId, timeProvider.GetUtcNow());
         return await persistence.CreateCustomerAsync(customer.Value, cancellationToken);
     }
 }
@@ -105,7 +109,8 @@ public sealed record UpdateCustomerCommand(
     string Name,
     string Phone,
     string? Email = null,
-    bool UpdateEmail = true);
+    bool UpdateEmail = true,
+    bool? MessagesAllowed = null);
 
 public sealed class UpdateCustomerCommandValidator : AbstractValidator<UpdateCustomerCommand>
 {
@@ -121,6 +126,7 @@ public sealed class UpdateCustomerCommandValidator : AbstractValidator<UpdateCus
 public sealed class UpdateCustomerCommandHandler(
     ICustomerPersistence persistence,
     ICurrentStaffContext currentStaff,
+    ICustomerMessaging messaging,
     TimeProvider timeProvider)
 {
     public async Task<ErrorOr<CustomerDto>> Handle(UpdateCustomerCommand command, CancellationToken cancellationToken)
@@ -141,7 +147,11 @@ public sealed class UpdateCustomerCommandHandler(
                 command.Email,
                 timeProvider.GetUtcNow(),
                 command.UpdateEmail,
-                scope.Value.MemberId),
+                scope.Value.MemberId)
+            {
+                MessagesAllowed = command.MessagesAllowed,
+                MessagesNotice = messaging.ConsentNotice,
+            },
             cancellationToken);
     }
 }

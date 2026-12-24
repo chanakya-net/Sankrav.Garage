@@ -20,6 +20,12 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>How the answer was collected: a switch on the staff form that starts on. Not the customer's own tick.</summary>
+    private const string ConsentSource = "garage-staff-default-on";
+
+    /// <summary>An answer has no time limit in Garage. Messages wants an end date, so it gets a distant one.</summary>
+    private const int ConsentYears = 100;
+
     private readonly SocketsHttpHandler? _ownedHandler;
     private readonly HttpClient _http;
     private readonly MessagingOptions _options;
@@ -59,6 +65,39 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     }
 
     public bool IsEnabled => true;
+
+    public string? ConsentNotice => string.IsNullOrWhiteSpace(_options.ConsentNotice) ? null : _options.ConsentNotice;
+
+    public async Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(consent);
+        if (string.IsNullOrWhiteSpace(_options.ContactToken))
+        {
+            // Allowed only locally, where Messages has its consent rules off and refuses every registration.
+            return ConsentOutcome.Registered;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(_options.ApiBaseUrl), "product/contact"));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ContactToken);
+            request.Content = JsonContent.Create(ToUpdate(consent, consent.Notice ?? _options.ConsentNotice));
+            using var response = await _http.SendAsync(request, cancellationToken);
+            var outcome = ToOutcome(response.StatusCode);
+            if (outcome != ConsentOutcome.Registered)
+            {
+                LogConsentRefused(_logger, consent.Reference, (int)response.StatusCode);
+            }
+
+            return outcome;
+        }
+        catch (Exception ex) when (
+            ex is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            LogConsentUnavailable(_logger, consent.Reference, ex.GetType().Name);
+            return ConsentOutcome.Unavailable;
+        }
+    }
 
     public async Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
     {
@@ -114,6 +153,34 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     internal static bool IsTransportFailure(Exception ex) =>
         ex is RabbitMQClientException or IOException or TimeoutException or OperationCanceledException;
 
+    /// <summary>
+    /// The same consent must give the same content every time, down to the form of the dates: Messages compares it.
+    /// </summary>
+    internal static ContactUpdate ToUpdate(CustomerConsent consent, string notice)
+    {
+        ArgumentNullException.ThrowIfNull(consent);
+        var answeredAt = consent.AnsweredAt.ToUniversalTime();
+        return new ContactUpdate(
+            $"consent:{consent.Reference}:{consent.TemplateKey}", "Grant", "", consent.TemplateKey, consent.Reference, answeredAt)
+        {
+            Recipient = consent.PhoneNumber,
+            Notice = notice,
+            Source = ConsentSource,
+            Until = answeredAt.AddYears(ConsentYears),
+        };
+    }
+
+    // A correct repeat is accepted again. A conflict means that Messages holds this answer with other content, such as
+    // an older wording version, and would block the message, so it is a refusal and never counts as registered.
+    // A wrong token or a switched-off application can be put right, so those are tried again.
+    private static ConsentOutcome ToOutcome(HttpStatusCode status) =>
+        status switch
+        {
+            HttpStatusCode.OK or HttpStatusCode.NoContent => ConsentOutcome.Registered,
+            HttpStatusCode.BadRequest or HttpStatusCode.Conflict => ConsentOutcome.Rejected,
+            _ => ConsentOutcome.Unavailable,
+        };
+
     internal static SendUtilityCommand ToCommand(CustomerMessage message, string applicationId)
     {
         var id = message.MessageId.ToString("N");
@@ -163,6 +230,12 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         policy.CustomTrustStore.Add(X509CertificateLoader.LoadCertificateFromFile(file));
         handler.SslOptions.CertificateChainPolicy = policy;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Customer consent {Reference} was refused ({Status}).")]
+    private static partial void LogConsentRefused(ILogger logger, string reference, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Customer consent {Reference} was not confirmed ({ExceptionType}).")]
+    private static partial void LogConsentUnavailable(ILogger logger, string reference, string exceptionType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Customer message {MessageId} is not valid ({Reason}).")]
     private static partial void LogRefused(ILogger logger, Guid messageId, string reason);

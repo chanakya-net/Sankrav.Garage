@@ -44,6 +44,16 @@
             {{ 'errors.codes.Message_PhoneNotIndian' | transloco }}
           </p>
         }
+        @case ('ConsentDeclined') {
+          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
+            {{ 'errors.codes.Message_ConsentDeclined' | transloco }}
+          </p>
+        }
+        @case ('ConsentMissing') {
+          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
+            {{ 'errors.codes.Message_ConsentMissing' | transloco }}
+          </p>
+        }
         @case ('TemplateUnavailable') {
           <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
             {{ 'errors.codes.Message_TemplateUnavailable' | transloco }}

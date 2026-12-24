@@ -8,7 +8,7 @@ A plain summary of what was built and what is left is in [Job received message](
 
 - A message leaves only when a member of staff presses the button. Nothing is automatic.
 - Only Indian numbers. Staff type ten digits and Garage adds `+91` when it saves. Any other number is refused.
-- No customer consent step: these are service messages, and a customer who got one by mistake will call the workshop.
+- Customer consent (changed on 2026-12-25): a switch on the customer form, on by default, with no time limit. See [Customer consent](job-received-message.md#customer-consent).
 - Job received comes first.
 
 ## Done
@@ -46,7 +46,7 @@ A plain summary of what was built and what is left is in [Job received message](
 
 ### 2. Decisions for the owner
 
-- [ ] **Consent on Azure Dev.** Messages on Azure Dev blocks a message (`ConsentRequired`) unless a consent for that customer and template was registered with it. Garage records none and must not register one that was not given. Either Messages stops requiring it for these service messages, or Garage starts asking customers. WhatsApp's own business policy also expects customers to have agreed to be messaged.
+- [x] **Consent on Azure Dev.** Decided on 2026-12-25: Garage saves the customer's answer and registers it with Messages before each message.
 - [ ] Refresh the templates while Garage runs? Today a template published or withdrawn later is noticed only after a restart. An hourly refresh is suggested.
 - [ ] The production web address. `garage.sankrav.com` is Azure Dev. A button's address is part of the approved template, so a different one needs new versions of those two templates.
 
@@ -62,8 +62,8 @@ A plain summary of what was built and what is left is in [Job received message](
 
 ### 5. Deployment
 
-- [ ] On each existing database, run migrations `MessageTemplates` and `JobMessages`, then the grants script. Each adds one empty table. A rollback keeps the tables.
-- [ ] Garage on Azure has no messaging settings yet. It needs the `amqps://` address of Messages on Azure Dev and the three secrets, held by the API only. That environment sends real WhatsApp messages.
+- [ ] On each existing database, run migrations `MessageTemplates`, `JobMessages` and `CustomerConsent`, then the grants script. The first two each add one empty table; the third adds empty columns to `customers` and `job_messages`. A rollback keeps them.
+- [ ] Garage on Azure has no messaging settings yet. It needs the `amqps://` address of Messages on Azure Dev and the four secrets (broker address, encryption key, status token, contact and file token), held by the API only, and `Messaging:ConsentNotice`. That environment sends real WhatsApp messages.
 - [ ] Keep `Messaging:Enabled` false until those are in place.
 
 ## Suggested next step

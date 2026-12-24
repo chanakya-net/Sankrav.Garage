@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">Vehicle moved in</string>
     <string name="jobs_fields_vehicle_moved_out">Vehicle moved out</string>
     <string name="jobs_fields_message">Message</string>
+    <string name="jobs_fields_messages">WhatsApp messages</string>
     <string name="jobs_history_opened">Job opened</string>
     <string name="jobs_history_intake_changed">Intake changed</string>
     <string name="jobs_history_status_changed">Status changed</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">Customer details changed</string>
     <string name="jobs_history_customer_message_requested">WhatsApp message requested</string>
     <string name="jobs_messages_title">WhatsApp message</string>
+    <string name="jobs_messages_allowed_yes">Allowed</string>
+    <string name="jobs_messages_allowed_no">Not allowed</string>
     <string name="jobs_messages_kind_job_received">Vehicle received</string>
     <string name="jobs_messages_about_job_received">Tells the customer that you have the vehicle, and gives the job number.</string>
     <string name="jobs_messages_send">Send to %1$s</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">Your role cannot make this status change.</string>
     <string name="error_job_closed">This job is closed and cannot be changed.</string>
     <string name="error_message_already_sent">This message was already sent to this number.</string>
+    <string name="error_message_consent_declined">This customer does not want WhatsApp messages. You can change this in the customer\'s details.</string>
+    <string name="error_message_consent_missing">This customer has not been asked about WhatsApp messages. Edit the customer\'s details to save an answer.</string>
     <string name="error_message_id_taken">This message could not be saved. Try again.</string>
     <string name="error_message_off">Customer messages are switched off.</string>
     <string name="error_message_phone_not_indian">Only Indian mobile numbers can get messages. Correct the customer\'s number first.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">Customer saved</string>
     <string name="intake_customer_email">Customer email (optional)</string>
     <string name="intake_customer_email_hint">Needed to send a shared document access code</string>
+    <string name="intake_messages_consent">Customer agrees to receive WhatsApp messages about their vehicle from %1$s</string>
+    <string name="intake_messages_consent_hint">Tell the customer. Turn this off if they say no.</string>
     <string name="outbox_sign_out_title">Not uploaded yet</string>
     <string name="outbox_sign_out_confirm">Sign out</string>
     <string name="outbox_stay">Stay signed in</string>

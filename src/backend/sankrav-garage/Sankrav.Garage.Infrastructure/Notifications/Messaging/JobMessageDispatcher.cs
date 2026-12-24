@@ -20,10 +20,9 @@ public sealed partial class JobMessageDispatcher(
     ILogger<JobMessageDispatcher> logger)
 {
     /// <summary>
-    /// Messages requires a consent reference. Garage asks customers for none, so this says what is true: staff sent
-    /// a service message. It must never be registered with Messages as a consent.
+    /// Messages refuses an answer dated later than its own clock. One saved moments ago is tried again, not given up.
     /// </summary>
-    private const string ConsentReference = "staff-sent-service-message";
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromMinutes(10);
 
     /// <summary>Per workshop and pass, so one busy workshop does not hold up the others.</summary>
     private const int MessagesPerPass = 10;
@@ -64,7 +63,7 @@ public sealed partial class JobMessageDispatcher(
                 }
 
                 var apply = message.Status == JobMessageStatus.Waiting
-                    ? await SendAsync(message, cancellationToken)
+                    ? await SendAsync(store, message, cancellationToken)
                     : await ReadStatusAsync(message, cancellationToken);
 
                 // Written even when shutting down: the message may already have left.
@@ -81,11 +80,30 @@ public sealed partial class JobMessageDispatcher(
         }
     }
 
-    private async Task<Action<JobMessage>> SendAsync(JobMessage message, CancellationToken cancellationToken)
+    private async Task<Action<JobMessage>> SendAsync(
+        JobMessageDispatchStore store,
+        JobMessage message,
+        CancellationToken cancellationToken)
     {
         if (time.GetUtcNow() >= message.ExpiresAt)
         {
             return m => GiveUp(m, "NotSentInTime");
+        }
+
+        if (!await store.IsStillAllowedAsync(message, cancellationToken))
+        {
+            return m => GiveUp(m, "ConsentWithdrawn");
+        }
+
+        var registered = await messaging.RegisterConsentAsync(ToConsent(message), cancellationToken);
+        if (registered == ConsentOutcome.Rejected && time.GetUtcNow() - message.ConsentAnsweredAt > ClockTolerance)
+        {
+            return m => GiveUp(m, "ConsentRejected");
+        }
+
+        if (registered != ConsentOutcome.Registered)
+        {
+            return m => m.HoldBack(time.GetUtcNow());
         }
 
         var outcome = await messaging.SendAsync(ToCustomerMessage(message), cancellationToken);
@@ -144,6 +162,18 @@ public sealed partial class JobMessageDispatcher(
             _ => null,
         };
 
+    internal static CustomerConsent ToConsent(JobMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return new CustomerConsent(
+            ConsentReference(message), message.TemplateKey, message.RecipientPhone, message.ConsentAnsweredAt!.Value)
+        {
+            Notice = message.ConsentNotice,
+        };
+    }
+
+    private static string ConsentReference(JobMessage message) => message.ConsentAnswerId!.Value.ToString("N");
+
     internal static CustomerMessage ToCustomerMessage(JobMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -151,7 +181,7 @@ public sealed partial class JobMessageDispatcher(
         {
             MessageId = message.DispatchId,
             PhoneNumber = message.RecipientPhone,
-            ConsentReference = ConsentReference,
+            ConsentReference = ConsentReference(message),
             TransactionReference = message.JobId.ToString("N"),
             TemplateKey = message.TemplateKey,
             Locale = message.Locale,

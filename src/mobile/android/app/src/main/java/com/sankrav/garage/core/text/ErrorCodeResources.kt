@@ -69,6 +69,8 @@ internal object ErrorCodeResources {
             "Job.StatusMoveForbidden" to R.string.error_job_status_move_forbidden,
             "Job.VehicleNotOwnedByCustomer" to R.string.error_job_vehicle_not_owned_by_customer,
             "Message.AlreadySent" to R.string.error_message_already_sent,
+            "Message.ConsentDeclined" to R.string.error_message_consent_declined,
+            "Message.ConsentMissing" to R.string.error_message_consent_missing,
             "Message.IdTaken" to R.string.error_message_id_taken,
             "Message.Off" to R.string.error_message_off,
             "Message.PhoneNotIndian" to R.string.error_message_phone_not_indian,

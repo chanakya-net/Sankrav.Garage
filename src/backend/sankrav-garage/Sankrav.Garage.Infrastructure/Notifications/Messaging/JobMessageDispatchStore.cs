@@ -63,6 +63,30 @@ internal sealed class JobMessageDispatchStore(GarageDbContext dbContext, Databas
         return message;
     }
 
+    /// <summary>
+    /// Whether the answer the message relies on is still the customer's answer. Staff may have turned it off, or
+    /// changed the number, after the button was pressed.
+    /// </summary>
+    public async Task<bool> IsStillAllowedAsync(JobMessage message, CancellationToken cancellationToken)
+    {
+        if (message.ConsentAnswerId is not { } answerId)
+        {
+            return false;
+        }
+
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(message.WorkshopId, cancellationToken);
+        var allowed = await dbContext.Jobs.AsNoTracking()
+            .Where(j => j.WorkshopId == message.WorkshopId && j.Id == message.JobId)
+            .Join(
+                dbContext.Customers.Where(c => c.WorkshopId == message.WorkshopId),
+                j => j.CustomerId,
+                c => c.Id,
+                (_, c) => c)
+            .AnyAsync(c => c.MessagesAllowed == true && c.MessagesAnswerId == answerId, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return allowed;
+    }
+
     /// <summary>Applies one result. Nothing is written when another replica took the message over in between.</summary>
     public async Task RecordAsync(JobMessage claimed, Action<JobMessage> apply, CancellationToken cancellationToken)
     {

@@ -16,6 +16,32 @@ public enum CustomerMessageOutcome
     Disabled = 4,
 }
 
+/// <summary>What happened when a customer's consent was registered with Sankrav Messages.</summary>
+public enum ConsentOutcome
+{
+    /// <summary>Messages has it, now or from an earlier attempt.</summary>
+    Registered = 1,
+
+    /// <summary>Not confirmed. Repeating the same consent is safe.</summary>
+    Unavailable = 2,
+
+    /// <summary>Messages refused it; the same consent will not be accepted later.</summary>
+    Rejected = 3,
+}
+
+/// <summary>
+/// The customer's saved Yes for one kind of message. The same answer always gives the same content, so it can be
+/// registered again before every message.
+/// </summary>
+public sealed record CustomerConsent(string Reference, string TemplateKey, string PhoneNumber, DateTimeOffset AnsweredAt)
+{
+    /// <summary>The wording the customer answered. Null for an answer saved before Messages was connected.</summary>
+    public string? Notice { get; init; }
+
+    // Holds the customer's number: never print it.
+    public override string ToString() => nameof(CustomerConsent);
+}
+
 /// <summary>A value for one template field: its name, or its position ("1") when the template is not named.</summary>
 public sealed record MessageField(string Name, string Value)
 {
@@ -95,6 +121,12 @@ public sealed record MessageDeliveryStatus(string State, string? Reason, long Ve
 public interface ICustomerMessaging
 {
     bool IsEnabled { get; }
+
+    /// <summary>The version of the consent wording in use now. Null when consents are not registered here.</summary>
+    string? ConsentNotice { get; }
+
+    /// <summary>Messages refuses a message whose consent it does not know, so this comes before the message.</summary>
+    Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken);
 
     Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken);
 

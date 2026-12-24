@@ -135,7 +135,8 @@
       "email": "ইমেল",
       "vehicleMovedIn": "গাড়ি এই গ্রাহকের কাছে আনা হয়েছে",
       "vehicleMovedOut": "গাড়ি এই গ্রাহকের থেকে সরানো হয়েছে",
-      "message": "বার্তা"
+      "message": "বার্তা",
+      "messages": "WhatsApp বার্তা"
     },
     "history": {
       "Opened": "জব খোলা হয়েছে",
@@ -230,6 +231,10 @@
     "overdue": "দেরি হয়েছে, {{ date }}-এ দেওয়ার কথা ছিল",
     "messages": {
       "title": "WhatsApp বার্তা",
+      "allowed": {
+        "yes": "অনুমতি আছে",
+        "no": "অনুমতি নেই"
+      },
       "kind": {
         "JobReceived": "গাড়ি পাওয়া গেছে"
       },
@@ -392,7 +397,9 @@
       "Message_RecipientChanged": "গ্রাহকের নম্বর বদলে গেছে। সেটি দেখে আবার পাঠান।",
       "Message_TemplateUnavailable": "এই বার্তা এখনও পাঠানোর জন্য তৈরি নয়।",
       "Message_AlreadySent": "এই বার্তা এই নম্বরে আগেই পাঠানো হয়েছে।",
-      "Message_IdTaken": "এই বার্তা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।"
+      "Message_IdTaken": "এই বার্তা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
+      "Message_ConsentDeclined": "এই গ্রাহক WhatsApp বার্তা চান না। গ্রাহকের তথ্যে গিয়ে এটি বদলাতে পারেন।",
+      "Message_ConsentMissing": "এই গ্রাহককে WhatsApp বার্তার বিষয়ে জিজ্ঞাসা করা হয়নি। উত্তর সংরক্ষণ করতে গ্রাহকের তথ্য সম্পাদনা করুন।"
     }
   },
   "theme": {
@@ -463,7 +470,9 @@
     "vehicleMoved": "{{ registration }} এখন {{ name }}-এর",
     "customerSaved": "গ্রাহক সংরক্ষিত",
     "customerEmail": "গ্রাহকের ইমেল (ঐচ্ছিক)",
-    "customerEmailHint": "শেয়ার করা নথির অ্যাক্সেস কোড পাঠানোর জন্য প্রয়োজন"
+    "customerEmailHint": "শেয়ার করা নথির অ্যাক্সেস কোড পাঠানোর জন্য প্রয়োজন",
+    "messagesConsent": "গ্রাহক তাঁর গাড়ি সম্পর্কে {{ workshop }} থেকে WhatsApp বার্তা পেতে রাজি",
+    "messagesConsentHint": "গ্রাহককে জানান। তিনি না বললে এটি বন্ধ করে দিন।"
   },
   "photos": {
     "take": "ছবি তুলুন",

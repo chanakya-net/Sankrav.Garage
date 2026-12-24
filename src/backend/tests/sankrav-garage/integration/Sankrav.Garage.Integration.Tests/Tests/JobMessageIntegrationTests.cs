@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.TestHost;
@@ -333,7 +332,7 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         Assert.Equal(0L, await ScalarAsync(runtime, "SELECT count(*) FROM job_messages"));
     }
 
-    private static GarageApiFactory Factory(ClonedGarageDatabase db, FakeWhatsApp whatsApp, TimeProvider? clock = null) =>
+    internal static GarageApiFactory Factory(ClonedGarageDatabase db, FakeWhatsApp whatsApp, TimeProvider? clock = null) =>
         new(db, timeProvider: clock)
         {
             Configure = builder => builder.ConfigureTestServices(services =>
@@ -343,23 +342,23 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
             }),
         };
 
-    private static async Task<(WorkshopActor Owner, JobDetailDto Job)> OwnerWithJobAsync(GarageApiFactory factory, string email)
+    internal static async Task<(WorkshopActor Owner, JobDetailDto Job)> OwnerWithJobAsync(GarageApiFactory factory, string email)
     {
         var owner = await new GarageActors(factory).CreateOwnerWithWorkshopAsync("Owner", email, "Apex Motors");
         return (owner, await GarageActors.OpenJobAsync(owner.Client, "Ravi", "MH12AB1234"));
     }
 
-    private static async Task PublishTemplateAsync(GarageApiFactory factory, FakeWhatsApp whatsApp)
+    internal static async Task PublishTemplateAsync(GarageApiFactory factory, FakeWhatsApp whatsApp)
     {
         await using var scope = factory.Services.CreateAsyncScope();
         await new MessageTemplateCatalog(scope.ServiceProvider.GetRequiredService<GarageDbContext>(), whatsApp, TimeProvider.System)
             .DownloadAsync(Token);
     }
 
-    private static Task<int> DispatchAsync(GarageApiFactory factory) =>
+    internal static Task<int> DispatchAsync(GarageApiFactory factory) =>
         factory.Services.GetRequiredService<JobMessageDispatcher>().RunOnceAsync(Token);
 
-    private static async Task<HttpResponseMessage> SendAsync(
+    internal static async Task<HttpResponseMessage> SendAsync(
         HttpClient client, Guid jobId, Guid messageId, string? recipientKey = null) =>
         await client.PostAsJsonAsync(
             $"/api/jobs/{jobId}/messages",
@@ -382,7 +381,7 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         Assert.Equal("Message.AlreadySent", await ErrorAsync(await SendAsync(client, jobId, Guid.NewGuid())));
     }
 
-    private static async Task<JobMessagesDto> ListAsync(HttpClient client, Guid jobId) =>
+    internal static async Task<JobMessagesDto> ListAsync(HttpClient client, Guid jobId) =>
         (await client.GetFromJsonAsync<JobMessagesDto>($"/api/jobs/{jobId}/messages", GarageApiFactory.JsonOptions, Token))!;
 
     private static Task<JobMessagesDto> ReadAsync(HttpResponseMessage response) => GarageActors.ReadAsync<JobMessagesDto>(response);
@@ -397,7 +396,7 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
     private static async Task SetPhoneAsync(HttpClient client, Guid customerId, string phone)
     {
         var response = await client.PutAsJsonAsync(
-            $"/api/customers/{customerId}", new CustomerRequest("Ravi", phone), GarageApiFactory.JsonOptions, Token);
+            $"/api/customers/{customerId}", new CustomerRequest("Ravi", phone, MessagesAllowed: true), GarageApiFactory.JsonOptions, Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -405,38 +404,5 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         return await command.ExecuteScalarAsync(Token);
-    }
-
-    private sealed class FakeWhatsApp : ICustomerMessaging
-    {
-        public ConcurrentQueue<CustomerMessage> Sent { get; } = new();
-
-        public bool IsEnabled { get; set; } = true;
-
-        public CustomerMessageOutcome Outcome { get; set; } = CustomerMessageOutcome.Queued;
-
-        public MessageDeliveryStatus? Status { get; set; }
-
-        public bool StatusFails { get; set; }
-
-        public bool Crashes { get; set; }
-
-        public Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
-        {
-            Sent.Enqueue(message);
-            return Crashes ? throw new InvalidOperationException("Stopped here") : Task.FromResult(Outcome);
-        }
-
-        public Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyList<MessageTemplate>>(
-            [
-                new("garage_job_received", "en-US", "Text", 1, "UTILITY")
-                {
-                    Body = [new("1", "Text", 64), new("2", "Text", 64), new("3", "Text", 64), new("4", "Text", 64)],
-                },
-            ]);
-
-        public Task<MessageDeliveryStatus?> GetStatusAsync(Guid messageId, CancellationToken cancellationToken) =>
-            StatusFails ? throw new HttpRequestException("Messages is down") : Task.FromResult(Status);
     }
 }

@@ -55,6 +55,9 @@
     "registration",
     "name"
   ],
+  "intake_messages_consent": [
+    "workshop"
+  ],
   "documents_version_badge": [
     "version"
   ],

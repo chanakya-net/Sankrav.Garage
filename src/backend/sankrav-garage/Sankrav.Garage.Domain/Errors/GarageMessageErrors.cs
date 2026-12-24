@@ -28,6 +28,14 @@ public static partial class GarageErrors
             "Message.AlreadySent",
             "This message was already sent to this number.");
 
+        public static Error ConsentDeclined => Error.Conflict(
+            "Message.ConsentDeclined",
+            "This customer does not want WhatsApp messages. You can change this in the customer's details.");
+
+        public static Error ConsentMissing => Error.Conflict(
+            "Message.ConsentMissing",
+            "This customer has not been asked about WhatsApp messages. Edit the customer's details to save an answer.");
+
         public static Error IdTaken => Error.Conflict(
             "Message.IdTaken",
             "This message ID was already used for a different message.");
@@ -39,6 +47,8 @@ public static partial class GarageErrors
                 JobMessageBlock.PhoneNotIndian => PhoneNotIndian,
                 JobMessageBlock.TemplateUnavailable => TemplateUnavailable,
                 JobMessageBlock.AlreadySent => AlreadySent,
+                JobMessageBlock.ConsentDeclined => ConsentDeclined,
+                JobMessageBlock.ConsentMissing => ConsentMissing,
                 _ => Off,
             };
     }

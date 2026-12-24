@@ -74,8 +74,11 @@ internal class JobCustomer(
 }
 
 @Composable
-internal fun JobCustomerSheet(contact: JobCustomer) {
+internal fun JobCustomerSheet(
+    contact: JobCustomer,
+    workshop: String,
+) {
     val editor = contact.editor ?: return
     val sheet by contact.sheet.collectAsStateWithLifecycle()
-    CustomerSheetHost(sheet, editor)
+    CustomerSheetHost(sheet, editor, workshop)
 }

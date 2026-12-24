@@ -135,7 +135,8 @@
       "email": "ಇಮೇಲ್",
       "vehicleMovedIn": "ವಾಹನ ಈ ಗ್ರಾಹಕರಿಗೆ ಸೇರಿಸಲಾಗಿದೆ",
       "vehicleMovedOut": "ವಾಹನ ಈ ಗ್ರಾಹಕರಿಂದ ತೆಗೆಯಲಾಗಿದೆ",
-      "message": "ಸಂದೇಶ"
+      "message": "ಸಂದೇಶ",
+      "messages": "WhatsApp ಸಂದೇಶಗಳು"
     },
     "history": {
       "Opened": "ಕೆಲಸ ತೆರೆಯಲಾಯಿತು",
@@ -230,6 +231,10 @@
     "overdue": "ತಡವಾಗಿದೆ, {{ date }} ರಂದು ನೀಡಬೇಕಿತ್ತು",
     "messages": {
       "title": "WhatsApp ಸಂದೇಶ",
+      "allowed": {
+        "yes": "ಅನುಮತಿ ಇದೆ",
+        "no": "ಅನುಮತಿ ಇಲ್ಲ"
+      },
       "kind": {
         "JobReceived": "ವಾಹನ ಸ್ವೀಕರಿಸಲಾಗಿದೆ"
       },
@@ -392,7 +397,9 @@
       "Message_RecipientChanged": "ಗ್ರಾಹಕರ ಸಂಖ್ಯೆ ಬದಲಾಗಿದೆ. ಅದನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.",
       "Message_TemplateUnavailable": "ಈ ಸಂದೇಶ ಕಳುಹಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ.",
       "Message_AlreadySent": "ಈ ಸಂದೇಶವನ್ನು ಈ ಸಂಖ್ಯೆಗೆ ಈಗಾಗಲೇ ಕಳುಹಿಸಲಾಗಿದೆ.",
-      "Message_IdTaken": "ಈ ಸಂದೇಶವನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."
+      "Message_IdTaken": "ಈ ಸಂದೇಶವನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+      "Message_ConsentDeclined": "ಈ ಗ್ರಾಹಕರಿಗೆ WhatsApp ಸಂದೇಶಗಳು ಬೇಡ. ಇದನ್ನು ಗ್ರಾಹಕರ ವಿವರಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.",
+      "Message_ConsentMissing": "ಈ ಗ್ರಾಹಕರನ್ನು WhatsApp ಸಂದೇಶಗಳ ಬಗ್ಗೆ ಕೇಳಿಲ್ಲ. ಉತ್ತರ ಉಳಿಸಲು ಗ್ರಾಹಕರ ವಿವರಗಳನ್ನು ತಿದ್ದಿ."
     }
   },
   "theme": {
@@ -463,7 +470,9 @@
     "vehicleMoved": "{{ registration }} ಈಗ {{ name }} ಅವರದು",
     "customerSaved": "ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಲಾಗಿದೆ",
     "customerEmail": "ಗ್ರಾಹಕರ ಇಮೇಲ್ (ಐಚ್ಛಿಕ)",
-    "customerEmailHint": "ಹಂಚಿದ ದಾಖಲೆಯ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲು ಅಗತ್ಯವಿದೆ"
+    "customerEmailHint": "ಹಂಚಿದ ದಾಖಲೆಯ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲು ಅಗತ್ಯವಿದೆ",
+    "messagesConsent": "ಗ್ರಾಹಕರು ತಮ್ಮ ವಾಹನದ ಬಗ್ಗೆ {{ workshop }} ಕಡೆಯಿಂದ WhatsApp ಸಂದೇಶ ಪಡೆಯಲು ಒಪ್ಪಿದ್ದಾರೆ",
+    "messagesConsentHint": "ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಿ. ಅವರು ಬೇಡ ಎಂದರೆ ಇದನ್ನು ಆಫ್ ಮಾಡಿ."
   },
   "photos": {
     "take": "ಫೋಟೋ ತೆಗೆಯಿರಿ",

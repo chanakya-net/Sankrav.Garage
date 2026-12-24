@@ -29,23 +29,25 @@ import com.sankrav.garage.core.ui.GarageTextField
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.PlateBadge
 import com.sankrav.garage.core.ui.PrimaryButton
+import com.sankrav.garage.core.ui.SwitchRow
 import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 import java.time.Instant
 import java.util.Locale
 
-/** Shows whichever customer or vehicle sheet [sheet] describes; nothing when it is null. */
+/** Shows whichever customer or vehicle sheet [sheet] describes; nothing when it is null. [workshop] is the active one's name. */
 @Composable
 internal fun CustomerSheetHost(
     sheet: CustomerSheet?,
     handler: CustomerSheetHandler,
+    workshop: String,
 ) {
     when (sheet) {
         null -> Unit
-        is CustomerSheet.NewCustomer -> if (sheet.matches == null) NewCustomerSheet(sheet, handler) else SharedPhoneSheet(sheet, handler)
+        is CustomerSheet.NewCustomer -> CreateCustomerSheet(sheet, handler, workshop)
         is CustomerSheet.NewVehicle -> NewVehicleSheet(sheet, handler)
-        is CustomerSheet.EditCustomer -> EditCustomerSheet(sheet, handler)
+        is CustomerSheet.EditCustomer -> EditCustomerSheet(sheet, handler, workshop)
         is CustomerSheet.MoveVehicle -> MoveVehicleSheet(sheet, handler)
     }
 }
@@ -58,13 +60,25 @@ internal fun textOf(value: TextValue): String =
         is TextValue.Resource -> stringResource(value.id, *value.args.toTypedArray())
     }
 
+/** The form, or the choice between customers who already use the number. */
+@Composable
+private fun CreateCustomerSheet(
+    sheet: CustomerSheet.NewCustomer,
+    handler: CustomerSheetHandler,
+    workshop: String,
+) {
+    if (sheet.matches == null) NewCustomerSheet(sheet, handler, workshop) else SharedPhoneSheet(sheet, handler)
+}
+
 @Composable
 private fun NewCustomerSheet(
     sheet: CustomerSheet.NewCustomer,
     handler: CustomerSheetHandler,
+    workshop: String,
 ) {
     GarageSheet(onDismiss = handler::dismiss, title = stringResource(R.string.intake_new_customer)) {
         CustomerFields(sheet.form, sheet.errors, !sheet.busy, handler::changeCustomer, handler::saveCustomer)
+        MessagesConsent(sheet.form, workshop, !sheet.busy, handler::changeCustomer)
         SheetNotice(sheet.notice)
         val wait = retryCountdown(sheet.retryAt)
         PrimaryButton(
@@ -146,9 +160,11 @@ private fun PhoneMatch(
 private fun EditCustomerSheet(
     sheet: CustomerSheet.EditCustomer,
     handler: CustomerSheetHandler,
+    workshop: String,
 ) {
     GarageSheet(onDismiss = handler::dismiss, title = stringResource(R.string.intake_edit_customer)) {
         CustomerFields(sheet.form, sheet.errors, !sheet.busy, handler::changeCustomer, handler::saveEdit)
+        MessagesConsent(sheet.form, workshop, !sheet.busy, handler::changeCustomer)
         SheetNotice(sheet.notice)
         val wait = retryCountdown(sheet.retryAt)
         PrimaryButton(
@@ -222,6 +238,24 @@ private fun CustomerFields(
                 enabled = enabled,
             ),
         modifier = Modifier.testTag("customer-email"),
+    )
+}
+
+/** Whether the customer agrees to WhatsApp messages. Nothing is sent until the form is saved. */
+@Composable
+private fun MessagesConsent(
+    form: CustomerForm,
+    workshop: String,
+    enabled: Boolean,
+    onChange: (CustomerForm) -> Unit,
+) {
+    SwitchRow(
+        text = stringResource(R.string.intake_messages_consent, workshop),
+        checked = form.messagesAllowed,
+        onCheckedChange = { onChange(form.copy(messagesAllowed = it)) },
+        modifier = Modifier.testTag("customer-messages"),
+        supporting = stringResource(R.string.intake_messages_consent_hint),
+        enabled = enabled,
     )
 }
 

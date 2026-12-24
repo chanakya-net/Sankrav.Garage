@@ -89,6 +89,9 @@ messaging is off. The button names the number the server will use and sends only
 `recipientKey` that stands for that number. The ID is kept after a lost reply, so pressing again never sends twice. A
 read started before a message was saved is dropped. The newest status is a polite live region. The queue for offline work does not hold messages.
 
+The new and edit customer sheets have a switch for whether the customer agrees to WhatsApp messages. It starts on, also
+for a customer who was never asked, and is sent only when the sheet is saved. Saving an edit from a job reloads its messages.
+
 `JobFeatures` supplies Photos, Work and Notes to `JobsRoute`. Changing or closing a job clears the feature
 models. Outbox events carry the workspace epoch and job ID. A revoked job leaves the list and detail immediately,
 and a successful send refreshes the matching open job. Only the selected supplied tab activates its content.

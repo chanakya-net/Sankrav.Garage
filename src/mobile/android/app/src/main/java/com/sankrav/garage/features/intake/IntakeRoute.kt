@@ -108,7 +108,7 @@ internal fun IntakeRoute(
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.BottomCenter) {
         SnackbarHost(snacks, Modifier.padding(bottom = Scale.hero))
     }
-    model.sheetHandler?.let { CustomerSheetHost(sheet, it) }
+    model.sheetHandler?.let { CustomerSheetHost(sheet, it, workspace.workshop.name) }
 }
 
 /** Where the intake can go: one step back, out of the task (keeping the draft), or to the Job Book. */

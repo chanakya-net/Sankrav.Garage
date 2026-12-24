@@ -38,7 +38,7 @@ public sealed class CustomersController(IMessageBus bus) : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
-            new CreateCustomerCommand(request.Name, request.Phone, request.Email),
+            new CreateCustomerCommand(request.Name, request.Phone, request.Email, request.MessagesAllowed),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status201Created);
     }
@@ -53,7 +53,8 @@ public sealed class CustomersController(IMessageBus bus) : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<CustomerDto>>(
-            new UpdateCustomerCommand(customerId, request.Name, request.Phone, request.Email, request.HasEmail),
+            new UpdateCustomerCommand(
+                customerId, request.Name, request.Phone, request.Email, request.HasEmail, request.MessagesAllowed),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status200OK);
     }
@@ -90,7 +91,8 @@ public sealed class VehiclesController(IMessageBus bus) : ControllerBase
     }
 }
 
-public sealed record CustomerRequest(string Name, string Phone, string? Email = null);
+/// <summary>Without <c>messagesAllowed</c> the customer is saved as not asked about WhatsApp messages.</summary>
+public sealed record CustomerRequest(string Name, string Phone, string? Email = null, bool? MessagesAllowed = null);
 
 /// <summary>
 /// Distinguishes an omitted <c>email</c> property (leave unchanged) from an explicit <c>null</c>/blank value (clear email).
@@ -110,6 +112,9 @@ public sealed class UpdateCustomerRequest
             HasEmail = true;
         }
     }
+
+    /// <summary>Omitted or null leaves the saved WhatsApp answer as it is.</summary>
+    public bool? MessagesAllowed { get; set; }
 
     [JsonIgnore]
     public bool HasEmail { get; private set; }

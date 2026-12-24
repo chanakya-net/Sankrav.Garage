@@ -57,9 +57,14 @@ public sealed class GarageActors(GarageApiFactory factory)
         return actor with { Session = session, Client = GarageApiFactory.WithBearer(factory.CreateClient(), session.AccessToken) };
     }
 
-    public static async Task<CustomerDto> CreateCustomerAsync(HttpClient client, string name, string phone)
+    /// <summary>As the form sends it: the customer agrees to WhatsApp messages unless staff turn that off.</summary>
+    public static async Task<CustomerDto> CreateCustomerAsync(
+        HttpClient client, string name, string phone, bool? messagesAllowed = true)
     {
-        var resp = await client.PostAsJsonAsync("/api/customers", new CustomerRequest(name, phone), GarageApiFactory.JsonOptions);
+        var resp = await client.PostAsJsonAsync(
+            "/api/customers",
+            new CustomerRequest(name, phone, MessagesAllowed: messagesAllowed),
+            GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
         return (await resp.Content.ReadFromJsonAsync<CustomerDto>(GarageApiFactory.JsonOptions))!;
     }

@@ -135,7 +135,8 @@
       "email": "ईमेल",
       "vehicleMovedIn": "गाड़ी इस ग्राहक को जोड़ी गई",
       "vehicleMovedOut": "गाड़ी इस ग्राहक से हटाई गई",
-      "message": "संदेश"
+      "message": "संदेश",
+      "messages": "WhatsApp संदेश"
     },
     "history": {
       "Opened": "जॉब खोला गया",
@@ -230,6 +231,10 @@
     "overdue": "देर हो गई, {{ date }} को देनी थी",
     "messages": {
       "title": "WhatsApp संदेश",
+      "allowed": {
+        "yes": "अनुमति है",
+        "no": "अनुमति नहीं है"
+      },
       "kind": {
         "JobReceived": "वाहन मिल गया"
       },
@@ -392,7 +397,9 @@
       "Message_RecipientChanged": "ग्राहक का नंबर बदल गया है। नंबर जाँचें और फिर भेजें।",
       "Message_TemplateUnavailable": "यह संदेश अभी भेजने के लिए तैयार नहीं है।",
       "Message_AlreadySent": "यह संदेश इस नंबर पर पहले ही भेजा जा चुका है।",
-      "Message_IdTaken": "यह संदेश सहेजा नहीं जा सका। फिर से कोशिश करें।"
+      "Message_IdTaken": "यह संदेश सहेजा नहीं जा सका। फिर से कोशिश करें।",
+      "Message_ConsentDeclined": "यह ग्राहक WhatsApp संदेश नहीं चाहते। आप इसे ग्राहक की जानकारी में बदल सकते हैं।",
+      "Message_ConsentMissing": "इस ग्राहक से WhatsApp संदेशों के बारे में नहीं पूछा गया है। जवाब सहेजने के लिए ग्राहक की जानकारी बदलें।"
     }
   },
   "theme": {
@@ -463,7 +470,9 @@
     "vehicleMoved": "{{ registration }} अब {{ name }} की है",
     "customerSaved": "ग्राहक सहेजा गया",
     "customerEmail": "ग्राहक ईमेल (वैकल्पिक)",
-    "customerEmailHint": "साझा दस्तावेज़ का एक्सेस कोड भेजने के लिए आवश्यक"
+    "customerEmailHint": "साझा दस्तावेज़ का एक्सेस कोड भेजने के लिए आवश्यक",
+    "messagesConsent": "ग्राहक अपने वाहन के बारे में {{ workshop }} से WhatsApp संदेश पाने के लिए सहमत हैं",
+    "messagesConsentHint": "ग्राहक को बताएँ। वे मना करें तो इसे बंद कर दें।"
   },
   "photos": {
     "take": "फ़ोटो लें",

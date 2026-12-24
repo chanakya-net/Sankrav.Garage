@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">ವಾಹನ ಈ ಗ್ರಾಹಕರಿಗೆ ಸೇರಿಸಲಾಗಿದೆ</string>
     <string name="jobs_fields_vehicle_moved_out">ವಾಹನ ಈ ಗ್ರಾಹಕರಿಂದ ತೆಗೆಯಲಾಗಿದೆ</string>
     <string name="jobs_fields_message">ಸಂದೇಶ</string>
+    <string name="jobs_fields_messages">WhatsApp ಸಂದೇಶಗಳು</string>
     <string name="jobs_history_opened">ಕೆಲಸ ತೆರೆಯಲಾಯಿತು</string>
     <string name="jobs_history_intake_changed">ಇನ್‌ಟೇಕ್ ಬದಲಾಯಿಸಲಾಯಿತು</string>
     <string name="jobs_history_status_changed">ಸ್ಥಿತಿ ಬದಲಾಯಿಸಲಾಯಿತು</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">ಗ್ರಾಹಕರ ವಿವರ ಬದಲಾಗಿದೆ</string>
     <string name="jobs_history_customer_message_requested">WhatsApp ಸಂದೇಶ ಕಳುಹಿಸಲು ಕೋರಲಾಗಿದೆ</string>
     <string name="jobs_messages_title">WhatsApp ಸಂದೇಶ</string>
+    <string name="jobs_messages_allowed_yes">ಅನುಮತಿ ಇದೆ</string>
+    <string name="jobs_messages_allowed_no">ಅನುಮತಿ ಇಲ್ಲ</string>
     <string name="jobs_messages_kind_job_received">ವಾಹನ ಸ್ವೀಕರಿಸಲಾಗಿದೆ</string>
     <string name="jobs_messages_about_job_received">ವಾಹನ ನಿಮ್ಮ ಬಳಿ ಇದೆ ಎಂದು ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಿ, ಜಾಬ್ ಸಂಖ್ಯೆ ನೀಡುತ್ತದೆ.</string>
     <string name="jobs_messages_send">%1$s ಗೆ ಕಳುಹಿಸಿ</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">ನಿಮ್ಮ ಪಾತ್ರಕ್ಕೆ ಈ ಸ್ಥಿತಿ ಬದಲಾವಣೆ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.</string>
     <string name="error_job_closed">ಈ ಕೆಲಸ ಮುಚ್ಚಲಾಗಿದೆ, ಬದಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</string>
     <string name="error_message_already_sent">ಈ ಸಂದೇಶವನ್ನು ಈ ಸಂಖ್ಯೆಗೆ ಈಗಾಗಲೇ ಕಳುಹಿಸಲಾಗಿದೆ.</string>
+    <string name="error_message_consent_declined">ಈ ಗ್ರಾಹಕರಿಗೆ WhatsApp ಸಂದೇಶಗಳು ಬೇಡ. ಇದನ್ನು ಗ್ರಾಹಕರ ವಿವರಗಳಲ್ಲಿ ಬದಲಾಯಿಸಬಹುದು.</string>
+    <string name="error_message_consent_missing">ಈ ಗ್ರಾಹಕರನ್ನು WhatsApp ಸಂದೇಶಗಳ ಬಗ್ಗೆ ಕೇಳಿಲ್ಲ. ಉತ್ತರ ಉಳಿಸಲು ಗ್ರಾಹಕರ ವಿವರಗಳನ್ನು ತಿದ್ದಿ.</string>
     <string name="error_message_id_taken">ಈ ಸಂದೇಶವನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="error_message_off">ಗ್ರಾಹಕ ಸಂದೇಶಗಳು ಆಫ್ ಆಗಿವೆ.</string>
     <string name="error_message_phone_not_indian">ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗಳಿಗೆ ಮಾತ್ರ ಸಂದೇಶ ಕಳುಹಿಸಬಹುದು. ಮೊದಲು ಗ್ರಾಹಕರ ಸಂಖ್ಯೆಯನ್ನು ಸರಿಪಡಿಸಿ.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಲಾಗಿದೆ</string>
     <string name="intake_customer_email">ಗ್ರಾಹಕರ ಇಮೇಲ್ (ಐಚ್ಛಿಕ)</string>
     <string name="intake_customer_email_hint">ಹಂಚಿದ ದಾಖಲೆಯ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲು ಅಗತ್ಯವಿದೆ</string>
+    <string name="intake_messages_consent">ಗ್ರಾಹಕರು ತಮ್ಮ ವಾಹನದ ಬಗ್ಗೆ %1$s ಕಡೆಯಿಂದ WhatsApp ಸಂದೇಶ ಪಡೆಯಲು ಒಪ್ಪಿದ್ದಾರೆ</string>
+    <string name="intake_messages_consent_hint">ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಿ. ಅವರು ಬೇಡ ಎಂದರೆ ಇದನ್ನು ಆಫ್ ಮಾಡಿ.</string>
     <string name="outbox_sign_out_title">ಇನ್ನೂ ಅಪ್‌ಲೋಡ್ ಆಗಿಲ್ಲ</string>
     <string name="outbox_sign_out_confirm">ಸೈನ್ ಔಟ್</string>
     <string name="outbox_stay">ಸೈನ್ ಇನ್ ಆಗಿಯೇ ಇರಿ</string>

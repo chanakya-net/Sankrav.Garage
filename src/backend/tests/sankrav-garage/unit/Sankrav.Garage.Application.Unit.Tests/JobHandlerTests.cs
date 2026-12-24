@@ -1,6 +1,7 @@
 using ErrorOr;
 using NSubstitute;
 using Sankrav.Garage.Application.Abstractions.Idempotency;
+using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Contracts;
@@ -173,7 +174,7 @@ public sealed class JobHandlerTests
                 ci.Arg<Customer>().Email,
                 Now,
                 []));
-        var created = await new CreateCustomerCommandHandler(_customers, _staff, _time).Handle(
+        var created = await new CreateCustomerCommandHandler(_customers, _staff, Substitute.For<ICustomerMessaging>(), _time).Handle(
             new CreateCustomerCommand("Asha", "98765 43210"),
             CancellationToken.None);
         Assert.Equal("Asha", created.Value.Name);
@@ -181,7 +182,7 @@ public sealed class JobHandlerTests
             Arg.Is<Customer>(c => c.WorkshopId == _workshopId && c.PhoneNormalized == "919876543210"),
             Arg.Any<CancellationToken>());
 
-        var invalid = await new CreateCustomerCommandHandler(_customers, _staff, _time).Handle(
+        var invalid = await new CreateCustomerCommandHandler(_customers, _staff, Substitute.For<ICustomerMessaging>(), _time).Handle(
             new CreateCustomerCommand("Asha", "no digits"),
             CancellationToken.None);
         Assert.Equal(GarageErrors.Customer.InvalidPhone.Code, invalid.FirstError.Code);

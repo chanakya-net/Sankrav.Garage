@@ -7,6 +7,11 @@ public sealed class DisabledCustomerMessaging : ICustomerMessaging
 {
     public bool IsEnabled => false;
 
+    public string? ConsentNotice => null;
+
+    public Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken) =>
+        Task.FromResult(ConsentOutcome.Unavailable);
+
     public Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken) =>
         Task.FromResult(CustomerMessageOutcome.Disabled);
 

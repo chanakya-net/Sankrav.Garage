@@ -177,3 +177,31 @@ describe('JobMessagesComponent status', () => {
     http.expectNone(URL);
   });
 });
+
+describe('JobMessagesComponent and the customer answer', () => {
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  it.each(['ConsentDeclined', 'ConsentMissing'] as const)('says why there is no button when blocked with %s', async (reason) => {
+    const { find } = await mount(answer(reason));
+    expect(find('send-message-JobReceived')).toBeNull();
+    expect(find('message-blocked')?.textContent).toContain(`errors.codes.Message_${reason}`);
+  });
+
+  it('drops an earlier refusal once the customer was edited and may be sent to again', async () => {
+    const { http, fixture, find } = await mount(answer(null));
+    find('send-message-JobReceived')?.click();
+    http.expectOne((r) => r.method === 'POST')
+      .flush({ code: 'Message.ConsentDeclined' }, { status: 409, statusText: 'Conflict' });
+    (await vi.waitFor(() => http.expectOne((r) => r.method === 'GET'))).flush(answer('ConsentDeclined'));
+    await fixture.whenStable();
+    expect(find('send-message-JobReceived')).toBeNull();
+    expect(find('job-messages')?.querySelector('ib-error-banner')?.textContent?.trim()).not.toBe('');
+
+    fixture.componentInstance.refresh();
+    fixture.detectChanges();
+    http.expectOne((r) => r.method === 'GET').flush(answer(null));
+    await fixture.whenStable();
+    expect(find('send-message-JobReceived')).not.toBeNull();
+    expect(find('job-messages')?.querySelector('ib-error-banner')?.textContent?.trim()).toBe('');
+  });
+});

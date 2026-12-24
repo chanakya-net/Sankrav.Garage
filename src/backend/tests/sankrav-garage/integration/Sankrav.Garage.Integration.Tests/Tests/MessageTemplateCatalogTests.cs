@@ -77,6 +77,11 @@ public sealed class MessageTemplateCatalogTests(SharedPostgresFixture postgres)
 
         public bool IsEnabled => true;
 
+        public string? ConsentNotice => null;
+
+        public Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
         public Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 

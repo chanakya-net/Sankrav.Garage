@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using ErrorOr;
 using MessageBridge.Contracts.V2;
 using MessageBridge.Publisher;
@@ -18,8 +19,8 @@ namespace Sankrav.Garage.Api.Unit.Tests;
 
 public sealed class CustomerMessagingTests
 {
-    private const string Broker = "amqps://user:pass@broker.example/%2F";
-    private static readonly string Key = Convert.ToBase64String(new byte[32]);
+    internal const string Broker = "amqps://user:pass@broker.example/%2F";
+    internal static readonly string Key = Convert.ToBase64String(new byte[32]);
 
     [Fact]
     public async Task ByDefault_MessagingIsOff_AndThePublisherIsNotRegistered()
@@ -172,13 +173,22 @@ public sealed class CustomerMessagingTests
         Assert.Contains("messages-broker", text, StringComparison.Ordinal);
     }
 
-    private static string[] Failures(MessagingOptions options, bool local, string? broker, string? key) =>
+    internal static string[] Failures(MessagingOptions options, bool local, string? broker, string? key) =>
         [.. MessagingOptionsValidator.Failures(options, local, name => name == MessagingOptions.ConnectionVariable ? broker : key)];
 
-    private static MessagingOptions Settings(string api) =>
-        new() { Enabled = true, EnvironmentPrefix = "metatest", ApiBaseUrl = api, StatusToken = "status-token" };
+    internal static MessagingOptions Settings(
+        string api, string contactToken = "contact-token", string consentNotice = "notice-v1") =>
+        new()
+        {
+            Enabled = true,
+            EnvironmentPrefix = "metatest",
+            ApiBaseUrl = api,
+            StatusToken = "status-token",
+            ContactToken = contactToken,
+            ConsentNotice = consentNotice,
+        };
 
-    private static SankravMessaging Create(IMessageBridgePublisher publisher, HttpClient? http = null) =>
+    internal static SankravMessaging Create(IMessageBridgePublisher publisher, HttpClient? http = null) =>
         new(Options.Create(Settings("https://messages.example")), publisher, NullLogger<SankravMessaging>.Instance, http);
 
     private static CustomerMessage Message() => new()
@@ -205,18 +215,19 @@ public sealed class CustomerMessagingTests
         return services;
     }
 
-    private sealed class ScriptedHandler(params (HttpStatusCode Status, string Body)[] answers) : HttpMessageHandler
+    internal sealed class ScriptedHandler(params (HttpStatusCode Status, string Body)[] answers) : HttpMessageHandler
     {
-        public List<(string Uri, string? Authorization)> Requests { get; } = [];
+        public List<(string Uri, string? Authorization, string Body)> Requests { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var (status, body) = answers[Requests.Count];
-            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString()));
-            return Task.FromResult(new HttpResponseMessage(status)
+            var content = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), content));
+            return new HttpResponseMessage(status)
             {
                 Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
-            });
+            };
         }
     }
 }

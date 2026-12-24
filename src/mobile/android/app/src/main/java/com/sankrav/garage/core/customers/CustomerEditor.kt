@@ -126,8 +126,10 @@ internal class CustomerEditor(
 
     fun newVehicle(owner: CustomerDto) = open(CustomerSheet.NewVehicle(owner))
 
-    fun editCustomer(customer: CustomerDto) =
-        open(CustomerSheet.EditCustomer(customer, CustomerForm(customer.name, customer.phone, customer.email.orEmpty())))
+    fun editCustomer(customer: CustomerDto) {
+        val form = CustomerForm(customer.name, customer.phone, customer.email.orEmpty(), customer.messagesAllowed ?: true)
+        open(CustomerSheet.EditCustomer(customer, form))
+    }
 
     override fun moveVehicle(
         vehicle: VehicleDto,

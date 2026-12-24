@@ -35,12 +35,15 @@ internal class CustomerRepositoryTest {
                 val workspace = (session.state.value as SessionState.Active).workspace
                 val customers = CustomerRepository(api, session)
                 val changes = listOf(EmailChange.Unchanged, EmailChange.Clear, EmailChange.Replace(" ravi@example.test "))
-                for (change in changes) customers.update(workspace, "c1", " Ravi ", "98450", change)
+                for ((index, change) in changes.withIndex()) {
+                    customers.update(workspace, "c1", " Ravi ", "98450", change, messagesAllowed = index != 1)
+                }
                 val bodies = List(3) { garageJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject }
                 assertFalse("email" in bodies[0])
                 assertEquals(JsonNull, bodies[1]["email"])
                 assertEquals("\"ravi@example.test\"", bodies[2]["email"].toString())
                 assertEquals("\"Ravi\"", bodies[0]["name"].toString())
+                assertEquals(listOf("true", "false", "true"), bodies.map { it["messagesAllowed"].toString() })
             } finally {
                 scope.cancel()
                 server.close()

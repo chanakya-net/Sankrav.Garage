@@ -72,6 +72,10 @@ describe('job history kinds and fields', () => {
     expect(format.value('priceChanged', 'true')).toBe('Changed (amount hidden)');
     expect(format.label('message')).toBe('Message');
     expect(format.value('message', 'JobReceived')).toBe('Vehicle received');
+    expect(format.label('messages')).toBe('WhatsApp messages');
+    expect(format.value('messages', 'yes')).toBe('Allowed');
+    expect(format.value('messages', 'no')).toBe('Not allowed');
+    expect(format.value('messages', null)).toBe('Not recorded');
     expect(format.value('line', 'Front brake pads')).toBe('Front brake pads');
   });
 });

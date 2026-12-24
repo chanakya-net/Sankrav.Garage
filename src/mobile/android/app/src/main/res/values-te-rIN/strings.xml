@@ -96,6 +96,7 @@
     <string name="jobs_fields_vehicle_moved_in">వాహనం ఈ కస్టమర్‌కు మార్చారు</string>
     <string name="jobs_fields_vehicle_moved_out">వాహనం ఈ కస్టమర్ నుండి మార్చారు</string>
     <string name="jobs_fields_message">సందేశం</string>
+    <string name="jobs_fields_messages">WhatsApp సందేశాలు</string>
     <string name="jobs_history_opened">జాబ్ తెరిచారు</string>
     <string name="jobs_history_intake_changed">ఇన్‌టేక్ మార్చారు</string>
     <string name="jobs_history_status_changed">స్థితి మార్చారు</string>
@@ -133,6 +134,8 @@
     <string name="jobs_history_customer_changed">కస్టమర్ వివరాలు మార్చారు</string>
     <string name="jobs_history_customer_message_requested">WhatsApp సందేశం పంపమని కోరారు</string>
     <string name="jobs_messages_title">WhatsApp సందేశం</string>
+    <string name="jobs_messages_allowed_yes">అనుమతి ఉంది</string>
+    <string name="jobs_messages_allowed_no">అనుమతి లేదు</string>
     <string name="jobs_messages_kind_job_received">వాహనం అందింది</string>
     <string name="jobs_messages_about_job_received">వాహనం మీ దగ్గర ఉందని కస్టమర్‌కు తెలిపి, జాబ్ నంబర్ ఇస్తుంది.</string>
     <string name="jobs_messages_send">%1$s కు పంపండి</string>
@@ -206,6 +209,8 @@
     <string name="error_job_status_move_forbidden">మీ పాత్రతో ఈ స్థితి మార్పు చేయలేరు.</string>
     <string name="error_job_closed">ఈ జాబ్ మూసివేయబడింది, మార్చలేరు.</string>
     <string name="error_message_already_sent">ఈ సందేశం ఈ నంబర్‌కు ఇప్పటికే పంపబడింది.</string>
+    <string name="error_message_consent_declined">ఈ కస్టమర్‌కు WhatsApp సందేశాలు వద్దు. దీన్ని కస్టమర్ వివరాల్లో మార్చవచ్చు.</string>
+    <string name="error_message_consent_missing">ఈ కస్టమర్‌ను WhatsApp సందేశాల గురించి అడగలేదు. సమాధానం సేవ్ చేయడానికి కస్టమర్ వివరాలను సవరించండి.</string>
     <string name="error_message_id_taken">ఈ సందేశాన్ని సేవ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.</string>
     <string name="error_message_off">కస్టమర్ సందేశాలు ఆఫ్‌లో ఉన్నాయి.</string>
     <string name="error_message_phone_not_indian">భారతీయ మొబైల్ నంబర్లకు మాత్రమే సందేశాలు పంపవచ్చు. ముందుగా కస్టమర్ నంబర్‌ను సరిచేయండి.</string>
@@ -279,6 +284,8 @@
     <string name="intake_customer_saved">కస్టమర్ సేవ్ అయ్యారు</string>
     <string name="intake_customer_email">కస్టమర్ ఇమెయిల్ (ఐచ్ఛికం)</string>
     <string name="intake_customer_email_hint">షేర్ చేసిన డాక్యుమెంట్ యాక్సెస్ కోడ్ పంపడానికి అవసరం</string>
+    <string name="intake_messages_consent">కస్టమర్ తమ వాహనం గురించి %1$s నుండి WhatsApp సందేశాలు పొందడానికి అంగీకరిస్తున్నారు</string>
+    <string name="intake_messages_consent_hint">కస్టమర్‌కు చెప్పండి. వారు వద్దంటే దీన్ని ఆఫ్ చేయండి.</string>
     <string name="outbox_sign_out_title">ఇంకా అప్‌లోడ్ కాలేదు</string>
     <string name="outbox_sign_out_confirm">సైన్ అవుట్</string>
     <string name="outbox_stay">సైన్ ఇన్‌లోనే ఉండు</string>
