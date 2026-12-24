@@ -111,8 +111,10 @@
             inputmode="tel"
             autocomplete="off"
             data-testid="new-customer-phone"
+            aria-describedby="new-customer-phone-hint"
             formControlName="phone"
             [attr.aria-invalid]="customerForm.controls.phone.touched && customerForm.controls.phone.invalid" />
+          <p class="text-sm text-[var(--ib-muted)]" id="new-customer-phone-hint">{{ 'intake.customerPhoneHint' | transloco }}</p>
         </div>
         <div class="grid gap-1.5">
           <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="new-customer-email">

@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">ইমেল</string>
     <string name="jobs_fields_vehicle_moved_in">গাড়ি এই গ্রাহকের কাছে আনা হয়েছে</string>
     <string name="jobs_fields_vehicle_moved_out">গাড়ি এই গ্রাহকের থেকে সরানো হয়েছে</string>
+    <string name="jobs_fields_message">বার্তা</string>
     <string name="jobs_history_opened">জব খোলা হয়েছে</string>
     <string name="jobs_history_intake_changed">ইনটেক বদলানো হয়েছে</string>
     <string name="jobs_history_status_changed">অবস্থা বদলানো হয়েছে</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">কাজ শেষের সারাংশ সেভ হয়েছে</string>
     <string name="jobs_history_job_delivered">গাড়ি ফেরত দেওয়া হয়েছে</string>
     <string name="jobs_history_customer_changed">গ্রাহকের তথ্য বদলানো হয়েছে</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp বার্তা পাঠাতে বলা হয়েছে</string>
+    <string name="jobs_messages_title">WhatsApp বার্তা</string>
+    <string name="jobs_messages_kind_job_received">গাড়ি পাওয়া গেছে</string>
+    <string name="jobs_messages_about_job_received">গাড়িটি আপনার কাছে আছে তা গ্রাহককে জানায় এবং জব নম্বর দেয়।</string>
+    <string name="jobs_messages_send">%1$s নম্বরে পাঠান</string>
+    <string name="jobs_messages_status_waiting">পাঠানোর অপেক্ষায়</string>
+    <string name="jobs_messages_status_queued">পাঠানো হচ্ছে</string>
+    <string name="jobs_messages_status_sent">পাঠানো হয়েছে</string>
+    <string name="jobs_messages_status_delivered">পৌঁছেছে</string>
+    <string name="jobs_messages_status_read">পড়া হয়েছে</string>
+    <string name="jobs_messages_status_failed">পাঠানো যায়নি। আবার চেষ্টা করুন বা গ্রাহককে কল করুন।</string>
+    <string name="jobs_messages_status_unconfirmed">নিশ্চিত হয়নি। বার্তা পৌঁছে থাকতে পারে, তাই নিশ্চিত হতে গ্রাহককে ফোন করুন।</string>
     <string name="jobs_history_price_changed_hidden">বদলানো হয়েছে (টাকার অঙ্ক লুকানো)</string>
     <string name="jobs_detail_customer_at_intake">ইনটেকের সময়ের গ্রাহক</string>
     <string name="jobs_detail_vehicle">গাড়ি</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">এই অবস্থা পরিবর্তন এখন অনুমোদিত নয়।</string>
     <string name="error_job_status_move_forbidden">আপনার ভূমিকায় এই অবস্থা পরিবর্তন করা যায় না।</string>
     <string name="error_job_closed">এই জব বন্ধ, বদলানো যাবে না।</string>
+    <string name="error_message_already_sent">এই বার্তা এই নম্বরে আগেই পাঠানো হয়েছে।</string>
+    <string name="error_message_id_taken">এই বার্তা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="error_message_off">গ্রাহক বার্তা বন্ধ আছে।</string>
+    <string name="error_message_phone_not_indian">শুধু ভারতীয় মোবাইল নম্বরে বার্তা যেতে পারে। আগে গ্রাহকের নম্বর ঠিক করুন।</string>
+    <string name="error_message_recipient_changed">গ্রাহকের নম্বর বদলে গেছে। সেটি দেখে আবার পাঠান।</string>
+    <string name="error_message_template_unavailable">এই বার্তা এখনও পাঠানোর জন্য তৈরি নয়।</string>
     <string name="error_job_request_key_reused">এই জব অন্য বিবরণ দিয়ে আগেই খোলা হয়েছে। আবার চেষ্টার আগে জব বুক দেখুন।</string>
     <string name="error_job_assignee_not_found">ওই কর্মী এই ওয়ার্কশপে সক্রিয় নন।</string>
     <string name="error_job_note_id_taken">এই নোট অন্য লেখা দিয়ে আগেই সংরক্ষিত।</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">নতুন গ্রাহক</string>
     <string name="intake_customer_name">গ্রাহকের নাম</string>
     <string name="intake_customer_phone">গ্রাহকের ফোন</string>
+    <string name="intake_customer_phone_hint">10 সংখ্যার নম্বর লিখুন। সংরক্ষণ করলে +91 নিজে থেকে যোগ হয়।</string>
     <string name="intake_save_customer">গ্রাহক সংরক্ষণ করুন</string>
     <string name="intake_phone_matches_title">এই ফোন নম্বর আগে থেকেই ব্যবহৃত</string>
     <string name="intake_phone_matches_body">দুজন একই ফোন ব্যবহার করতে পারেন। এঁদের একজনকে বেছে নিন, বা নতুন গ্রাহক তৈরি করুন।</string>

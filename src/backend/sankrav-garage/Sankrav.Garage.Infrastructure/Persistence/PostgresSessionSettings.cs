@@ -24,6 +24,9 @@ public static class PostgresSessionSettings
     /// <summary>Lets the push dispatcher list which workshops have alerts to plan or pushes due, across workshops.</summary>
     public const string PushDispatchCutoffSetting = "app.push_dispatch_cutoff";
 
+    /// <summary>Lets the message dispatcher list which workshops have customer messages due, across workshops.</summary>
+    public const string MessageDispatchCutoffSetting = "app.message_dispatch_cutoff";
+
     public static async Task SetLocalConfigAsync(
         this DbContext dbContext,
         string settingName,

@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">Email</string>
     <string name="jobs_fields_vehicle_moved_in">Vehicle moved in</string>
     <string name="jobs_fields_vehicle_moved_out">Vehicle moved out</string>
+    <string name="jobs_fields_message">Message</string>
     <string name="jobs_history_opened">Job opened</string>
     <string name="jobs_history_intake_changed">Intake changed</string>
     <string name="jobs_history_status_changed">Status changed</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">Completion summary saved</string>
     <string name="jobs_history_job_delivered">Vehicle delivered</string>
     <string name="jobs_history_customer_changed">Customer details changed</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp message requested</string>
+    <string name="jobs_messages_title">WhatsApp message</string>
+    <string name="jobs_messages_kind_job_received">Vehicle received</string>
+    <string name="jobs_messages_about_job_received">Tells the customer that you have the vehicle, and gives the job number.</string>
+    <string name="jobs_messages_send">Send to %1$s</string>
+    <string name="jobs_messages_status_waiting">Waiting to be sent</string>
+    <string name="jobs_messages_status_queued">Being sent</string>
+    <string name="jobs_messages_status_sent">Sent</string>
+    <string name="jobs_messages_status_delivered">Delivered</string>
+    <string name="jobs_messages_status_read">Read</string>
+    <string name="jobs_messages_status_failed">Not sent. Try again or call the customer.</string>
+    <string name="jobs_messages_status_unconfirmed">Not confirmed. It may have arrived, so call the customer to be sure.</string>
     <string name="jobs_history_price_changed_hidden">Changed (amount hidden)</string>
     <string name="jobs_detail_customer_at_intake">Customer at intake</string>
     <string name="jobs_detail_vehicle">Vehicle</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">This status change is not allowed now.</string>
     <string name="error_job_status_move_forbidden">Your role cannot make this status change.</string>
     <string name="error_job_closed">This job is closed and cannot be changed.</string>
+    <string name="error_message_already_sent">This message was already sent to this number.</string>
+    <string name="error_message_id_taken">This message could not be saved. Try again.</string>
+    <string name="error_message_off">Customer messages are switched off.</string>
+    <string name="error_message_phone_not_indian">Only Indian mobile numbers can get messages. Correct the customer\'s number first.</string>
+    <string name="error_message_recipient_changed">The customer\'s number changed. Check it and send again.</string>
+    <string name="error_message_template_unavailable">This message is not ready to be sent yet.</string>
     <string name="error_job_request_key_reused">This job was already opened with different details. Check the job book before trying again.</string>
     <string name="error_job_assignee_not_found">That staff member is not active in this workshop.</string>
     <string name="error_job_note_id_taken">This note was already saved with different text.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">New customer</string>
     <string name="intake_customer_name">Customer name</string>
     <string name="intake_customer_phone">Customer phone</string>
+    <string name="intake_customer_phone_hint">Enter the 10-digit number. +91 is added when you save.</string>
     <string name="intake_save_customer">Save customer</string>
     <string name="intake_phone_matches_title">This phone number is already used</string>
     <string name="intake_phone_matches_body">Two people can share one phone. Use one of these customers, or create a new customer.</string>

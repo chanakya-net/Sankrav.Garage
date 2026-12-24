@@ -8,6 +8,9 @@
   "jobs_job_number": [
     "number"
   ],
+  "jobs_messages_send": [
+    "phone"
+  ],
   "jobs_detail_move_to": [
     "status"
   ],

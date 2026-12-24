@@ -15,6 +15,7 @@ using Sankrav.Garage.Application.Features.Auth.Abstractions;
 using Sankrav.Garage.Application.Features.Customers.Abstractions;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Jobs.Abstractions;
+using Sankrav.Garage.Application.Features.Messages.Abstractions;
 using Sankrav.Garage.Application.Features.Photos.Abstractions;
 using Sankrav.Garage.Application.Features.Work.Abstractions;
 using Sankrav.Garage.Application.Features.Workshops.Abstractions;
@@ -119,6 +120,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentPersistence, DocumentPersistence>();
         services.AddScoped<IJobWorkPersistence, JobWorkPersistence>();
         services.AddScoped<IApprovalPersistence, ApprovalPersistence>();
+        services.AddScoped<IJobMessagePersistence, JobMessagePersistence>();
         services.AddSingleton<IApprovalIdentityPrimitives, ApprovalIdentityPrimitives>();
         services.AddSingleton<IApprovalPageRenderer, ApprovalPageRenderer>();
 
@@ -181,7 +183,9 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<MessagingOptions>, MessagingOptionsValidator>();
         services.AddSingleton<MessagingConnectionCheck>();
         services.AddScoped<MessageTemplateCatalog>();
-        services.AddScoped<IMessageTemplateCatalog>(provider => provider.GetRequiredService<MessageTemplateCatalog>());
+        services.AddScoped<IMessageTemplateCatalog, MessageTemplateCatalog>();
+        services.AddScoped<JobMessageDispatchStore>();
+        services.AddSingleton<JobMessageDispatcher>();
         if (!MessagingOptions.IsEnabledIn(configuration))
         {
             services.AddSingleton<ICustomerMessaging, DisabledCustomerMessaging>();
@@ -199,6 +203,7 @@ public static class DependencyInjection
         });
         services.AddSingleton<ICustomerMessaging, SankravMessaging>();
         services.AddHostedService<MessageTemplateWorker>();
+        services.AddHostedService<JobMessageWorker>();
     }
 
     internal static string EnforcePoolBudget(string connectionString)

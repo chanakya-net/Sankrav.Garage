@@ -201,6 +201,7 @@ private fun CustomerFields(
         spec =
             FieldSpec(
                 label = stringResource(R.string.intake_customer_phone),
+                supporting = stringResource(R.string.intake_customer_phone_hint),
                 error = errors.phone?.let { textOf(it) },
                 maxLength = CustomerLimits.PHONE,
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),

@@ -246,6 +246,12 @@ public static class TenantPolicyManifest
             PredicateColumn: "workshop_id",
             RequiredIndexColumn: "workshop_id"),
         new(
+            "job_messages",
+            TableTenantCategory.WorkshopData,
+            PolicyNames: ["job_messages_workshop_isolation", "job_messages_dispatch_scan"],
+            PredicateColumn: "workshop_id",
+            RequiredIndexColumn: "workshop_id"),
+        new(
             "customer_changes",
             TableTenantCategory.WorkshopData,
             PolicyNames: ["customer_changes_select", "customer_changes_insert"],

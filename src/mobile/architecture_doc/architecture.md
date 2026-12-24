@@ -84,6 +84,11 @@ memory. Restoration checks the returning member and role, then reads the job aga
 A locked, inaccessible or different job cannot consume it. Selecting the restored job keeps the claimed result
 until that job's Photos task applies it. Sign-out, a closed or revoked job, or binding another job drops it at once.
 
+The Intake tab ends with the customer's WhatsApp messages (`JobMessages`, `JobMessagesSection`) for desk roles, unless
+messaging is off. The button names the number the server will use and sends only a message ID, a kind and the
+`recipientKey` that stands for that number. The ID is kept after a lost reply, so pressing again never sends twice. A
+read started before a message was saved is dropped. The newest status is a polite live region. The queue for offline work does not hold messages.
+
 `JobFeatures` supplies Photos, Work and Notes to `JobsRoute`. Changing or closing a job clears the feature
 models. Outbox events carry the workspace epoch and job ID. A revoked job leaves the list and detail immediately,
 and a successful send refreshes the matching open job. Only the selected supplied tab activates its content.

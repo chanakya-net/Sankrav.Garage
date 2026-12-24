@@ -46,7 +46,7 @@ internal enum class JobMode {
 
 internal object JobModeSerializer : TolerantEnumSerializer<JobMode>("JobMode", JobMode.entries, JobMode.Unknown)
 
-/** All 35 server event kinds. History renders [Unknown] with a safe generic label. */
+/** All 36 server event kinds. History renders [Unknown] with a safe generic label. */
 @Serializable(with = JobEventKindSerializer::class)
 internal enum class JobEventKind {
     Opened,
@@ -84,6 +84,7 @@ internal enum class JobEventKind {
     JobCompleted,
     JobDelivered,
     CustomerChanged,
+    CustomerMessageRequested,
     Unknown,
 }
 

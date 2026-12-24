@@ -108,7 +108,10 @@ export function setup(extraProviders: unknown[] = []): { http: HttpTestingContro
  * while the code under test is still waiting on the network. A test that never set up HTTP has nothing to check.
  */
 export function verifyNoPendingRequests(): void {
-  TestBed.inject(HttpTestingController, null)?.verify();
+  const http = TestBed.inject(HttpTestingController, null);
+  // The open job also asks which customer messages it may offer; job-messages.spec.ts checks those requests.
+  http?.match((r) => r.method === 'GET' && r.url.endsWith('/messages'));
+  http?.verify();
 }
 
 export type DetailStore = InstanceType<typeof JobDetailStore>;

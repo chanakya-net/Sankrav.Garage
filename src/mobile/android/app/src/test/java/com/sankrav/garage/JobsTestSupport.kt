@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit
 
 internal const val JOB_ID = "c0000000-0000-0000-0000-00000000000c"
 internal const val OTHER_JOB = "d0000000-0000-0000-0000-00000000000d"
-private const val CUSTOMER = "f0000000-0000-0000-0000-00000000000f"
+internal const val CUSTOMER = "f0000000-0000-0000-0000-00000000000f"
 private const val VEHICLE = "f1000000-0000-0000-0000-00000000000f"
 private const val TIMEOUT_MS = 5_000L
 

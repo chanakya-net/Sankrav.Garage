@@ -89,7 +89,10 @@ internal object JobFieldFormat {
             "email" to R.string.jobs_fields_email,
             "vehicleMovedIn" to R.string.jobs_fields_vehicle_moved_in,
             "vehicleMovedOut" to R.string.jobs_fields_vehicle_moved_out,
+            "message" to R.string.jobs_fields_message,
         )
+
+    private val messages: Map<String, Int> = mapOf("JobReceived" to R.string.jobs_messages_kind_job_received)
 
     private val lockReasons: Map<String, Int> =
         mapOf(
@@ -180,6 +183,7 @@ internal object JobFieldFormat {
             "method" -> mapped(methods, raw)
             "kind" -> mapped(kinds, raw)
             "approval" -> mapped(decisions, raw)
+            "message" -> mapped(messages, raw)
             "quantity" -> TextValue.Literal(MoneyMath.normalizeQuantity(raw) ?: raw)
             "unitPricePaise" -> price(raw, context)
             else -> TextValue.Literal(raw)

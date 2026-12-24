@@ -59,7 +59,7 @@ internal fun JobsRoute(
     val layout = LocalAdaptiveLayout.current
     val list = layout?.list
     val detail = layout?.detail
-    val host = TabHost(workspace, tabs, model::refreshJob)
+    val host = TabHost(workspace, tabs, model.messages, model::refreshJob)
     Box(Modifier.fillMaxSize().testTag("jobs")) {
         if (list != null && detail != null) {
             TwoPane(state, model, list, detail, PaneContent(listState, host, onNewJob))

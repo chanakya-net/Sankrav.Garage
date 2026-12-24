@@ -1,0 +1,187 @@
+using Sankrav.Garage.Domain.Enums;
+
+namespace Sankrav.Garage.Domain.Entities;
+
+/// <summary>A filled-in template field.</summary>
+public sealed record JobMessageField(string Name, string Value)
+{
+    // Values are customer data: never print them.
+    public override string ToString() => nameof(JobMessageField);
+}
+
+/// <summary>The approved template revision and its values, frozen when staff press the button.</summary>
+public sealed record JobMessageContent(string TemplateKey, string Locale, int Revision, string Category)
+{
+    public IReadOnlyList<JobMessageField> Body { get; init; } = [];
+}
+
+public sealed record JobMessageInput(
+    Guid Id,
+    Guid WorkshopId,
+    Guid JobId,
+    JobMessageKind Kind,
+    string RecipientPhone,
+    JobMessageContent Content,
+    Guid RequestedBy);
+
+/// <summary>
+/// One WhatsApp message staff asked for on a job. It is saved in the transaction of the request and sent afterwards.
+/// The content never changes, so every retry repeats the same message under the same dispatch ID and Messages
+/// delivers it once.
+/// </summary>
+public sealed class JobMessage
+{
+    public const int PhoneMaxLength = 16;
+    public const int TemplateTextMaxLength = 128;
+    public const int OutcomeMaxLength = 64;
+
+    /// <summary>A message about a vehicle just received is old news after this. Messages allows at most 24 hours.</summary>
+    public static readonly TimeSpan SendWindow = TimeSpan.FromHours(6);
+
+    /// <summary>How long after the send window the delivery status is still read.</summary>
+    public static readonly TimeSpan StatusWindow = TimeSpan.FromHours(24);
+
+    /// <summary>A claim not recorded by then was lost in a crash; the message is due again.</summary>
+    public static readonly TimeSpan ClaimLease = TimeSpan.FromMinutes(5);
+
+    private static readonly int[] DelaySeconds = [5, 15, 30, 60, 120, 300, 900, 1800, 3600];
+
+    private JobMessage()
+    {
+    }
+
+    /// <summary>Made by the browser or phone, so a repeated request finds the first one.</summary>
+    public Guid Id { get; private set; }
+    public Guid WorkshopId { get; private set; }
+    public Guid JobId { get; private set; }
+
+    /// <summary>The ID Messages knows. Made here, so no client can choose one that another workshop uses.</summary>
+    public Guid DispatchId { get; private set; }
+    public JobMessageKind Kind { get; private set; }
+    public JobMessageStatus Status { get; private set; }
+    public string RecipientPhone { get; private set; } = string.Empty;
+    public string TemplateKey { get; private set; } = string.Empty;
+    public string Locale { get; private set; } = string.Empty;
+    public int Revision { get; private set; }
+    public string Category { get; private set; } = string.Empty;
+    public IReadOnlyList<JobMessageField> Body { get; private set; } = [];
+    public Guid RequestedBy { get; private set; }
+    public DateTimeOffset RequestedAt { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>When to send or to read the status next. Null when nothing is left to do.</summary>
+    public DateTimeOffset? NextActionAt { get; private set; }
+    public int Attempts { get; private set; }
+
+    /// <summary>
+    /// An earlier attempt was claimed and never confirmed, so Messages may hold the message. Read it on a claimed
+    /// message that is still waiting: the claim itself is the first attempt.
+    /// </summary>
+    public bool MayHaveLeft => Attempts > 1;
+    public long DeliveryVersion { get; private set; }
+
+    /// <summary>Why it failed, as a short code. Never provider text.</summary>
+    public string? Outcome { get; private set; }
+
+    public static JobMessage Create(JobMessageInput input, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return new JobMessage
+        {
+            Id = input.Id,
+            WorkshopId = input.WorkshopId,
+            JobId = input.JobId,
+            DispatchId = Guid.NewGuid(),
+            Kind = input.Kind,
+            Status = JobMessageStatus.Waiting,
+            RecipientPhone = input.RecipientPhone,
+            TemplateKey = input.Content.TemplateKey,
+            Locale = input.Content.Locale,
+            Revision = input.Content.Revision,
+            Category = input.Content.Category,
+            Body = input.Content.Body,
+            RequestedBy = input.RequestedBy,
+            RequestedAt = now,
+            ExpiresAt = now + SendWindow,
+            UpdatedAt = now,
+            NextActionAt = now,
+        };
+    }
+
+    public void Claim(DateTimeOffset now)
+    {
+        Attempts++;
+        NextActionAt = now + ClaimLease;
+    }
+
+    /// <summary>Messages could not be reached. The message or its status is tried again later.</summary>
+    public void RetryLater(DateTimeOffset now) => Schedule(now);
+
+    public void MarkQueued(DateTimeOffset now)
+    {
+        if (Status != JobMessageStatus.Waiting)
+        {
+            return;
+        }
+
+        Status = JobMessageStatus.Queued;
+        UpdatedAt = now;
+        Attempts = 0;
+        Schedule(now);
+    }
+
+    /// <summary>
+    /// The send window closed, or the message was refused, after an attempt whose result was lost. Messages may have
+    /// it, so only its status is followed from here on and staff cannot send another.
+    /// </summary>
+    public void LeaveUnconfirmed(DateTimeOffset now) => MoveTo(JobMessageStatus.Unconfirmed, now);
+
+    /// <summary>
+    /// Applies what Messages reported. An older version is ignored. A null status is no news, but its version counts,
+    /// so an older answer arriving later is still ignored. A message that arrived can only become read.
+    /// </summary>
+    public void ApplyDelivery(JobMessageStatus? status, string? reason, long version, DateTimeOffset now)
+    {
+        var isNews = version > DeliveryVersion;
+        DeliveryVersion = Math.Max(version, DeliveryVersion);
+        if (!isNews || status is not { } reported || reported == Status
+            || (Status == JobMessageStatus.Delivered && reported != JobMessageStatus.Read))
+        {
+            Schedule(now);
+        }
+        else if (reported == JobMessageStatus.Failed)
+        {
+            Fail(reason ?? "NotDelivered", now);
+        }
+        else
+        {
+            MoveTo(reported, now);
+        }
+    }
+
+    public void Fail(string outcome, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        Status = JobMessageStatus.Failed;
+        Outcome = outcome.Length > OutcomeMaxLength ? outcome[..OutcomeMaxLength] : outcome;
+        UpdatedAt = now;
+        NextActionAt = null;
+    }
+
+    private void MoveTo(JobMessageStatus status, DateTimeOffset now)
+    {
+        Status = status;
+        UpdatedAt = now;
+        Schedule(now);
+    }
+
+    private void Schedule(DateTimeOffset now)
+    {
+        var finished = Status is JobMessageStatus.Read or JobMessageStatus.Failed
+            || now >= ExpiresAt + StatusWindow;
+        NextActionAt = finished
+            ? null
+            : now.AddSeconds(DelaySeconds[Math.Clamp(Attempts - 1, 0, DelaySeconds.Length - 1)]);
+    }
+}

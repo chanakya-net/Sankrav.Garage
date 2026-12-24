@@ -78,7 +78,7 @@ public sealed class JobBookIntegrationTests(SharedPostgresFixture postgres)
         var current = await owner.Client.GetFromJsonAsync<CustomerDto>(path, GarageApiFactory.JsonOptions);
         Assert.Equal(job.CustomerId, current!.Id);
         Assert.Equal("Current Name", current.Name);
-        Assert.Equal("9123456789", current.Phone);
+        Assert.Equal("+91 91234 56789", current.Phone);
         Assert.Equal("contact@example.test", current.Email);
         Assert.Equal(job.VehicleId, Assert.Single(current.Vehicles).Id);
         var detail = await owner.Client.GetFromJsonAsync<JobDetailDto>($"/api/jobs/{job.Id}", GarageApiFactory.JsonOptions);

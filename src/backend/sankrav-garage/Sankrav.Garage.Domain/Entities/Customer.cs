@@ -47,8 +47,8 @@ public sealed class Customer
             Id = Guid.NewGuid(),
             WorkshopId = workshopId,
             Name = name.Trim(),
-            Phone = phone.Trim(),
-            PhoneNormalized = ContactNormalization.NormalizePhone(phone),
+            Phone = ContactNormalization.FormatPhone(phone),
+            PhoneNormalized = ContactNormalization.NormalizePhone(ContactNormalization.FormatPhone(phone)),
             Email = normalizedEmail,
             CreatedAt = now,
             UpdatedAt = now,
@@ -72,8 +72,8 @@ public sealed class Customer
         }
 
         Name = name.Trim();
-        Phone = phone.Trim();
-        PhoneNormalized = ContactNormalization.NormalizePhone(phone);
+        Phone = ContactNormalization.FormatPhone(phone);
+        PhoneNormalized = ContactNormalization.NormalizePhone(Phone);
         if (updateEmail)
         {
             Email = normalizedEmail;

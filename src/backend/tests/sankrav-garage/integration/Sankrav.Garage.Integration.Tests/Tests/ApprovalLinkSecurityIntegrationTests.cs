@@ -138,10 +138,12 @@ public sealed class ApprovalLinkSecurityIntegrationTests(SharedPostgresFixture p
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: Blob);
         var (owner, job) = await Stage5.SetupJobAsync(factory, "flag@g.in", "KL07FL0001", "f1@gmail.com");
 
-        // A name typo fix by the sender is recorded but does not flag the request.
+        // A name typo fix by the sender is recorded but does not flag the request, also when the number was saved
+        // before +91 was added to it.
+        await ApprovalSql.ExecAsync(db, "UPDATE customers SET phone = '98470 12345', phone_normalized = '9847012345'");
         var rename = await owner.Client.PutAsJsonAsync(
             $"/api/customers/{job.CustomerId}",
-            new { name = "Ravi Kumaar", phone = Stage5.CustomerPhone },
+            new { name = "Ravi Kumaar", phone = "98470 12345" },
             GarageApiFactory.JsonOptions);
         Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
         var (_, work, documentId) = await ApprovalPage.EstimateAndSendAsync(factory, owner.Client, job.Id, ("Brake pads", 180_000));
@@ -154,6 +156,7 @@ public sealed class ApprovalLinkSecurityIntegrationTests(SharedPostgresFixture p
             GarageApiFactory.JsonOptions);
         Assert.True(link.IsSuccessStatusCode, $"link creation returned {(int)link.StatusCode}");
         var history = await GarageActors.ReadAsync<IReadOnlyList<JobEventDto>>(await owner.Client.GetAsync($"/api/jobs/{job.Id}/history"));
+        Assert.DoesNotContain(history, e => e.Changes.Any(c => c.Field == "phone"));
         var change = Assert.Single(history, e => e.Kind == JobEventKind.CustomerChanged && e.Changes.Any(c => c.Field == "email"));
         Assert.Contains(change.Changes, c => c.Field == "email" && c.To == "s•••@g•••.com");
 

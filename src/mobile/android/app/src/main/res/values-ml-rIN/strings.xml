@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">ഇമെയിൽ</string>
     <string name="jobs_fields_vehicle_moved_in">വാഹനം ഈ ഉപഭോക്താവിലേക്ക് മാറ്റി</string>
     <string name="jobs_fields_vehicle_moved_out">വാഹനം ഈ ഉപഭോക്താവിൽ നിന്ന് മാറ്റി</string>
+    <string name="jobs_fields_message">സന്ദേശം</string>
     <string name="jobs_history_opened">ജോലി തുറന്നു</string>
     <string name="jobs_history_intake_changed">ഇൻടേക്ക് വിവരങ്ങൾ മാറ്റി</string>
     <string name="jobs_history_status_changed">നില മാറ്റി</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">പണി പൂർത്തിയായ സംഗ്രഹം സേവ് ചെയ്തു</string>
     <string name="jobs_history_job_delivered">വാഹനം കൈമാറി</string>
     <string name="jobs_history_customer_changed">ഉപഭോക്തൃ വിവരങ്ങൾ മാറ്റി</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp സന്ദേശം അയയ്ക്കാൻ ആവശ്യപ്പെട്ടു</string>
+    <string name="jobs_messages_title">WhatsApp സന്ദേശം</string>
+    <string name="jobs_messages_kind_job_received">വാഹനം ലഭിച്ചു</string>
+    <string name="jobs_messages_about_job_received">വാഹനം നിങ്ങളുടെ പക്കലുണ്ടെന്ന് ഉപഭോക്താവിനെ അറിയിക്കുകയും ജോബ് നമ്പർ നൽകുകയും ചെയ്യുന്നു.</string>
+    <string name="jobs_messages_send">%1$s ലേക്ക് അയയ്ക്കുക</string>
+    <string name="jobs_messages_status_waiting">അയയ്ക്കാൻ കാത്തിരിക്കുന്നു</string>
+    <string name="jobs_messages_status_queued">അയയ്ക്കുന്നു</string>
+    <string name="jobs_messages_status_sent">അയച്ചു</string>
+    <string name="jobs_messages_status_delivered">എത്തി</string>
+    <string name="jobs_messages_status_read">വായിച്ചു</string>
+    <string name="jobs_messages_status_failed">അയച്ചില്ല. വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ ഉപഭോക്താവിനെ വിളിക്കുക.</string>
+    <string name="jobs_messages_status_unconfirmed">സ്ഥിരീകരിച്ചിട്ടില്ല. സന്ദേശം എത്തിയിരിക്കാം, അതിനാൽ ഉറപ്പാക്കാൻ ഉപഭോക്താവിനെ വിളിക്കുക.</string>
     <string name="jobs_history_price_changed_hidden">മാറ്റി (തുക മറച്ചിരിക്കുന്നു)</string>
     <string name="jobs_detail_customer_at_intake">ഇൻടേക്ക് സമയത്തെ ഉപഭോക്താവ്</string>
     <string name="jobs_detail_vehicle">വാഹനം</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">ഈ നില മാറ്റം ഇപ്പോൾ അനുവദനീയമല്ല.</string>
     <string name="error_job_status_move_forbidden">നിങ്ങളുടെ റോളിന് ഈ നില മാറ്റം വരുത്താനാവില്ല.</string>
     <string name="error_job_closed">ഈ ജോലി അടച്ചതാണ്, മാറ്റാനാവില്ല.</string>
+    <string name="error_message_already_sent">ഈ സന്ദേശം ഈ നമ്പറിലേക്ക് ഇതിനകം അയച്ചിട്ടുണ്ട്.</string>
+    <string name="error_message_id_taken">ഈ സന്ദേശം സംരക്ഷിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.</string>
+    <string name="error_message_off">ഉപഭോക്തൃ സന്ദേശങ്ങൾ ഓഫാണ്.</string>
+    <string name="error_message_phone_not_indian">ഇന്ത്യൻ മൊബൈൽ നമ്പറുകളിലേക്ക് മാത്രമേ സന്ദേശം അയയ്ക്കാനാകൂ. ആദ്യം ഉപഭോക്താവിന്റെ നമ്പർ തിരുത്തുക.</string>
+    <string name="error_message_recipient_changed">ഉപഭോക്താവിന്റെ നമ്പർ മാറി. അത് പരിശോധിച്ച് വീണ്ടും അയയ്ക്കുക.</string>
+    <string name="error_message_template_unavailable">ഈ സന്ദേശം അയയ്ക്കാൻ ഇതുവരെ തയ്യാറായിട്ടില്ല.</string>
     <string name="error_job_request_key_reused">ഈ ജോലി മറ്റ് വിശദാംശങ്ങളോടെ ഇതിനകം തുറന്നിട്ടുണ്ട്. വീണ്ടും ശ്രമിക്കുംമുമ്പ് ജോലിപ്പുസ്തകം പരിശോധിക്കുക.</string>
     <string name="error_job_assignee_not_found">ആ ജീവനക്കാരൻ ഈ വർക്ക്ഷോപ്പിൽ സജീവമല്ല.</string>
     <string name="error_job_note_id_taken">ഈ കുറിപ്പ് മറ്റൊരു വാചകത്തോടെ ഇതിനകം സംരക്ഷിച്ചിട്ടുണ്ട്.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">പുതിയ ഉപഭോക്താവ്</string>
     <string name="intake_customer_name">ഉപഭോക്താവിന്റെ പേര്</string>
     <string name="intake_customer_phone">ഉപഭോക്താവിന്റെ ഫോൺ</string>
+    <string name="intake_customer_phone_hint">10 അക്ക നമ്പർ നൽകുക. സേവ് ചെയ്യുമ്പോൾ +91 തനിയെ ചേരും.</string>
     <string name="intake_save_customer">ഉപഭോക്താവിനെ സംരക്ഷിക്കുക</string>
     <string name="intake_phone_matches_title">ഈ ഫോൺ നമ്പർ ഇതിനകം ഉപയോഗത്തിലുണ്ട്</string>
     <string name="intake_phone_matches_body">രണ്ടുപേർക്ക് ഒരേ ഫോൺ പങ്കിടാം. ഇവരിൽ ഒരാളെ ഉപയോഗിക്കുക, അല്ലെങ്കിൽ പുതിയ ഉപഭോക്താവിനെ സൃഷ്ടിക്കുക.</string>

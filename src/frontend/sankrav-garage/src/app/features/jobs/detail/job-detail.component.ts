@@ -40,6 +40,7 @@ import { JobDetailStore } from './job-detail.store';
 import { JobDocumentsComponent } from './job-documents.component';
 import { JobHistoryComponent } from './job-history.component';
 import { JobIntakeSummaryComponent } from './job-intake-summary.component';
+import { JobMessagesComponent } from './job-messages.component';
 import { JobNotesComponent } from './job-notes.component';
 import { JobPhotosComponent } from './job-photos.component';
 import { JobWorkComponent } from './job-work.component';
@@ -65,6 +66,7 @@ type JobTab = 'intake' | 'work' | 'photos' | 'documents' | 'notes' | 'history';
     JobDocumentsComponent,
     JobHistoryComponent,
     JobIntakeSummaryComponent,
+    JobMessagesComponent,
     JobNotesComponent,
     JobPhotosComponent,
     JobWorkComponent,
@@ -95,6 +97,7 @@ export class JobDetailComponent {
   private readonly auth = inject(AuthService);
   private readonly customers = inject(CustomerService);
   private readonly workTab = viewChild(JobWorkComponent);
+  private readonly customerMessages = viewChild(JobMessagesComponent);
   protected readonly editingCustomer = linkedSignal({
     source: () => [this.id(), this.auth.user()?.id, this.auth.activeWorkshop()?.memberId, this.store.canEditCustomer()],
     computation: () => false,
@@ -115,6 +118,7 @@ export class JobDetailComponent {
     this.editingCustomer.set(false);
     this.store.reload();
     this.workTab()?.refreshCustomer();
+    this.customerMessages()?.refresh();
   }
 
   protected readonly guidedPhotos = linkedSignal(() => this.photos() === 'intake');

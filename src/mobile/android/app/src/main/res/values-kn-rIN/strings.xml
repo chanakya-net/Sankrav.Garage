@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">ಇಮೇಲ್</string>
     <string name="jobs_fields_vehicle_moved_in">ವಾಹನ ಈ ಗ್ರಾಹಕರಿಗೆ ಸೇರಿಸಲಾಗಿದೆ</string>
     <string name="jobs_fields_vehicle_moved_out">ವಾಹನ ಈ ಗ್ರಾಹಕರಿಂದ ತೆಗೆಯಲಾಗಿದೆ</string>
+    <string name="jobs_fields_message">ಸಂದೇಶ</string>
     <string name="jobs_history_opened">ಕೆಲಸ ತೆರೆಯಲಾಯಿತು</string>
     <string name="jobs_history_intake_changed">ಇನ್‌ಟೇಕ್ ಬದಲಾಯಿಸಲಾಯಿತು</string>
     <string name="jobs_history_status_changed">ಸ್ಥಿತಿ ಬದಲಾಯಿಸಲಾಯಿತು</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">ಕೆಲಸ ಮುಗಿದ ಸಾರಾಂಶ ಉಳಿಸಲಾಗಿದೆ</string>
     <string name="jobs_history_job_delivered">ವಾಹನ ಹಸ್ತಾಂತರಿಸಲಾಗಿದೆ</string>
     <string name="jobs_history_customer_changed">ಗ್ರಾಹಕರ ವಿವರ ಬದಲಾಗಿದೆ</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp ಸಂದೇಶ ಕಳುಹಿಸಲು ಕೋರಲಾಗಿದೆ</string>
+    <string name="jobs_messages_title">WhatsApp ಸಂದೇಶ</string>
+    <string name="jobs_messages_kind_job_received">ವಾಹನ ಸ್ವೀಕರಿಸಲಾಗಿದೆ</string>
+    <string name="jobs_messages_about_job_received">ವಾಹನ ನಿಮ್ಮ ಬಳಿ ಇದೆ ಎಂದು ಗ್ರಾಹಕರಿಗೆ ತಿಳಿಸಿ, ಜಾಬ್ ಸಂಖ್ಯೆ ನೀಡುತ್ತದೆ.</string>
+    <string name="jobs_messages_send">%1$s ಗೆ ಕಳುಹಿಸಿ</string>
+    <string name="jobs_messages_status_waiting">ಕಳುಹಿಸಲು ಕಾಯುತ್ತಿದೆ</string>
+    <string name="jobs_messages_status_queued">ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ</string>
+    <string name="jobs_messages_status_sent">ಕಳುಹಿಸಲಾಗಿದೆ</string>
+    <string name="jobs_messages_status_delivered">ತಲುಪಿದೆ</string>
+    <string name="jobs_messages_status_read">ಓದಲಾಗಿದೆ</string>
+    <string name="jobs_messages_status_failed">ಕಳುಹಿಸಲಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಗ್ರಾಹಕರಿಗೆ ಕರೆ ಮಾಡಿ.</string>
+    <string name="jobs_messages_status_unconfirmed">ದೃಢಪಟ್ಟಿಲ್ಲ. ಸಂದೇಶ ತಲುಪಿರಬಹುದು, ಆದ್ದರಿಂದ ಖಚಿತಪಡಿಸಲು ಗ್ರಾಹಕರಿಗೆ ಕರೆ ಮಾಡಿ.</string>
     <string name="jobs_history_price_changed_hidden">ಬದಲಾಗಿದೆ (ಮೊತ್ತ ಮರೆಮಾಡಲಾಗಿದೆ)</string>
     <string name="jobs_detail_customer_at_intake">ಇನ್‌ಟೇಕ್ ಸಮಯದ ಗ್ರಾಹಕ</string>
     <string name="jobs_detail_vehicle">ವಾಹನ</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">ಈ ಸ್ಥಿತಿ ಬದಲಾವಣೆಗೆ ಈಗ ಅನುಮತಿ ಇಲ್ಲ.</string>
     <string name="error_job_status_move_forbidden">ನಿಮ್ಮ ಪಾತ್ರಕ್ಕೆ ಈ ಸ್ಥಿತಿ ಬದಲಾವಣೆ ಮಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ.</string>
     <string name="error_job_closed">ಈ ಕೆಲಸ ಮುಚ್ಚಲಾಗಿದೆ, ಬದಲಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.</string>
+    <string name="error_message_already_sent">ಈ ಸಂದೇಶವನ್ನು ಈ ಸಂಖ್ಯೆಗೆ ಈಗಾಗಲೇ ಕಳುಹಿಸಲಾಗಿದೆ.</string>
+    <string name="error_message_id_taken">ಈ ಸಂದೇಶವನ್ನು ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
+    <string name="error_message_off">ಗ್ರಾಹಕ ಸಂದೇಶಗಳು ಆಫ್ ಆಗಿವೆ.</string>
+    <string name="error_message_phone_not_indian">ಭಾರತೀಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಗಳಿಗೆ ಮಾತ್ರ ಸಂದೇಶ ಕಳುಹಿಸಬಹುದು. ಮೊದಲು ಗ್ರಾಹಕರ ಸಂಖ್ಯೆಯನ್ನು ಸರಿಪಡಿಸಿ.</string>
+    <string name="error_message_recipient_changed">ಗ್ರಾಹಕರ ಸಂಖ್ಯೆ ಬದಲಾಗಿದೆ. ಅದನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಕಳುಹಿಸಿ.</string>
+    <string name="error_message_template_unavailable">ಈ ಸಂದೇಶ ಕಳುಹಿಸಲು ಇನ್ನೂ ಸಿದ್ಧವಾಗಿಲ್ಲ.</string>
     <string name="error_job_request_key_reused">ಈ ಕೆಲಸ ಬೇರೆ ವಿವರಗಳೊಂದಿಗೆ ಈಗಾಗಲೇ ತೆರೆಯಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ಕೆಲಸದ ಪುಸ್ತಕ ನೋಡಿ.</string>
     <string name="error_job_assignee_not_found">ಆ ಸಿಬ್ಬಂದಿ ಈ ವರ್ಕ್‌ಶಾಪ್‌ನಲ್ಲಿ ಸಕ್ರಿಯರಾಗಿಲ್ಲ.</string>
     <string name="error_job_note_id_taken">ಈ ಟಿಪ್ಪಣಿ ಬೇರೆ ಪಠ್ಯದೊಂದಿಗೆ ಈಗಾಗಲೇ ಉಳಿದಿದೆ.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">ಹೊಸ ಗ್ರಾಹಕ</string>
     <string name="intake_customer_name">ಗ್ರಾಹಕರ ಹೆಸರು</string>
     <string name="intake_customer_phone">ಗ್ರಾಹಕರ ಫೋನ್</string>
+    <string name="intake_customer_phone_hint">10 ಅಂಕಿಯ ಸಂಖ್ಯೆ ಬರೆಯಿರಿ. ಉಳಿಸುವಾಗ +91 ತಾನಾಗಿಯೇ ಸೇರುತ್ತದೆ.</string>
     <string name="intake_save_customer">ಗ್ರಾಹಕರನ್ನು ಉಳಿಸಿ</string>
     <string name="intake_phone_matches_title">ಈ ಫೋನ್ ಸಂಖ್ಯೆ ಈಗಾಗಲೇ ಬಳಕೆಯಲ್ಲಿದೆ</string>
     <string name="intake_phone_matches_body">ಇಬ್ಬರು ಒಂದೇ ಫೋನ್ ಹಂಚಿಕೊಳ್ಳಬಹುದು. ಇವರಲ್ಲಿ ಒಬ್ಬರನ್ನು ಬಳಸಿ, ಅಥವಾ ಹೊಸ ಗ್ರಾಹಕರನ್ನು ರಚಿಸಿ.</string>

@@ -228,7 +228,7 @@ internal class GarageApiTest {
         assertEquals(Instant.parse("2026-12-17T04:30:00.1234567Z"), event.at)
         val job = garageJson.decodeFromString<JobDetailDto>(JOB.replace("\"InProgress\"", "\"OnHold\""))
         assertEquals(JobWorkStatus.Unknown, job.workStatus)
-        assertEquals(35, JobEventKind.entries.size - 1)
+        assertEquals(36, JobEventKind.entries.size - 1)
     }
 
     companion object {

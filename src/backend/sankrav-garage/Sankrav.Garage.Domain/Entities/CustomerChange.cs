@@ -57,7 +57,8 @@ public sealed class CustomerChange
             changes.Add(Record(customer, NameField, before.Name, customer.Name, memberId, now));
         }
 
-        if (!string.Equals(before.Phone, customer.Phone, StringComparison.Ordinal))
+        // +91 added to a number saved without it is the same number: nobody changed the contact.
+        if (!string.Equals(SameForm(before.Phone), SameForm(customer.Phone), StringComparison.Ordinal))
         {
             changes.Add(Record(customer, PhoneField, before.Phone, customer.Phone, memberId, now));
         }
@@ -69,6 +70,8 @@ public sealed class CustomerChange
 
         return changes;
     }
+
+    private static string SameForm(string phone) => ContactNormalization.IndianMobile(phone) ?? phone;
 
     public static string? Mask(string field, string? value)
     {

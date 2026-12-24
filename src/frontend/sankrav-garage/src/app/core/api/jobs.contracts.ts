@@ -38,7 +38,8 @@ export type JobEventKind =
   | 'WorkCorrected'
   | 'JobCompleted'
   | 'JobDelivered'
-  | 'CustomerChanged';
+  | 'CustomerChanged'
+  | 'CustomerMessageRequested';
 
 /** Every JobEventKind the server sends, in its own order (Domain/Enums/JobEnums.cs). */
 export const JOB_EVENT_KINDS: readonly JobEventKind[] = [
@@ -77,6 +78,7 @@ export const JOB_EVENT_KINDS: readonly JobEventKind[] = [
   'JobCompleted',
   'JobDelivered',
   'CustomerChanged',
+  'CustomerMessageRequested',
 ];
 
 export const JOB_WORK_STATUSES: readonly JobWorkStatus[] = [

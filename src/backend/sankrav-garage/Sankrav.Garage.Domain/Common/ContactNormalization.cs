@@ -26,6 +26,39 @@ public static class ContactNormalization
     public static string NormalizePhone(string? value) =>
         string.IsNullOrWhiteSpace(value) ? string.Empty : string.Concat(value.Where(char.IsAsciiDigit));
 
+    /// <summary>
+    /// Stored form of a customer's phone number. Staff type ten digits; an Indian mobile number gets its country
+    /// code, so "98765 43210" is saved as "+91 98765 43210". Anything else is kept as typed.
+    /// </summary>
+    public static string FormatPhone(string? value)
+    {
+        var typed = value?.Trim() ?? string.Empty;
+        var digits = NormalizePhone(typed);
+        return digits.Length == 10 && IsMobileStart(digits[0]) && typed.All(IsPhoneCharacter)
+            ? $"+91 {digits[..5]} {digits[5..]}"
+            : typed;
+    }
+
+    /// <summary>
+    /// The number as +91 and ten digits when it is an Indian mobile number, otherwise null. Ten digits saved before
+    /// the country code was added count as Indian too.
+    /// </summary>
+    public static string? IndianMobile(string? value)
+    {
+        var phone = FormatPhone(value);
+        if (!phone.StartsWith("+91", StringComparison.Ordinal) || !phone.Skip(1).All(IsPhoneCharacter))
+        {
+            return null;
+        }
+
+        var digits = NormalizePhone(phone);
+        return digits.Length == 12 && IsMobileStart(digits[2]) ? "+" + digits : null;
+    }
+
+    private static bool IsMobileStart(char digit) => digit is >= '6' and <= '9';
+
+    private static bool IsPhoneCharacter(char c) => char.IsAsciiDigit(c) || c is ' ' or '-' or '(' or ')';
+
     public static string? TrimToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

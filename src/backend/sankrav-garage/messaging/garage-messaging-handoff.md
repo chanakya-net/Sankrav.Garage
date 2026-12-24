@@ -1,10 +1,17 @@
 # Customer messages: handoff
 
-Status on 2026-12-23. Garage is connected to Sankrav Messages (WhatsApp), but **no Garage action sends a message yet**. Messaging is off by default.
+Status on 2026-12-24. Staff can send the first message, **job received**, with a button on the job (web and Android). Messaging is off by default, and the message cannot be sent until its approved template is published to Garage.
 
-Setup and commands are in the [backend README](../README.md#customer-messages). The rules a sending flow must keep are in the [architecture guide](../architecture_doc/architecture.md#customer-messages).
+A plain summary of what was built and what is left is in [Job received message](job-received-message.md). Setup and commands are in the [backend README](../README.md#customer-messages). The rules a sending flow must keep are in the [architecture guide](../architecture_doc/architecture.md#customer-messages).
 
-## Done in this PR
+## Owner's decisions (2026-12-24)
+
+- A message leaves only when a member of staff presses the button. Nothing is automatic.
+- Only Indian numbers. Staff type ten digits and Garage adds `+91` when it saves. Any other number is refused.
+- No customer consent step: these are service messages, and a customer who got one by mistake will call the workshop.
+- Job received comes first.
+
+## Done
 
 | Part | What it does | Where |
 |---|---|---|
@@ -15,6 +22,7 @@ Setup and commands are in the [backend README](../README.md#customer-messages). 
 | Safety | Refuses to start with an incomplete connection, needs `amqps://` outside Development and Testing, and removes broker credentials from logs | `MessagingOptions`, `LogEventRedactor` |
 | Local setup | Optional Compose overlay. A relay keeps the API off the Messages network | `src/backend/docker-compose.messaging.yml` |
 | Packages | `MessageBridge.Contracts` and `MessageBridge.Publisher`, with a checksum check in CI | `eng/messaging`, `eng/verify-messaging.sh` |
+| Job received | A button on the job's Intake tab for Owner, Manager and Adviser. The message is saved with the job, sent by a background worker, retried safely and shown with its status | `JobMessagesController`, `JobMessagePersistence`, `JobMessageDispatcher`, `job_messages` |
 
 ### What was proven
 
@@ -26,46 +34,41 @@ Setup and commands are in the [backend README](../README.md#customer-messages). 
 - The complete Garage app running with messaging on. The two checks above used small temporary programs around Garage's real code.
 - Any Azure environment.
 
-## Pending before Garage can message customers
+## Pending before customers get messages
 
 ### 1. Templates (Harbour and Meta)
 
-- [ ] Get the six drafts [below](#template-drafts) approved. They pass Messages' own checker, but Meta decides. Check their current state in Harbour.
-- [ ] Before creating the two with buttons, add `https://garage.sankrav.com/a/` and `https://garage.sankrav.com/d/` to the application's **Trusted HTTPS prefixes**.
-- [ ] Publish each approved template to `sankrav-garage`, then restart Garage so it downloads them.
+- [x] The six drafts [below](#template-drafts) are submitted from local MetaTest, with `https://garage.sankrav.com/` as trusted prefix.
+- [x] Meta approved `garage_job_received` revision 1 (reported by the Messages session on 2026-12-24). Its fields are numbered, not named: `1` workshop, `2` vehicle, `3` job number, `4` phone, 64 characters each.
+- [ ] Meta approves the other five. Check whether their fields are numbered too.
+- [ ] Publish each approved template to `sankrav-garage`, then restart Garage so it downloads them. Until then the button is replaced by "This message is not ready to be sent yet."
+- [ ] Check which templates the Messages environment on Azure Dev has. Approval there is separate from local MetaTest.
 
 ### 2. Decisions for the owner
 
-- [ ] Which event sends first. Suggested: job received, then vehicle ready, then estimate ready.
-- [ ] Automatic, or only when staff press a button? Can a workshop turn messages off?
-- [ ] How the customer agrees to WhatsApp messages, and how they stop them.
+- [ ] **Consent on Azure Dev.** Messages on Azure Dev blocks a message (`ConsentRequired`) unless a consent for that customer and template was registered with it. Garage records none and must not register one that was not given. Either Messages stops requiring it for these service messages, or Garage starts asking customers. WhatsApp's own business policy also expects customers to have agreed to be messaged.
 - [ ] Refresh the templates while Garage runs? Today a template published or withdrawn later is noticed only after a restart. An hourly refresh is suggested.
 - [ ] The production web address. `garage.sankrav.com` is Azure Dev. A button's address is part of the approved template, so a different one needs new versions of those two templates.
 
 ### 3. Code
 
-- [ ] **Consent.** Garage records none today. Save who agreed, when and for what, and check it again just before sending.
-- [ ] **Phone number.** Messages needs the full international form, such as `+91…`. Garage's normalized phone keeps digits only, so a number saved without a country code needs a safe rule. Never guess silently.
-- [ ] **Outbox.** Save the message in the same transaction as the job change and send it after commit. It is workshop data, so it needs row-level security and an entry in `TenantPolicyManifest`.
-- [ ] **Sending worker.** Retry `Unavailable` with the same message ID and content until it expires (24 hours at most). Treat `Rejected` as final. Stay within the limits set for the application, currently 2 a second, 100 a day and 2,000 a month.
-- [ ] **Filling a template.** Map job data to fields by name, and check for a missing or too long value and for a template that is no longer published. Skip the delayed message when the job has no expected date.
+- [ ] The other five messages, on the same path: add a `JobMessageKind`, its template in `JobMessageComposer`, and its wording on web and Android. Skip the delayed message when the job has no expected date.
 - [ ] **Links.** Only a hash of an approval link's token is stored, so the outbox needs a safe way to build the button. Use a Text template with a website button. `CustomerMessage` does not support the SecureLink, Attachment or Image variants.
-- [ ] **Status and history.** Save the status, applying only a higher version, and show it on the job.
-- [ ] **Web and Android.** Consent, a send button if chosen, and the message status.
+- [ ] Delete old `job_messages` rows. They hold customer numbers and are kept for now.
 
 ### 4. Packages
 
-- [ ] Replace `2.0.0-preview.1.local.1` after [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93) merges. The README lists the files to change.
+- [ ] Rebuild `2.0.0-preview.1.local.1` from Messages `main` before a release, so its source is traceable. [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93) is merged, and a comparison on 2026-12-24 found no difference in behaviour. The README lists the files to change.
 
 ### 5. Deployment
 
-- [ ] On each existing database, run migration `MessageTemplates` and then the grants script. It adds one empty table. A rollback keeps the table.
-- [ ] Azure has no messaging settings yet. It needs a reachable Messages environment, an `amqps://` address and the three secrets, held by the API only.
+- [ ] On each existing database, run migrations `MessageTemplates` and `JobMessages`, then the grants script. Each adds one empty table. A rollback keeps the tables.
+- [ ] Garage on Azure has no messaging settings yet. It needs the `amqps://` address of Messages on Azure Dev and the three secrets, held by the API only. That environment sends real WhatsApp messages.
 - [ ] Keep `Messaging:Enabled` false until those are in place.
 
 ## Suggested next step
 
-Build "job received" from start to finish with consent and the outbox, test it on MetaTest, then add the other events on the same path.
+When `garage_job_received` is published, send one from a job to the allowlisted MetaTest number. Then add vehicle ready.
 
 ## Facts to remember
 
@@ -76,7 +79,7 @@ Build "job received" from start to finish with consent and the outbox, test it o
 
 ## Template drafts
 
-All six: Utility, Text, English (US), named variables, no header or footer.
+All six: Utility, Text, English (US), no header or footer. This is the wording as drafted with named variables; `garage_job_received` was registered with numbered ones in the same order.
 
 #### `garage_job_received`
 
