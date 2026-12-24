@@ -66,4 +66,5 @@ public enum JobEventKind
     JobCompleted = 33,
     JobDelivered = 34,
     CustomerChanged = 35,
+    CustomerMessageRequested = 36,
 }

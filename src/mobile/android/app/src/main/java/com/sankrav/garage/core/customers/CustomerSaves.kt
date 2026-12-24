@@ -87,7 +87,7 @@ internal class CustomerSaves(
                     EmailChange.Clear -> null
                     is EmailChange.Replace -> change.email
                 }
-            return fresh.name == form.name.trim() && fresh.phone == form.phone.trim() && fresh.email == email
+            return fresh.name == form.name.trim() && fresh.phone == PhoneFormat.saved(form.phone) && fresh.email == email
         }
     }
 }

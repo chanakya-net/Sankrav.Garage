@@ -57,10 +57,11 @@ internal fun IntakeTab(
     detail: DetailState,
     job: JobDetailDto,
     actions: IntakeActions,
+    messages: @Composable () -> Unit,
 ) {
     val form = detail.edit
     if (form == null) {
-        IntakeSummary(job, canEdit = state.desk && !job.workStatus.workLocked, onEdit = actions.start)
+        IntakeSummary(job, state.desk && !job.workStatus.workLocked, actions.start) { if (state.desk) messages() }
     } else {
         IntakeEditor(form, job.previousOdometerKm, detail.sending, secondsUntil(state.jobRetryAt), actions)
     }
@@ -71,6 +72,7 @@ private fun IntakeSummary(
     job: JobDetailDto,
     canEdit: Boolean,
     onEdit: () -> Unit,
+    messages: @Composable () -> Unit,
 ) {
     val values = IntakeValues.of(job)
     val locale = currentLocale()
@@ -118,6 +120,7 @@ private fun IntakeSummary(
                 shape = Scale.corner,
             ) { Text(stringResource(R.string.jobs_detail_edit_intake)) }
         }
+        messages()
     }
 }
 

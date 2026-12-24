@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">ईमेल</string>
     <string name="jobs_fields_vehicle_moved_in">गाडी या ग्राहकाकडे आणली</string>
     <string name="jobs_fields_vehicle_moved_out">गाडी या ग्राहकाकडून हलवली</string>
+    <string name="jobs_fields_message">संदेश</string>
     <string name="jobs_history_opened">जॉब उघडला</string>
     <string name="jobs_history_intake_changed">इनटेक बदलला</string>
     <string name="jobs_history_status_changed">स्थिती बदलली</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">काम पूर्ण सारांश जतन केला</string>
     <string name="jobs_history_job_delivered">गाडी सुपूर्द केली</string>
     <string name="jobs_history_customer_changed">ग्राहकाची माहिती बदलली</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp संदेश पाठवण्यास सांगितले</string>
+    <string name="jobs_messages_title">WhatsApp संदेश</string>
+    <string name="jobs_messages_kind_job_received">वाहन मिळाले</string>
+    <string name="jobs_messages_about_job_received">वाहन तुमच्याकडे आहे हे ग्राहकाला कळवते आणि जॉब क्रमांक देते.</string>
+    <string name="jobs_messages_send">%1$s वर पाठवा</string>
+    <string name="jobs_messages_status_waiting">पाठवण्याच्या प्रतीक्षेत</string>
+    <string name="jobs_messages_status_queued">पाठवले जात आहे</string>
+    <string name="jobs_messages_status_sent">पाठवले</string>
+    <string name="jobs_messages_status_delivered">पोहोचले</string>
+    <string name="jobs_messages_status_read">वाचले</string>
+    <string name="jobs_messages_status_failed">पाठवले गेले नाही. पुन्हा प्रयत्न करा किंवा ग्राहकाला कॉल करा.</string>
+    <string name="jobs_messages_status_unconfirmed">खात्री झाली नाही. संदेश पोहोचला असू शकतो, म्हणून खात्रीसाठी ग्राहकाला फोन करा.</string>
     <string name="jobs_history_price_changed_hidden">बदलले (रक्कम लपवलेली)</string>
     <string name="jobs_detail_customer_at_intake">इनटेकच्या वेळचा ग्राहक</string>
     <string name="jobs_detail_vehicle">गाडी</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">हा स्थिती बदल आत्ता शक्य नाही.</string>
     <string name="error_job_status_move_forbidden">तुमच्या भूमिकेला हा स्थिती बदल करता येत नाही.</string>
     <string name="error_job_closed">हा जॉब बंद आहे आणि बदलता येत नाही.</string>
+    <string name="error_message_already_sent">हा संदेश या क्रमांकावर आधीच पाठवला आहे.</string>
+    <string name="error_message_id_taken">हा संदेश जतन करता आला नाही. पुन्हा प्रयत्न करा.</string>
+    <string name="error_message_off">ग्राहक संदेश बंद आहेत.</string>
+    <string name="error_message_phone_not_indian">संदेश फक्त भारतीय मोबाइल क्रमांकावर जाऊ शकतो. आधी ग्राहकाचा क्रमांक दुरुस्त करा.</string>
+    <string name="error_message_recipient_changed">ग्राहकाचा क्रमांक बदलला आहे. तो तपासा आणि पुन्हा पाठवा.</string>
+    <string name="error_message_template_unavailable">हा संदेश अजून पाठवण्यासाठी तयार नाही.</string>
     <string name="error_job_request_key_reused">हा जॉब वेगळ्या तपशिलांसह आधीच उघडला आहे. पुन्हा प्रयत्न करण्यापूर्वी जॉब बुक पाहा.</string>
     <string name="error_job_assignee_not_found">हा कर्मचारी या वर्कशॉपमध्ये सक्रिय नाही.</string>
     <string name="error_job_note_id_taken">ही नोंद वेगळ्या मजकुरासह आधीच जतन आहे.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">नवीन ग्राहक</string>
     <string name="intake_customer_name">ग्राहकाचे नाव</string>
     <string name="intake_customer_phone">ग्राहकाचा फोन</string>
+    <string name="intake_customer_phone_hint">10 अंकी क्रमांक लिहा. जतन करताना +91 आपोआप जोडले जाते.</string>
     <string name="intake_save_customer">ग्राहक जतन करा</string>
     <string name="intake_phone_matches_title">हा फोन नंबर आधीच वापरात आहे</string>
     <string name="intake_phone_matches_body">दोन व्यक्ती एकच फोन वापरू शकतात. यापैकी एक ग्राहक निवडा, किंवा नवीन ग्राहक तयार करा.</string>

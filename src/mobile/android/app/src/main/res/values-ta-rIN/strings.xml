@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">மின்னஞ்சல்</string>
     <string name="jobs_fields_vehicle_moved_in">வாகனம் இந்த வாடிக்கையாளருக்கு மாற்றப்பட்டது</string>
     <string name="jobs_fields_vehicle_moved_out">வாகனம் இந்த வாடிக்கையாளரிடமிருந்து மாற்றப்பட்டது</string>
+    <string name="jobs_fields_message">செய்தி</string>
     <string name="jobs_history_opened">வேலை திறக்கப்பட்டது</string>
     <string name="jobs_history_intake_changed">உள்வரவு மாற்றப்பட்டது</string>
     <string name="jobs_history_status_changed">நிலை மாற்றப்பட்டது</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">வேலை முடிவு சுருக்கம் சேமிக்கப்பட்டது</string>
     <string name="jobs_history_job_delivered">வாகனம் ஒப்படைக்கப்பட்டது</string>
     <string name="jobs_history_customer_changed">வாடிக்கையாளர் விவரங்கள் மாற்றப்பட்டன</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp செய்தி அனுப்பக் கோரப்பட்டது</string>
+    <string name="jobs_messages_title">WhatsApp செய்தி</string>
+    <string name="jobs_messages_kind_job_received">வாகனம் பெறப்பட்டது</string>
+    <string name="jobs_messages_about_job_received">வாகனம் உங்களிடம் உள்ளது என்று வாடிக்கையாளருக்குத் தெரிவித்து, வேலை எண்ணைத் தரும்.</string>
+    <string name="jobs_messages_send">%1$s எண்ணுக்கு அனுப்பு</string>
+    <string name="jobs_messages_status_waiting">அனுப்பக் காத்திருக்கிறது</string>
+    <string name="jobs_messages_status_queued">அனுப்பப்படுகிறது</string>
+    <string name="jobs_messages_status_sent">அனுப்பப்பட்டது</string>
+    <string name="jobs_messages_status_delivered">சென்றடைந்தது</string>
+    <string name="jobs_messages_status_read">படிக்கப்பட்டது</string>
+    <string name="jobs_messages_status_failed">அனுப்பப்படவில்லை. மீண்டும் முயலவும் அல்லது வாடிக்கையாளரை அழைக்கவும்.</string>
+    <string name="jobs_messages_status_unconfirmed">உறுதியாகவில்லை. செய்தி சென்றடைந்திருக்கலாம், எனவே உறுதிசெய்ய வாடிக்கையாளரை அழைக்கவும்.</string>
     <string name="jobs_history_price_changed_hidden">மாற்றப்பட்டது (தொகை மறைக்கப்பட்டுள்ளது)</string>
     <string name="jobs_detail_customer_at_intake">உள்வரவின்போது வாடிக்கையாளர்</string>
     <string name="jobs_detail_vehicle">வாகனம்</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">இந்த நிலை மாற்றம் இப்போது அனுமதிக்கப்படவில்லை.</string>
     <string name="error_job_status_move_forbidden">உங்கள் பொறுப்பில் இந்த நிலை மாற்றம் செய்ய முடியாது.</string>
     <string name="error_job_closed">இந்த வேலை மூடப்பட்டுள்ளது, மாற்ற முடியாது.</string>
+    <string name="error_message_already_sent">இந்தச் செய்தி இந்த எண்ணுக்கு ஏற்கனவே அனுப்பப்பட்டது.</string>
+    <string name="error_message_id_taken">இந்தச் செய்தியைச் சேமிக்க முடியவில்லை. மீண்டும் முயலவும்.</string>
+    <string name="error_message_off">வாடிக்கையாளர் செய்திகள் நிறுத்தப்பட்டுள்ளன.</string>
+    <string name="error_message_phone_not_indian">இந்திய மொபைல் எண்களுக்கு மட்டுமே செய்தி அனுப்ப முடியும். முதலில் வாடிக்கையாளரின் எண்ணைச் சரிசெய்யவும்.</string>
+    <string name="error_message_recipient_changed">வாடிக்கையாளரின் எண் மாறிவிட்டது. அதைச் சரிபார்த்து மீண்டும் அனுப்பவும்.</string>
+    <string name="error_message_template_unavailable">இந்தச் செய்தி அனுப்ப இன்னும் தயாராக இல்லை.</string>
     <string name="error_job_request_key_reused">இந்த வேலை வேறு விவரங்களுடன் ஏற்கனவே திறக்கப்பட்டது. மீண்டும் முயலும் முன் வேலைப் புத்தகத்தைப் பார்க்கவும்.</string>
     <string name="error_job_assignee_not_found">அந்தப் பணியாளர் இந்தப் பணிமனையில் செயலில் இல்லை.</string>
     <string name="error_job_note_id_taken">இந்தக் குறிப்பு வேறு உரையுடன் ஏற்கனவே சேமிக்கப்பட்டுள்ளது.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">புதிய வாடிக்கையாளர்</string>
     <string name="intake_customer_name">வாடிக்கையாளர் பெயர்</string>
     <string name="intake_customer_phone">வாடிக்கையாளர் தொலைபேசி</string>
+    <string name="intake_customer_phone_hint">10 இலக்க எண்ணை உள்ளிடவும். சேமிக்கும்போது +91 தானாகச் சேர்க்கப்படும்.</string>
     <string name="intake_save_customer">வாடிக்கையாளரைச் சேமி</string>
     <string name="intake_phone_matches_title">இந்தத் தொலைபேசி எண் ஏற்கனவே பயன்பாட்டில் உள்ளது</string>
     <string name="intake_phone_matches_body">இருவர் ஒரே தொலைபேசியைப் பகிரலாம். இவர்களில் ஒருவரைத் தேர்ந்தெடுக்கவும், அல்லது புதிய வாடிக்கையாளரை உருவாக்கவும்.</string>

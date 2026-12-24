@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.drop
 internal class TabHost(
     val workspace: Workspace,
     val slots: List<JobTabSlot>,
+    val messages: JobMessages,
     val refreshJob: () -> Unit,
 )
 
@@ -71,7 +72,7 @@ internal fun JobTabs(
         SectionTabs(visible, index, host.slots, actions::selectTab)
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { visible[it] }) { page ->
             when (val tab = visible[page]) {
-                JobTab.Intake -> IntakeTab(state, detail, job, actions.intake)
+                JobTab.Intake -> IntakeTab(state, detail, job, actions.intake) { JobMessagesSection(host.messages, host.workspace, job) }
                 JobTab.History -> HistoryTab(detail.history, job, actions::retryHistory)
                 else -> if (tab == detail.tab) SuppliedTab(host, tab, job)
             }

@@ -46,6 +46,7 @@ public sealed class GarageDbContext(DbContextOptions<GarageDbContext> options) :
     public DbSet<DevicePushBinding> DevicePushBindings => Set<DevicePushBinding>();
     public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
     public DbSet<MessageTemplateRecord> MessageTemplates => Set<MessageTemplateRecord>();
+    public DbSet<JobMessage> JobMessages => Set<JobMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

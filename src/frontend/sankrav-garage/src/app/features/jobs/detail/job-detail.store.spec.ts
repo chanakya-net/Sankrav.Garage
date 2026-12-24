@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { OutboxService } from '../../../core/outbox/outbox.service';
-import { openDetail, job } from '../jobs.testing';
+import { openDetail, job, verifyNoPendingRequests } from '../jobs.testing';
 import { work } from './job-work.testing';
 
 describe('JobDetailStore when the person moves on', () => {
@@ -70,7 +70,7 @@ describe('JobDetailStore when the person moves on', () => {
     await vi.waitFor(() => expect(outbox.items()).toEqual([]));
     expect(store.job()?.id).toBe('j2');
     expect(store.job()?.notes).toEqual([]);
-    http.verify();
+    verifyNoPendingRequests();
   });
 
   it('shows a note sent by the queue on the job that is open', async () => {
@@ -80,7 +80,7 @@ describe('JobDetailStore when the person moves on', () => {
     const noteId = note.request.body.noteId as string;
     note.flush({ id: noteId, body: 'Pads fitted', memberId: 'm1', authorName: 'Asha', createdAt: '2026-12-16T10:00:00Z' });
     await vi.waitFor(() => expect(store.job()?.notes.map((n) => n.id)).toEqual([noteId]));
-    http.verify();
+    verifyNoPendingRequests();
   });
 });
 

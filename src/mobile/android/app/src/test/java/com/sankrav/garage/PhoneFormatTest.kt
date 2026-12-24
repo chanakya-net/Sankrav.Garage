@@ -19,6 +19,17 @@ internal class PhoneFormatTest {
     }
 
     @Test
+    fun tenDigitsAreSavedWithTheCountryCodeAsTheServerDoes() {
+        assertEquals("+91 98765 43210", PhoneFormat.saved("9876543210"))
+        assertEquals("+91 98765 43210", PhoneFormat.saved(" (98765) 43-210 "))
+        assertEquals("+91 9876543210", PhoneFormat.saved("+91 9876543210"))
+        assertEquals("+65 8123 4567", PhoneFormat.saved("+65 8123 4567"))
+        assertEquals("+9876543210", PhoneFormat.saved("+9876543210"))
+        assertEquals("020 2712 3456", PhoneFormat.saved("020 2712 3456"))
+        assertEquals("98765 43210 home", PhoneFormat.saved("98765 43210 home"))
+    }
+
+    @Test
     fun sharedPhonesCompareOnTheLastTenDigits() {
         assertEquals("9876543210", PhoneFormat.lastTenDigits("+91 98765-43210"))
         assertTrue(PhoneFormat.isSameNumber("+91 98765 43210", "09876543210"))

@@ -136,6 +136,9 @@
                 <span>{{ 'jobs.detail.editIntake' | transloco }}</span>
               </button>
             }
+            @if (store.isDesk()) {
+              <app-job-messages [job]="job" />
+            }
           }
         </div>
       }

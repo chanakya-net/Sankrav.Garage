@@ -97,6 +97,7 @@ export const HISTORY_FIELDS = [
   'email',
   'vehicleMovedIn',
   'vehicleMovedOut',
+  'message',
 ] as const;
 
 /** Server field names may arrive as camelCase, PascalCase or dotted paths (intake.complaint). */
@@ -173,6 +174,8 @@ export class JobFieldFormatter {
         return this.translateOr(`documents.shareMethod.${raw}`, this.translateOr(`work.method.${raw}`, raw));
       case 'kind':
         return this.translateOr(`work.kind.${raw}`, raw);
+      case 'message':
+        return this.translateOr(`jobs.messages.kind.${raw}`, raw);
       case 'approval':
         return this.translateOr(`work.decision.${raw}`, raw);
       case 'unitPricePaise': {

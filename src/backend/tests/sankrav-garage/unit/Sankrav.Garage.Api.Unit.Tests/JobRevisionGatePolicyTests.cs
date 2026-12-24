@@ -12,7 +12,8 @@ namespace Sankrav.Garage.Api.Unit.Tests;
 /// <summary>
 /// Proves no route can change a job without naming the revision the person was looking at.
 /// Notes and work entries (added, never edited, retried by their phone-made ID) are the only job writes allowed
-/// without one. Approval and favourite routes never take a job ID: an approval reaches the job through its estimate
+/// without one. A customer message (JobMessagesController) changes nothing on the job.
+/// Approval and favourite routes never take a job ID: an approval reaches the job through its estimate
 /// version and raises the revision under the job lock.
 /// </summary>
 public sealed class JobRevisionGatePolicyTests
@@ -131,7 +132,8 @@ public sealed class JobRevisionGatePolicyTests
             .GetTypes()
             .Where(t => t == typeof(JobsController) || t == typeof(CustomersController) || t == typeof(VehiclesController)
                 || t == typeof(JobPhotosController) || t == typeof(DocumentsController) || t == typeof(JobWorkController)
-                || t == typeof(ApprovalsController) || t == typeof(FavouritesController))
+                || t == typeof(ApprovalsController) || t == typeof(FavouritesController)
+                || t == typeof(JobMessagesController))
             .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>())
             .Select(a => a.Template ?? string.Empty);

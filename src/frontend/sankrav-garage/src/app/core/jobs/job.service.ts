@@ -15,6 +15,7 @@ import type {
   OpenJobRequest,
   UpdateIntakeRequest,
 } from '../api/jobs.contracts';
+import type { JobMessagesDto, SendJobMessageRequest } from '../api/messages.contracts';
 
 export const REVISION_CONFLICT_CODE = 'Job.RevisionConflict';
 
@@ -65,6 +66,15 @@ export class JobService {
 
   addNote(jobId: string, request: AddNoteRequest): Observable<JobNoteDto> {
     return this.http.post<JobNoteDto>(`/api/jobs/${jobId}/notes`, request);
+  }
+
+  messages(jobId: string): Observable<JobMessagesDto> {
+    return this.http.get<JobMessagesDto>(`/api/jobs/${jobId}/messages`);
+  }
+
+  /** Asks for a WhatsApp message to the customer. The server chooses the number and the text. */
+  sendMessage(jobId: string, request: SendJobMessageRequest): Observable<JobMessagesDto> {
+    return this.http.post<JobMessagesDto>(`/api/jobs/${jobId}/messages`, request);
   }
 
   history(jobId: string): Observable<readonly JobEventDto[]> {

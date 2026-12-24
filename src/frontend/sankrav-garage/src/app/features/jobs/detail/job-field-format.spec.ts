@@ -13,7 +13,7 @@ const read = (lang: string): Pack =>
 
 describe('job history kinds and fields', () => {
   it('lists every JobEventKind the server sends, Stage 5 included', () => {
-    expect(JOB_EVENT_KINDS).toHaveLength(35);
+    expect(JOB_EVENT_KINDS).toHaveLength(36);
     expect(JOB_EVENT_KINDS.slice(17)).toEqual([
       'LineAdded',
       'LineChanged',
@@ -33,6 +33,7 @@ describe('job history kinds and fields', () => {
       'JobCompleted',
       'JobDelivered',
       'CustomerChanged',
+      'CustomerMessageRequested',
     ]);
   });
 
@@ -69,6 +70,8 @@ describe('job history kinds and fields', () => {
     expect(format.value('method', 'Phone')).toBe('Phone call');
     expect(format.value('method', 'copy')).toBe('Copied link');
     expect(format.value('priceChanged', 'true')).toBe('Changed (amount hidden)');
+    expect(format.label('message')).toBe('Message');
+    expect(format.value('message', 'JobReceived')).toBe('Vehicle received');
     expect(format.value('line', 'Front brake pads')).toBe('Front brake pads');
   });
 });

@@ -134,7 +134,8 @@
       "phone": "Phone",
       "email": "Email",
       "vehicleMovedIn": "Vehicle moved in",
-      "vehicleMovedOut": "Vehicle moved out"
+      "vehicleMovedOut": "Vehicle moved out",
+      "message": "Message"
     },
     "history": {
       "Opened": "Job opened",
@@ -172,6 +173,7 @@
       "JobCompleted": "Completion summary saved",
       "JobDelivered": "Vehicle delivered",
       "CustomerChanged": "Customer details changed",
+      "CustomerMessageRequested": "WhatsApp message requested",
       "priceChangedHidden": "Changed (amount hidden)"
     },
     "detail": {
@@ -225,7 +227,26 @@
     "mineOnlyNotice": "Showing only jobs assigned to you.",
     "showAll": "Show all jobs",
     "dueOn": "Due {{ date }}",
-    "overdue": "Overdue, was due {{ date }}"
+    "overdue": "Overdue, was due {{ date }}",
+    "messages": {
+      "title": "WhatsApp message",
+      "kind": {
+        "JobReceived": "Vehicle received"
+      },
+      "about": {
+        "JobReceived": "Tells the customer that you have the vehicle, and gives the job number."
+      },
+      "send": "Send to {{ phone }}",
+      "status": {
+        "Waiting": "Waiting to be sent",
+        "Queued": "Being sent",
+        "Sent": "Sent",
+        "Delivered": "Delivered",
+        "Read": "Read",
+        "Failed": "Not sent. Try again or call the customer.",
+        "Unconfirmed": "Not confirmed. It may have arrived, so call the customer to be sure."
+      }
+    }
   },
   "staff": {
     "title": "Workshop staff",
@@ -365,7 +386,13 @@
       "Work_InvalidEntry": "Check the quantity and reason.",
       "Work_NegativeTotal": "Used quantity cannot go below zero.",
       "Approval_PricesHidden": "Prices are hidden from you, so an adviser must send this estimate for approval.",
-      "Approval_InvalidEvidenceNote": "The note is too long. Keep it to 200 characters."
+      "Approval_InvalidEvidenceNote": "The note is too long. Keep it to 200 characters.",
+      "Message_Off": "Customer messages are switched off.",
+      "Message_PhoneNotIndian": "Only Indian mobile numbers can get messages. Correct the customer's number first.",
+      "Message_RecipientChanged": "The customer's number changed. Check it and send again.",
+      "Message_TemplateUnavailable": "This message is not ready to be sent yet.",
+      "Message_AlreadySent": "This message was already sent to this number.",
+      "Message_IdTaken": "This message could not be saved. Try again."
     }
   },
   "theme": {
@@ -397,6 +424,7 @@
     "newCustomer": "New customer",
     "customerName": "Customer name",
     "customerPhone": "Customer phone",
+    "customerPhoneHint": "Enter the 10-digit number. +91 is added when you save.",
     "saveCustomer": "Save customer",
     "phoneMatchesTitle": "This phone number is already used",
     "phoneMatchesBody": "Two people can share one phone. Use one of these customers, or create a new customer.",

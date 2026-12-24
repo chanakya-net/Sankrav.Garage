@@ -9,6 +9,14 @@ internal object PhoneFormat {
 
     fun digits(raw: String?): String = raw.orEmpty().filter { it in '0'..'9' }
 
+    /** The form the server saves: ten digits of an Indian mobile get +91, anything else is kept as typed. */
+    fun saved(raw: String): String {
+        val typed = raw.trim()
+        val digits = digits(typed)
+        val mobile = digits.length == NATIONAL_LENGTH && digits.first() in '6'..'9'
+        return if (mobile && typed.all { it in '0'..'9' || it in " -()" }) "+$COUNTRY_CODE " + split(digits) else typed
+    }
+
     /** Last ten digits, the form used to find customers who share a phone. */
     fun lastTenDigits(raw: String?): String = digits(raw).takeLast(NATIONAL_LENGTH)
 

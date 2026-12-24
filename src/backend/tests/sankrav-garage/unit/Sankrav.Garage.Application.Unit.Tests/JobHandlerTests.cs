@@ -178,7 +178,7 @@ public sealed class JobHandlerTests
             CancellationToken.None);
         Assert.Equal("Asha", created.Value.Name);
         await _customers.Received(1).CreateCustomerAsync(
-            Arg.Is<Customer>(c => c.WorkshopId == _workshopId && c.PhoneNormalized == "9876543210"),
+            Arg.Is<Customer>(c => c.WorkshopId == _workshopId && c.PhoneNormalized == "919876543210"),
             Arg.Any<CancellationToken>());
 
         var invalid = await new CreateCustomerCommandHandler(_customers, _staff, _time).Handle(

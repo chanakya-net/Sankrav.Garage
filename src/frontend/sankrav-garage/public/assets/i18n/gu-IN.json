@@ -134,7 +134,8 @@
       "phone": "ફોન",
       "email": "ઈમેલ",
       "vehicleMovedIn": "વાહન આ ગ્રાહક પાસે લવાયું",
-      "vehicleMovedOut": "વાહન આ ગ્રાહક પાસેથી ખસેડાયું"
+      "vehicleMovedOut": "વાહન આ ગ્રાહક પાસેથી ખસેડાયું",
+      "message": "સંદેશ"
     },
     "history": {
       "Opened": "જૉબ ખોલ્યો",
@@ -172,6 +173,7 @@
       "JobCompleted": "કામ પૂર્ણ સારાંશ સેવ થયો",
       "JobDelivered": "વાહન સોંપાયું",
       "CustomerChanged": "ગ્રાહકની વિગતો બદલાઈ",
+      "CustomerMessageRequested": "WhatsApp સંદેશ મોકલવા કહ્યું",
       "priceChangedHidden": "બદલાયું (રકમ છુપાવેલી)"
     },
     "detail": {
@@ -225,7 +227,26 @@
     "mineOnlyNotice": "ફક્ત તમને સોંપેલા જૉબ બતાવાય છે.",
     "showAll": "બધા જૉબ બતાવો",
     "dueOn": "ડિલિવરી {{ date }}",
-    "overdue": "મોડું થયું, {{ date }}એ આપવાની હતી"
+    "overdue": "મોડું થયું, {{ date }}એ આપવાની હતી",
+    "messages": {
+      "title": "WhatsApp સંદેશ",
+      "kind": {
+        "JobReceived": "વાહન મળ્યું"
+      },
+      "about": {
+        "JobReceived": "વાહન તમારી પાસે છે તે ગ્રાહકને જણાવે છે અને જોબ નંબર આપે છે."
+      },
+      "send": "{{ phone }} પર મોકલો",
+      "status": {
+        "Waiting": "મોકલવાની રાહમાં",
+        "Queued": "મોકલાઈ રહ્યો છે",
+        "Sent": "મોકલ્યો",
+        "Delivered": "પહોંચ્યો",
+        "Read": "વાંચ્યો",
+        "Failed": "મોકલાયો નહીં. ફરી પ્રયાસ કરો અથવા ગ્રાહકને કૉલ કરો.",
+        "Unconfirmed": "પુષ્ટિ થઈ નથી. સંદેશ પહોંચ્યો હોઈ શકે છે, તેથી ખાતરી માટે ગ્રાહકને ફોન કરો."
+      }
+    }
   },
   "staff": {
     "title": "વર્કશોપ સ્ટાફ",
@@ -365,7 +386,13 @@
       "Work_InvalidEntry": "જથ્થો અને કારણ તપાસો.",
       "Work_NegativeTotal": "વપરાયેલો જથ્થો શૂન્યથી નીચે જઈ શકતો નથી.",
       "Approval_PricesHidden": "તમારાથી કિંમતો છુપાવેલી છે, તેથી આ એસ્ટિમેટ મંજૂરી માટે કોઈ સલાહકારે મોકલવો પડશે.",
-      "Approval_InvalidEvidenceNote": "નોંધ ખૂબ લાંબી છે. તેને 200 અક્ષર સુધી રાખો."
+      "Approval_InvalidEvidenceNote": "નોંધ ખૂબ લાંબી છે. તેને 200 અક્ષર સુધી રાખો.",
+      "Message_Off": "ગ્રાહક સંદેશ બંધ છે.",
+      "Message_PhoneNotIndian": "સંદેશ ફક્ત ભારતીય મોબાઇલ નંબર પર જઈ શકે છે. પહેલાં ગ્રાહકનો નંબર સુધારો.",
+      "Message_RecipientChanged": "ગ્રાહકનો નંબર બદલાયો છે. તે તપાસો અને ફરી મોકલો.",
+      "Message_TemplateUnavailable": "આ સંદેશ હજી મોકલવા માટે તૈયાર નથી.",
+      "Message_AlreadySent": "આ સંદેશ આ નંબર પર પહેલેથી મોકલ્યો છે.",
+      "Message_IdTaken": "આ સંદેશ સાચવી શકાયો નહીં. ફરી પ્રયાસ કરો."
     }
   },
   "theme": {
@@ -397,6 +424,7 @@
     "newCustomer": "નવો ગ્રાહક",
     "customerName": "ગ્રાહકનું નામ",
     "customerPhone": "ગ્રાહકનો ફોન",
+    "customerPhoneHint": "10 અંકનો નંબર લખો. સાચવતી વખતે +91 આપમેળે ઉમેરાય છે.",
     "saveCustomer": "ગ્રાહક સાચવો",
     "phoneMatchesTitle": "આ ફોન નંબર પહેલેથી વપરાય છે",
     "phoneMatchesBody": "બે વ્યક્તિ એક જ ફોન વાપરી શકે. આમાંથી એક ગ્રાહક પસંદ કરો, અથવા નવો ગ્રાહક બનાવો.",

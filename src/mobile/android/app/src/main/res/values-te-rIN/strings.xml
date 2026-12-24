@@ -95,6 +95,7 @@
     <string name="jobs_fields_email">ఈమెయిల్</string>
     <string name="jobs_fields_vehicle_moved_in">వాహనం ఈ కస్టమర్‌కు మార్చారు</string>
     <string name="jobs_fields_vehicle_moved_out">వాహనం ఈ కస్టమర్ నుండి మార్చారు</string>
+    <string name="jobs_fields_message">సందేశం</string>
     <string name="jobs_history_opened">జాబ్ తెరిచారు</string>
     <string name="jobs_history_intake_changed">ఇన్‌టేక్ మార్చారు</string>
     <string name="jobs_history_status_changed">స్థితి మార్చారు</string>
@@ -130,6 +131,18 @@
     <string name="jobs_history_job_completed">పూర్తి సారాంశం సేవ్ చేశారు</string>
     <string name="jobs_history_job_delivered">వాహనం అప్పగించారు</string>
     <string name="jobs_history_customer_changed">కస్టమర్ వివరాలు మార్చారు</string>
+    <string name="jobs_history_customer_message_requested">WhatsApp సందేశం పంపమని కోరారు</string>
+    <string name="jobs_messages_title">WhatsApp సందేశం</string>
+    <string name="jobs_messages_kind_job_received">వాహనం అందింది</string>
+    <string name="jobs_messages_about_job_received">వాహనం మీ దగ్గర ఉందని కస్టమర్‌కు తెలిపి, జాబ్ నంబర్ ఇస్తుంది.</string>
+    <string name="jobs_messages_send">%1$s కు పంపండి</string>
+    <string name="jobs_messages_status_waiting">పంపడానికి వేచి ఉంది</string>
+    <string name="jobs_messages_status_queued">పంపబడుతోంది</string>
+    <string name="jobs_messages_status_sent">పంపబడింది</string>
+    <string name="jobs_messages_status_delivered">చేరింది</string>
+    <string name="jobs_messages_status_read">చదివారు</string>
+    <string name="jobs_messages_status_failed">పంపబడలేదు. మళ్లీ ప్రయత్నించండి లేదా కస్టమర్‌కు కాల్ చేయండి.</string>
+    <string name="jobs_messages_status_unconfirmed">నిర్ధారణ కాలేదు. సందేశం చేరి ఉండవచ్చు, కాబట్టి నిర్ధారించుకోవడానికి కస్టమర్‌కు ఫోన్ చేయండి.</string>
     <string name="jobs_history_price_changed_hidden">మార్చారు (మొత్తం దాచబడింది)</string>
     <string name="jobs_detail_customer_at_intake">ఇన్‌టేక్ సమయంలో కస్టమర్</string>
     <string name="jobs_detail_vehicle">వాహనం</string>
@@ -192,6 +205,12 @@
     <string name="error_job_invalid_status_move">ఈ స్థితి మార్పు ఇప్పుడు అనుమతించబడదు.</string>
     <string name="error_job_status_move_forbidden">మీ పాత్రతో ఈ స్థితి మార్పు చేయలేరు.</string>
     <string name="error_job_closed">ఈ జాబ్ మూసివేయబడింది, మార్చలేరు.</string>
+    <string name="error_message_already_sent">ఈ సందేశం ఈ నంబర్‌కు ఇప్పటికే పంపబడింది.</string>
+    <string name="error_message_id_taken">ఈ సందేశాన్ని సేవ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.</string>
+    <string name="error_message_off">కస్టమర్ సందేశాలు ఆఫ్‌లో ఉన్నాయి.</string>
+    <string name="error_message_phone_not_indian">భారతీయ మొబైల్ నంబర్లకు మాత్రమే సందేశాలు పంపవచ్చు. ముందుగా కస్టమర్ నంబర్‌ను సరిచేయండి.</string>
+    <string name="error_message_recipient_changed">కస్టమర్ నంబర్ మారింది. దాన్ని సరిచూసి మళ్లీ పంపండి.</string>
+    <string name="error_message_template_unavailable">ఈ సందేశం పంపడానికి ఇంకా సిద్ధంగా లేదు.</string>
     <string name="error_job_request_key_reused">ఈ జాబ్ వేరే వివరాలతో ఇప్పటికే తెరవబడింది. మళ్లీ ప్రయత్నించే ముందు జాబ్ బుక్ చూడండి.</string>
     <string name="error_job_assignee_not_found">ఆ సిబ్బంది ఈ వర్క్‌షాప్‌లో క్రియాశీలంగా లేరు.</string>
     <string name="error_job_note_id_taken">ఈ నోట్ వేరే పాఠంతో ఇప్పటికే సేవ్ అయింది.</string>
@@ -221,6 +240,7 @@
     <string name="intake_new_customer">కొత్త కస్టమర్</string>
     <string name="intake_customer_name">కస్టమర్ పేరు</string>
     <string name="intake_customer_phone">కస్టమర్ ఫోన్</string>
+    <string name="intake_customer_phone_hint">10 అంకెల నంబర్ రాయండి. సేవ్ చేసినప్పుడు +91 దానంతట అదే చేరుతుంది.</string>
     <string name="intake_save_customer">కస్టమర్‌ను సేవ్ చేయండి</string>
     <string name="intake_phone_matches_title">ఈ ఫోన్ నంబర్ ఇప్పటికే వాడుకలో ఉంది</string>
     <string name="intake_phone_matches_body">ఇద్దరు ఒకే ఫోన్ వాడవచ్చు. వీరిలో ఒకరిని ఎంచుకోండి, లేదా కొత్త కస్టమర్‌ను సృష్టించండి.</string>

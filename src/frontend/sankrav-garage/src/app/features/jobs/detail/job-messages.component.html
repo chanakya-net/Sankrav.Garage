@@ -1,0 +1,55 @@
+@if (messages(); as view) {
+  <section class="grid min-w-0 gap-2 border-t border-[var(--ib-border)] pt-3" data-testid="job-messages">
+    <h2 #title tabindex="-1" class="text-sm font-semibold text-[var(--ib-ink-2)]">{{ 'jobs.messages.title' | transloco }}</h2>
+    <p class="sr-only" role="status" data-testid="job-message-news">
+      @if (view.messages[0]; as newest) {
+        {{ ('jobs.messages.kind.' + newest.kind) | transloco }}: {{ ('jobs.messages.status.' + newest.status) | transloco }}
+      }
+    </p>
+    @for (message of view.messages; track message.id) {
+      <div class="grid min-w-0 gap-0.5" data-testid="job-message">
+        <p class="break-words text-base">
+          {{ ('jobs.messages.kind.' + message.kind) | transloco }} · {{ message.recipientPhone }}
+        </p>
+        <p
+          data-testid="job-message-status"
+          [class]="'break-words text-sm font-semibold ' + (message.status === 'Failed' ? 'text-[var(--ib-danger-fg)]' : 'text-[var(--ib-ink-2)]')">
+          {{ ('jobs.messages.status.' + message.status) | transloco }}
+        </p>
+        <p class="break-words text-sm text-[var(--ib-muted)]">
+          {{ 'jobs.detail.byAt' | transloco: { name: message.requestedByName, time: timeLabel(message.requestedAt) } }}
+        </p>
+      </div>
+    }
+    <ib-error-banner [message]="sendError()" />
+    @for (option of view.options; track option.kind) {
+      @switch (option.blocked) {
+        @case (null) {
+          <p class="text-sm text-[var(--ib-muted)]">{{ ('jobs.messages.about.' + option.kind) | transloco }}</p>
+          <button
+            ibButton
+            variant="secondary"
+            type="button"
+            class="min-h-[44px] justify-self-start"
+            [attr.data-testid]="'send-message-' + option.kind"
+            [disabled]="sending()"
+            [loading]="sending()"
+            (click)="send(option.kind, view.recipientKey)">
+            <svg lucideSend [size]="15" aria-hidden="true"></svg>
+            <span>{{ 'jobs.messages.send' | transloco: { phone: view.recipientPhone } }}</span>
+          </button>
+        }
+        @case ('PhoneNotIndian') {
+          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
+            {{ 'errors.codes.Message_PhoneNotIndian' | transloco }}
+          </p>
+        }
+        @case ('TemplateUnavailable') {
+          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
+            {{ 'errors.codes.Message_TemplateUnavailable' | transloco }}
+          </p>
+        }
+      }
+    }
+  </section>
+}

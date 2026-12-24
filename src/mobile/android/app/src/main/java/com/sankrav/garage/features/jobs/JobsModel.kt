@@ -36,11 +36,13 @@ internal class JobsModel(
     private val mutable = MutableStateFlow(JobsState())
     val state: StateFlow<JobsState> = mutable.asStateFlow()
     private val commands = JobCommands(jobs)
+    val messages = JobMessages(jobs, viewModelScope) { retryHistory() }
     val customer =
         JobCustomer(customers, viewModelScope) {
             mutable.update { it.copy(notice = notice(R.string.intake_customer_saved)) }
             refreshJob()
             reloadWork()
+            messages.customerChanged()
         }
     private var workspace: Workspace? = null
     private val book =
@@ -167,13 +169,8 @@ internal class JobsModel(
 
     fun setDelay(reason: JobDelayReason) {
         closeSheet()
-        if (reason !=
-            state.value.detail
-                ?.job
-                ?.delayReason
-        ) {
-            submit(JobChange.Delay(reason))
-        }
+        val job = state.value.detail?.job ?: return
+        if (reason != job.delayReason) submit(JobChange.Delay(reason))
     }
 
     fun assign(memberId: String?) {
@@ -482,6 +479,7 @@ internal class JobsModel(
 
     private fun cancelDetail() {
         customer.clear()
+        messages.clear()
         clearTabs()
         detailWork?.cancel()
         historyWork?.cancel()

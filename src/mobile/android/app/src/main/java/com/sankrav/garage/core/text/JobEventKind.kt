@@ -42,6 +42,7 @@ internal enum class JobEventKind(
     JobCompleted(R.string.jobs_history_job_completed),
     JobDelivered(R.string.jobs_history_job_delivered),
     CustomerChanged(R.string.jobs_history_customer_changed),
+    CustomerMessageRequested(R.string.jobs_history_customer_message_requested),
     ;
 
     companion object {

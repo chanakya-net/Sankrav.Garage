@@ -29,6 +29,23 @@ internal class JobRepository(
         jobId: String,
     ): List<JobEventDto> = session.read(workspace.epoch) { token -> api.get<List<JobEventDto>>("jobs/$jobId/history", token) }
 
+    suspend fun messages(
+        workspace: Workspace,
+        jobId: String,
+    ): JobMessagesDto = session.read(workspace.epoch) { token -> api.get<JobMessagesDto>("jobs/$jobId/messages", token) }
+
+    /** Asks for a WhatsApp message to the customer. The server chooses the number and the text. */
+    suspend fun sendMessage(
+        workspace: Workspace,
+        jobId: String,
+        request: SendJobMessageRequest,
+    ): JobMessagesDto {
+        val body = jsonOf(request)
+        return session.write(workspace.epoch) { token ->
+            api.send<JobMessagesDto>(Verb.Post, "jobs/$jobId/messages", token, body).value
+        }
+    }
+
     /**
      * Sends a frozen POST jobs body byte for byte. 201 is a first save and 200 a replay of the same request key.
      * Use IntakeSubmitter, which journals the body before sending.
