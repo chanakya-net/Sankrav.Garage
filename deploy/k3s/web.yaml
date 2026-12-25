@@ -1,0 +1,61 @@
+# The site. It answers at garage.sankrav.com and passes API calls on. At garage-receiver.sankrav.com it passes on only Identity's messages.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      platform.sankrav.com/app: web
+  template:
+    metadata:
+      labels:
+        platform.sankrav.com/app: web
+    spec:
+      serviceAccountName: web
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        # The image names its user "node". Kubernetes needs the number to see that it is not root.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ${WEB_IMAGE}
+          env:
+            - { name: ANDROID_CERT_SHA256, value: "" }
+            - { name: ANDROID_PACKAGE, value: com.sankrav.garage.dev.cloud }
+            - { name: API_ORIGIN, value: "http://api:8080" }
+            - { name: NODE_ENV, value: production }
+            - { name: PHOTO_STORAGE_ORIGIN, value: "https://stsankravgaragephotos.blob.core.windows.net" }
+            - { name: PORT, value: "4000" }
+            - { name: PUBLIC_ORIGIN, value: "https://garage.sankrav.com" }
+            - { name: RECEIVER_ORIGIN, value: "https://garage-receiver.sankrav.com" }
+            - { name: RECEIVER_TARGET, value: "http://api:8081" }
+            # Traefik. The network rules let nothing else reach this app.
+            - { name: TRUSTED_EDGE, value: 10.42.0.0/24 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: 250m, memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet: { path: /healthz, port: 4000 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /healthz, port: 4000 }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /healthz, port: 4000 }
+            timeoutSeconds: 5

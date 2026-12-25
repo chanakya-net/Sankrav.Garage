@@ -167,3 +167,24 @@ run "azure_stores_no_app_logs" {
     error_message = "Azure must not store app logs, because that is billed separately."
   }
 }
+
+run "the_cluster_uses_each_identity_only_from_its_own_account" {
+  command = plan
+
+  assert {
+    condition = { for name, trust in azurerm_federated_identity_credential.cluster : name => trust.subject } == {
+      api      = "system:serviceaccount:garage:api"
+      migrator = "system:serviceaccount:garage-ops:migrate"
+      secrets  = "system:serviceaccount:garage:secret-sync"
+    }
+    error_message = "Only the API, the migration and the secret copy may act as their Azure identities."
+  }
+
+  assert {
+    condition = (
+      toset([for grant in azurerm_role_assignment.cluster_secrets : grant.scope]) == toset([for grant in azurerm_role_assignment.api_secret : grant.scope])
+      && alltrue([for grant in azurerm_role_assignment.cluster_secrets : grant.role_definition_name == "Key Vault Secrets User"])
+    )
+    error_message = "The cluster may read only the API's named secrets."
+  }
+}

@@ -7,6 +7,8 @@ name: Build
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
       - .github/workflows/deploy.yml
+      - .github/workflows/release-k3s.yml
+      - deploy/k3s/**
       - src/backend/**
       - src/frontend/**
       - src/backend/tests/**
@@ -32,6 +34,8 @@ name: Build
       - .github/workflows/build.yml
       - .github/workflows/dev-apk.yml
       - .github/workflows/deploy.yml
+      - .github/workflows/release-k3s.yml
+      - deploy/k3s/**
       - src/backend/**
       - src/frontend/**
       - src/backend/tests/**

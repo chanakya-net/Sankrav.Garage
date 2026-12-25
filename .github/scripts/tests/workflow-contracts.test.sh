@@ -24,6 +24,10 @@ assert set(re.findall(r'tofu_version: "([^"]+)"', (root / 'deploy.yml').read_tex
 commit = subprocess.run(['git','rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
 commit_check = re.search(r'\[\[ "\$commit" =~ (\S+) \]\]', (root / 'deploy.yml').read_text())
 assert commit_check and re.fullmatch(commit_check[1],commit),'deploy.yml refuses the commit IDs of this repository'
+commit_check = re.search(r'\[\[ ! \$commit =~ (\S+) \]\]', pathlib.Path('deploy/k3s/find-images.sh').read_text())
+assert commit_check and re.fullmatch(commit_check[1],commit),'find-images.sh refuses the commit IDs of this repository'
+check('release-k3s','environment: dev-k3s','required_reviewers','Leave the commit empty to stop something','deploy/k3s/release.sh "$CHANGE"')
+assert 'azure/login' not in (root / 'release-k3s.yml').read_text(),'the k3s release must not get an Azure identity'
 check('mobile','bun run --cwd src check:android','37.2','api: "33"','dependency-review-action','android_devices.result')
 check('frontend-quality','bun run --cwd src lint:frontend')
 PY

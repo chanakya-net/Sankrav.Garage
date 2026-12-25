@@ -10,3 +10,8 @@ output "database_logins" {
     garage_migrator = azurerm_user_assigned_identity.app["migrator"].principal_id
   }
 }
+
+output "cluster_secrets_client_id" {
+  description = "For vault.clientId in infra/azure/platform/cluster/products/garage.yaml of Sankrav.Identity."
+  value       = azurerm_user_assigned_identity.cluster_secrets.client_id
+}

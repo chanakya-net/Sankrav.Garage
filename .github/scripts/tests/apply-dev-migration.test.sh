@@ -7,7 +7,10 @@ mkdir "$work/bin"
 sed "s|/app/|$work/|g" scripts/db/apply-dev-migration.sh >"$work/migrate.sh"
 printf 'pod-token' >"$work/token"
 : >"$work/empty"
-printf '#!/usr/bin/env bash\n' >"$work/efbundle"
+cat >"$work/efbundle" <<'SH'
+#!/usr/bin/env bash
+: >"$WORK/migrated"
+SH
 cat >"$work/bin/curl" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$@" >"$WORK/curl-args"
@@ -17,15 +20,16 @@ SH
 cat >"$work/bin/psql" <<'SH'
 #!/usr/bin/env bash
 printf '%s' "$PGPASSWORD" >"$WORK/password"
+printf '%s\n' "$@" >"$WORK/psql-args"
 SH
 chmod +x "$work/efbundle" "$work/bin/curl" "$work/bin/psql"
 
 run() {
-  rm -f "$work/curl-args" "$work/password"
+  rm -f "$work/curl-args" "$work/password" "$work/migrated" "$work/psql-args"
   env -i PATH="$work/bin:$PATH" WORK="$work" CURL_ANSWER='{"access_token":"database-token"}' \
     Database__Host=example.postgres.database.azure.com Database__Database=sankrav_garage \
     Database__Username=garage_migrator Database__UseEntraAuth=true AZURE_CLIENT_ID=migrator-client "$@" \
-    bash "$work/migrate.sh" 2>"$work/errors"
+    bash "$work/migrate.sh" ${operation:+"$operation"} 2>"$work/errors"
 }
 sent() { grep -Fxq -- "$1" "$work/curl-args"; }
 connects() {
@@ -53,6 +57,18 @@ for token_file in '' AZURE_FEDERATED_TOKEN_FILE=; do
   sent 'X-IDENTITY-HEADER: header'
   sent client_id=migrator-client
 done
+
+for operation in '' migrate; do
+  connects "${kubernetes[@]}"
+  [[ -e "$work/migrated" ]]
+  grep -Fxq "$work/post-migration-runtime-grants.sql" "$work/psql-args"
+done
+operation=check connects "${kubernetes[@]}"
+[[ ! -e "$work/migrated" ]]
+grep -Fxq "$work/check-dev-privileges.sql" "$work/psql-args"
+operation=drop refuses 'an unknown operation' "${kubernetes[@]}"
+[[ ! -e "$work/migrated" ]]
+operation=
 
 connects "${kubernetes[@]}" "${container_apps[@]}"
 sent https://login.microsoftonline.com/tenant/oauth2/v2.0/token

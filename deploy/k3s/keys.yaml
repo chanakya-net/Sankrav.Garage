@@ -1,0 +1,35 @@
+# Only for the owner, through keys.sh: opens the folder with the API's login keys. It ends by itself after 15 minutes.
+# The rules demand the API's label, and the API's Service sends requests to every ready pod with that label. Nothing ever sets the
+# condition below, so this pod never counts as ready and gets no requests.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: keys
+  labels:
+    platform.sankrav.com/app: api
+spec:
+  serviceAccountName: api
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  readinessGates:
+    - conditionType: platform.sankrav.com/never-ready
+  securityContext:
+    runAsNonRoot: true
+    fsGroup: 1654
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: keys
+      image: ${API_IMAGE}
+      command: [sleep, "900"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - { name: keys, mountPath: /var/garage-keys }
+  volumes:
+    - name: keys
+      persistentVolumeClaim:
+        claimName: api

@@ -8,7 +8,7 @@ if ! command -v actionlint >/dev/null; then
   export PATH="$tools:$PATH"
 fi
 actionlint
-for script in .github/scripts/*.sh scripts/db/*.sh scripts/mobile/*.sh; do
+for script in .github/scripts/*.sh scripts/db/*.sh scripts/mobile/*.sh deploy/k3s/*.sh; do
   bash -n "$script"
 done
 for test_file in .github/scripts/tests/*.test.sh; do
