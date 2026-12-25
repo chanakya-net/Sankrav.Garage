@@ -1,0 +1,137 @@
+# The API and its background work. Only the web app reaches it. Port 8080 is for the site, and 8081 only for Sankrav Identity's messages.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  # Two copies may overlap during an update: the database gives each piece of background work to one of them.
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      platform.sankrav.com/app: api
+  template:
+    metadata:
+      labels:
+        platform.sankrav.com/app: api
+    spec:
+      serviceAccountName: api
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: ${API_IMAGE}
+          # Without the login keys from before, the API would make new ones and break sign-ins that are under way. So it does not start.
+          command: [sh, -c, "ls /var/garage-keys/key-*.xml > /dev/null && exec dotnet Sankrav.Garage.Api.dll"]
+          env:
+            - { name: AZURE_AUTHORITY_HOST, value: "https://login.microsoftonline.com/" }
+            - { name: AZURE_CLIENT_ID, value: bb15ed91-dd6a-4fa5-94d7-6990fc9bd9f7 }
+            - { name: AZURE_FEDERATED_TOKEN_FILE, value: /var/run/secrets/azure/token }
+            - { name: AZURE_TENANT_ID, value: "${AZURE_TENANT_ID}" }
+            - { name: ASPNETCORE_ENVIRONMENT, value: Production }
+            - { name: ASPNETCORE_HTTP_PORTS, value: "8080;8081" }
+            - { name: Database__Database, value: sankrav_garage }
+            - { name: Database__Host, value: psql-sankrav-common-dev.postgres.database.azure.com }
+            # During a release the old and new copy overlap. Together they must fit garage_app's limit of 15 connections.
+            - { name: Database__MaxPoolSize, value: "6" }
+            - { name: Database__Port, value: "5432" }
+            - { name: Database__RequireRestrictedRuntimeRole, value: "true" }
+            - { name: Database__UseEntraAuth, value: "true" }
+            - { name: Database__Username, value: garage_app }
+            - { name: Email__FromName, value: Sankrav Garage Dev }
+            - { name: Email__Port, value: "587" }
+            - { name: Email__PublicAppBaseUrl, value: "https://garage.sankrav.com" }
+            - { name: Email__UseStartTls, value: "true" }
+            - { name: GarageIdentity__Channels__android__ReturnLink, value: "https://garage.sankrav.com/app-return/android" }
+            - { name: GarageIdentity__ClientCertificate, value: /run/garage-publisher/client.pem }
+            - { name: GarageIdentity__ClientId, value: garage-web-dev }
+            - { name: GarageIdentity__ClientPrivateKey, value: /run/garage-publisher/client.pem }
+            - { name: GarageIdentity__CredentialReferences__Invitations, value: identity--product-invitation--garage-web-dev }
+            - { name: GarageIdentity__CredentialReferences__Redemption, value: identity--code-redemption--garage-web-dev }
+            - { name: GarageIdentity__Issuer, value: "https://identity.sankrav.com" }
+            - { name: GarageIdentity__KeyDirectory, value: /var/garage-keys }
+            - { name: GarageIdentity__PublicOrigin, value: "https://garage.sankrav.com" }
+            - { name: GarageIdentity__Publisher, value: "https://identity-publisher.sankrav.com" }
+            - { name: GarageIdentity__ReceiverOrigin, value: "https://garage-receiver.sankrav.com" }
+            - { name: GarageIdentity__ReceiverPort, value: "8081" }
+            - { name: GarageIdentity__SecretDirectory, value: /run/garage-identity }
+            - { name: GarageIdentity__Workload, value: garage-api-dev }
+            - { name: Jwt__Audience, value: sankrav-garage-pwa-dev }
+            - { name: Jwt__Issuer, value: sankrav-garage-dev }
+            - { name: PhotoRetention__Enabled, value: "false" }
+            - { name: PhotoStorage__BlobServiceUri, value: "https://stsankravgaragephotos.blob.core.windows.net" }
+            - { name: PhotoStorage__ContainerName, value: garage-photos }
+            - { name: PhotoStorage__ManagedIdentityClientId, value: bb15ed91-dd6a-4fa5-94d7-6990fc9bd9f7 }
+            - { name: PhotoStorage__Provider, value: AzureBlob }
+            # Only the web app is in front, and it passes on one address: the visitor's.
+            - { name: Proxy__ForwardLimit, value: "1" }
+            - { name: Proxy__KnownNetworks__0, value: 10.42.0.0/24 }
+            - name: Documents__AccessCodeHmacKey
+              valueFrom:
+                secretKeyRef: { name: api, key: documents-access-code-hmac-key }
+            - name: Email__FromAddress
+              valueFrom:
+                secretKeyRef: { name: api, key: dotplus-smtp-from-email }
+            - name: Email__Host
+              valueFrom:
+                secretKeyRef: { name: api, key: dotplus-smtp-host }
+            - name: Email__Password
+              valueFrom:
+                secretKeyRef: { name: api, key: dotplus-smtp-password }
+            - name: Email__Username
+              valueFrom:
+                secretKeyRef: { name: api, key: dotplus-smtp-username }
+            - name: Jwt__SigningKey
+              valueFrom:
+                secretKeyRef: { name: api, key: jwt-signing-key }
+            - name: RateLimiting__BucketKey
+              valueFrom:
+                secretKeyRef: { name: api, key: rate-limiting-bucket-key }
+          resources:
+            requests: { cpu: 150m, memory: 512Mi }
+            limits: { cpu: 750m, memory: 1536Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet: { path: /health/live, port: 8080 }
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /health/live, port: 8080 }
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet: { path: /health/ready, port: 8080 }
+            timeoutSeconds: 5
+          volumeMounts:
+            - { name: azure, mountPath: /var/run/secrets/azure, readOnly: true }
+            - { name: certificate, mountPath: /run/garage-publisher, readOnly: true }
+            - { name: keys, mountPath: /var/garage-keys }
+      volumes:
+        - name: azure
+          projected:
+            sources:
+              - serviceAccountToken:
+                  audience: api://AzureADTokenExchange
+                  expirationSeconds: 3600
+                  path: token
+        # One text with the certificate and its private key. The API reads it only when it starts.
+        - name: certificate
+          secret:
+            secretName: api
+            defaultMode: 0440
+            items:
+              - { key: garage-publisher-certificate, path: client.pem }
+        # On the product's own disk, which the platform backs up every day.
+        - name: keys
+          persistentVolumeClaim:
+            claimName: api
