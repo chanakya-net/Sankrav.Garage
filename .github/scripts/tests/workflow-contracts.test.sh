@@ -17,13 +17,8 @@ def check(name,*keys):
 check('build','web_e2e:', 'needs.web_e2e.result','bun run --cwd src test:e2e','GARAGE_PREGENERATED_HANDLERS',
       'provenance: mode=max','sbom: true','image-ref: ${{ steps.reference.outputs.image }}','packages: write')
 check('build','test-infrastructure.sh','needs.infrastructure.result','image-digests-${{ github.sha }}')
-check('deploy','workflows: [Build]','environment: dev','required_reviewers','PLAN_SHA256','image-digests-','docker buildx imagetools inspect')
-version = pathlib.Path('infra/azure/.opentofu-version').read_text().strip()
-assert set(re.findall(r'tofu_version: "([^"]+)"', (root / 'deploy.yml').read_text())) == {version}
 # The release accepts a build only when its commit ID has this repository's length.
 commit = subprocess.run(['git','rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
-commit_check = re.search(r'\[\[ "\$commit" =~ (\S+) \]\]', (root / 'deploy.yml').read_text())
-assert commit_check and re.fullmatch(commit_check[1],commit),'deploy.yml refuses the commit IDs of this repository'
 commit_check = re.search(r'\[\[ ! \$commit =~ (\S+) \]\]', pathlib.Path('deploy/k3s/find-images.sh').read_text())
 assert commit_check and re.fullmatch(commit_check[1],commit),'find-images.sh refuses the commit IDs of this repository'
 check('release-k3s','environment: dev-k3s','required_reviewers','Leave the commit empty to stop something','deploy/k3s/release.sh "$CHANGE"')

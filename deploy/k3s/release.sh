@@ -63,8 +63,8 @@ put_back() {
   fi
 }
 
-# DNS may still lead to the old hosting, so this asks the cluster's own address. The second page needs the API, its database and its
-# login keys. The last two are where Identity sends its messages.
+# Asks the cluster's own address, so a DNS problem does not undo a release. The second page needs the API, its database and its login
+# keys. The last two are where Identity sends its messages.
 answers() {
   local address=${API_URL#https://} page
   local ask=(curl -sSf --retry 5 --retry-all-errors --max-time 15 --output /dev/null)

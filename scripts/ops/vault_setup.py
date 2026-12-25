@@ -24,7 +24,7 @@ import warnings
 
 API_VERSION = '7.4'
 RANDOM_SECRETS = ('jwt-signing-key', 'documents-access-code-hmac-key', 'rate-limiting-bucket-key')
-# Belongs to connecting sign-in, which comes later. See infra/azure/README.md.
+# Belongs to connecting sign-in. See infra/azure/README.md.
 LATER = 'garage-publisher-certificate'
 
 
