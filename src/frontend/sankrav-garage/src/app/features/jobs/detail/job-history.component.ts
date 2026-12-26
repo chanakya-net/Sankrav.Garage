@@ -23,6 +23,8 @@ interface HistoryEventView {
   readonly changes: readonly HistoryChangeView[];
 }
 
+const CODE_EVENTS: ReadonlySet<string> = new Set(['DocumentCodeEmailed', 'DocumentCodeEmailFailed', 'DocumentCodeResent']);
+
 /** Every change shows who made it and when, in the workshop's time zone. */
 @Component({
   selector: 'app-job-history',
@@ -59,7 +61,7 @@ export class JobHistoryComponent {
     const format = new JobFieldFormatter(this.transloco, locale);
     return [...this.events()].reverse().map((event) => ({
       id: event.id,
-      kind: this.kindLabel(event.kind),
+      kind: this.kindLabel(event),
       who: event.memberName,
       when: formatWorkshopTime(event.at, locale, this.timeZone()),
       changes: event.changes.map((change) => ({
@@ -82,8 +84,12 @@ export class JobHistoryComponent {
     return format.value(field, raw);
   }
 
-  private kindLabel(kind: string): string {
-    const key = `jobs.history.${kind}`;
+  /** The same events cover email and WhatsApp. Only the recipient or the method tells them apart. */
+  private kindLabel({ kind, changes }: JobEventDto): string {
+    const to = (field: string) => changes.find((change) => change.field === field)?.to;
+    const isWhatsApp =
+      kind === 'DocumentLinkShared' ? to('method') === 'whatsapp' : CODE_EVENTS.has(kind) && to('recipient')?.includes('@') === false;
+    const key = `jobs.${isWhatsApp ? 'whatsAppHistory' : 'history'}.${kind}`;
     const translated = this.transloco.translate(key);
     return translated && translated !== key ? translated : kind;
   }

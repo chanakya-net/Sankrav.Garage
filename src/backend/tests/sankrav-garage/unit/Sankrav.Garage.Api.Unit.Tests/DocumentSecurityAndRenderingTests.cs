@@ -31,7 +31,7 @@ public sealed class DocumentSecurityAndRenderingTests
 
         for (var i = 0; i < 40; i++)
         {
-            var generated = primitives.CreateAccessCode(linkId);
+            var generated = primitives.CreateAccessCodes(linkId).LongCode;
             Assert.Matches("^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$", generated.FormattedCode);
             Assert.DoesNotContain(generated.FormattedCode, ch => forbidden.Contains(ch));
 
@@ -41,6 +41,11 @@ public sealed class DocumentSecurityAndRenderingTests
             Assert.False(primitives.VerifyAccessCode(otherLinkId, generated.HmacHashHex, generated.FormattedCode));
             Assert.False(primitives.VerifyAccessCode(linkId, generated.HmacHashHex, "AAAA-BBBB"));
         }
+
+        var message = primitives.CreateAccessCodes(linkId).ShortCode;
+        Assert.Matches("^[0-9]{6}$", message.FormattedCode);
+        Assert.True(primitives.VerifyAccessCode(linkId, message.HmacHashHex, message.FormattedCode));
+        Assert.False(primitives.VerifyAccessCode(otherLinkId, message.HmacHashHex, message.FormattedCode));
 
         Assert.Equal("https://garage.sankrav.in/d/tok123", primitives.BuildPublicLinkUrl("tok123"));
     }

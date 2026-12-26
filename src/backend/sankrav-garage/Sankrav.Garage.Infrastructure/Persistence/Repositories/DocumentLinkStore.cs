@@ -1,4 +1,5 @@
 using ErrorOr;
+using Sankrav.Garage.Application.Abstractions.Documents;
 using Microsoft.EntityFrameworkCore;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
@@ -10,7 +11,10 @@ using Sankrav.Garage.Domain.Jobs;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
-internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts)
+internal sealed class DocumentLinkStore(
+    GarageDbContext dbContext,
+    DatabaseLockTimeouts lockTimeouts,
+    DocumentMessageLookup messages)
 {
     public async Task<WorkshopDocumentSettingsDto> GetSettingsAsync(Guid workshopId, CancellationToken cancellationToken)
     {
@@ -88,7 +92,7 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         return ToSettingsDto(existing);
     }
 
-    public async Task<ErrorOr<CreatedDocumentLinkRecord>> CreateLinkAsync(
+    public async Task<ErrorOr<DocumentLinkCodeRecord>> CreateLinkAsync(
         CreateDocumentLinkPersistenceInput input,
         CancellationToken cancellationToken)
     {
@@ -106,8 +110,9 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
 
         // Saving the email changes the customer, which work complete freezes: the shared lock keeps completion
         // waiting until this commits, and a completed job refuses the change (the link alone is still allowed).
+        var savesEmail = input.SaveEmailToCustomer && !string.IsNullOrWhiteSpace(input.RecipientEmail);
         var jobs = dbContext.Jobs.Where(j => j.WorkshopId == scope.WorkshopId && j.Id == version.JobId);
-        var job = input.SaveEmailToCustomer
+        var job = savesEmail
             ? await jobs.ForShare().LockSingleOrDefaultAsync(dbContext, cancellationToken)
             : await jobs.AsNoTracking().SingleOrDefaultAsync(cancellationToken);
         if (job is null)
@@ -115,12 +120,14 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.Document.NotFound;
         }
 
-        if (input.SaveEmailToCustomer && job.IsWorkComplete)
+        if (savesEmail && job.IsWorkComplete)
         {
             return GarageErrors.Job.Closed;
         }
 
         var deliveredAt = job.WorkStatus == JobWorkStatus.Delivered ? job.ClosedAt : null;
+
+        var whatsApp = await messages.FindAsync(version, input.RecipientEmail, savesEmail, cancellationToken);
 
         var linkResult = DocumentLink.Create(new DocumentLinkCreateInput(
             input.LinkId,
@@ -129,12 +136,15 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             version.JobId,
             input.TokenHash,
             input.RecipientEmail,
-            input.AccessCodeHash,
+            version.HasShortAccessCode ? input.AccessCodes.ShortCode : input.AccessCodes.LongCode,
             input.ExpiresInDays,
             input.DeleteAfterDeliveryDays,
             scope.MemberId,
             input.Now,
-            deliveredAt));
+            deliveredAt)
+        {
+            MessagePhone = whatsApp?.PhoneNumber,
+        });
         if (linkResult.IsError)
         {
             return linkResult.Errors;
@@ -143,7 +153,7 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         var link = linkResult.Value;
         dbContext.DocumentLinks.Add(link);
 
-        if (input.SaveEmailToCustomer)
+        if (savesEmail)
         {
             var saved = await SaveEmailToCustomerAsync(scope, job.CustomerId, link.RecipientEmail, input.Now, cancellationToken);
             if (saved.IsError)
@@ -160,7 +170,7 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new CreatedDocumentLinkRecord(link, workshop.Name, workshop.TimeZone, version.Language, link.RecipientEmail!);
+        return new DocumentLinkCodeRecord(link, workshop.Name, workshop.TimeZone, version) { WhatsApp = whatsApp };
     }
 
     private async Task<ErrorOr<Success>> SaveEmailToCustomerAsync(
@@ -210,13 +220,12 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.DocumentLink.NotFound;
         }
 
-        var method = string.Equals(channel, "copy", StringComparison.OrdinalIgnoreCase) ? "copy" : "share";
         dbContext.JobEvents.Add(JobEvent.RecordForJob(
             scope.WorkshopId,
             link.JobId,
             JobEventKind.DocumentLinkShared,
             [
-                new JobFieldChange("method", null, method),
+                new JobFieldChange("method", null, channel),
                 new JobFieldChange("recipient", null, link.RecipientEmailMasked),
                 new JobFieldChange("endsAt", null, link.EndsAt.ToString("O")),
             ],
@@ -227,10 +236,10 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         return Result.Success;
     }
 
-    public async Task<ErrorOr<ResentAccessCodeRecord>> ResendAccessCodeAsync(
+    public async Task<ErrorOr<DocumentLinkCodeRecord>> ResendAccessCodeAsync(
         WorkshopScope scope,
         Guid linkId,
-        string newAccessCodeHash,
+        AccessCodeHashes newCodes,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -246,7 +255,11 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             return GarageErrors.DocumentLink.NotFound;
         }
 
-        var replaced = link.ReplaceAccessCode(newAccessCodeHash, now);
+        var version = await dbContext.DocumentVersions.AsNoTracking()
+            .SingleAsync(d => d.WorkshopId == scope.WorkshopId && d.Id == link.DocumentId, cancellationToken);
+        var whatsApp = await messages.FindAsync(version, link.RecipientEmail, link.IsSentByMessage, cancellationToken);
+        var replaced = link.ReplaceAccessCode(
+            version.HasShortAccessCode ? newCodes.ShortCode : newCodes.LongCode, now, whatsApp?.PhoneNumber);
         if (replaced.IsError)
         {
             return replaced.Errors;
@@ -264,16 +277,14 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
             scope.MemberId,
             now));
 
-        var meta = await (
-            from d in dbContext.DocumentVersions.AsNoTracking()
-            join w in dbContext.Workshops.AsNoTracking() on d.WorkshopId equals w.Id
-            where d.WorkshopId == scope.WorkshopId && d.Id == link.DocumentId
-            select new { w.Name, w.TimeZone, d.Language })
+        var workshop = await dbContext.Workshops.AsNoTracking()
+            .Where(w => w.Id == scope.WorkshopId)
+            .Select(w => new { w.Name, w.TimeZone })
             .SingleAsync(cancellationToken);
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
-        return new ResentAccessCodeRecord(link, meta.Name, meta.TimeZone, meta.Language, link.RecipientEmail!);
+        return new DocumentLinkCodeRecord(link, workshop.Name, workshop.TimeZone, version) { WhatsApp = whatsApp };
     }
 
     public async Task<ErrorOr<Success>> RevokeLinkAsync(
@@ -351,6 +362,29 @@ internal sealed class DocumentLinkStore(GarageDbContext dbContext, DatabaseLockT
         }
 
         await tx.CommitAsync(cancellationToken);
+    }
+
+    public async Task<bool> FallBackToEmailAsync(
+        Guid workshopId,
+        Guid linkId,
+        string expectedAccessCodeHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(workshopId, cancellationToken);
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
+        var link = await dbContext.DocumentLinks
+            .Where(l => l.WorkshopId == workshopId && l.Id == linkId)
+            .ForUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+        var changed = link?.FallBackToEmail(expectedAccessCodeHash, now) ?? false;
+        if (changed)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        await tx.CommitAsync(cancellationToken);
+        return changed;
     }
 
     public async Task<int> ShortenLinksOnJobDeliveredAsync(

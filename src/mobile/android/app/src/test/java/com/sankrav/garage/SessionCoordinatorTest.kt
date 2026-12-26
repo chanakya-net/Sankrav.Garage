@@ -22,7 +22,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
@@ -257,7 +256,8 @@ internal class SessionCoordinatorTest {
                 assertEquals(SessionState.SignedOut(), restarted.state.value)
                 assertTrue(harness.store.values.isEmpty())
                 assertEquals(listOf(USER, USER), harness.cleared)
-                withContext(Dispatchers.IO) { harness.server.takeRequest(5, TimeUnit.SECONDS) }
+                // The sign-out reaches the server in the background. MockWebServer.takeRequest returns before the route records it.
+                pollUntil { harness.routes.count("POST /api/auth/sign-out") > 0 }
                 val revoke = harness.routes.requests.single { route(it) == "POST /api/auth/sign-out" }
                 assertEquals("Bearer a1", revoke.headers["Authorization"])
                 assertTrue(revoke.body!!.utf8().contains("r1"))

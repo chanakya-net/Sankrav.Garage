@@ -15,6 +15,7 @@ public sealed class JobMessageWireTests
     [InlineData("Pending", false, null)]
     [InlineData("Failed", false, JobMessageStatus.Failed)]
     [InlineData("Expired", false, JobMessageStatus.Failed)]
+    [InlineData("Rejected", false, JobMessageStatus.Failed)]
     [InlineData("Unknown", false, JobMessageStatus.Unconfirmed)]
     [InlineData("Unknown", true, JobMessageStatus.Unconfirmed)]
     [InlineData("Failed", true, JobMessageStatus.Unconfirmed)]
@@ -22,7 +23,7 @@ public sealed class JobMessageWireTests
     [InlineData("Delivered", true, JobMessageStatus.Delivered)]
     [InlineData("Read", true, JobMessageStatus.Read)]
     public void AReportedState_IsReadCarefully(string state, bool conflict, JobMessageStatus? expected) =>
-        Assert.Equal(expected, JobMessageDispatcher.ToStatus(new MessageDeliveryStatus(state, null, 1, conflict)));
+        Assert.Equal(expected, MessageDelivery.ToStatus(new MessageDeliveryStatus(state, null, 1, conflict)));
 
     /// <summary>Messages refuses an invalid command for good, so the composed message must pass its own check.</summary>
     [Fact]

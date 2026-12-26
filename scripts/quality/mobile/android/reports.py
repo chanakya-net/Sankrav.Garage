@@ -33,7 +33,7 @@ def issue(tool, file, node, rule, location):
         "column": int(location.get("column", "1")),
         "tool": tool,
         "rule": rule,
-        "severity": "Suggestion" if node.get("severity", "").lower() in ("information", "info") else "Error",
+        "severity": "Suggestion" if node.get("severity", "").lower() in ("information", "info", "hint") else "Error",
         "message": node["message"],
         "suppressed": False,
     }

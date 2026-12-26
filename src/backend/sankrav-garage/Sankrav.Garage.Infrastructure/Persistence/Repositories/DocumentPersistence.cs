@@ -1,4 +1,6 @@
 using ErrorOr;
+using Sankrav.Garage.Application.Abstractions.Documents;
+using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Documents.Contracts;
@@ -11,10 +13,12 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// </summary>
 public sealed class DocumentPersistence(
     GarageDbContext dbContext,
-    DatabaseLockTimeouts lockTimeouts) : IDocumentPersistence
+    DatabaseLockTimeouts lockTimeouts,
+    ICustomerMessaging messaging,
+    IMessageTemplateCatalog templates) : IDocumentPersistence
 {
     private readonly DocumentVersionStore _versions = new(dbContext, lockTimeouts);
-    private readonly DocumentLinkStore _links = new(dbContext, lockTimeouts);
+    private readonly DocumentLinkStore _links = new(dbContext, lockTimeouts, new DocumentMessageLookup(dbContext, messaging, templates));
     private readonly PublicDocumentStore _publicDocs = new(dbContext, lockTimeouts);
 
     public Task<WorkshopDocumentSettingsDto> GetSettingsAsync(Guid workshopId, CancellationToken cancellationToken) =>
@@ -89,7 +93,7 @@ public sealed class DocumentPersistence(
         CancellationToken cancellationToken) =>
         _versions.LoadDocumentForBackgroundPdfAsync(workshopId, documentId, cancellationToken);
 
-    public Task<ErrorOr<CreatedDocumentLinkRecord>> CreateLinkAsync(
+    public Task<ErrorOr<DocumentLinkCodeRecord>> CreateLinkAsync(
         CreateDocumentLinkPersistenceInput input,
         CancellationToken cancellationToken)
     {
@@ -108,15 +112,16 @@ public sealed class DocumentPersistence(
         return _links.RecordLinkSharedAsync(scope, linkId, channel, now, cancellationToken);
     }
 
-    public Task<ErrorOr<ResentAccessCodeRecord>> ResendAccessCodeAsync(
+    public Task<ErrorOr<DocumentLinkCodeRecord>> ResendAccessCodeAsync(
         WorkshopScope scope,
         Guid linkId,
-        string newAccessCodeHash,
+        AccessCodeHashes newCodes,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scope);
-        return _links.ResendAccessCodeAsync(scope, linkId, newAccessCodeHash, now, cancellationToken);
+        ArgumentNullException.ThrowIfNull(newCodes);
+        return _links.ResendAccessCodeAsync(scope, linkId, newCodes, now, cancellationToken);
     }
 
     public Task<ErrorOr<Success>> RevokeLinkAsync(
@@ -137,6 +142,14 @@ public sealed class DocumentPersistence(
         DateTimeOffset now,
         CancellationToken cancellationToken) =>
         _links.RecordCodeEmailResultAsync(workshopId, linkId, expectedAccessCodeHash, succeeded, now, cancellationToken);
+
+    public Task<bool> FallBackToEmailAsync(
+        Guid workshopId,
+        Guid linkId,
+        string expectedAccessCodeHash,
+        DateTimeOffset now,
+        CancellationToken cancellationToken) =>
+        _links.FallBackToEmailAsync(workshopId, linkId, expectedAccessCodeHash, now, cancellationToken);
 
     public Task<int> ShortenLinksOnJobDeliveredAsync(
         Guid workshopId,

@@ -258,5 +258,6 @@ All handwritten Kotlin sources (`app/src/{main,test,androidTest}` and `benchmark
    `feature-import`, `unsafe-log`, `literal-theme`, `unlocalized`, `invalid-suppression`).
 2. **ktlint & detekt**: official Kotlin formatting and complexity/bug rules with `maxIssues: 0` and warnings as errors.
 3. **Android Lint & Kotlin compiler**: `allWarningsAsErrors = true`, `warningsAsErrors = true`, `abortOnError = true`.
+   The three checks for newer versions are informational (`app/lint.xml`), because their result depends on the day.
 4. **Gradle lockfiles, license check, and release verification**: `lockAllConfigurations()`, `licences.py`, and
    `reports.py` verifying R8 optimization, manifest flags, privacy XML, and `profgen` baseline profiles.

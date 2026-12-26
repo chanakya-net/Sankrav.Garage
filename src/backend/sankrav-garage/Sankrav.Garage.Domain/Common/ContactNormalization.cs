@@ -100,6 +100,14 @@ public static class ContactNormalization
         return IsValidEmailDomain(domain);
     }
 
+    /// <summary>Masks an Indian mobile number for public display, e.g. <c>+91 •••••• 0000</c>.</summary>
+    public static string MaskPhone(string phone)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(phone);
+        var digits = NormalizePhone(phone);
+        return digits.Length < 4 ? "••••••" : $"+91 •••••• {digits[^4..]}";
+    }
+
     /// <summary>Masks an email address for public display, e.g. <c>r•••@g•••.com</c>.</summary>
     public static string MaskEmail(string email)
     {

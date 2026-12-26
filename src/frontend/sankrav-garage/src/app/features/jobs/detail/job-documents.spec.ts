@@ -1,6 +1,7 @@
+import type { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { IbConfirmService } from '@sankrav.garage/ui';
-import type { DocumentVersionDto, JobDocumentsDto } from '../../../core/api/documents.contracts';
+import type { CreatedDocumentLinkDto, DocumentVersionDto, JobDocumentsDto } from '../../../core/api/documents.contracts';
 import { JobDetailStore } from './job-detail.store';
 import { JobDocumentsComponent } from './job-documents.component';
 import { JobDocumentsStore } from './job-documents.store';
@@ -195,6 +196,79 @@ describe('JobDocumentsComponent past-due, pdfReady, and share channel', () => {
     expect(req.request.body).toEqual({ channel: 'copy' });
     req.flush(null);
     await p;
+    http.verify();
+  });
+});
+
+describe('JobDocumentsComponent after an intake', () => {
+  const LINK: CreatedDocumentLinkDto = {
+    id: 'link-9',
+    documentId: 'doc-1',
+    url: 'https://garage.example/d/token',
+    recipientEmailMasked: '+91 •••••• 1111',
+    codeEmailStatus: 'Queued',
+    expiresAt: '2027-01-14T05:00:00Z',
+    deleteAfterDeliveryDays: 7,
+    endsAt: '2027-01-14T05:00:00Z',
+    createdAt: '2026-12-15T05:00:30Z',
+    linkSentByWhatsApp: true,
+  };
+
+  afterEach(() => Reflect.deleteProperty(navigator, 'share'));
+
+  async function finishIntake(customerEmail: string | null) {
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    const { http } = setup([
+      { provide: JobDetailStore, useValue: { reload: vi.fn(), canEditCustomer: () => true } },
+    ]);
+    const fixture = TestBed.createComponent(JobDocumentsComponent);
+    fixture.componentRef.setInput('job', job({ customerEmail }));
+    fixture.componentRef.setInput('canShare', true);
+    fixture.componentRef.setInput('afterIntake', true);
+    fixture.detectChanges();
+    http.expectOne('/api/jobs/j1/documents').flush({ ...SAMPLE_JOB_DOCS, versions: [] });
+    http.expectOne('/api/jobs/j1/photos').flush([]);
+    fixture.detectChanges();
+    http.expectOne({ method: 'POST', url: '/api/jobs/j1/documents' }).flush({ ...SAMPLE_VERSION, links: [] });
+    await settle();
+    reloadLists(http);
+    const linkRequest = http.expectOne('/api/documents/doc-1/links');
+    return { http, fixture, linkRequest, share, el: fixture.nativeElement as HTMLElement };
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  function reloadLists(http: HttpTestingController): void {
+    http.match({ method: 'GET', url: '/api/jobs/j1/documents' })
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush({ ...SAMPLE_JOB_DOCS, versions: [{ ...SAMPLE_VERSION, links: [] }] }));
+    http.match({ method: 'GET', url: '/api/jobs/j1/photos' })
+      .filter((request) => !request.cancelled)
+      .forEach((request) => request.flush([]));
+  }
+
+  it('sends the code and the link without a press, and does not open the share sheet', async () => {
+    const { http, fixture, linkRequest, share, el } = await finishIntake('ravi@example.com');
+    expect(linkRequest.request.body).toMatchObject({ recipientEmail: 'ravi@example.com', saveEmailToCustomer: false });
+    linkRequest.flush(LINK);
+    await settle();
+    reloadLists(http);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="code-email-notice"]')?.textContent).toContain('documents.linkAndCodeByWhatsApp');
+    expect(share).not.toHaveBeenCalled();
+    http.verify();
+  });
+
+  it('asks for an email, without an error, when WhatsApp cannot reach a customer who has none', async () => {
+    const { http, fixture, linkRequest, el } = await finishIntake(null);
+    expect(linkRequest.request.body).toMatchObject({ recipientEmail: null });
+    linkRequest.flush({ status: 400, code: 'DocumentLink.EmailRequired' }, { status: 400, statusText: 'Bad Request' });
+    await settle();
+    reloadLists(http);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="share-recipient-email"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('errors.');
     http.verify();
   });
 });

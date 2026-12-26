@@ -9,14 +9,14 @@ services:
       Messaging__Enabled: "true"
       Messaging__EnvironmentPrefix: metatest
       Messaging__ApplicationId: sankrav-garage
-      Messaging__ApiBaseUrl: https://messages-meta.sankrav.test:8443
+      Messaging__ApiBaseUrl: https://messages-meta.sankrav.test
       Messaging__CaCertificateFile: /run/garage-messaging/ca.pem
     depends_on:
       garage-messages-relay:
         condition: service_started
     volumes:
       - type: bind
-        source: ${MESSAGES_CA_FILE:-${HOME}/.local/share/sankrav/messages-metatest-local/identity/ca.pem}
+        source: ${MESSAGES_CA_FILE:-${HOME}/.local/share/sankrav/messages-metatest-local/identity-publisher/ca.pem}
         target: /run/garage-messaging/ca.pem
         read_only: true
         bind:
@@ -54,7 +54,7 @@ configs:
           hold valid 10s
 
       listen api
-          bind :8443
+          bind :443
           server admin admin:8443 resolvers docker init-addr last,libc,none
 
       listen broker
@@ -64,4 +64,4 @@ configs:
 networks:
   messages:
     external: true
-    name: ${MESSAGES_NETWORK:-messagebridge-metatest_default}
+    name: ${MESSAGES_NETWORK:-sankrav-messaging_default}

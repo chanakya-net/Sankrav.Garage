@@ -10,7 +10,7 @@
 
   @if (createdLink(); as link) {
     <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] p-3 text-sm text-[var(--ib-warn-fg)]" data-testid="code-email-notice">
-      {{ 'documents.accessCodeNotice' | transloco }}
+      {{ noticeKey() | transloco: { phone: link.recipientEmailMasked } }}
     </div>
     <p class="break-all rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5 font-mono text-xs" data-testid="created-link-url">
       {{ link.url }}
@@ -107,7 +107,7 @@
         </div>
       </div>
 
-      <p class="text-xs text-[var(--ib-muted)]">{{ 'documents.accessCodeNotice' | transloco }}</p>
+      <p class="text-xs text-[var(--ib-muted)]">{{ noticeKey() | transloco }}</p>
 
       <div class="flex flex-wrap gap-2">
         <button ibButton variant="primary" size="lg" type="submit" data-testid="create-share-link" [disabled]="busy()" [loading]="busy()">

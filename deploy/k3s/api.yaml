@@ -20,6 +20,9 @@ spec:
       serviceAccountName: api
       automountServiceAccountToken: false
       enableServiceLinks: false
+      # RabbitMQ in this cluster, by the name in its certificate. The address is fixed in cluster/products/broker.yaml of Sankrav.Identity.
+      hostAliases:
+        - { ip: 10.43.0.71, hostnames: [rabbitmq-dev.sankrav.com] }
       securityContext:
         runAsNonRoot: true
         fsGroup: 1654
@@ -65,6 +68,15 @@ spec:
             - { name: GarageIdentity__Workload, value: garage-api-dev }
             - { name: Jwt__Audience, value: sankrav-garage-pwa-dev }
             - { name: Jwt__Issuer, value: sankrav-garage-dev }
+            - { name: Messaging__ApiBaseUrl, value: "https://messages.sankrav.com" }
+            - { name: Messaging__ApplicationId, value: sankrav-garage }
+            # The same as Utility__Rules__Notice in Sankrav.Messages. Another value there cancels every consent registered so far.
+            - { name: Messaging__ConsentNotice, value: sankrav-whatsapp-dev-v1 }
+            - { name: Messaging__Enabled, value: "true" }
+            - { name: Messaging__EnvironmentPrefix, value: dev }
+            # The IDs of two templates on messages.sankrav.com, which differ from Garage's own names. An ID cannot be changed there.
+            - { name: Messaging__TemplateNames__garage_intake_form, value: garage_inrake_car }
+            - { name: Messaging__TemplateNames__garage_job_received, value: new_intake_vehicle }
             - { name: PhotoRetention__Enabled, value: "false" }
             - { name: PhotoStorage__BlobServiceUri, value: "https://stsankravgaragephotos.blob.core.windows.net" }
             - { name: PhotoStorage__ContainerName, value: garage-photos }
@@ -88,9 +100,21 @@ spec:
             - name: Email__Username
               valueFrom:
                 secretKeyRef: { name: api, key: dotplus-smtp-username }
+            - name: GARAGE_MESSAGING_AMQP_URI
+              valueFrom:
+                secretKeyRef: { name: api, key: garage-messaging-amqp-uri }
+            - name: GARAGE_MESSAGING_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: { name: api, key: garage-messaging-encryption-key }
             - name: Jwt__SigningKey
               valueFrom:
                 secretKeyRef: { name: api, key: jwt-signing-key }
+            - name: Messaging__ContactToken
+              valueFrom:
+                secretKeyRef: { name: api, key: garage-messaging-contact-token }
+            - name: Messaging__StatusToken
+              valueFrom:
+                secretKeyRef: { name: api, key: garage-messaging-status-token }
             - name: RateLimiting__BucketKey
               valueFrom:
                 secretKeyRef: { name: api, key: rate-limiting-bucket-key }

@@ -87,10 +87,29 @@ the names that `cluster/products/garage.yaml` in Sankrav.Identity lists, and the
 | `Database__MaxPoolSize` | `6`. During a release two copies overlap, and `garage_app` may open only 15 connections |
 | `ANDROID_CERT_SHA256` | Empty, so sign-in cannot return to the Android app by itself. Set the fingerprint of the fixed Dev signing key |
 
-**Messages is not connected yet,** so Garage sends no WhatsApp messages. The settings are listed under **Customer messages** in the
-[backend guide](../../src/backend/sankrav-garage/README.md#customer-messages). RabbitMQ and Messages run on the same cluster. RabbitMQ
-cannot be reached from outside, so the platform in Sankrav.Identity must first allow `garage/api` to reach `broker/rabbitmq`.
-`Messaging__CaCertificateFile` stays empty, because their certificates are ones that everyone trusts.
+## Connect Messages
+
+Garage sends its WhatsApp messages through Sankrav Messages, which runs on the same cluster. Do these steps in this order. A release before
+step 4 fails, and the version from before comes back.
+
+1. In [Messages](https://messages.sankrav.com), the application `sankrav-garage` must be ready, and three templates must be approved and published to
+   it: `garage_inrake_car` for the access code, `garage_document_ready` for the link and `new_intake_vehicle` for the job received
+   message. The settings `Messaging__TemplateNames__…` in `api.yaml` tell Garage the two IDs that differ from its own names. The API reads
+   the templates only when it starts, so restart it after publishing one later.
+2. Give your account the "Key Vault Secrets Officer" role on `kv-sankrav-garage-dev` and run
+   `python3 scripts/ops/vault_setup.py messages` in your own terminal. It asks for each value by name. Remove the role afterwards.
+3. Apply `infra/azure/bootstrap/`. It lets the cluster read the four new names. The plan must only add role assignments.
+4. In Sankrav.Identity, add `calls: { broker/rabbitmq: [5671] }` and the four names to `api` in `cluster/products/garage.yaml`, and
+   `garage/api: [5671]` to the callers in `cluster/products/broker.yaml`. Then run **Deploy Platform Dev** with `products`. While one of
+   the names is missing in the vault, the cluster copies no newer secret for the API.
+5. Release Garage. Then check the connection and the three templates, which sends nothing:
+   `kubectl exec deployment/api --namespace garage -- dotnet Sankrav.Garage.Api.dll messaging-check`.
+
+Messages go to the customer's own number here, also on Dev. The setting for a test number works only on a developer's computer. Messages
+sends one number at most one message a minute on Dev, so the second message of an intake arrives about a minute later.
+`Messaging__CaCertificateFile` stays empty, because the certificates are ones that everyone trusts.
+
+To replace the credentials, run step 2 again with the new ones and restart the API once the cluster has copied them.
 
 ## Addresses and approval in Identity
 

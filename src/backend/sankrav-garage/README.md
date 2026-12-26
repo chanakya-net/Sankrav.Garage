@@ -72,14 +72,17 @@ Override ports in a git-ignored root `.env` (see `src/backend/.env.example`) whe
 
 ## Customer messages
 
-Garage can send WhatsApp messages to customers through Sankrav Messages. The connection is in place, but no business flow uses it yet; the [handoff](messaging/garage-messaging-handoff.md) lists what is left. It is off unless `Messaging:Enabled` is `true`; the API then refuses to start with an incomplete connection.
+Garage can send WhatsApp messages to customers through Sankrav Messages. Two flows use it: the intake receipt and the job received message. The [handoff](messaging/garage-messaging-handoff.md) lists what is left. It is off unless `Messaging:Enabled` is `true`; the API then refuses to start with an incomplete connection.
 
 - Code: `ICustomerMessaging` (Application) sends a message and reads its status. `IMessageTemplateCatalog` lists the templates published to Garage from Garage's own database. The caller must check the workshop, customer, consent and template first. See the [architecture](architecture_doc/architecture.md#customer-messages).
 - Templates: when messaging is on, the API downloads the published templates once at start and saves them in `message_templates`. If Messages is down, the API still starts, keeps the last saved copy and tries again every minute until it succeeds. Restart the API to pick up a template published or withdrawn later. Migration `MessageTemplates` adds this one empty table (keep it when rolling the application back); re-run the grants stage of `scripts/db/local-garage-role.sql` (or its equivalent) after it. No extra revoke is needed.
-- Sending: staff press **Send** on the job's Intake tab (web or Android) to tell the customer the vehicle was received. Nothing is sent automatically. The button needs messaging on, the published template `garage_job_received` and an Indian mobile number for the customer (`+91` is added to ten digits when the customer is saved). Migration `JobMessages` adds one empty table, `job_messages` (keep it when rolling the application back); re-run the grants stage after it.
+- Intake receipt: when an intake is finished on the web, the receipt and its share link are made without a press. The access code goes to the customer by WhatsApp (`garage_intake_form`), and so does the link (`garage_document_ready`). This needs messaging on, both templates published, an Indian mobile number and the customer's Yes. Otherwise, or when WhatsApp does not take the code, the code goes by email if there is an address. Messages are always in English. No migration is needed.
+- Job received: staff press **Send** on the job's Intake tab (web or Android) to tell the customer the vehicle was received. This one is never sent automatically. The button needs messaging on, the published template `garage_job_received` and an Indian mobile number for the customer (`+91` is added to ten digits when the customer is saved). Migration `JobMessages` adds one empty table, `job_messages` (keep it when rolling the application back); re-run the grants stage after it.
 - Consent: the customer form has a switch for WhatsApp messages, on by default. Only a customer whose saved answer is Yes can get a message, and Garage registers that answer with Messages first. Migration `CustomerConsent` adds columns to `customers` and `job_messages`, and no existing customer gets an answer; keep them when rolling the application back. See [Customer consent](messaging/job-received-message.md#customer-consent).
 - Packages: `MessageBridge.Contracts` and `MessageBridge.Publisher` come from `eng/messaging`. Run `bash eng/verify-messaging.sh` before restore. `2.0.0-preview.1.local.1` was packed on 2026-12-23 from the code now in [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93), before it was committed, so the commit named inside the packages does not contain that code. Replace them once that PR is merged: pack both with a new version, then update `Directory.Packages.props`, `eng/verify-messaging.sh` and `SHA256SUMS`.
 - Settings: `Messaging:EnvironmentPrefix`, `ApplicationId`, `ApiBaseUrl`, `StatusToken`, `ContactToken` (registers consents), `ConsentNotice` (the version of the consent wording, the same as in Messages) and, for a private certificate authority, `CaCertificateFile`. `ContactToken` may be empty only in Development and Testing; no consent is registered then. The publisher reads `GARAGE_MESSAGING_AMQP_URI` and `GARAGE_MESSAGING_ENCRYPTION_KEY` straight from the environment. Outside Development and Testing the broker address must be `amqps://`.
+- Template names: `Messaging:TemplateNames:<Garage's name>` gives the ID of a template that has another one in this Messages environment, such as `Messaging__TemplateNames__garage_intake_form=garage_inrake_car`. Garage's own names are `garage_intake_form`, `garage_document_ready` and `garage_job_received`. `messaging-check` shows whether all three can be used.
+- Test number: `Messaging:TestRecipient` sends every WhatsApp message to one Indian mobile number instead of the customer's. It is for local testing only: the API refuses to start with it outside Development and Testing.
 
 To connect a local stack, create the application in Messages (**Applications → New application**) and save its credentials in `~/.local/share/garage-private/messaging/messaging.env`, readable only by you. Percent-encode the broker password:
 
@@ -87,6 +90,7 @@ To connect a local stack, create the application in Messages (**Applications →
 GARAGE_MESSAGING_AMQP_URI=amqp://<broker username>:<encoded broker password>@messages-broker:5672/%2F
 GARAGE_MESSAGING_ENCRYPTION_KEY=<encryption key>
 Messaging__StatusToken=<template and status token>
+Messaging__TestRecipient=<the number MetaTest may send to>
 ```
 
 Leave out the contact and file token locally: MetaTest checks no consent and refuses registrations. Add `-f src/backend/docker-compose.messaging.yml` after the identity overlay in the Compose command. `GARAGE_MESSAGING_DIR`, `MESSAGES_CA_FILE` and `MESSAGES_NETWORK` override the locations. Then check the connection, which publishes nothing:
@@ -96,6 +100,8 @@ docker exec <prefix>_api dotnet Sankrav.Garage.Api.dll messaging-check
 ```
 
 The check cannot prove that the encryption key is right. Only a real message does.
+
+The button in the link message always opens `https://garage.sankrav.com`, because that address is part of the approved template. To follow such a link to the local stack, run `bun scripts/identity/local-garage-window.mjs`. It opens a temporary browser window in which that address leads to the local Garage. Your normal browser and computer settings stay as they are, and closing the window removes it.
 
 ## Guided Owner sign-in
 

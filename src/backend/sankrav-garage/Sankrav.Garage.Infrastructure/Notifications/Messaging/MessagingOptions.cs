@@ -2,6 +2,7 @@ using MessageBridge.Contracts.V2;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Sankrav.Garage.Domain.Common;
 
 namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
 
@@ -38,6 +39,17 @@ public sealed class MessagingOptions
     /// The version of the consent wording Messages expects. Changing it there cancels every consent registered so far.
     /// </summary>
     public string ConsentNotice { get; init; } = "";
+
+    /// <summary>
+    /// Local testing only: every message goes to this Indian mobile number instead of the customer's. Startup fails
+    /// when it is set anywhere else.
+    /// </summary>
+    public string TestRecipient { get; init; } = "";
+
+    /// <summary>
+    /// The ID in this Messages environment, for each template that has another one there than Garage's own name.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> TemplateNames { get; init; } = new Dictionary<string, string>();
 
     /// <summary>Read straight from configuration so the services can be chosen before the container is built.</summary>
     public static bool IsEnabledIn(IConfiguration configuration)
@@ -90,6 +102,17 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
             || api.PathAndQuery != "/")
         {
             yield return "Messaging:ApiBaseUrl must be an https:// address without a path.";
+        }
+
+        if (options.TestRecipient.Length > 0 && (!isLocal || ContactNormalization.IndianMobile(options.TestRecipient) is null))
+        {
+            yield return "Messaging:TestRecipient is for local testing only and must be an Indian mobile number.";
+        }
+
+        if (!new MessageTemplateNames(options.TemplateNames).AreValid)
+        {
+            yield return "Messaging:TemplateNames needs a valid ID, a different one each, and only for: "
+                + string.Join(", ", MessageTemplateNames.All) + ".";
         }
 
         if (options.CaCertificateFile.Length > 0 && !File.Exists(options.CaCertificateFile))

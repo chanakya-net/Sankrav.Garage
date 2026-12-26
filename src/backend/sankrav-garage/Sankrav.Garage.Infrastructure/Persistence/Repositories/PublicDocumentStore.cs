@@ -169,7 +169,7 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
 
         if (!verifyCode(link.Id, link.AccessCodeHash!))
         {
-            return await RecordWrongCodeAsync(link, version.Language, now, tx, cancellationToken);
+            return await RecordWrongCodeAsync(link, version, now, tx, cancellationToken);
         }
 
         var isFirstOpen = link.RecordSuccessfulOpen(now);
@@ -202,15 +202,20 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
 
     private async Task<PublicOpenLinkResult> RecordWrongCodeAsync(
         DocumentLink link,
-        string language,
+        DocumentVersion version,
         DateTimeOffset now,
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx,
         CancellationToken cancellationToken)
     {
-        var outcome = link.RecordWrongCode(now);
+        var outcome = link.RecordWrongCode(now, version.HasShortAccessCode);
         if (outcome is WrongCodeOutcome.LockedForHour or WrongCodeOutcome.LockedUntilResend)
         {
-            var reason = outcome == WrongCodeOutcome.LockedUntilResend ? "dailyLimit" : "hourlyLimit";
+            var reason = outcome switch
+            {
+                WrongCodeOutcome.LockedForHour => "hourlyLimit",
+                _ when version.HasShortAccessCode => "shortCodeLimit",
+                _ => "dailyLimit",
+            };
             dbContext.JobEvents.Add(JobEvent.RecordForJob(
                 link.WorkshopId,
                 link.JobId,
@@ -228,7 +233,7 @@ internal sealed class PublicDocumentStore(GarageDbContext dbContext, DatabaseLoc
             WrongCodeOutcome.LockedForHour => PublicOpenOutcomeKind.LockedHourly,
             _ => PublicOpenOutcomeKind.WrongCode,
         };
-        return new PublicOpenLinkResult(publicOutcome, language, link.RecipientEmailMasked);
+        return new PublicOpenLinkResult(publicOutcome, version.Language, link.RecipientEmailMasked);
     }
 
     private async Task<int> CleanupExpiredLinksAsync(DateTimeOffset now, CancellationToken cancellationToken)

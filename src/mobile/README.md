@@ -155,7 +155,8 @@ See [Stage 3 verification](verification/stage-03.md) for results and the checks 
   unlocalized UI strings, and strict suppression rules (`// mobile-ignore <rule> -- <reason>` only).
 - **Formatting & static analysis**: `ktlint`, `detekt` (0 issues, warnings as errors), Kotlin `allWarningsAsErrors`,
   and Android Lint (`warningsAsErrors = true`, `abortOnError = true`) across all variants, including negative tool
-  verification on temporary failing fixtures.
+  verification on temporary failing fixtures. A newer version of a library or of the Gradle plugin is only listed in the
+  Lint reports, because it would otherwise fail a build in which nothing changed.
 - **Supply chain & release packaging**: Gradle dependency locking (`lockAllConfigurations()`), third-party license
   verification (`licences.py`), R8 minification + resource shrinking, backup/cleartext exclusion verification, and
   strict `profgen` baseline profile verification (`reports.py`).

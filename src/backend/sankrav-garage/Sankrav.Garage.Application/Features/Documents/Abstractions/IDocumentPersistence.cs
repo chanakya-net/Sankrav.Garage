@@ -1,6 +1,8 @@
 using ErrorOr;
+using Sankrav.Garage.Application.Abstractions.Documents;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Documents.Contracts;
+using Sankrav.Garage.Application.Features.Documents.Messages;
 using Sankrav.Garage.Domain.Documents;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
@@ -43,26 +45,23 @@ public sealed record CreateDocumentLinkPersistenceInput(
     Guid DocumentId,
     Guid LinkId,
     string TokenHash,
-    string RecipientEmail,
-    string AccessCodeHash,
+    string? RecipientEmail,
+    AccessCodeHashes AccessCodes,
     int ExpiresInDays,
     int? DeleteAfterDeliveryDays,
     DateTimeOffset Now,
     bool SaveEmailToCustomer = true);
 
-public sealed record CreatedDocumentLinkRecord(
+/// <summary>A new share link, or an old one with a new access code.</summary>
+public sealed record DocumentLinkCodeRecord(
     DocumentLink Link,
     string WorkshopName,
     string WorkshopTimeZone,
-    string DocumentLanguage,
-    string RecipientEmail);
-
-public sealed record ResentAccessCodeRecord(
-    DocumentLink Link,
-    string WorkshopName,
-    string WorkshopTimeZone,
-    string DocumentLanguage,
-    string RecipientEmail);
+    DocumentVersion Document)
+{
+    /// <summary>Set when the code goes to the customer by WhatsApp. Otherwise it goes to the link's email address.</summary>
+    public DocumentMessageTarget? WhatsApp { get; init; }
+}
 
 public sealed record PublicLinkInspection(
     Guid WorkshopId,
@@ -150,7 +149,7 @@ public interface IDocumentPersistence
         Guid documentId,
         CancellationToken cancellationToken);
 
-    Task<ErrorOr<CreatedDocumentLinkRecord>> CreateLinkAsync(
+    Task<ErrorOr<DocumentLinkCodeRecord>> CreateLinkAsync(
         CreateDocumentLinkPersistenceInput input,
         CancellationToken cancellationToken);
 
@@ -161,10 +160,10 @@ public interface IDocumentPersistence
         DateTimeOffset now,
         CancellationToken cancellationToken);
 
-    Task<ErrorOr<ResentAccessCodeRecord>> ResendAccessCodeAsync(
+    Task<ErrorOr<DocumentLinkCodeRecord>> ResendAccessCodeAsync(
         WorkshopScope scope,
         Guid linkId,
-        string newAccessCodeHash,
+        AccessCodeHashes newCodes,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 
@@ -179,6 +178,14 @@ public interface IDocumentPersistence
         Guid linkId,
         string expectedAccessCodeHash,
         bool succeeded,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>WhatsApp did not take the code. False when it cannot go by email, or a newer code replaced it.</summary>
+    Task<bool> FallBackToEmailAsync(
+        Guid workshopId,
+        Guid linkId,
+        string expectedAccessCodeHash,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

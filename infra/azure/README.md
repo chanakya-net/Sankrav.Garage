@@ -26,8 +26,8 @@ folders hold data or access that Garage needs, so a plan that deletes or replace
   cluster. Password login is off on the server.
 - The cluster copies the API's named secrets from the vault with a third identity, which can read nothing else there.
 - Releases use no Azure identity. The two GitHub identities in `bootstrap/` are left from the former release workflow.
-- The vault holds three random keys, the email login and the certificate for Identity's Publisher. OpenTofu knows their names but never
-  their values.
+- The vault holds three random keys, the email login, the certificate for Identity's Publisher and the credentials for Sankrav Messages.
+  OpenTofu knows their names but never their values.
 - The keys that protect sign-in cookies are on the cluster. The file share in `bootstrap/key-storage.tf` holds the copy from before the
   move to the cluster, and nothing uses it.
 
@@ -57,7 +57,8 @@ These steps create billable resources and change access.
 3. **Vault contents.** Give your account the "Key Vault Secrets Officer" role on the vault, and remove it afterwards. Run
    `python3 scripts/ops/vault_setup.py generate` for the random keys. Then run `python3 scripts/ops/vault_setup.py` in your own
    terminal to paste the email login. The `status` command shows what is missing. Also save the certificate from step 2 of **Connect sign-in**
-   now: without it the cluster copies none of the secrets, and the API cannot start.
+   now, and the credentials for Messages as in **Connect Messages** in [Garage on the cluster](../../deploy/k3s/README.md): while one name is
+   missing, the cluster copies none of the secrets, and the API cannot start.
 4. **Database logins.** Add your own address to `extra_ip_addresses` in `common/` for a short time. As the server's administrator, run the
    script below with the object IDs from `tofu output database_logins` in `bootstrap/`, then remove the address again.
 

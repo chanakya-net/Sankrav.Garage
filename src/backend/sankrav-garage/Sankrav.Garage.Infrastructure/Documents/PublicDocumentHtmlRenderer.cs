@@ -46,30 +46,36 @@ internal static class PublicDocumentHtmlRenderer
             _ => string.Empty,
         };
         var action = $"/d/{Uri.EscapeDataString(rawToken)}/open";
+        // A code sent by WhatsApp shows a phone number here, so nothing on the page may mention an email.
+        var isEmail = maskedEmail.Contains('@', StringComparison.Ordinal);
+        var title = isEmail ? s.CodePromptTitle : s.CodeInputLabel;
+        // An emailed code can be six digits or eight characters, so the page gives no hint about its form.
+        var hint = isEmail ? "inputmode=\"text\"" : "inputmode=\"numeric\" placeholder=\"000000\"";
+        var spamHint = isEmail ? $"<p class=\"muted form-gap\">{Enc(s.CheckSpamHint)}</p>" : string.Empty;
         var body = string.Create(
             CultureInfo.InvariantCulture,
             $"""
             <main class="wrap wrap--narrow">
               <section class="sheet sheet--accent"><div class="sheet-pad">
-                <h1>{Enc(s.CodePromptTitle)}</h1>
+                <h1>{Enc(title)}</h1>
                 <p class="muted form-gap">{Enc(s.CodePromptSubtitle)}: <strong>{Enc(maskedEmail)}</strong></p>
                 {errorHtml}
                 <form class="form-gap" method="post" action="{Enc(action)}" autocomplete="off">
                   <div class="field">
                     <label for="access-code">{Enc(s.CodeInputLabel)}</label>
-                    <input class="code-input" id="access-code" name="code" type="text" inputmode="text"
-                           placeholder="{Enc(s.CodeInputPlaceholder)}" maxlength="16" required />
+                    <input class="code-input" id="access-code" name="code" type="text" {hint}
+                           maxlength="16" required />
                   </div>
                   <div class="btn-stack">
                     <button class="btn" type="submit">{Enc(s.CodeSubmitButton)}</button>
                   </div>
                 </form>
-                <p class="muted form-gap">{Enc(s.CheckSpamHint)}</p>
+                {spamHint}
                 <p class="muted">{Enc(s.LostCodeHint)}</p>
               </div></section>
             </main>
             """);
-        return WrapPage(s.Language, s.CodePromptTitle, body);
+        return WrapPage(s.Language, title, body);
     }
 
     public static string RenderPdfNotReady(string rawToken, string language)

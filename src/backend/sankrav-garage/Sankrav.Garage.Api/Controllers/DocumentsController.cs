@@ -176,8 +176,9 @@ public sealed record CreateDocumentRequest(
     string? Language = null,
     IReadOnlyList<Guid>? PhotoIds = null);
 
+/// <summary>The email may be empty when the customer gets the access code by WhatsApp.</summary>
 public sealed record CreateDocumentLinkRequest(
-    string RecipientEmail,
+    string? RecipientEmail,
     int ExpiresInDays,
     int? DeleteAfterDeliveryDays = null,
     bool SaveEmailToCustomer = true);

@@ -250,6 +250,12 @@
         "Failed": "পাঠানো যায়নি। আবার চেষ্টা করুন বা গ্রাহককে কল করুন।",
         "Unconfirmed": "নিশ্চিত হয়নি। বার্তা পৌঁছে থাকতে পারে, তাই নিশ্চিত হতে গ্রাহককে ফোন করুন।"
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp-এ লিংক পাঠানো হয়েছে",
+      "DocumentCodeEmailed": "WhatsApp-এ অ্যাক্সেস কোড পাঠানো হয়েছে",
+      "DocumentCodeEmailFailed": "WhatsApp অ্যাক্সেস কোড পাঠাতে পারেনি",
+      "DocumentCodeResent": "WhatsApp-এ নতুন অ্যাক্সেস কোড পাঠানো হয়েছে"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF তৈরি হচ্ছে…",
     "shareMethod": {
       "share": "ফোন থেকে শেয়ার করা হয়েছে",
-      "copy": "লিঙ্ক কপি করা হয়েছে"
+      "copy": "লিঙ্ক কপি করা হয়েছে",
+      "whatsapp": "WhatsApp-এ পাঠানো হয়েছে"
     },
     "lockReason": {
       "hourlyLimit": "১০টি ভুল চেষ্টা (১ ঘণ্টার জন্য লক)",
-      "dailyLimit": "৩০টি ভুল চেষ্টা (পুনরায় পাঠানো পর্যন্ত লক)"
+      "dailyLimit": "৩০টি ভুল চেষ্টা (পুনরায় পাঠানো পর্যন্ত লক)",
+      "shortCodeLimit": "৫টি ভুল চেষ্টা (পুনরায় পাঠানো পর্যন্ত লক)"
     },
     "kindTitle": {
       "Intake": "গাড়ি জমার রসিদ",
       "Estimate": "এস্টিমেট",
       "Completion": "কাজ শেষের সারাংশ"
+    },
+    "linkAndCodeByWhatsApp": "অ্যাক্সেস কোড ও লিংক গ্রাহকের WhatsApp-এ ({{ phone }}) পাঠানো হচ্ছে।",
+    "codeByWhatsApp": "অ্যাক্সেস কোড গ্রাহকের WhatsApp-এ ({{ phone }}) পাঠানো হচ্ছে। এই লিংকটিও তাঁকে পাঠান: তাঁর দুটোই লাগবে।",
+    "codeByWhatsAppOrEmail": "গ্রাহক WhatsApp-এ অ্যাক্সেস কোড পাবেন, WhatsApp সম্ভব না হলে ইমেলে।",
+    "whatsAppStatus": {
+      "Queued": "কোড এখনো WhatsApp-এ পাঠানো হয়নি",
+      "Sent": "কোড WhatsApp-এ পাঠানো হয়েছে",
+      "Failed": "WhatsApp কোড পাঠাতে পারেনি"
     }
   },
   "alerts": {

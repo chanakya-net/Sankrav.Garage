@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client.Exceptions;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Domain.Common;
 
 namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
 
@@ -32,6 +33,10 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     private readonly IMessageBridgePublisher _publisher;
     private readonly ILogger<SankravMessaging> _logger;
 
+    /// <summary>Set only for local testing. Every number leaves through this class, so nothing gets past it.</summary>
+    private readonly string? _testRecipient;
+    private readonly MessageTemplateNames _names;
+
     public SankravMessaging(
         IOptions<MessagingOptions> options, IMessageBridgePublisher publisher, ILogger<SankravMessaging> logger)
         : this(options, publisher, logger, null)
@@ -46,6 +51,8 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
+        _testRecipient = ContactNormalization.IndianMobile(_options.TestRecipient);
+        _names = new MessageTemplateNames(_options.TemplateNames);
         _publisher = publisher;
         _logger = logger;
         if (http is null)
@@ -81,7 +88,13 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(_options.ApiBaseUrl), "product/contact"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ContactToken);
-            request.Content = JsonContent.Create(ToUpdate(consent, consent.Notice ?? _options.ConsentNotice));
+            request.Content = JsonContent.Create(ToUpdate(
+                consent with
+                {
+                    PhoneNumber = _testRecipient ?? consent.PhoneNumber,
+                    TemplateKey = _names.ToPublished(consent.TemplateKey),
+                },
+                consent.Notice ?? _options.ConsentNotice));
             using var response = await _http.SendAsync(request, cancellationToken);
             var outcome = ToOutcome(response.StatusCode);
             if (outcome != ConsentOutcome.Registered)
@@ -102,9 +115,15 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     public async Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+        var outgoing = message with
+        {
+            PhoneNumber = _testRecipient ?? message.PhoneNumber,
+            TemplateKey = _names.ToPublished(message.TemplateKey),
+        };
+        var command = ToCommand(outgoing, _options.ApplicationId);
         try
         {
-            var result = await _publisher.PublishUtilityAsync(ToCommand(message, _options.ApplicationId), cancellationToken);
+            var result = await _publisher.PublishUtilityAsync(command, cancellationToken);
             if (!result.IsError)
             {
                 return CustomerMessageOutcome.Queued;
@@ -124,7 +143,14 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     {
         using var response = await GetAsync("product/manifest", cancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<List<MessageTemplate>>(cancellationToken) ?? [];
+        var templates = await response.Content.ReadFromJsonAsync<List<MessageTemplate>>(cancellationToken) ?? [];
+        return
+        [
+            .. from template in templates
+               let name = _names.FromPublished(template.Key)
+               where name is not null
+               select template with { Key = name },
+        ];
     }
 
     public async Task<MessageDeliveryStatus?> GetStatusAsync(Guid messageId, CancellationToken cancellationToken)
@@ -161,7 +187,7 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         ArgumentNullException.ThrowIfNull(consent);
         var answeredAt = consent.AnsweredAt.ToUniversalTime();
         return new ContactUpdate(
-            $"consent:{consent.Reference}:{consent.TemplateKey}", "Grant", "", consent.TemplateKey, consent.Reference, answeredAt)
+            ConsentEventId(consent.Reference, consent.TemplateKey), "Grant", "", consent.TemplateKey, consent.Reference, answeredAt)
         {
             Recipient = consent.PhoneNumber,
             Notice = notice,
@@ -169,6 +195,8 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
             Until = answeredAt.AddYears(ConsentYears),
         };
     }
+
+    internal static string ConsentEventId(string reference, string template) => $"consent:{reference}:{template}";
 
     // A correct repeat is accepted again. A conflict means that Messages holds this answer with other content, such as
     // an older wording version, and would block the message, so it is a refusal and never counts as registered.

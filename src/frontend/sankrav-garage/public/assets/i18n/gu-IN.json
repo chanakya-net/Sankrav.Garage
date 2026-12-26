@@ -250,6 +250,12 @@
         "Failed": "મોકલાયો નહીં. ફરી પ્રયાસ કરો અથવા ગ્રાહકને કૉલ કરો.",
         "Unconfirmed": "પુષ્ટિ થઈ નથી. સંદેશ પહોંચ્યો હોઈ શકે છે, તેથી ખાતરી માટે ગ્રાહકને ફોન કરો."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp પર લિંક મોકલાઈ",
+      "DocumentCodeEmailed": "WhatsApp પર ઍક્સેસ કોડ મોકલાયો",
+      "DocumentCodeEmailFailed": "WhatsApp ઍક્સેસ કોડ મોકલી શક્યું નહીં",
+      "DocumentCodeResent": "WhatsApp પર નવો ઍક્સેસ કોડ મોકલાયો"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF તૈયાર થઈ રહી છે…",
     "shareMethod": {
       "share": "ફોન પરથી શેર કરવામાં આવી",
-      "copy": "લિંક કોપી કરવામાં આવી"
+      "copy": "લિંક કોપી કરવામાં આવી",
+      "whatsapp": "WhatsApp પર મોકલ્યું"
     },
     "lockReason": {
       "hourlyLimit": "10 ખોટા પ્રયાસો (1 કલાક માટે લૉક)",
-      "dailyLimit": "30 ખોટા પ્રયાસો (ફરી મોકલવા સુધી લૉક)"
+      "dailyLimit": "30 ખોટા પ્રયાસો (ફરી મોકલવા સુધી લૉક)",
+      "shortCodeLimit": "5 ખોટા પ્રયાસો (ફરી મોકલવા સુધી લૉક)"
     },
     "kindTitle": {
       "Intake": "વાહન સ્વીકાર રસીદ",
       "Estimate": "એસ્ટિમેટ",
       "Completion": "કામ પૂર્ણ સારાંશ"
+    },
+    "linkAndCodeByWhatsApp": "ઍક્સેસ કોડ અને લિંક ગ્રાહકને WhatsApp ({{ phone }}) પર મોકલાઈ રહ્યાં છે.",
+    "codeByWhatsApp": "ઍક્સેસ કોડ ગ્રાહકને WhatsApp ({{ phone }}) પર મોકલાઈ રહ્યો છે. આ લિંક પણ તેમને મોકલો: તેમને બંનેની જરૂર પડશે.",
+    "codeByWhatsAppOrEmail": "ગ્રાહકને ઍક્સેસ કોડ WhatsApp પર મળશે, અને WhatsApp શક્ય ન હોય તો ઇમેઇલથી.",
+    "whatsAppStatus": {
+      "Queued": "કોડ હજી WhatsApp પર મોકલાયો નથી",
+      "Sent": "કોડ WhatsApp પર મોકલાયો",
+      "Failed": "WhatsApp કોડ મોકલી શક્યું નહીં"
     }
   },
   "alerts": {

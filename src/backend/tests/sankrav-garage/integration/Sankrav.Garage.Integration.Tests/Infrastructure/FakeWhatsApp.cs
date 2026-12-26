@@ -3,7 +3,7 @@ using Sankrav.Garage.Application.Abstractions.Notifications;
 
 namespace Sankrav.Garage.Integration.Tests.Infrastructure;
 
-/// <summary>Stands in for Sankrav Messages with the job received template published.</summary>
+/// <summary>Stands in for Sankrav Messages with the templates of a job and its intake receipt published.</summary>
 internal sealed class FakeWhatsApp : ICustomerMessaging
 {
     public ConcurrentQueue<CustomerMessage> Sent { get; } = new();
@@ -42,6 +42,13 @@ internal sealed class FakeWhatsApp : ICustomerMessaging
             new("garage_job_received", "en-US", "Text", 1, "UTILITY")
             {
                 Body = [new("1", "Text", 64), new("2", "Text", 64), new("3", "Text", 64), new("4", "Text", 64)],
+            },
+            new("garage_intake_form", "en-US", "Text", 2, "AUTHENTICATION") { Body = [new("1", "Text", 15)] },
+            new("garage_document_ready", "en-US", "Text", 1, "UTILITY")
+            {
+                Named = true,
+                Body = [new("workshop", "Text", 64), new("document", "Text", 64), new("vehicle", "Text", 64), new("phone", "Text", 64)],
+                Buttons = [new(0, "URL", "https://garage.sankrav.com/", 128)],
             },
         ]);
 

@@ -250,6 +250,12 @@
         "Failed": "पाठवले गेले नाही. पुन्हा प्रयत्न करा किंवा ग्राहकाला कॉल करा.",
         "Unconfirmed": "खात्री झाली नाही. संदेश पोहोचला असू शकतो, म्हणून खात्रीसाठी ग्राहकाला फोन करा."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp वर लिंक पाठवली",
+      "DocumentCodeEmailed": "WhatsApp वर प्रवेश कोड पाठवला",
+      "DocumentCodeEmailFailed": "WhatsApp प्रवेश कोड पाठवू शकले नाही",
+      "DocumentCodeResent": "WhatsApp वर नवीन प्रवेश कोड पाठवला"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF तयार होत आहे…",
     "shareMethod": {
       "share": "फोनवरून शेअर केले",
-      "copy": "लिंक कॉपी केली"
+      "copy": "लिंक कॉपी केली",
+      "whatsapp": "WhatsApp वर पाठवले"
     },
     "lockReason": {
       "hourlyLimit": "10 चुकीचे प्रयत्न (1 तासासाठी लॉक)",
-      "dailyLimit": "30 चुकीचे प्रयत्न (पुन्हा पाठवेपर्यंत लॉक)"
+      "dailyLimit": "30 चुकीचे प्रयत्न (पुन्हा पाठवेपर्यंत लॉक)",
+      "shortCodeLimit": "5 चुकीचे प्रयत्न (पुन्हा पाठवेपर्यंत लॉक)"
     },
     "kindTitle": {
       "Intake": "गाडी स्वीकृती पावती",
       "Estimate": "अंदाजपत्रक",
       "Completion": "काम पूर्ण सारांश"
+    },
+    "linkAndCodeByWhatsApp": "प्रवेश कोड आणि लिंक ग्राहकाला WhatsApp ({{ phone }}) वर पाठवले जात आहेत.",
+    "codeByWhatsApp": "प्रवेश कोड ग्राहकाला WhatsApp ({{ phone }}) वर पाठवला जात आहे. ही लिंकही त्यांना पाठवा: त्यांना दोन्ही लागतील.",
+    "codeByWhatsAppOrEmail": "ग्राहकाला प्रवेश कोड WhatsApp वर मिळेल, आणि WhatsApp शक्य नसल्यास ईमेलने.",
+    "whatsAppStatus": {
+      "Queued": "कोड अद्याप WhatsApp वर पाठवलेला नाही",
+      "Sent": "कोड WhatsApp वर पाठवला",
+      "Failed": "WhatsApp कोड पाठवू शकले नाही"
     }
   },
   "alerts": {

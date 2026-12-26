@@ -1,7 +1,6 @@
 using ErrorOr;
 using FluentValidation;
 using Sankrav.Garage.Application.Abstractions.Documents;
-using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Documents.Abstractions;
 using Sankrav.Garage.Application.Features.Documents.Contracts;
@@ -77,7 +76,7 @@ public sealed class UpdateWorkshopDocumentSettingsCommandHandler(
 
 public sealed record CreateDocumentLinkCommand(
     Guid DocumentId,
-    string RecipientEmail,
+    string? RecipientEmail,
     int ExpiresInDays,
     int? DeleteAfterDeliveryDays,
     bool SaveEmailToCustomer = true);
@@ -87,7 +86,7 @@ public sealed class CreateDocumentLinkCommandValidator : AbstractValidator<Creat
     public CreateDocumentLinkCommandValidator()
     {
         RuleFor(x => x.DocumentId).NotEmpty();
-        RuleFor(x => x.RecipientEmail).NotEmpty().MaximumLength(Customer.EmailMaxLength);
+        RuleFor(x => x.RecipientEmail).MaximumLength(Customer.EmailMaxLength);
         RuleFor(x => x.ExpiresInDays)
             .InclusiveBetween(DocumentLink.MinLifetimeDays, DocumentLink.MaxLifetimeDays);
         RuleFor(x => x.DeleteAfterDeliveryDays)
@@ -119,7 +118,7 @@ public sealed class CreateDocumentLinkCommandHandler(
 
         var linkId = Guid.NewGuid();
         var token = tokenPrimitives.CreateToken(ShareTokenBytes);
-        var accessCode = codePrimitives.CreateAccessCode(linkId);
+        var codes = codePrimitives.CreateAccessCodes(linkId);
         var created = await persistence.CreateLinkAsync(
             new CreateDocumentLinkPersistenceInput(
                 scope.Value,
@@ -127,7 +126,7 @@ public sealed class CreateDocumentLinkCommandHandler(
                 linkId,
                 token.Hash,
                 command.RecipientEmail,
-                accessCode.HmacHashHex,
+                codes.Hashes,
                 command.ExpiresInDays,
                 command.DeleteAfterDeliveryDays,
                 timeProvider.GetUtcNow(),
@@ -139,17 +138,13 @@ public sealed class CreateDocumentLinkCommandHandler(
         }
 
         var record = created.Value;
-        await bus.PublishAsync(new DispatchDocumentAccessCodeEmailMessage(
-            record.Link.WorkshopId,
-            record.Link.Id,
-            accessCode.HmacHashHex,
-            new DocumentAccessCodeEmailMessage(
-                record.RecipientEmail,
-                record.WorkshopName,
-                accessCode.FormattedCode,
-                record.Link.EndsAt,
-                record.WorkshopTimeZone,
-                record.DocumentLanguage)));
+        var now = timeProvider.GetUtcNow();
+        await bus.PublishAsync(DocumentCodeDispatch.For(scope.Value, record, codes, now));
+        var linkMessage = DocumentCodeDispatch.ForLink(scope.Value, record, token.Plaintext, now);
+        if (linkMessage is not null)
+        {
+            await bus.PublishAsync(linkMessage);
+        }
 
         return new CreatedDocumentLinkDto(
             record.Link.Id,
@@ -160,7 +155,10 @@ public sealed class CreateDocumentLinkCommandHandler(
             record.Link.ExpiresAt,
             record.Link.DeleteAfterDeliveryDays,
             record.Link.EndsAt,
-            record.Link.CreatedAt);
+            record.Link.CreatedAt)
+        {
+            LinkSentByWhatsApp = linkMessage is not null,
+        };
     }
 }
 
@@ -182,10 +180,11 @@ public sealed class RecordDocumentLinkSharedCommandHandler(
             return scope.Errors;
         }
 
+        var isCopy = string.Equals(command.Channel, "copy", StringComparison.OrdinalIgnoreCase);
         return await persistence.RecordLinkSharedAsync(
             scope.Value,
             command.LinkId,
-            command.Channel,
+            isCopy ? "copy" : "share",
             timeProvider.GetUtcNow(),
             cancellationToken);
     }
@@ -211,11 +210,11 @@ public sealed class ResendDocumentAccessCodeCommandHandler(
             return scope.Errors;
         }
 
-        var accessCode = codePrimitives.CreateAccessCode(command.LinkId);
+        var codes = codePrimitives.CreateAccessCodes(command.LinkId);
         var resent = await persistence.ResendAccessCodeAsync(
             scope.Value,
             command.LinkId,
-            accessCode.HmacHashHex,
+            codes.Hashes,
             timeProvider.GetUtcNow(),
             cancellationToken);
         if (resent.IsError)
@@ -224,17 +223,7 @@ public sealed class ResendDocumentAccessCodeCommandHandler(
         }
 
         var record = resent.Value;
-        await bus.PublishAsync(new DispatchDocumentAccessCodeEmailMessage(
-            record.Link.WorkshopId,
-            record.Link.Id,
-            accessCode.HmacHashHex,
-            new DocumentAccessCodeEmailMessage(
-                record.RecipientEmail,
-                record.WorkshopName,
-                accessCode.FormattedCode,
-                record.Link.EndsAt,
-                record.WorkshopTimeZone,
-                record.DocumentLanguage)));
+        await bus.PublishAsync(DocumentCodeDispatch.For(scope.Value, record, codes, timeProvider.GetUtcNow()));
 
         return new ResendAccessCodeResultDto(
             record.Link.Id,

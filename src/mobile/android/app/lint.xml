@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <lint>
+    <!-- These checks look up the newest published versions, so a release by someone else would fail an unchanged build. They
+         still show up in the reports. -->
+    <issue id="AndroidGradlePluginVersion" severity="informational" />
+    <issue id="GradleDependency" severity="informational" />
+    <issue id="NewerVersionAvailable" severity="informational" />
     <!-- firebase-messaging 26 deprecates onNewToken in favour of register() and onRegistered(), which the service
          implements. The Lint check predates that API; the compiler rejects the deprecated override. -->
     <issue id="MissingFirebaseInstanceTokenRefresh">

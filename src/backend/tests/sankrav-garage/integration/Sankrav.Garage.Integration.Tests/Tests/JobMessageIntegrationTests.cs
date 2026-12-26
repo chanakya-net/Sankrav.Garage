@@ -332,8 +332,9 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         Assert.Equal(0L, await ScalarAsync(runtime, "SELECT count(*) FROM job_messages"));
     }
 
-    internal static GarageApiFactory Factory(ClonedGarageDatabase db, FakeWhatsApp whatsApp, TimeProvider? clock = null) =>
-        new(db, timeProvider: clock)
+    internal static GarageApiFactory Factory(
+        ClonedGarageDatabase db, FakeWhatsApp whatsApp, TimeProvider? clock = null, string? photoStorage = null) =>
+        new(db, timeProvider: clock, photoStorageConnectionString: photoStorage)
         {
             Configure = builder => builder.ConfigureTestServices(services =>
             {
