@@ -41,20 +41,35 @@ public static class DocumentMessageComposer
     private const string Locale = "en-US";
     private const string DocumentName = "intake receipt";
 
+    /// <summary>Completes "This is your OTP code for …" when the template leaves that part to Garage.</summary>
+    private const string CodePurpose = "opening your service intake document";
+
     /// <summary>"d/" and the 32-byte token in Base64Url.</summary>
     private const int LinkPathLength = 45;
 
     /// <summary>Messages refuses a code that is valid for longer than 90 minutes after the request.</summary>
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
+    /// <summary>
+    /// The first value is the code. A template without a fixed purpose has a second one, and Messages refuses the message
+    /// when it is missing or when it is sent although the template does not have it.
+    /// </summary>
     public static MessageTemplate? FindCodeTemplate(IReadOnlyList<MessageTemplate> templates)
     {
         ArgumentNullException.ThrowIfNull(templates);
         var template = Newest(templates, CodeTemplateKey, "AUTHENTICATION");
-        return template is { Named: false, Header.Count: 0, Buttons.Count: 0, Body: [{ Name: "1", Type: "Text" } field] }
-            && field.Limit >= CodeLength
-            ? template
-            : null;
+        if (template is not { Named: false, Header.Count: 0, Buttons.Count: 0 })
+        {
+            return null;
+        }
+
+        return template.Body switch
+        {
+            [{ Name: "1", Type: "Text", Limit: >= CodeLength }] => template,
+            [{ Name: "1", Type: "Text", Limit: >= CodeLength }, { Name: "2", Type: "Text" } purpose]
+                when purpose.Limit >= CodePurpose.Length => template,
+            _ => null,
+        };
     }
 
     public static DocumentLinkMessageContent? ComposeLink(IReadOnlyList<MessageTemplate> templates, DocumentMessageFacts facts)
@@ -95,7 +110,11 @@ public static class DocumentMessageComposer
     public static CustomerMessage CodeMessage(DocumentMessageTarget target, string code, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return Message(target, target.CodeTemplate, now) with { Body = [new MessageField("1", code)] };
+        var field = new MessageField("1", code);
+        return Message(target, target.CodeTemplate, now) with
+        {
+            Body = target.CodeTemplate.Body.Count == 1 ? [field] : [field, new MessageField("2", CodePurpose)],
+        };
     }
 
     /// <summary>The template holds the site's address, so the button value is only the path after it.</summary>

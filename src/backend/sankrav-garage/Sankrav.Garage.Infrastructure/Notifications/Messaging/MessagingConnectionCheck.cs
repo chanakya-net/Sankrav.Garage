@@ -66,13 +66,23 @@ public sealed class MessagingConnectionCheck(IOptions<MessagingOptions> options,
             JobMessageKind.JobReceived, templates, new JobMessageFacts(sample, sample, sample, sample));
         var names = new MessageTemplateNames(settings.TemplateNames);
         MessagingCheckResult Result(string name, bool fits, string detail) =>
-            new($"Template {names.ToPublished(name)}", fits, fits ? detail : "not published to Garage in en-US with the expected fields");
+            new($"Template {names.ToPublished(name)}", fits, fits ? detail : Problem(templates, name));
 
         yield return Result(
             DocumentMessageComposer.CodeTemplateKey, DocumentMessageComposer.FindCodeTemplate(templates) is not null, "ready");
         yield return Result(
             DocumentMessageComposer.LinkTemplateKey, link is not null, $"ready, its button opens {link?.Template.Buttons[0].Prefix}");
         yield return Result(JobMessageComposer.JobReceivedTemplate, job is not null, "ready");
+    }
+
+    /// <summary>A missing template is put right in Messages, one with other fields in Garage. Only field names are shown.</summary>
+    private static string Problem(IReadOnlyList<MessageTemplate> templates, string name)
+    {
+        var found = templates.Where(t => t.Key == name).Select(t =>
+            $"{t.Locale} {t.Category} v{t.Number}, body: {string.Join(", ", t.Body.Select(f => f.Name))}, buttons: {t.Buttons.Count}");
+        return string.Join("; ", found) is { Length: > 0 } published
+            ? $"published, but Garage cannot fill it ({published})"
+            : "not published to Garage";
     }
 
     private static async Task<string> SignInAsync(CancellationToken cancellationToken)
