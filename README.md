@@ -29,7 +29,7 @@ See the [backend](src/backend/sankrav-garage/README.md), [PWA](src/frontend/sank
 - `src/mobile/` — native Android application and verification documentation.
 - `src/contracts/` — shared test contracts; `src/package.json` and `src/bun.lock` define the Bun workspace and install dependencies under `src/node_modules`.
 - `eng/identity/`, `eng/messaging/` — pinned Identity and Messages package feeds; `scripts/` — quality, database, identity and mobile tooling.
-- `infra/azure/`, `scripts/ops/` and `.github/` — Azure setup, its operating scripts and the delivery workflows; backend Identity guides are in `src/backend/sankrav-garage/identity/`.
+- `deploy/k3s/`, `infra/azure/`, `scripts/ops/` and `.github/` — cluster setup, Azure setup, the vault script and the delivery workflows; backend Identity guides are in `src/backend/sankrav-garage/identity/`.
 
 ## Build and test
 
@@ -56,7 +56,7 @@ The backend integration suite starts PostgreSQL containers. Android device tests
 
 **Local HTTPS with real Identity:** Follow [Local Garage with Sankrav Account](src/backend/sankrav-garage/identity/garage-account-local.md). Prepare the Identity stack and its private credential handoff first, then run Garage's Compose base and Identity overlay against a fresh development database. The guide covers certificates, network isolation, trusted proxies, account setup and verification. For port overrides, create a private root `.env` from `src/backend/.env.example` before using the documented Compose commands. Do not use local secrets or volumes in hosted environments.
 
-**Azure development environment:** Follow [Garage on Azure Dev](infra/azure/README.md) for the first deployment, web addresses, sign-in, releases and going back. Every release waits for approval. See [account operations](src/backend/sankrav-garage/identity/garage-account-operations.md) for Identity-specific rollout and recovery.
+**Azure development environment:** Garage runs on the Sankrav k3s cluster. Follow [Garage on the cluster](deploy/k3s/README.md) for releases, checks, stopping and backups, and [Garage on Azure Dev](infra/azure/README.md) for the database, storage, vault and sign-in. Every release waits for approval. See [account operations](src/backend/sankrav-garage/identity/garage-account-operations.md) for Identity-specific rollout and recovery.
 
 **Android:** Configure the appropriate HTTPS Garage host and signing credentials, then build and verify the APK as described in the [Android guide](src/mobile/README.md). App Links require the published package ID and signing certificate fingerprint. Push requires both the server and Android Firebase settings.
 

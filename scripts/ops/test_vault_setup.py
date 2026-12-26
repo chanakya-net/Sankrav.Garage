@@ -149,10 +149,10 @@ class VaultSetupTests(unittest.TestCase):
 
     def test_items_match_the_names_the_api_may_read(self):
         vault = (AZURE / 'bootstrap/vault.tf').read_text().split('api_secrets = [')[1].split(']')[0]
-        settings = (AZURE / 'envs/dev/settings.tf').read_text().split('api_secret_settings = {')[1].split('}')[0]
-        items = {*vault_setup.RANDOM_SECRETS, *(item.name for item in vault_setup.ITEMS)}
-        self.assertEqual({*items, vault_setup.LATER}, set(re.findall(r'^\s+"([^"]+)"', vault, re.M)))
-        self.assertEqual(items, set(re.findall(r'= "([^"]+)"', settings)))
+        settings = (AZURE.parents[1] / 'deploy/k3s/api.yaml').read_text()
+        items = {*vault_setup.RANDOM_SECRETS, *(item.name for item in vault_setup.ITEMS), vault_setup.LATER}
+        self.assertEqual(items, set(re.findall(r'^\s+"([^"]+)"', vault, re.M)))
+        self.assertEqual(items, set(re.findall(r'\bkey: ([a-z-]+)', settings)))
 
 
 if __name__ == '__main__':

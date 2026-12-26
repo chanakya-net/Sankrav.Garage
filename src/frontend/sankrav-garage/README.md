@@ -56,8 +56,8 @@ bun run --cwd src test:e2e
 
 `/healthz` answers container health probes on any host name except the receiver's. It does not check the API.
 
-The API receives its own host name in `Host` and the public one in `X-Forwarded-Host`. In Azure Container Apps, set
-`API_ORIGIN` to the API's internal `https` address, because the API accepts sign-in requests only over HTTPS.
+The API receives its own host name in `Host` and the public one in `X-Forwarded-Host`. The API accepts
+sign-in requests only over HTTPS, so the web app also tells it that the visitor used HTTPS. On the cluster `API_ORIGIN` is `http://api:8080`.
 
 The public origin must be served over HTTPS at the edge. Restrict access to the web server to the
 edge and disable access logging of queries on the callback and app sign-in paths. See the

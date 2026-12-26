@@ -27,13 +27,6 @@ mock_provider "azurerm" {
     }
   }
 
-  mock_resource "azurerm_container_app_environment" {
-    defaults = {
-      id       = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/test/providers/Microsoft.App/managedEnvironments/test"
-      identity = { principal_id = "22222222-2222-2222-2222-222222222222" }
-    }
-  }
-
   mock_resource "azurerm_role_definition" {
     defaults = {
       role_definition_resource_id = "/subscriptions/00000000-0000-0000-0000-000000000000/providers/Microsoft.Authorization/roleDefinitions/22222222-2222-2222-2222-222222222222"
@@ -156,15 +149,6 @@ run "vault_access_is_per_secret_and_on_record" {
       && azurerm_storage_management_policy.audit.rule[0].actions[0].base_blob[0].delete_after_days_since_creation_greater_than == 90
     )
     error_message = "Reading a secret must leave a private record for 90 days."
-  }
-}
-
-run "azure_stores_no_app_logs" {
-  command = plan
-
-  assert {
-    condition     = !can(regex("(?m)^\\s*(logs_destination|log_analytics_workspace_id)\\s*=", file("${path.root}/environment.tf")))
-    error_message = "Azure must not store app logs, because that is billed separately."
   }
 }
 

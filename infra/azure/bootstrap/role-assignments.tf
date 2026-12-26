@@ -5,7 +5,8 @@ locals {
   ])
 }
 
-# Everything a release may change. It cannot reach the vault, storage or shared server, and cannot grant access to anyone.
+# From the former release workflow for Container Apps. No workflow signs in with the GitHub identities any more, and releases on the
+# cluster use no Azure identity.
 resource "azurerm_role_definition" "deployer" {
   name        = "Sankrav Garage Dev Deployer"
   scope       = azurerm_resource_group.garage.id

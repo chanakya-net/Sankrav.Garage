@@ -135,7 +135,7 @@ if (receiverTarget) {
   app.use(forward(receiverTarget, API_TIMEOUT_MS, (_pathname, req) => receiverRequests.has(req)));
 }
 
-// Container Apps picks the app by host name, so requests carry the API's own. X-Forwarded-Host has the public one.
+// Requests carry the API's own host name. X-Forwarded-Host has the public one.
 if (apiOrigin) {
   const isPhotoUpload = (pathname: string, req: IncomingMessage) => isPhotoUploadPath(pathname, req.method);
   app.use(forward(apiOrigin, PHOTO_UPLOAD_TIMEOUT_MS, isPhotoUpload));

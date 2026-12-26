@@ -1,4 +1,4 @@
-# Shared by every application in Dev. Container Apps is not offered in Hyderabad, so the apps run in Central India.
+# Shared by every application in Dev. The server is in Hyderabad, the VM with the apps is in Central India.
 resource "azurerm_postgresql_flexible_server" "main" {
   name                = "psql-sankrav-common-dev"
   resource_group_name = azurerm_resource_group.common.name
@@ -56,24 +56,14 @@ resource "azurerm_postgresql_flexible_server_database" "application" {
   }
 }
 
-# Without a rule nobody can connect. Two applications can share an address, so each address gets one rule.
+# Without a rule nobody can connect. All applications run on the cluster, so they share its address.
 resource "azurerm_postgresql_flexible_server_firewall_rule" "application" {
-  for_each = setunion([], values(var.application_outbound_ips)...)
+  for_each = setunion([var.cluster_ip_address], var.extra_ip_addresses)
 
   name             = "allow-${replace(each.value, ".", "-")}"
   server_id        = azurerm_postgresql_flexible_server.main.id
   start_ip_address = each.value
   end_ip_address   = each.value
-}
-
-resource "azurerm_postgresql_flexible_server_firewall_rule" "all_azure" {
-  count = var.allow_all_azure_to_database ? 1 : 0
-
-  # Azure reads 0.0.0.0 as "any address inside Azure", not as the whole internet.
-  name             = "allow-all-azure"
-  server_id        = azurerm_postgresql_flexible_server.main.id
-  start_ip_address = "0.0.0.0"
-  end_ip_address   = "0.0.0.0"
 }
 
 resource "azurerm_postgresql_flexible_server_configuration" "main" {

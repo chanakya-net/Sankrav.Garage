@@ -30,24 +30,29 @@ variable "databases" {
   default     = ["sankrav_garage"]
 }
 
-variable "application_outbound_ips" {
-  description = "For each application, the outbound IPv4 addresses that Azure reports for its apps and jobs."
-  type        = map(set(string))
-  default     = {}
+variable "cluster_ip_address" {
+  description = "Public address of the VM that runs the k3s cluster. Every application there uses this server."
+  type        = string
+  default     = "20.207.103.206"
+
+  validation {
+    condition     = try(cidrhost("${var.cluster_ip_address}/32", 0) == var.cluster_ip_address, false) && var.cluster_ip_address != "0.0.0.0"
+    error_message = "Use one exact IPv4 address."
+  }
+}
+
+variable "extra_ip_addresses" {
+  description = "Other exact IPv4 addresses that may connect, such as the owner's for a short time."
+  type        = set(string)
+  default     = []
 
   validation {
     condition = alltrue([
-      for ip in flatten([for addresses in values(var.application_outbound_ips) : tolist(addresses)]) :
+      for ip in var.extra_ip_addresses :
       try(cidrhost("${ip}/32", 0) == ip, false) && !contains(["0.0.0.0", "255.255.255.255"], ip) && !strcontains(ip, ":")
     ])
     error_message = "List exact IPv4 addresses. Ranges and the open 0.0.0.0 rule are not allowed."
   }
-}
-
-variable "allow_all_azure_to_database" {
-  description = "Temporary: lets every Azure address, including other customers', reach the server until application_outbound_ips is complete. Then remove it."
-  type        = bool
-  default     = false
 }
 
 variable "connection_alert_threshold" {

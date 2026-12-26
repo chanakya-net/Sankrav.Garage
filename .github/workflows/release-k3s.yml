@@ -66,8 +66,8 @@ jobs:
             exit 1
           fi
           case "$CHANGE" in
-            release) echo "This changes only the cluster. For the first one, see deploy/k3s/README.md." ;;
-            stop-all) echo "This stops Garage on the cluster. Approve only if its addresses lead elsewhere." ;;
+            release) echo "This changes only the cluster. See deploy/k3s/README.md." ;;
+            stop-all) echo "This stops Garage. Nobody can use it until the next release." ;;
           esac >> "$GITHUB_STEP_SUMMARY"
 
       - name: Find the images and show them to the approver
