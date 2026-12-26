@@ -65,3 +65,12 @@ Deployment is not complete until the Identity registration, event receiver, pers
 ## Agent instructions
 
 Read [AGENTS.md](AGENTS.md) before changing the repository. `CLAUDE.md` and `GEMINI.md` link to the same guide.
+
+## Identity delivery operations
+
+Use the [verified Identity package set](eng/identity-packages.md) for local testing. Apply the additive SignalAttempts migration before starting updated workers.
+Keep the additive schema during application rollback. Older workers may not respect parking. Pause delivery before rollback and verify pending IDs and due times before resuming.
+
+Signal and review submissions can return 429 or 503. Keep the same ID and payload, observe Retry-After and leave protected operations pending. Credential refusals can be transient. Investigate repeated 401 or 403 responses before retrying. Twelve unsuccessful background attempts park the work.
+
+Run `psql -X -f eng/check-identity-retries.sql` each minute against this product database under a monitoring role with read access. Route nonzero exits to the product on-call. Inspect `identity_signals` for `failed AND background_attempts>=12` using a restricted operator connection. Check credentials, product registration and Identity capacity, reconcile any uncertain commit, and respect the last server delay. Record the incident and intended item. After correcting the cause, run `psql -X -v signal_id=UUID -f eng/resume-identity-signal.sql` under the maintenance role. Expect one returned ID. Verify a matching committed receipt and no pending duplicates. Never manually mark the work committed.
