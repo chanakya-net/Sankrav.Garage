@@ -41,8 +41,11 @@ public static class DocumentMessageComposer
     private const string Locale = "en-US";
     private const string DocumentName = "intake receipt";
 
-    /// <summary>Completes "This is your OTP code for …" when the template leaves that part to Garage.</summary>
-    private const string CodePurpose = "opening your service intake document";
+    /// <summary>
+    /// Completes "This is your OTP code for …" when the template leaves that part to Garage. Meta limits the length without
+    /// publishing the limit. It refused "opening your service intake document" and accepts this text.
+    /// </summary>
+    private const string CodePurpose = "Vehicle intake";
 
     /// <summary>"d/" and the 32-byte token in Base64Url.</summary>
     private const int LinkPathLength = 45;
