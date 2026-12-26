@@ -24,7 +24,7 @@ export class SignInComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute).snapshot;
   protected readonly path = this.route.routeConfig?.path;
-  protected readonly remember = signal(this.auth.session()?.rememberMe ?? false);
+  protected readonly remember = signal(this.auth.session()?.rememberMe ?? true);
   protected readonly owner = signal<OwnerAttempt | null>(null);
   protected readonly mode = signal<'web' | 'app' | 'join'>('web');
   protected readonly busy = signal(false);

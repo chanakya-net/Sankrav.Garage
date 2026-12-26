@@ -48,12 +48,6 @@
         <button ibButton variant="primary" size="lg" type="button" class="w-full" [disabled]="busy()" (click)="start()">
           {{ (outcome() === 'second-factor-needed' ? 'auth.continue' : 'auth.signInButton') | transloco }}
         </button>
-        @if (!auth.session()) {
-          <label class="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-[var(--ib-ink-2)]">
-            <input type="checkbox" class="h-4 w-4 accent-[var(--ib-primary)]" [checked]="remember()" (change)="remember.set(!remember())" />
-            {{ 'auth.rememberMe' | transloco }}
-          </label>
-        }
       }
       @if (auth.session() && mode() !== 'app') {
         @if (owner() || outcome() === 'second-factor-needed') {
