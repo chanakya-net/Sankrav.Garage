@@ -224,6 +224,32 @@ public sealed class AccountLifecycleTests(SharedPostgresFixture postgres)
     }
 
     [Fact]
+    public async Task TwelfthSignalFailureParksTheWorkAndKeepsWorkshopCreationBlocked()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db);
+        var person = await factory.Accounts.SignInAsync(factory, "Asha", Email);
+        using var browser = GarageApiFactory.WithBearer(factory.CreateClient(), person.AccessToken);
+        await using var connection = new NpgsqlConnection(db.MigratorConnectionString);
+        await connection.OpenAsync();
+        await using var query = connection.CreateCommand();
+        query.CommandText = "UPDATE identity_signals SET attempts=11,background_attempts=11";
+        Assert.Equal(1, await query.ExecuteNonQueryAsync());
+        factory.Accounts.Unavailable = true;
+        var request = new WorkshopProfileRequest("Motors", "+919876543210", "Road 1");
+        using var refused = await browser.PostAsJsonAsync("/api/workshops", request);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, refused.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<AccountMaintenance>().RunAsync(default);
+        query.CommandText = "SELECT failed AND background_attempts=12 AND due IS NULL FROM identity_signals";
+        Assert.True(Assert.IsType<bool>(await query.ExecuteScalarAsync()));
+        factory.Accounts.Unavailable = false;
+        using var blocked = await browser.PostAsJsonAsync("/api/workshops", request);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, blocked.StatusCode);
+        Assert.Equal(2, factory.Accounts.Signals.Count);
+    }
+
+    [Fact]
     public async Task SignalOutagePreservesTheSignalIdentifierAndCommitsNoWorkshopUntilAcknowledged()
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);

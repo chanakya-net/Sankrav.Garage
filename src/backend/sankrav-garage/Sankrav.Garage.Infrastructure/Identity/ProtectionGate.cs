@@ -51,7 +51,7 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
         }
 
         // Explicit business actions may retry immediately, except during a provider throttle.
-        return !item.Failed && !(item.RetryAfter > clock.GetUtcNow()) && await SendAsync(item, ct);
+        return !item.Failed && !(item.RetryAfter > clock.GetUtcNow()) && await SendAsync(item, Attempt.Interactive, ct);
     }
 
     internal async Task RunAsync(CancellationToken ct)
@@ -60,19 +60,23 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
         var due = await Query().Where(s => s.Due <= now).OrderBy(s => s.Due).Take(16).ToListAsync(ct);
         foreach (var item in due)
         {
-            await SendAsync(item, ct);
+            await SendAsync(item, Attempt.Background, ct);
         }
     }
 
     private sealed record Work(
-        Guid Id, Guid Link, string Subject, string Kind, int Attempts, DateTimeOffset? Due, DateTimeOffset? RetryAfter, bool Failed);
+        Guid Id, Guid Link, string Subject, string Kind, int Attempts,
+        int BackgroundAttempts, DateTimeOffset? Due, DateTimeOffset? RetryAfter, bool Failed);
 
     private IQueryable<Work> Query() => db.Database.SqlQuery<Work>($"""
-        SELECT s.id AS id, s.link_id AS link, l.subject AS subject, s.kind AS kind, s.attempts,s.due,s.retry_after,s.failed
+        SELECT s.id AS id, s.link_id AS link, l.subject AS subject, s.kind AS kind, s.attempts,s.due,s.retry_after,s.failed,
+               s.background_attempts
         FROM identity_signals s JOIN identity_links l ON s.link_id=l.id
         """);
 
-    private async Task<bool> SendAsync(Work item, CancellationToken ct)
+    private enum Attempt { Interactive, Background }
+
+    private async Task<bool> SendAsync(Work item, Attempt source, CancellationToken ct)
     {
         try
         {
@@ -92,20 +96,28 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
                 """, ct);
             return true;
         }
-        catch (IdentityClientException ex) when (ProviderCall.Permanent(ex))
+        catch (IdentityClientException ex) when (ProviderCall.Permanent(ex) && ex.StatusCode is not (401 or 403))
         {
             await db.Database.ExecuteSqlAsync($"""
                 UPDATE identity_signals SET attempts=attempts+1,due=NULL,failed=true WHERE id={item.Id} AND due IS NOT NULL
                 """, ct);
             return false;
         }
-        catch (Exception ex) when (ProviderCall.Transient(ex) && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested
+            && (ProviderCall.Transient(ex) || ex is IdentityClientException { StatusCode: 401 or 403 }))
         {
-            var due = Retry.Next(clock.GetUtcNow(), item.Attempts, ex);
+            var background = source == Attempt.Background;
+            var due = Retry.Next(clock.GetUtcNow(), item.BackgroundAttempts, ex).AddMilliseconds(Random.Shared.Next(250));
             DateTimeOffset? throttle = ex is IdentityClientException { RetryAfterSeconds: > 0 } ? due : null;
             await db.Database.ExecuteSqlAsync($"""
-                UPDATE identity_signals SET attempts=attempts+1,due=greatest({due},retry_after),
-                  retry_after=greatest({throttle}::timestamptz,retry_after) WHERE id={item.Id} AND due IS NOT NULL
+                UPDATE identity_signals SET attempts=attempts+1, background_attempts=background_attempts+{background}::int,
+                  failed={background} AND background_attempts>=11,
+                  due=CASE WHEN {background} AND background_attempts>=11 THEN NULL
+                           WHEN {background} OR due IS NULL THEN greatest({due},retry_after)
+                           ELSE greatest(due,{throttle}::timestamptz) END,
+                  retry_after=greatest({throttle}::timestamptz,retry_after)
+                WHERE id={item.Id} AND background_attempts={item.BackgroundAttempts} AND background_attempts<12
+                  AND (due IS NOT NULL OR failed)
                 """, ct);
             return false;
         }
@@ -122,6 +134,6 @@ internal sealed class ProtectionGate(GarageDbContext db, IProductIdentityClient 
 internal static class Retry
 {
     internal static DateTimeOffset Next(DateTimeOffset now, int attempts, Exception ex) =>
-        now.AddSeconds(ex is IdentityClientException { RetryAfterSeconds: > 0 } error
-            ? error.RetryAfterSeconds.Value : Math.Min(3600, 2 << Math.Min(11, attempts)));
+        now.AddSeconds(Math.Max(Math.Min(3600, 2 << Math.Min(11, attempts)),
+            (ex as IdentityClientException)?.RetryAfterSeconds ?? 0));
 }

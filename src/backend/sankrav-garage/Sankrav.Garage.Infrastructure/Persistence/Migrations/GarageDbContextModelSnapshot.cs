@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224210511_CustomerConsent";
+    public override string LastMigrationId => "20261227030000_SignalAttempts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
