@@ -25,10 +25,19 @@ for _ in {1..120}; do
   kill -0 "$pid"
   if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
     adb shell input keyevent 82
+    adb logcat -G 16M || true
     status=0
     (cd src/mobile/android && ./gradlew -Pdevelopment.garageHost=10.0.2.2 :app:connectedDevelopmentDebugAndroidTest) || status=$?
-    # Gradle prints only a path to its report, so this also runs after a failure to name the failing tests.
-    python3 scripts/quality/mobile/android/reports.py connected
+    # Gradle prints only a path to its report, so this also runs after a failure to name the failing tests. It also finds a
+    # crash of the app, which Gradle can report as a success.
+    python3 scripts/quality/mobile/android/reports.py connected || status=1
+    if [[ "$status" != 0 ]]; then
+      # A crash of the app leaves no test result. Only the device log tells the reason, and it is uploaded with the results.
+      results=src/mobile/android/app/build/outputs/androidTest-results/connected
+      mkdir -p "$results"
+      timeout 60 adb logcat -d -b all >"$results/logcat.txt" || true
+      timeout 60 adb logcat -d -b crash | tail -n 200 || true
+    fi
     exit "$status"
   fi
   sleep 2
