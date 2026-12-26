@@ -176,17 +176,13 @@ test('sign-out clears before logout, retries offline with only a revocation toke
   await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
 });
 
-test('the sign-in page shows only the title, the button and the remember option below it', async ({ page }) => {
+test('the sign-in page shows only the title and the button', async ({ page }) => {
   await page.goto('/sign-in');
   const card = page.getByRole('main');
-  const start = card.getByRole('button', { name: button });
-  const remember = card.getByLabel('Keep me signed in on this device');
   await expect(card.getByRole('heading', { name: 'Sign in to Garage' })).toBeVisible();
+  await expect(card.getByRole('button', { name: button })).toBeVisible();
   await expect(card.getByRole('paragraph')).toHaveCount(0);
-  await expect(card.getByRole('checkbox')).toHaveCount(1);
-  await expect(remember).not.toBeChecked();
-  const [above, below] = [await start.boundingBox(), await remember.boundingBox()];
-  expect(below!.y).toBeGreaterThan(above!.y + above!.height);
+  await expect(card.getByRole('checkbox')).toHaveCount(0);
 });
 
 test('multiple memberships open a workshop chooser with the returned roles', async ({ page }) => {
@@ -321,26 +317,6 @@ test('an invitation steps up the selected Owner membership and returns to the jo
   expect(refreshes).toBe(1);
 });
 
-test('a late session change cannot silently complete another workshop creation', async ({ page }) => {
-  let writes = 0;
-  let guided = false;
-  await identity(page, () => {
-    const initial = { ...setupSession, familyId: 'original' };
-    return { outcome: 'signed-in', session: guided ? { ...initial, ownerVerified: true, familyId: 'new' } : initial };
-  }, (body) => { guided = body.requireMfa === true; });
-  await page.addInitScript(() => {
-    if (location.pathname !== '/sign-in' || !location.search) return;
-    const value = sessionStorage.getItem('garage.auth.session.temporary');
-    if (value) sessionStorage.setItem('garage.auth.session.temporary', JSON.stringify({ ...JSON.parse(value), familyId: 'another' }));
-  });
-  await page.route('**/api/workshops', (route) => { writes++; return route.abort(); });
-  await signIn(page);
-  await fillWorkshop(page);
-  await create(page);
-  await expect(page.getByText(/Your workshop details are still here/)).toBeVisible({ timeout: 12_000 });
-  expect(writes).toBe(0);
-});
-
 test('cancelling sole Owner verification releases the tab for another user', async ({ page }) => {
   const starts: Record<string, unknown>[] = [];
   await identity(page, () => {
@@ -363,7 +339,6 @@ test('cancel returns to the current remembered workshop with a notice', async ({
     ...setupSession, familyId: 'original', workshops: [workshop, prior], activeWorkshop: prior,
   } }, body => { guided = !!body.requireMfa; });
   await page.goto('/sign-in');
-  await page.getByLabel('Keep me signed in on this device').check();
   await page.getByRole('button', { name: button }).click();
   await page.getByRole('button', { name: /Apex Motors.*Owner/ }).click();
   await expect(page.getByText(/Workshop switch cancelled/)).toBeVisible({ timeout: 12_000 });
@@ -379,7 +354,6 @@ test('a replaced remembered family cannot silently complete an Owner action', as
   } }), (body) => { guided = !!body.requireMfa; });
   await page.route('**/api/workshops', route => { writes++; return route.abort(); });
   await page.goto('/sign-in');
-  await page.getByLabel('Keep me signed in on this device').check();
   await page.getByRole('button', { name: button }).click();
   await fillWorkshop(page);
   await page.evaluate(() => new Promise<void>((resolve, reject) => {
@@ -410,7 +384,6 @@ test('after MFA a create failure shows the API message, not a verification error
       : route.fulfill({ status: 201, json: { session: verified, workshop: { id: 'w1' } } });
   });
   await page.goto('/sign-in');
-  await page.getByLabel('Keep me signed in on this device').check();
   await page.getByRole('button', { name: button }).click();
   await fillWorkshop(page);
   await create(page);
