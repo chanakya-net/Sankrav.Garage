@@ -65,10 +65,15 @@ internal class FakeGarage(
             val bytes = json.toByteArray()
             val head =
                 "HTTP/1.1 $status X\r\nContent-Type: application/json\r\nContent-Length: " + bytes.size + "\r\nConnection: close\r\n\r\n"
-            it.getOutputStream().apply {
-                write(head.toByteArray())
-                write(bytes)
-                flush()
+            try {
+                it.getOutputStream().apply {
+                    write(head.toByteArray())
+                    write(bytes)
+                    flush()
+                }
+            } catch (_: SocketException) {
+                // Folding can cancel the request and close the client before the response is written.
+                return
             }
         }
 
