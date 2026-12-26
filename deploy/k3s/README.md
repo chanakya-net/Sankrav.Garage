@@ -4,27 +4,33 @@ Garage Dev runs on the Sankrav k3s cluster, on one VM in Azure at `20.207.103.20
 to [Sankrav.Identity](https://github.com/chanakya-net/Sankrav.Identity) (`infra/azure/platform/README.md`). The database, photos and
 vault are in Azure: see [Garage on Azure Dev](../../infra/azure/README.md).
 
-"Platform" below is the workflow **Deploy Platform Dev** in Sankrav.Identity (environment `dev-platform`). "Release" is **Release Garage
-on k3s** here (environment `dev-k3s`). Both show what they will do and then wait for approval.
+"Release" below is the workflow **Release Garage** here. It shows what it will do and then waits for approval (environment `dev-k3s`).
 
 | File | Contents |
 |---|---|
 | `api.yaml` | The API and its background work, with its settings. Port 8080 is for the site, 8081 only for messages from Identity |
 | `web.yaml` | The web app. Only it gets requests from outside, and it passes them on to the API |
 | `release.sh` | What Release runs after approval |
+| `release-lib.sh` | What the releases of all products have in common. The original is in Sankrav.Identity |
+| `prepare-release.sh` | Finds the newest build and shows what will change, before the approval. The original is in Sankrav.Identity |
 | `find-images.sh` | Finds the images that the tested build of a commit published |
 
 ## Release
 
-1. Wait until the main build of the commit is green.
-2. Start Platform with `migration`, the product `garage` and the full commit ID. Compare what it shows, then approve. Never use
-   `check-database` with a commit from before this folder existed: those images do not know the check and would migrate instead.
-3. Start Release with `release` and the same commit. It stops if the migration of that commit has not succeeded.
+1. Open **Actions**, **[Release Garage](https://github.com/chanakya-net/Sankrav.Garage/actions/workflows/release-k3s.yml)**, **Run
+   workflow**. **Release newest version** is already chosen.
+2. Read what runs now, what will run and what is new. Then approve.
 
-At the end, Release asks for Garage's pages. If an app does not start or does not answer, the versions from before come back.
+It takes the newest build of main. If that build still runs, it waits. If the build failed, it stops. After the approval it updates the
+database first, and does not touch the apps if that fails. Then it starts the new version and asks for Garage's pages. If an app does not
+start or does not answer, the versions from before come back.
 
-**To put an earlier version back,** start only Release, with the commit of that version. The database stays as it is, so every migration
-must also work with the previous version of the API.
+**To go back,** choose **Roll back to previous version** on the same page. It puts back the images and settings from before the last
+release. It goes one version back, and only a new release makes another one possible.
+
+**Every database change must also work with the version that runs when it is released,** because a rollback leaves the database as it is.
+Remove a column or table only when the version that runs no longer uses it. If a release updates the database and then fails, only the
+version that runs stays saved, because an older one may not fit the database any more.
 
 The Android app for Dev is separate. Start **Native mobile** by hand, or build it with `bun run --cwd src android:dev`.
 
@@ -48,8 +54,8 @@ The Android app for Dev is separate. Start **Native mobile** by hand, or build i
 
 ## Stop and start
 
-- **Stop:** start Release with `stop-all` and leave the commit empty. Garage is down until the next release.
-- **Start again:** start Release with `release` and the commit that ran before.
+- **Stop:** choose **Maintenance - stop everything**. Garage is down until you start it again.
+- **Start again:** choose **Maintenance - start again**. It starts the version that ran last.
 - Restarting only the API: `kubectl delete pod --selector platform.sankrav.com/app=api --namespace garage`.
 - After a restart of the VM, Garage starts by itself.
 

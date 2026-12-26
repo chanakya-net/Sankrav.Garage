@@ -21,7 +21,7 @@ check('build','test-infrastructure.sh','needs.infrastructure.result','image-dige
 commit = subprocess.run(['git','rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
 commit_check = re.search(r'\[\[ ! \$commit =~ (\S+) \]\]', pathlib.Path('deploy/k3s/find-images.sh').read_text())
 assert commit_check and re.fullmatch(commit_check[1],commit),'find-images.sh refuses the commit IDs of this repository'
-check('release-k3s','environment: dev-k3s','required_reviewers','Leave the commit empty to stop something','deploy/k3s/release.sh "$CHANGE"')
+check('release-k3s','environment: dev-k3s','required_reviewers','Release newest version','Roll back to previous version','deploy/k3s/release.sh "$COMMAND"')
 assert 'azure/login' not in (root / 'release-k3s.yml').read_text(),'the k3s release must not get an Azure identity'
 check('mobile','bun run --cwd src check:android','37.2','api: "33"','dependency-review-action','android_devices.result')
 check('frontend-quality','bun run --cwd src lint:frontend')
