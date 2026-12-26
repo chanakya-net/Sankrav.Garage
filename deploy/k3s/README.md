@@ -124,7 +124,7 @@ To replace the credentials, run step 2 again with the new ones and restart the A
 ## GitHub
 
 - The environment `dev-k3s` has a required reviewer and allows only the `main` branch. Its variables `K3S_API_URL` and `K3S_CA_CERT` have
-  the same values as in Sankrav.Identity. It must never get an Azure identity.
+  the same values as in Sankrav.Identity. Set up [private Kubernetes access](#private-kubernetes-access) too. It must never get an Azure identity.
 - The repository variable `K3S_RELEASES` must be `on`, or Release does nothing.
 
 ## Private Kubernetes access
