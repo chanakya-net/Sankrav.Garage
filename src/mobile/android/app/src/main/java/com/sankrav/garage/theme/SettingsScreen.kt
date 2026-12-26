@@ -5,6 +5,8 @@ import android.app.LocaleManager
 import android.os.LocaleList
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -64,7 +67,7 @@ private enum class PreferencePage(
 internal fun SettingsScreen(
     appearance: Appearance,
     update: (Appearance) -> Unit,
-    dismiss: () -> Unit,
+    dismiss: (() -> Unit)?,
     account: @Composable () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(PreferencePage.Appearance) }
@@ -72,7 +75,7 @@ internal fun SettingsScreen(
     BackHandler(page != PreferencePage.Appearance, home)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopAppBar(
-            title = { Text(stringResource(page.title), style = MaterialTheme.typography.titleLarge) },
+            title = { Text(stringResource(page.title), style = MaterialTheme.typography.headlineSmall) },
             navigationIcon = {
                 if (page != PreferencePage.Appearance) {
                     IconButton(onClick = home) {
@@ -80,7 +83,11 @@ internal fun SettingsScreen(
                     }
                 }
             },
-            actions = { TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) } },
+            actions = {
+                if (dismiss != null) {
+                    TextButton(onClick = dismiss) { Text(stringResource(R.string.done)) }
+                }
+            },
             windowInsets = WindowInsets(0),
         )
         HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
@@ -91,7 +98,8 @@ internal fun SettingsScreen(
                         .widthIn(max = Scale.form)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = Scale.gap, vertical = Scale.sm),
+                        .padding(horizontal = Scale.gap, vertical = Scale.field),
+                verticalArrangement = Arrangement.spacedBy(Scale.field),
             ) {
                 when (page) {
                     PreferencePage.Appearance -> {
@@ -124,28 +132,45 @@ private fun AppearanceOptions(
 ) {
     val language = LocalConfiguration.current.locales[0]
     val dark = appearance.isDark()
-    SectionHeader(stringResource(R.string.theme_mode))
-    ModeChoice(appearance.mode) { update(appearance.copy(mode = it)) }
-    Spacer(Modifier.height(Scale.field))
-    Divider()
-    PreferenceLink(PreferencePage.Language, language.getDisplayLanguage(language), open)
-    Divider()
-    SectionHeader(stringResource(R.string.theme_palette), Modifier.padding(top = Scale.sm))
-    Column(Modifier.selectableGroup()) {
-        WebTokens.palettes.entries.forEach { (id, name) ->
-            val preview = WebTokens.resolve(id, dark)
-            OptionRow(
-                text = if (id == "ib-default") stringResource(R.string.palette_default) else name,
-                selected = appearance.palette == id,
-                onClick = { update(appearance.copy(palette = id)) },
-                trailing = { ColorSwatch(primary = preview.primary, surface = preview.bg) },
-            )
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(Scale.gap), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            SectionHeader(stringResource(R.string.theme_mode))
+            ModeChoice(appearance.mode) { update(appearance.copy(mode = it)) }
+            Spacer(Modifier.height(Scale.xs))
+            SectionHeader(stringResource(R.string.theme_palette))
+            Column(Modifier.selectableGroup()) {
+                WebTokens.palettes.entries.forEach { (id, name) ->
+                    val preview = WebTokens.resolve(id, dark)
+                    OptionRow(
+                        text = if (id == "ib-default") stringResource(R.string.palette_default) else name,
+                        selected = appearance.palette == id,
+                        onClick = { update(appearance.copy(palette = id)) },
+                        trailing = { ColorSwatch(primary = preview.primary, surface = preview.bg) },
+                    )
+                }
+            }
         }
     }
-    Divider()
-    PreferenceLink(PreferencePage.License, "${WebTokens.fontDisplay} · ${WebTokens.fontBody} · SIL OFL", open)
-    Divider()
-    PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework · Firebase", open)
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            PreferenceLink(PreferencePage.Language, language.getDisplayLanguage(language), open)
+            Divider()
+            PreferenceLink(PreferencePage.License, "${WebTokens.fontDisplay} · ${WebTokens.fontBody} · SIL OFL", open)
+            Divider()
+            PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework · Firebase", open)
+        }
+    }
 }
 
 @Composable
@@ -181,7 +206,7 @@ private fun PreferenceLink(
         modifier = Modifier.testTag("settings-${page.name}"),
         supportingContent = { Text(value) },
         trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.icon)) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Text(stringResource(page.title), style = MaterialTheme.typography.titleSmall)
     }

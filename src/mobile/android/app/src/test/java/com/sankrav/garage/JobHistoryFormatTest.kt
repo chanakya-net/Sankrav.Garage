@@ -79,6 +79,26 @@ internal class JobHistoryFormatTest {
         assertEquals("Phone call", value("method", "Phone"))
         assertEquals("Copied link", value("method", "copy"))
         assertEquals("Shared from phone", value("method", "share"))
+        assertEquals("Sent on WhatsApp", value("method", "whatsapp"))
+        assertEquals("5 wrong tries (locked until resend)", value("reason", "shortCodeLimit"))
+        val waShared =
+            JobHistoryFormat.view(
+                HistoryEvent("w1", "DocumentLinkShared", "Asha", "2026-12-17T10:15:30Z", listOf(HistoryChange("method", null, "whatsapp"))),
+                authorised,
+            )
+        assertEquals("Link sent on WhatsApp", TestStrings.render(waShared.title))
+        val waCode =
+            JobHistoryFormat.view(
+                HistoryEvent(
+                    "w2",
+                    "DocumentCodeEmailed",
+                    "Asha",
+                    "2026-12-17T10:15:30Z",
+                    listOf(HistoryChange("recipient", null, "+91 ****12")),
+                ),
+                authorised,
+            )
+        assertEquals("Access code sent on WhatsApp", TestStrings.render(waCode.title))
         assertEquals("Changed (amount hidden)", value("priceChanged", "true"))
         assertEquals("Vehicle received", value("message", "JobReceived"))
         assertEquals("WhatsApp messages", label("messages"))

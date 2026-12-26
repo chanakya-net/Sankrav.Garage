@@ -138,7 +138,24 @@ internal class PhotoPipelineTest {
         assertNull(imageUrl("https://$host/photo.jpg", host, api))
         val emulator = "http://localhost:${BuildConfig.EMULATOR_PHOTO_PORT}/devstoreaccount1$path"
         assertNull(imageUrl(emulator, host, api))
+        assertNull(imageUrl(emulator, host, "https://garage.sankrav.example/api/"))
+        assertNull(imageUrl(emulator, host, "https://garage.sankrav.test.invalid/api/"))
+        assertNull(
+            imageUrl(
+                "http://localhost:${BuildConfig.EMULATOR_PHOTO_PORT + 1}/devstoreaccount1$path",
+                host,
+                "https://garage.sankrav.test/api/",
+            ),
+        )
+        assertNull(
+            imageUrl(
+                "http://localhost:${BuildConfig.EMULATOR_PHOTO_PORT}/other$path",
+                host,
+                "https://garage.sankrav.test/api/",
+            ),
+        )
         assertEquals(emulator.replace("localhost", "10.0.2.2"), imageUrl(emulator, host, "http://10.0.2.2:8080/api/"))
+        assertEquals(emulator.replace("localhost", "127.0.0.1"), imageUrl(emulator, host, "https://garage.sankrav.test/api/"))
     }
 
     @Test

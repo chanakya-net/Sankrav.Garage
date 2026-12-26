@@ -56,6 +56,9 @@ internal object DocumentRules {
         return trimmed.length <= MAX_EMAIL && EMAIL.matches(trimmed)
     }
 
+    /** Matches the web client: an email carries '@'; a phone number sent over WhatsApp does not. */
+    fun isSentByWhatsApp(recipientMasked: String): Boolean = !recipientMasked.contains('@')
+
     fun language(preferred: String?): String = SUPPORTED_LANGUAGES.firstOrNull { it.equals(preferred, ignoreCase = true) } ?: "en-IN"
 
     /** The server filename: {prefix}-{safeJob}-v{n}.pdf with ASCII letters, digits and hyphens from the job number. */

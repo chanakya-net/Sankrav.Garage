@@ -1,6 +1,7 @@
 package com.sankrav.garage.features.photos
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.gestures.rememberTransformableState
@@ -176,20 +177,33 @@ private fun PhotoMap(photo: JobPhotoDto) {
             R.string.photos_details_location_source_file
         }
     val coordinates = mapCoordinates(photo.latitude ?: return, photo.longitude ?: return)
-    val label = Uri.encode(kindLabel(photo.kind))
+    val label = kindLabel(photo.kind)
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     Text(stringResource(R.string.photos_details_location) + " · " + coordinates + " (" + stringResource(source) + ")")
     photo.locationAccuracyM?.let { Text(stringResource(R.string.photos_details_accuracy, it.toBigDecimal().toPlainString())) }
     Action(R.string.photos_details_open_map, Style.Secondary) {
-        val target = "geo:$coordinates?q=$coordinates($label)".toUri()
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, target))
-        } catch (_: ActivityNotFoundException) {
-            failed = true
-        }
+        failed = !openPhotoMap(context, photo, label)
     }
     if (failed) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+}
+
+internal fun openPhotoMap(
+    context: Context,
+    photo: JobPhotoDto,
+    label: String,
+): Boolean {
+    val lat = photo.latitude ?: return false
+    val lon = photo.longitude ?: return false
+    val coordinates = mapCoordinates(lat, lon)
+    val encoded = Uri.encode(label)
+    val target = "geo:$coordinates?q=$coordinates($encoded)".toUri()
+    return try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, target))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
 }
 
 internal fun mapCoordinates(

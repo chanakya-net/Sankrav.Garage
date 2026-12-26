@@ -4,12 +4,13 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -42,6 +43,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -146,8 +150,6 @@ private fun locationControls(task: PhotoTask): @Composable () -> Unit {
         onStopOrDispose { location.stop() }
     }
     LifecycleResumeEffect(location, allowed) {
-        // Quick Settings can switch location services on while the pane stays started. Refresh the explanation and
-        // register again so the listener covers providers that only now exist.
         val on = location.enabled()
         if (on && !enabled && allowed) location.start()
         enabled = on
@@ -196,25 +198,27 @@ internal fun Gallery(
     val empty = content.queued.isEmpty() && content.visible.isEmpty() && !task.loading && task.problem == null
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= Scale.mediumBreakpoint
-        val columns = if (maxWidth < Scale.listPaneMin || LocalDensity.current.fontScale > 1.4f) 2 else 3
+        val columns = galleryColumns(maxWidth, LocalDensity.current.fontScale)
         val compact = maxHeight < Scale.short
+        val photosLabel = stringResource(R.string.ui_photos)
         Column(Modifier.fillMaxSize()) {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = if (wide) Scale.section else Scale.gap, vertical = Scale.sm),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
-                horizontalArrangement = Arrangement.spacedBy(if (wide) Scale.gap else Scale.sm),
+                modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = photosLabel },
+                contentPadding = PaddingValues(horizontal = if (wide) Scale.section else Scale.gap, vertical = Scale.field),
+                verticalArrangement = Arrangement.spacedBy(Scale.field),
+                horizontalArrangement = Arrangement.spacedBy(if (wide) Scale.gap else Scale.field),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
                         GalleryStatus(task)
-                        if (content.showFilter) GalleryFilter(capture, content.kinds)
+                        if (!task.locked) GuidedInspectionCard(task, content.kinds)
+                        if (content.showFilter) GalleryFilter(capture)
                     }
                 }
                 if (empty) item(span = { GridItemSpan(maxLineSpan) }) { EmptyGallery(filter, compact, task.locked) }
                 items(content.queued, key = { "local-" + it.id }) { item -> PendingTile(task, item, zone) }
-                items(content.visible, key = { it.id }) { photo -> SavedTile(task, photo, wide) }
+                items(content.visible, key = { it.id }) { photo -> SavedTile(task, photo, zone) }
                 if (!task.locked && compact) {
                     item(span = { GridItemSpan(maxLineSpan) }) { CaptureOptions(task, pick, location) }
                 }
@@ -231,7 +235,7 @@ private fun EmptyGallery(
     locked: Boolean,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = if (compact) Scale.gap else Scale.hero),
+        Modifier.fillMaxWidth().padding(vertical = if (compact) Scale.gap else Scale.section),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Scale.sm),
     ) {
@@ -278,37 +282,111 @@ private fun GalleryStatus(task: PhotoTask) {
 private fun SavedTile(
     task: PhotoTask,
     photo: JobPhotoDto,
-    wide: Boolean,
+    zone: String,
 ) {
     val kind = kindLabel(photo.kind)
-    Column(Modifier.clickable { task.viewing = photo.id }) {
-        var failed by remember(photo.previewUrl) { mutableStateOf(false) }
-        val frame = Modifier.fillMaxWidth().aspectRatio(if (wide) 1.5f else 1f).clip(Scale.tile)
-        if (failed) {
-            Box(frame, contentAlignment = Alignment.Center) {
-                Action(R.string.photos_retry, Style.Secondary, !task.loading && !retryCountdown(task.retryAt)) {
-                    failed = false
-                    task.retryRead()
+    val scheme = MaterialTheme.colorScheme
+    val stamp = WorkshopDates.formatStamp(photo.takenAt.toString(), zone, LocalConfiguration.current.locales[0])
+    val subtitle =
+        if (photo.locationSource == "None") {
+            stringResource(R.string.ui_count, stamp, stringResource(R.string.photos_no_location_short))
+        } else {
+            stamp
+        }
+    Surface(
+        onClick = { task.viewing = photo.id },
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Column {
+            var failed by remember(photo.previewUrl) { mutableStateOf(false) }
+            Box(Modifier.fillMaxWidth().aspectRatio(PHOTO_RATIO)) {
+                if (failed) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Action(R.string.photos_retry, Style.Secondary, !task.loading && !retryCountdown(task.retryAt)) {
+                            failed = false
+                            task.retryRead()
+                        }
+                    }
+                } else {
+                    AsyncImage(
+                        model = imageUrl(photo.previewUrl),
+                        imageLoader = task.processor.images,
+                        contentDescription = kind,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        onError = {
+                            failed = true
+                            task.broken()
+                        },
+                    )
+                }
+                if (photo.locationSource != "None" && photo.latitude != null && photo.longitude != null) {
+                    val context = LocalContext.current
+                    LocationBadge(Modifier.align(Alignment.BottomEnd).padding(Scale.sm)) {
+                        if (!openPhotoMap(context, photo, kind)) {
+                            android.widget.Toast
+                                .makeText(context, R.string.error_generic, android.widget.Toast.LENGTH_SHORT)
+                                .show()
+                        }
+                    }
                 }
             }
-        } else {
-            AsyncImage(
-                model = imageUrl(photo.previewUrl),
-                imageLoader = task.processor.images,
-                contentDescription = kind,
-                contentScale = ContentScale.Crop,
-                modifier = frame,
-                onError = {
-                    failed = true
-                    task.broken()
-                },
-            )
-        }
-        Column(Modifier.padding(vertical = Scale.xs)) {
-            Text(kind, style = MaterialTheme.typography.labelLarge)
-            if (photo.locationSource == "None") {
-                Text(stringResource(R.string.photos_no_location_short), style = MaterialTheme.typography.bodySmall)
+            Column(
+                Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
+                verticalArrangement = Arrangement.spacedBy(Scale.pillPad),
+            ) {
+                Text(
+                    kind,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+        }
+    }
+}
+
+private fun galleryColumns(
+    width: androidx.compose.ui.unit.Dp,
+    fontScale: Float,
+): Int =
+    when {
+        width < Scale.compact && fontScale > 1.4f -> 1
+        width >= Scale.mediumBreakpoint -> 3
+        else -> 2
+    }
+
+@Composable
+private fun LocationBadge(
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val openMap = stringResource(R.string.photos_details_open_map)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.semantics { contentDescription = openMap },
+        shape = Scale.chip,
+        color = scheme.inverseSurface,
+        contentColor = scheme.inverseOnSurface,
+    ) {
+        Row(
+            Modifier.padding(horizontal = Scale.sm, vertical = Scale.pillPad),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+        ) {
+            Icon(painterResource(R.drawable.ic_location), contentDescription = null, modifier = Modifier.size(Scale.swatch))
+            Text(stringResource(R.string.photos_details_location), style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
@@ -340,7 +418,7 @@ private fun PendingTile(
                 imageLoader = task.processor.images,
                 contentDescription = kind,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                modifier = Modifier.fillMaxWidth().aspectRatio(PHOTO_RATIO),
             )
         }
         Column(Modifier.padding(Scale.sm)) {
@@ -378,7 +456,6 @@ private fun PendingActions(
     item: OutboxItem,
 ) {
     if (item.state == OutboxState.FAILED) {
-        // Photo.InvalidEvidence covers both an early date and unusable embedded GPS. Keep its neutral message.
         val message = if (item.errorCode == "Photo.TooLarge") R.string.photos_too_large else ErrorText.forCode(item.errorCode)
         Text(stringResource(message), style = MaterialTheme.typography.bodySmall)
     }
@@ -419,3 +496,5 @@ private fun KindSheet(capture: PhotoCapture) {
         Action(R.string.photos_ask_kind_discard, Style.Link, onClick = capture::discard)
     }
 }
+
+private const val PHOTO_RATIO = 1.33f

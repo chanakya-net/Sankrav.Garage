@@ -105,12 +105,14 @@ internal object JobFieldFormat {
         mapOf(
             "hourlyLimit" to R.string.documents_lock_reason_hourly_limit,
             "dailyLimit" to R.string.documents_lock_reason_daily_limit,
+            "shortCodeLimit" to R.string.documents_lock_reason_short_code_limit,
         )
 
     private val methods: Map<String, Int> =
         mapOf(
             "share" to R.string.documents_share_method_share,
             "copy" to R.string.documents_share_method_copy,
+            "whatsapp" to R.string.documents_share_method_whatsapp,
             "OnlineLink" to R.string.work_method_online_link,
             "Phone" to R.string.work_method_phone,
             "InPerson" to R.string.work_method_in_person,

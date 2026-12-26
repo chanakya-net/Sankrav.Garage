@@ -24,6 +24,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -110,7 +111,7 @@ internal fun JobDetailPane(
         job != null -> {
             var expanded by rememberSaveable(job.id) { mutableStateOf(false) }
             Column(modifier.testTag("job-detail")) {
-                JobOverview(job, actions.back, detail.edit != null) { expanded = true }
+                JobOverview(state, detail, job, actions) { expanded = true }
                 detail.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
                 Box(Modifier.weight(1f).fillMaxWidth().testTag("job-scroll")) {
                     JobTabs(state, detail, job, tabs, actions)
@@ -214,15 +215,19 @@ private fun ProgressAction(
         } else {
             stringResource(R.string.jobs_detail_move_to, stringResource(statusLabel(target)))
         }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    Box(Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.sm), contentAlignment = Alignment.CenterEnd) {
-        PrimaryButton(
-            label,
-            { actions.move(target) },
-            Modifier.widthIn(max = Scale.form).fillMaxWidth().testTag("move-" + target.name),
-            enabled = !detail.sending && !LocalBusy.current && wait == 0L,
-            inProgress = detail.sending,
-        )
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
+            Box(Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field), contentAlignment = Alignment.CenterEnd) {
+                PrimaryButton(
+                    label,
+                    { actions.move(target) },
+                    Modifier.widthIn(max = Scale.form).fillMaxWidth().testTag("move-" + target.name),
+                    enabled = !detail.sending && !LocalBusy.current && wait == 0L,
+                    inProgress = detail.sending,
+                )
+            }
+        }
     }
 }
 

@@ -94,7 +94,6 @@ internal class PhotoCategoriesTest {
     @Test
     fun filterPrecedesPendingPhotosAndActionsStayBelow() {
         render()
-        compose.onNodeWithTag("category-Damage").assertDoesNotExist()
         val top =
             compose
                 .onNodeWithTag("photo-filter")
@@ -108,11 +107,9 @@ internal class PhotoCategoriesTest {
                 .fetchSemanticsNode()
                 .boundsInRoot.top >= tile.bottom,
         )
-        compose.onNodeWithTag("photo-filter").performClick()
         compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertIsDisplayed()
         shot("damage")
-        compose.onNodeWithTag("photo-filter").performClick()
         compose.onNodeWithTag("category-FuelGauge").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertDoesNotExist()
         compose.onNodeWithText("No photos in Fuel gauge yet.").assertIsDisplayed()
@@ -124,7 +121,6 @@ internal class PhotoCategoriesTest {
             large = true
             size = DpSize(320.dp, 800.dp)
         }
-        compose.onNodeWithTag("photo-filter").performClick()
         compose
             .onNodeWithTag("category-Other")
             .performScrollTo()
@@ -143,7 +139,6 @@ internal class PhotoCategoriesTest {
     @Test
     fun completedJobAllowsFilteringButNoNewPhotos() {
         render(locked = true)
-        compose.onNodeWithTag("photo-filter").performClick()
         compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertIsDisplayed()
         compose.onNodeWithTag("photo-camera").assertDoesNotExist()

@@ -133,6 +133,10 @@
     <string name="jobs_history_job_delivered">Vehicle delivered</string>
     <string name="jobs_history_customer_changed">Customer details changed</string>
     <string name="jobs_history_customer_message_requested">WhatsApp message requested</string>
+    <string name="jobs_whatsapp_history_document_link_shared">Link sent on WhatsApp</string>
+    <string name="jobs_whatsapp_history_document_code_emailed">Access code sent on WhatsApp</string>
+    <string name="jobs_whatsapp_history_document_code_email_failed">WhatsApp could not send the access code</string>
+    <string name="jobs_whatsapp_history_document_code_resent">New access code sent on WhatsApp</string>
     <string name="jobs_messages_title">WhatsApp message</string>
     <string name="jobs_messages_allowed_yes">Allowed</string>
     <string name="jobs_messages_allowed_no">Not allowed</string>
@@ -292,8 +296,10 @@
     <string name="documents_version_badge">v%1$s</string>
     <string name="documents_share_method_share">Shared from phone</string>
     <string name="documents_share_method_copy">Copied link</string>
+    <string name="documents_share_method_whatsapp">Sent on WhatsApp</string>
     <string name="documents_lock_reason_hourly_limit">10 wrong tries (1 hour lock)</string>
     <string name="documents_lock_reason_daily_limit">30 wrong tries (locked until resend)</string>
+    <string name="documents_lock_reason_short_code_limit">5 wrong tries (locked until resend)</string>
     <string name="work_kind_part">Part</string>
     <string name="work_kind_labour">Labour</string>
     <string name="work_estimate_waiting">Estimate v%1$s: %2$s items need approval</string>
@@ -556,6 +562,12 @@
     <string name="documents_email_status_queued">Code email not sent yet</string>
     <string name="documents_email_status_sent">Code emailed</string>
     <string name="documents_email_status_failed">Code email failed</string>
+    <string name="documents_whatsapp_status_queued">Code not sent on WhatsApp yet</string>
+    <string name="documents_whatsapp_status_sent">Code sent on WhatsApp</string>
+    <string name="documents_whatsapp_status_failed">WhatsApp could not send the code</string>
+    <string name="documents_link_and_code_by_whatsapp">The access code and the link are on their way to the customer on WhatsApp (%1$s).</string>
+    <string name="documents_code_by_whatsapp">The access code is on its way to the customer on WhatsApp (%1$s). Share this link with them too: they need both.</string>
+    <string name="documents_code_by_whatsapp_or_email">The customer gets the access code on WhatsApp, or by email if WhatsApp is not possible.</string>
     <string name="documents_link_status_active">Active</string>
     <string name="documents_link_status_locked">Locked</string>
     <string name="documents_link_status_expired">Expired</string>

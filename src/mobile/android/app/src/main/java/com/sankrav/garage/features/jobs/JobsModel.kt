@@ -87,9 +87,9 @@ internal class JobsModel(
     /** Called by the route with the active workspace. A new epoch starts from nothing. */
     fun bind(next: Workspace) {
         if (workspace?.epoch == next.epoch && state.value.epoch == next.epoch) return
-        // A job opened before the first bind (a notification tap on a cold start) keeps the tab it was opened on.
+        // A job opened before the first bind (a notification tap or restored intake on a cold start) keeps its tab.
         val pending = state.value.detail?.takeIf { workspace == null }
-        cancelAll()
+        if (workspace != null) cancelAll()
         workspace = next
         mutable.value =
             JobsState(

@@ -60,12 +60,51 @@ internal object JobHistoryFormat {
         return HistoryEventView(
             id = event.id,
             kind = kind,
-            title = TextValue.Resource(kind?.title ?: R.string.jobs_history_unknown_event),
+            title = TextValue.Resource(titleOf(event, kind)),
             who = event.memberName,
             whenText = WorkshopDates.formatStamp(event.at, context.timeZone, context.locale),
             changes = event.changes.map { change(it, context) },
         )
     }
+
+    /** The same audit kinds cover email and WhatsApp; the method or recipient tells them apart. */
+    private fun titleOf(
+        event: HistoryEvent,
+        kind: JobEventKind?,
+    ): Int {
+        val whatsApp =
+            when (kind) {
+                JobEventKind.DocumentLinkShared -> {
+                    target(event, "method") == "whatsapp"
+                }
+
+                JobEventKind.DocumentCodeEmailed,
+                JobEventKind.DocumentCodeEmailFailed,
+                JobEventKind.DocumentCodeResent,
+                -> {
+                    target(event, "recipient")?.contains('@') == false
+                }
+
+                else -> {
+                    false
+                }
+            }
+        if (whatsApp) {
+            return when (kind) {
+                JobEventKind.DocumentLinkShared -> R.string.jobs_whatsapp_history_document_link_shared
+                JobEventKind.DocumentCodeEmailed -> R.string.jobs_whatsapp_history_document_code_emailed
+                JobEventKind.DocumentCodeEmailFailed -> R.string.jobs_whatsapp_history_document_code_email_failed
+                JobEventKind.DocumentCodeResent -> R.string.jobs_whatsapp_history_document_code_resent
+                else -> kind?.title ?: R.string.jobs_history_unknown_event
+            }
+        }
+        return kind?.title ?: R.string.jobs_history_unknown_event
+    }
+
+    private fun target(
+        event: HistoryEvent,
+        field: String,
+    ): String? = event.changes.firstOrNull { JobFieldFormat.normalizeField(it.field) == field }?.to
 
     private fun change(
         change: HistoryChange,

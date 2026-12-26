@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,7 +45,7 @@ internal fun DocumentsTab(
     job: JobDetailDto,
     host: DocumentsHost,
     images: coil3.ImageLoader,
-    waitingPhotos: Int = 0,
+    waitingPhotos: Int? = 0,
 ) {
     // Keyed on the whole job: a saved customer email changes the detail without a new revision.
     LaunchedEffect(workspace.epoch, job, waitingPhotos) {
@@ -100,21 +101,43 @@ private fun DocumentsContent(
     model: DocumentsModel,
     state: DocumentsState,
     images: coil3.ImageLoader,
-    waitingPhotos: Int,
+    waitingPhotos: Int?,
 ) {
     val documents = state.documents ?: return
+    val showBanners = !state.sheetShowsStatus && (state.notice != null || state.error != null || state.retryAt != null)
+    val hasStatus = state.reconcileLinks || !model.desk || showBanners
+    val cooling = state.retryAt != null
     Column(Modifier.fillMaxSize().testTag("job-documents")) {
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(
             contentPadding = PaddingValues(Scale.gap),
             verticalArrangement = Arrangement.spacedBy(Scale.field),
         ) {
-            item("status") { DocumentsStatus(model, state) }
+            if (hasStatus) item("status") { DocumentsStatus(model, state) }
             items(state.pending, key = { "pending-" + it.id }) { PendingReceipt(model, it) }
-            item("receipt") { ReceiptSection(model, state, images, waitingPhotos) }
-            item("versions") { SectionHeader(stringResource(R.string.documents_versions_title)) }
+            if (state.receipt != null && model.desk) {
+                item("receipt") { ReceiptSection(model, state, images, waitingPhotos) }
+            }
+            item("versions") {
+                SectionHeader(
+                    text = stringResource(R.string.documents_versions_title),
+                    trailing = {
+                        TextButton(
+                            onClick = model::reload,
+                            enabled = !cooling && !LocalBusy.current,
+                            modifier = Modifier.testTag("documents-refresh"),
+                        ) { Text(stringResource(R.string.documents_refresh)) }
+                    },
+                )
+            }
             if (documents.versions.isEmpty()) {
-                item("empty") { Text(stringResource(R.string.documents_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item("empty") {
+                    Text(
+                        stringResource(R.string.documents_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             items(documents.versions, key = { it.id }) { version -> VersionRow(model, state, version) }
         }
@@ -128,10 +151,9 @@ private fun DocumentsStatus(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
         // An open sheet shows these itself; its scrim would hide them here and screen readers would hear them twice.
-        val cooling = if (state.sheetShowsStatus) state.retryAt != null else statusBanners(state)
+        if (!state.sheetShowsStatus) statusBanners(state)
         if (state.reconcileLinks) NoticeBanner(stringResource(R.string.documents_link_reconcile), Tone.Warning)
         if (!model.desk) NoticeBanner(stringResource(R.string.documents_view_only), Tone.Info)
-        Action(R.string.documents_refresh, Style.Link, enabled = !cooling, tag = "documents-refresh", onClick = model::reload)
     }
 }
 

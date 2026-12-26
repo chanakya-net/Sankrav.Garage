@@ -32,7 +32,8 @@ internal fun documentsModel(
     journal: OperationJournal = journal(),
     store: PdfStore = pdfStore(),
     readinessInterval: Long = DocumentsModel.READINESS_INTERVAL_MS,
-) = DocumentsModel(GarageApi(h.server.url("/api/").toString(), "test"), h.session, journal, store, readinessInterval)
+    now: () -> java.time.Instant = java.time.Instant::now,
+) = DocumentsModel(GarageApi(h.server.url("/api/").toString(), "test"), h.session, journal, store, readinessInterval, now)
 
 internal fun documentsHost(
     refreshes: MutableList<String> = mutableListOf(),
@@ -75,18 +76,24 @@ internal fun linkJson(
         """.trimIndent()
 }
 
-internal fun createdLinkJson(url: String = "https://share.test.invalid/d/abc") =
-    """
-    {"id":"$LINK_ID","documentId":"$DOC_ID","url":"$url","recipientEmailMasked":"r***@example.test",
-    "codeEmailStatus":"Queued","endsAt":"2099-01-01T00:00:00Z"}
+internal fun createdLinkJson(
+    url: String = "https://share.test.invalid/d/abc",
+    recipient: String = "r***@example.test",
+    linkSentByWhatsApp: Boolean = false,
+) = """
+    {"id":"$LINK_ID","documentId":"$DOC_ID","url":"$url","recipientEmailMasked":"$recipient",
+    "codeEmailStatus":"Queued","endsAt":"2099-01-01T00:00:00Z","linkSentByWhatsApp":$linkSentByWhatsApp}
     """.trimIndent()
 
-internal fun savedPhotoJson(id: String) =
-    """
+internal fun savedPhotoJson(
+    id: String,
+    previewUrl: String = "https://test.invalid/b",
+    expiresAt: String = "2099-12-17T00:10:00Z",
+) = """
     {"id":"$id","jobId":"$JOB_ID","memberId":"$MEMBER_A","kind":"Outside","width":8,"height":6,"bytes":3,
     "takenAt":"2026-12-17T00:00:00Z","takenAtSource":"Device","locationSource":"None","uploadedAt":"2026-12-17T00:00:01Z",
-    "phoneClockLooksWrong":false,"takenByName":"Asha","viewUrl":"https://test.invalid/a","previewUrl":"https://test.invalid/b",
-    "linksExpireAt":"2026-12-17T00:10:00Z"}
+    "phoneClockLooksWrong":false,"takenByName":"Asha","viewUrl":"https://test.invalid/a","previewUrl":"$previewUrl",
+    "linksExpireAt":"$expiresAt"}
     """.trimIndent()
 
 internal fun previewJson(vararg photos: String): String {

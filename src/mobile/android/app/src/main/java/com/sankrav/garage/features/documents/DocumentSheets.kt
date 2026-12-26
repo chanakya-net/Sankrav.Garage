@@ -189,7 +189,9 @@ private fun ShareSheet(
                 links.edit(draft.copy(deleteDays = it))
             }
         }
-        NoticeBanner(stringResource(R.string.documents_access_code_notice), Tone.Info)
+        val noticeRes =
+            if (draft.canUseWhatsApp) R.string.documents_code_by_whatsapp_or_email else R.string.documents_access_code_notice
+        NoticeBanner(stringResource(noticeRes), Tone.Info)
         PrimaryButton(
             text = stringResource(R.string.documents_create_link_button),
             onClick = links::create,
@@ -242,7 +244,21 @@ private fun CreatedSheet(
     GarageSheet(onDismiss = model::dismissSheet, title = chooser, modifier = Modifier.testTag("link-created")) {
         statusBanners(model.state)
         Text(created.link.recipientEmailMasked, style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(R.string.documents_access_code_notice), style = MaterialTheme.typography.bodyMedium)
+        val noticeText =
+            when {
+                created.link.linkSentByWhatsApp -> {
+                    stringResource(R.string.documents_link_and_code_by_whatsapp, created.link.recipientEmailMasked)
+                }
+
+                DocumentRules.isSentByWhatsApp(created.link.recipientEmailMasked) -> {
+                    stringResource(R.string.documents_code_by_whatsapp, created.link.recipientEmailMasked)
+                }
+
+                else -> {
+                    stringResource(R.string.documents_access_code_notice)
+                }
+            }
+        NoticeBanner(noticeText, if (created.link.linkSentByWhatsApp) Tone.Success else Tone.Warning)
         PrimaryButton(
             text = chooser,
             onClick = {

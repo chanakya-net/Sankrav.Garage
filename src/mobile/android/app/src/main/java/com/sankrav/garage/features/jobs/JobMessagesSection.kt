@@ -1,19 +1,27 @@
 package com.sankrav.garage.features.jobs
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -29,10 +37,12 @@ import com.sankrav.garage.core.api.JobMessagesDto
 import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.NoticeBanner
+import com.sankrav.garage.core.ui.StatusLabel
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 
-/** WhatsApp messages to the customer, with a button that names the number. Hidden while messaging is off. */
+/** WhatsApp messages card on Intake, with live status pills and a one-tap send action naming the number. */
 @Composable
 internal fun JobMessagesSection(
     messages: JobMessages,
@@ -40,18 +50,29 @@ internal fun JobMessagesSection(
     job: JobDetailDto,
 ) {
     val state by messages.state.collectAsStateWithLifecycle()
-    // Closing the job changes the answer. An edited customer does not change the job: see customerChanged.
     LaunchedEffect(workspace.epoch, job) { messages.follow(workspace, job.id) }
     val view = state.view?.takeIf { it.enabled && state.jobId == job.id } ?: return
-    Column(
-        Modifier.fillMaxWidth().testTag("job-messages"),
-        verticalArrangement = Arrangement.spacedBy(Scale.sm),
+    val scheme = MaterialTheme.colorScheme
+    val success = toneColors(Tone.Success)
+    Surface(
+        modifier = Modifier.fillMaxWidth().testTag("job-messages"),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
-        HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
-        Text(stringResource(R.string.jobs_messages_title), style = MaterialTheme.typography.titleSmall)
-        view.messages.forEachIndexed { index, message -> SentMessage(message, job.timeZone, newest = index == 0) }
-        state.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
-        MessageOptions(view, state.sending) { kind, recipient -> messages.send(workspace, job.id, kind, recipient) }
+        Column(Modifier.padding(Scale.gap), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+                Surface(Modifier.size(Scale.avatar), shape = Scale.corner, color = success.container, contentColor = success.content) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(painterResource(R.drawable.ic_chat), contentDescription = null, modifier = Modifier.size(Scale.icon))
+                    }
+                }
+                Text(stringResource(R.string.jobs_messages_title), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+            }
+            view.messages.forEachIndexed { index, message -> SentMessage(message, job.timeZone, newest = index == 0) }
+            state.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
+            MessageOptions(view, state.sending) { kind, recipient -> messages.send(workspace, job.id, kind, recipient) }
+        }
     }
 }
 
@@ -61,26 +82,41 @@ private fun SentMessage(
     timeZone: String,
     newest: Boolean,
 ) {
-    // Only the newest status is read out when it changes, not the whole list.
     val announced = if (newest) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
     val scheme = MaterialTheme.colorScheme
     val sentAt = WorkshopDates.formatStamp(message.requestedAt.toString(), timeZone, currentLocale())
-    Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-        message.kind.title?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
-        Text(message.recipientPhone, style = MaterialTheme.typography.bodyMedium)
-        message.status.label?.let {
+    val fullSentence = message.status == JobMessageStatus.Failed || message.status == JobMessageStatus.Unconfirmed
+    Surface(Modifier.fillMaxWidth(), shape = Scale.tile, color = scheme.surfaceContainerLow) {
+        Column(Modifier.padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                message.kind.title?.let { Text(stringResource(it), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface) }
+                if (!fullSentence) {
+                    message.status.label?.let {
+                        StatusLabel(stringResource(it), message.status.tone, announced.testTag("message-status"))
+                    }
+                }
+            }
+            if (fullSentence) {
+                message.status.label?.let {
+                    NoticeBanner(
+                        stringResource(it),
+                        message.status.tone,
+                        announced.testTag("message-status"),
+                        announce = false,
+                    )
+                }
+            }
+            Text(message.recipientPhone, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
             Text(
-                stringResource(it),
-                modifier = announced.testTag("message-status"),
-                style = MaterialTheme.typography.titleSmall,
-                color = if (message.status == JobMessageStatus.Failed) scheme.error else scheme.onSurface,
+                stringResource(R.string.jobs_detail_by_at, message.requestedByName, sentAt),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
             )
         }
-        Text(
-            stringResource(R.string.jobs_detail_by_at, message.requestedByName, sentAt),
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -95,15 +131,18 @@ private fun MessageOptions(
     view.options.filter { it.kind == JobMessageKind.JobReceived }.forEach { option ->
         val reason = option.blocked?.explanation
         if (reason != null) {
-            Hint(reason, Modifier.testTag("message-blocked"))
+            NoticeBanner(stringResource(reason), Tone.Warning, Modifier.testTag("message-blocked"))
         } else if (option.blocked == null && phone != null && recipient != null) {
             Hint(R.string.jobs_messages_about_job_received)
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { send(option.kind, recipient) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = Scale.control).testTag("send-message-" + option.kind.name),
                 enabled = !sending,
                 shape = Scale.corner,
-            ) { Text(stringResource(R.string.jobs_messages_send, phone)) }
+            ) {
+                Icon(painterResource(R.drawable.ic_send), contentDescription = null, modifier = Modifier.size(Scale.iconSm))
+                Text(stringResource(R.string.jobs_messages_send, phone), Modifier.padding(start = Scale.sm))
+            }
         }
     }
 }
@@ -123,6 +162,15 @@ private fun Hint(
 
 private val JobMessageKind.title: Int?
     get() = if (this == JobMessageKind.JobReceived) R.string.jobs_messages_kind_job_received else null
+
+private val JobMessageStatus.tone: Tone
+    get() =
+        when (this) {
+            JobMessageStatus.Delivered, JobMessageStatus.Read -> Tone.Success
+            JobMessageStatus.Failed -> Tone.Danger
+            JobMessageStatus.Unconfirmed -> Tone.Warning
+            else -> Tone.Info
+        }
 
 /** Only what staff can act on. A closed job and a message already listed above need no words. */
 private val JobMessageBlock.explanation: Int?

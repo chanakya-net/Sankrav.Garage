@@ -144,8 +144,7 @@ internal class JobsScreenTest {
     }
 
     private fun showHistory() {
-        compose.onNodeWithTag("tab-More").performClick()
-        compose.onNodeWithText(context.getString(R.string.jobs_detail_tabs_history)).performClick()
+        compose.onNodeWithTag("tab-History").performScrollTo().performClick()
     }
 
     private fun details() {
@@ -174,14 +173,14 @@ internal class JobsScreenTest {
         val bounds = fixed.map { compose.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
         val start =
             compose
-                .onNodeWithTag("tab-More")
+                .onNodeWithTag("tab-History")
                 .fetchSemanticsNode()
                 .boundsInRoot.top
         compose.onNodeWithTag("job-scroll").performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertTrue(
             compose
-                .onNodeWithTag("tab-More")
+                .onNodeWithTag("tab-History")
                 .fetchSemanticsNode()
                 .boundsInRoot.top == start,
         )
@@ -242,13 +241,13 @@ internal class JobsScreenTest {
         compose.onNodeWithTag("job-detail").assertIsDisplayed()
         compose.onNodeWithTag("job-list").assertIsDisplayed()
         compose.onNodeWithTag("job-" + SHOWN_JOB).assertIsSelected()
-        compose.onNodeWithTag("tab-More").assertIsSelected()
+        compose.onNodeWithTag("tab-History").assertIsSelected()
         compose.onNodeWithTag("job-back").assertDoesNotExist()
         resize(unfolded, Fold(DpRect(442.dp, 0.dp, 442.dp, 784.dp), vertical = true))
-        compose.onNodeWithTag("tab-More").assertIsSelected()
+        compose.onNodeWithTag("tab-History").assertIsSelected()
         resize(phone)
         compose.onNodeWithTag("job-back").assertIsDisplayed()
-        compose.onNodeWithTag("tab-More").assertIsSelected()
+        compose.onNodeWithTag("tab-History").assertIsSelected()
         assertEquals(SHOWN_JOB, fixture.model.state.value.selectedId)
         assertEquals(1, fixture.server.requests.count { it == "GET /api/jobs/" + SHOWN_JOB })
     }
@@ -257,14 +256,14 @@ internal class JobsScreenTest {
     fun newJobAndJobNumbersReadProperly() {
         open()
         val newJob = context.getString(R.string.jobs_new_job)
-        val button = compose.onNodeWithTag("new-job").fetchSemanticsNode().boundsInRoot
-        assertTrue(
-            button.top >=
-                compose
-                    .onNodeWithTag("job-list")
-                    .fetchSemanticsNode()
-                    .boundsInRoot.bottom,
-        )
+        val button =
+            compose
+                .onNodeWithTag("new-job")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val list = compose.onNodeWithTag("job-list").fetchSemanticsNode().boundsInRoot
+        assertTrue(button.bottom <= list.bottom + 1f && button.top > list.top)
         compose.onNodeWithTag("new-job").assertTextContains(newJob).assertHasClickAction()
         compose.onNodeWithText("#" + SHOWN_NUMBER, substring = true).assertIsDisplayed()
         openShownJob()

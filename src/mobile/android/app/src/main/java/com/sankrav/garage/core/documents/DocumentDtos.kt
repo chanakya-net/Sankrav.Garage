@@ -173,7 +173,7 @@ internal data class ReceiptRequest(
 
 @Serializable
 internal class LinkRequest(
-    val recipientEmail: String,
+    val recipientEmail: String?,
     val expiresInDays: Int,
     val deleteAfterDeliveryDays: Int?,
     val saveEmailToCustomer: Boolean,
@@ -183,7 +183,7 @@ internal class LinkRequest(
 
 /** Only the creation reply carries the URL. Keep it in memory for this screen and never persist or log it. */
 @Serializable
-internal class CreatedLinkDto(
+internal data class CreatedLinkDto(
     val id: String,
     val documentId: String,
     val url: String,
@@ -191,6 +191,7 @@ internal class CreatedLinkDto(
     val codeEmailStatus: CodeEmailStatus,
     @Serializable(with = InstantSerializer::class)
     val endsAt: Instant,
+    val linkSentByWhatsApp: Boolean = false,
 ) {
     override fun toString() = "CreatedLinkDto(redacted)"
 }

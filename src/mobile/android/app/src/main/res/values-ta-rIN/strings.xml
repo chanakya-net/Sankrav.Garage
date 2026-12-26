@@ -133,6 +133,10 @@
     <string name="jobs_history_job_delivered">வாகனம் ஒப்படைக்கப்பட்டது</string>
     <string name="jobs_history_customer_changed">வாடிக்கையாளர் விவரங்கள் மாற்றப்பட்டன</string>
     <string name="jobs_history_customer_message_requested">WhatsApp செய்தி அனுப்பக் கோரப்பட்டது</string>
+    <string name="jobs_whatsapp_history_document_link_shared">WhatsApp-இல் இணைப்பு அனுப்பப்பட்டது</string>
+    <string name="jobs_whatsapp_history_document_code_emailed">WhatsApp-இல் அணுகல் குறியீடு அனுப்பப்பட்டது</string>
+    <string name="jobs_whatsapp_history_document_code_email_failed">WhatsApp அணுகல் குறியீட்டை அனுப்ப முடியவில்லை</string>
+    <string name="jobs_whatsapp_history_document_code_resent">WhatsApp-இல் புதிய அணுகல் குறியீடு அனுப்பப்பட்டது</string>
     <string name="jobs_messages_title">WhatsApp செய்தி</string>
     <string name="jobs_messages_allowed_yes">அனுமதி உண்டு</string>
     <string name="jobs_messages_allowed_no">அனுமதி இல்லை</string>
@@ -292,8 +296,10 @@
     <string name="documents_version_badge">பதிப்பு %1$s</string>
     <string name="documents_share_method_share">தொலைபேசியிலிருந்து பகிரப்பட்டது</string>
     <string name="documents_share_method_copy">இணைப்பு நகலெடுக்கப்பட்டது</string>
+    <string name="documents_share_method_whatsapp">WhatsApp-இல் அனுப்பப்பட்டது</string>
     <string name="documents_lock_reason_hourly_limit">10 தவறான முயற்சிகள் (1 மணிநேர பூட்டு)</string>
     <string name="documents_lock_reason_daily_limit">30 தவறான முயற்சிகள் (மீண்டும் அனுப்பும் வரை பூட்டு)</string>
+    <string name="documents_lock_reason_short_code_limit">5 தவறான முயற்சிகள் (மீண்டும் அனுப்பும் வரை பூட்டு)</string>
     <string name="work_kind_part">பாகம்</string>
     <string name="work_kind_labour">கூலி</string>
     <string name="work_estimate_waiting">எஸ்டிமேட் v%1$s: %2$s பொருட்களுக்கு ஒப்புதல் தேவை</string>
@@ -556,6 +562,12 @@
     <string name="documents_email_status_queued">குறியீடு மின்னஞ்சல் இன்னும் அனுப்பப்படவில்லை</string>
     <string name="documents_email_status_sent">குறியீடு அனுப்பப்பட்டது</string>
     <string name="documents_email_status_failed">குறியீடு மின்னஞ்சல் தோல்வி</string>
+    <string name="documents_whatsapp_status_queued">குறியீடு இன்னும் WhatsApp-இல் அனுப்பப்படவில்லை</string>
+    <string name="documents_whatsapp_status_sent">குறியீடு WhatsApp-இல் அனுப்பப்பட்டது</string>
+    <string name="documents_whatsapp_status_failed">WhatsApp குறியீட்டை அனுப்ப முடியவில்லை</string>
+    <string name="documents_link_and_code_by_whatsapp">அணுகல் குறியீடும் இணைப்பும் வாடிக்கையாளருக்கு WhatsApp-இல் (%1$s) அனுப்பப்படுகின்றன.</string>
+    <string name="documents_code_by_whatsapp">அணுகல் குறியீடு வாடிக்கையாளருக்கு WhatsApp-இல் (%1$s) அனுப்பப்படுகிறது. இந்த இணைப்பையும் அவர்களுக்குப் பகிரவும்: இரண்டும் தேவை.</string>
+    <string name="documents_code_by_whatsapp_or_email">வாடிக்கையாளருக்கு அணுகல் குறியீடு WhatsApp-இல் வரும்; அது முடியாவிட்டால் மின்னஞ்சலில் வரும்.</string>
     <string name="documents_link_status_active">செயலில்</string>
     <string name="documents_link_status_locked">பூட்டப்பட்டது</string>
     <string name="documents_link_status_expired">காலாவதியானது</string>

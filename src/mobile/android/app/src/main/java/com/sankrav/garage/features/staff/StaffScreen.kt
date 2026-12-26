@@ -1,6 +1,7 @@
 package com.sankrav.garage.features.staff
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -160,18 +162,65 @@ private fun StaffTitle() {
     Text(stringResource(R.string.staff_title), Modifier.padding(Scale.gap), style = MaterialTheme.typography.titleLarge)
 }
 
-/** Phone: every section as a row that opens it. */
+/** Phone: every section as a crisp grouped card row with live summary context. */
 @Composable
 private fun SectionHub(model: StaffModel) {
+    val scheme = MaterialTheme.colorScheme
     StaffTitle()
-    StaffSection.entries.forEach { section ->
-        ListItem(
-            onClick = { model.select(section) },
-            modifier = Modifier.testTag("staff-section-" + section.name),
-            trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.icon)) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        ) { Text(sectionLabel(section), style = MaterialTheme.typography.titleSmall) }
-        HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = Scale.gap),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            StaffSection.entries.forEachIndexed { index, section ->
+                if (index > 0) HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
+                val summary = sectionSummary(section, model)
+                ListItem(
+                    onClick = { model.select(section) },
+                    modifier = Modifier.testTag("staff-section-" + section.name),
+                    supportingContent = summary?.let { { Text(it, style = MaterialTheme.typography.bodySmall) } },
+                    trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.icon)) },
+                    colors = ListItemDefaults.colors(containerColor = scheme.surfaceContainerLowest),
+                ) { Text(sectionLabel(section), style = MaterialTheme.typography.titleSmall) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun sectionSummary(
+    section: StaffSection,
+    model: StaffModel,
+): String? {
+    val state = model.state
+    return when (section) {
+        StaffSection.Team -> {
+            state.members?.let {
+                stringResource(R.string.ui_count, stringResource(R.string.staff_members_heading), state.active.size.toString())
+            }
+        }
+
+        StaffSection.Ageing -> {
+            state.profile?.jobAgeingDays?.let { stringResource(R.string.jobs_ageing, it.toString()) }
+        }
+
+        StaffSection.Documents -> {
+            state.documents?.linkDefaultDays?.let {
+                stringResource(R.string.ui_count, stringResource(R.string.staff_doc_link_default_days), it.toString())
+            }
+        }
+
+        StaffSection.Work -> {
+            state.work?.approvalLinkDays?.let {
+                stringResource(R.string.ui_count, stringResource(R.string.work_approval_link_days), it.toString())
+            }
+        }
+
+        StaffSection.Favourites -> {
+            null
+        }
     }
 }
 
