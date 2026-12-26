@@ -67,7 +67,7 @@ public sealed class MessageTemplateNamesTests
                 new("Templates", true, "2 published to Garage"),
                 new($"Template {PublishedId}", true, "ready"),
                 new("Template garage_document_ready", true, "ready, its button opens https://garage.example/"),
-                new("Template garage_job_received", false, "not published to Garage in en-US with the expected fields"),
+                new("Template garage_job_received", false, "not published to Garage"),
             ],
             results);
     }
@@ -115,6 +115,25 @@ public sealed class MessageTemplateNamesTests
         var results = await new MessagingConnectionCheck(Options.Create(WithNames()), messaging).TemplatesAsync(Token);
 
         Assert.Equal(ready, results.Single(r => r.Step == "Template garage_document_ready").Passed);
+    }
+
+    /// <summary>Says what is published, so that nobody has to guess whether the template is missing or different.</summary>
+    [Fact]
+    public async Task ATemplateWithOtherFields_IsShownAsPublished()
+    {
+        var manifest = Manifest.Replace("""{"name":"1","type":"Text","limit":15}""",
+            """{"name":"1","type":"Text","limit":15},{"name":"2","type":"Text","limit":60},{"name":"3","type":"Text","limit":60}""",
+            StringComparison.Ordinal);
+        using var handler = new ScriptedHandler((HttpStatusCode.OK, manifest));
+        using var http = new HttpClient(handler, disposeHandler: false);
+        using var messaging = Create(Substitute.For<IMessageBridgePublisher>(), http);
+
+        var results = await new MessagingConnectionCheck(Options.Create(WithNames()), messaging).TemplatesAsync(Token);
+
+        Assert.Contains(
+            new($"Template {PublishedId}", false,
+                "published, but Garage cannot fill it (en-US AUTHENTICATION v2, body: 1, 2, 3, buttons: 0)"),
+            results);
     }
 
     private static MessagingOptions WithNames() => new()
