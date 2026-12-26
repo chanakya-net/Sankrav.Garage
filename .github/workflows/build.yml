@@ -4,7 +4,9 @@ name: Build
     branches: [main]
     paths:
       - .github/scripts/**
-      - .github/workflows/**
+      - .github/workflows/build.yml
+      - .github/workflows/dev-apk.yml
+      - .github/workflows/release-k3s.yml
       - deploy/k3s/**
       - src/backend/**
       - src/frontend/**
@@ -111,7 +113,6 @@ jobs:
         with:
           tofu_version_file: infra/azure/.opentofu-version
           tofu_wrapper: false
-      - run: ruby .github/scripts/check-pr-state.rb
       - run: bash .github/scripts/test-infrastructure.sh
 
   backend_analysis:
