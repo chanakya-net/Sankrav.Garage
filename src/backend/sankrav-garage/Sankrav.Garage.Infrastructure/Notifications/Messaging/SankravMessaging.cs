@@ -35,6 +35,7 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
 
     /// <summary>Set only for local testing. Every number leaves through this class, so nothing gets past it.</summary>
     private readonly string? _testRecipient;
+    private readonly MessageTemplateNames _names;
 
     public SankravMessaging(
         IOptions<MessagingOptions> options, IMessageBridgePublisher publisher, ILogger<SankravMessaging> logger)
@@ -51,6 +52,7 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
         _testRecipient = ContactNormalization.IndianMobile(_options.TestRecipient);
+        _names = new MessageTemplateNames(_options.TemplateNames);
         _publisher = publisher;
         _logger = logger;
         if (http is null)
@@ -87,7 +89,12 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(_options.ApiBaseUrl), "product/contact"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ContactToken);
             request.Content = JsonContent.Create(ToUpdate(
-                consent with { PhoneNumber = _testRecipient ?? consent.PhoneNumber }, consent.Notice ?? _options.ConsentNotice));
+                consent with
+                {
+                    PhoneNumber = _testRecipient ?? consent.PhoneNumber,
+                    TemplateKey = _names.ToPublished(consent.TemplateKey),
+                },
+                consent.Notice ?? _options.ConsentNotice));
             using var response = await _http.SendAsync(request, cancellationToken);
             var outcome = ToOutcome(response.StatusCode);
             if (outcome != ConsentOutcome.Registered)
@@ -108,7 +115,12 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     public async Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
-        var command = ToCommand(message with { PhoneNumber = _testRecipient ?? message.PhoneNumber }, _options.ApplicationId);
+        var outgoing = message with
+        {
+            PhoneNumber = _testRecipient ?? message.PhoneNumber,
+            TemplateKey = _names.ToPublished(message.TemplateKey),
+        };
+        var command = ToCommand(outgoing, _options.ApplicationId);
         try
         {
             var result = await _publisher.PublishUtilityAsync(command, cancellationToken);
@@ -131,7 +143,14 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     {
         using var response = await GetAsync("product/manifest", cancellationToken);
         response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<List<MessageTemplate>>(cancellationToken) ?? [];
+        var templates = await response.Content.ReadFromJsonAsync<List<MessageTemplate>>(cancellationToken) ?? [];
+        return
+        [
+            .. from template in templates
+               let name = _names.FromPublished(template.Key)
+               where name is not null
+               select template with { Key = name },
+        ];
     }
 
     public async Task<MessageDeliveryStatus?> GetStatusAsync(Guid messageId, CancellationToken cancellationToken)

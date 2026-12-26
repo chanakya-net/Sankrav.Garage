@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Application.Features.Documents.Messages;
+using Sankrav.Garage.Application.Features.Messages;
+using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
 
@@ -33,14 +36,43 @@ public sealed class MessagingConnectionCheck(IOptions<MessagingOptions> options,
         return
         [
             new("Configuration", true, "complete"),
-            await StepAsync("Templates", async () =>
-                $"{(await messaging.GetTemplatesAsync(cancellationToken)).Count} published to Garage"),
+            .. await TemplatesAsync(cancellationToken),
             await StepAsync("Status", async () =>
                 await messaging.GetStatusAsync(Guid.NewGuid(), cancellationToken) is null
                     ? "an unknown message is reported as unknown"
                     : throw new InvalidDataException()),
             await StepAsync("Broker", () => SignInAsync(cancellationToken)),
         ];
+    }
+
+    internal async Task<IReadOnlyList<MessagingCheckResult>> TemplatesAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<MessageTemplate> templates = [];
+        var downloaded = await StepAsync("Templates", async () =>
+        {
+            templates = await messaging.GetTemplatesAsync(cancellationToken);
+            return $"{templates.Count} published to Garage";
+        });
+        return downloaded.Passed ? [downloaded, .. CheckTemplates(templates, options.Value)] : [downloaded];
+    }
+
+    /// <summary>Fills each template with sample values, because one that does not fit is silently not used.</summary>
+    private static IEnumerable<MessagingCheckResult> CheckTemplates(
+        IReadOnlyList<MessageTemplate> templates, MessagingOptions settings)
+    {
+        const string sample = "Sample 1";
+        var link = DocumentMessageComposer.ComposeLink(templates, new DocumentMessageFacts(sample, sample, sample));
+        var job = JobMessageComposer.Compose(
+            JobMessageKind.JobReceived, templates, new JobMessageFacts(sample, sample, sample, sample));
+        var names = new MessageTemplateNames(settings.TemplateNames);
+        MessagingCheckResult Result(string name, bool fits, string detail) =>
+            new($"Template {names.ToPublished(name)}", fits, fits ? detail : "not published to Garage in en-US with the expected fields");
+
+        yield return Result(
+            DocumentMessageComposer.CodeTemplateKey, DocumentMessageComposer.FindCodeTemplate(templates) is not null, "ready");
+        yield return Result(
+            DocumentMessageComposer.LinkTemplateKey, link is not null, $"ready, its button opens {link?.Template.Buttons[0].Prefix}");
+        yield return Result(JobMessageComposer.JobReceivedTemplate, job is not null, "ready");
     }
 
     private static async Task<string> SignInAsync(CancellationToken cancellationToken)

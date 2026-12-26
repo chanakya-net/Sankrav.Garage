@@ -46,6 +46,11 @@ public sealed class MessagingOptions
     /// </summary>
     public string TestRecipient { get; init; } = "";
 
+    /// <summary>
+    /// The ID in this Messages environment, for each template that has another one there than Garage's own name.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> TemplateNames { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Read straight from configuration so the services can be chosen before the container is built.</summary>
     public static bool IsEnabledIn(IConfiguration configuration)
     {
@@ -102,6 +107,12 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
         if (options.TestRecipient.Length > 0 && (!isLocal || ContactNormalization.IndianMobile(options.TestRecipient) is null))
         {
             yield return "Messaging:TestRecipient is for local testing only and must be an Indian mobile number.";
+        }
+
+        if (!new MessageTemplateNames(options.TemplateNames).AreValid)
+        {
+            yield return "Messaging:TemplateNames needs a valid ID, a different one each, and only for: "
+                + string.Join(", ", MessageTemplateNames.All) + ".";
         }
 
         if (options.CaCertificateFile.Length > 0 && !File.Exists(options.CaCertificateFile))

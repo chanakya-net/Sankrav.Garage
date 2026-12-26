@@ -74,6 +74,9 @@ spec:
             - { name: Messaging__ConsentNotice, value: sankrav-whatsapp-dev-v1 }
             - { name: Messaging__Enabled, value: "true" }
             - { name: Messaging__EnvironmentPrefix, value: dev }
+            # The IDs of two templates on messages.sankrav.com, which differ from Garage's own names. An ID cannot be changed there.
+            - { name: Messaging__TemplateNames__garage_intake_form, value: garage_inrake_car }
+            - { name: Messaging__TemplateNames__garage_job_received, value: new_intake_vehicle }
             - { name: PhotoRetention__Enabled, value: "false" }
             - { name: PhotoStorage__BlobServiceUri, value: "https://stsankravgaragephotos.blob.core.windows.net" }
             - { name: PhotoStorage__ContainerName, value: garage-photos }

@@ -92,15 +92,17 @@ the names that `cluster/products/garage.yaml` in Sankrav.Identity lists, and the
 Garage sends its WhatsApp messages through Sankrav Messages, which runs on the same cluster. Do these steps in this order. A release before
 step 4 fails, and the version from before comes back.
 
-1. In [Messages](https://messages.sankrav.com), the application `sankrav-garage` must be ready, and the templates `garage_intake_form`,
-   `garage_document_ready` and `garage_job_received` must be approved and published to it.
+1. In [Messages](https://messages.sankrav.com), the application `sankrav-garage` must be ready, and three templates must be approved and published to
+   it: `garage_inrake_car` for the access code, `garage_document_ready` for the link and `new_intake_vehicle` for the job received
+   message. The settings `Messaging__TemplateNames__…` in `api.yaml` tell Garage the two IDs that differ from its own names. The API reads
+   the templates only when it starts, so restart it after publishing one later.
 2. Give your account the "Key Vault Secrets Officer" role on `kv-sankrav-garage-dev` and run
    `python3 scripts/ops/vault_setup.py messages` in your own terminal. It asks for each value by name. Remove the role afterwards.
 3. Apply `infra/azure/bootstrap/`. It lets the cluster read the four new names. The plan must only add role assignments.
 4. In Sankrav.Identity, add `calls: { broker/rabbitmq: [5671] }` and the four names to `api` in `cluster/products/garage.yaml`, and
    `garage/api: [5671]` to the callers in `cluster/products/broker.yaml`. Then run **Deploy Platform Dev** with `products`. While one of
    the names is missing in the vault, the cluster copies no newer secret for the API.
-5. Release Garage. Then check the connection, which sends nothing:
+5. Release Garage. Then check the connection and the three templates, which sends nothing:
    `kubectl exec deployment/api --namespace garage -- dotnet Sankrav.Garage.Api.dll messaging-check`.
 
 Messages go to the customer's own number here, also on Dev. The setting for a test number works only on a developer's computer. Messages
