@@ -49,6 +49,10 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # This job already checks out every PR, even for changes outside mobile.
+      - name: Check PR isolation from Azure state
+        if: github.event_name == 'pull_request'
+        run: ruby infra/azure/check-pr-state.rb
       - id: detect
         env:
           EVENT: ${{ github.event_name }}
