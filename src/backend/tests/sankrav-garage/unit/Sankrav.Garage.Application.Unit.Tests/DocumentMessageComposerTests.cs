@@ -6,7 +6,7 @@ namespace Sankrav.Garage.Application.Unit.Tests;
 /// <summary>Messages takes the values of the access code template only in exactly the form that it published.</summary>
 public sealed class DocumentMessageComposerTests
 {
-    private const string Purpose = "opening your service intake document";
+    private const string Purpose = "Vehicle intake";
     private static readonly MessageTemplateField Code = new("1", "Text", 15);
 
     [Fact]
@@ -18,8 +18,8 @@ public sealed class DocumentMessageComposerTests
         Assert.Equal([new("1", "123456"), new("2", Purpose)], BodyFor(Code, new MessageTemplateField("2", "Text", 60)));
 
     [Theory]
-    [InlineData("2", "Text", 36, true)]
-    [InlineData("2", "Text", 35, false)]
+    [InlineData("2", "Text", 14, true)]
+    [InlineData("2", "Text", 13, false)]
     [InlineData("2", "Currency", 60, false)]
     [InlineData("reference", "Text", 60, false)]
     public void ASecondValueThatGarageCannotFill_MakesTheTemplateUnusable(string name, string type, int limit, bool usable) =>
