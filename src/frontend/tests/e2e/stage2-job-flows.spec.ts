@@ -121,7 +121,7 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
       expect(json(route)['recipientEmail']).toBe('anu@example.com');
       await route.fulfill({ status: 201, json: {
         id: 'link1', documentId: 'doc1', url: 'https://garage.local/d/receipt', endsAt: '2027-01-15T05:05:00Z',
-        link: { id: 'link1', recipientEmailMasked: 'a•••@e•••.com', codeEmailStatus: 'Sent' },
+        recipientEmailMasked: 'a•••@e•••.com', codeEmailStatus: 'Queued',
       } });
     });
     await page.route('**/api/document-links/link1/shared', (route) => route.fulfill({ status: 204 }));
@@ -204,7 +204,6 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
     await page.getByTestId('rough-estimate').fill('1250.50');
     expect(jobPosts).toHaveLength(0);
     await page.getByTestId('open-job').click();
-    await expect(page).toHaveURL(/\/app\/jobs\/j1\?share=intake$/);
     await expect(page.getByTestId('job-number')).toContainText('1042');
     await expectNoHorizontalOverflow(page);
     expect(jobPosts).toHaveLength(1);
@@ -214,11 +213,12 @@ test.describe('Stage 2 job book and intake at 360x800 in Malayalam', () => {
       intake: { odometerKm: 30500, fuelLevel: 3, complaint: 'Brake noise', roughEstimatePaise: 125050 },
     });
     expect(typeof jobPosts[0]['requestKey']).toBe('string');
-    await expect(page.getByTestId('share-intake')).toBeEnabled();
+    // The receipt, its link and its code go out by themselves once the photo is uploaded.
+    await expect(page.getByTestId('created-link-url')).toContainText('https://garage.local/d/receipt');
     expect(uploads).toHaveLength(1);
-    await expect(page.getByTestId('job-documents')).toContainText('₹1,250.50');
-    expect(versions).toHaveLength(0);
-    await page.getByTestId('share-intake').click();
+    expect(versions).toHaveLength(1);
+    await expect(page.locator('body')).not.toHaveAttribute('data-shared-url');
+    await page.getByTestId('share-link-native').click();
     await expect(page.locator('body')).toHaveAttribute('data-shared-url', 'https://garage.local/d/receipt');
     await expect(page).toHaveURL(/\/app\/jobs\/j1$/);
     await expect(page.getByTestId('create-receipt-card')).toBeHidden();

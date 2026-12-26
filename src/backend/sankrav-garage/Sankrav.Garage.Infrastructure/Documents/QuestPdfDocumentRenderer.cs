@@ -68,8 +68,11 @@ public sealed class QuestPdfDocumentRenderer : IDocumentRenderer
         return pdf.GeneratePdf();
     }
 
-    public string RenderPublicCodePromptHtml(string rawToken, string maskedEmail, string language, string? errorMessage = null) =>
-        PublicDocumentHtmlRenderer.RenderCodePrompt(rawToken, maskedEmail, language, errorMessage);
+    public string RenderPublicCodePromptHtml(string rawToken, string maskedEmail, string language, string? errorMessage = null)
+    {
+        ArgumentNullException.ThrowIfNull(maskedEmail);
+        return PublicDocumentHtmlRenderer.RenderCodePrompt(rawToken, maskedEmail, language, errorMessage);
+    }
 
     public string RenderPublicDocumentHtml(
         string rawToken,

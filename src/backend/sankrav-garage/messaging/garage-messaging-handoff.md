@@ -1,12 +1,15 @@
 # Customer messages: handoff
 
-Status on 2026-12-24. Staff can send the first message, **job received**, with a button on the job (web and Android). Messaging is off by default, and the message cannot be sent until its approved template is published to Garage.
+Status on 2026-12-26. The intake receipt's access code and link go out by themselves when an intake is finished on the web. Staff can send the first message, **job received**, with a button on the job (web and Android). Messaging is off by default, and the message cannot be sent until its approved template is published to Garage.
 
 A plain summary of what was built and what is left is in [Job received message](job-received-message.md). Setup and commands are in the [backend README](../README.md#customer-messages). The rules a sending flow must keep are in the [architecture guide](../architecture_doc/architecture.md#customer-messages).
 
-## Owner's decisions (2026-12-24)
+## Owner's decisions
 
-- A message leaves only when a member of staff presses the button. Nothing is automatic.
+- The intake access code and the receipt link are sent automatically, without a button (2026-12-26). The job received message still has its button.
+- Messages are always in English, never translated (2026-12-26).
+- `garage_document_ready` is used as approved for now, although its text says the access details went by email (2026-12-26). A corrected text needs a new approval by Meta.
+- For local testing, one setting sends every message to a fixed test number (2026-12-26).
 - Only Indian numbers. Staff type ten digits and Garage adds `+91` when it saves. Any other number is refused.
 - Customer consent (changed on 2026-12-25): a switch on the customer form, on by default, with no time limit. See [Customer consent](job-received-message.md#customer-consent).
 - Job received comes first.
@@ -22,6 +25,7 @@ A plain summary of what was built and what is left is in [Job received message](
 | Safety | Refuses to start with an incomplete connection, needs `amqps://` outside Development and Testing, and removes broker credentials from logs | `MessagingOptions`, `LogEventRedactor` |
 | Local setup | Optional Compose overlay. A relay keeps the API off the Messages network | `src/backend/docker-compose.messaging.yml` |
 | Packages | `MessageBridge.Contracts` and `MessageBridge.Publisher`, with a checksum check in CI | `eng/messaging`, `eng/verify-messaging.sh` |
+| Intake receipt | Sends the access code and the link when the share link is made, follows the status and falls back to email | `DocumentMessageLookup`, `DocumentMessageComposer`, `DocumentWhatsAppHandler` |
 | Job received | A button on the job's Intake tab for Owner, Manager and Adviser. The message is saved with the job, sent by a background worker, retried safely and shown with its status | `JobMessagesController`, `JobMessagePersistence`, `JobMessageDispatcher`, `job_messages` |
 
 ### What was proven
@@ -103,7 +107,7 @@ Button: **Review estimate**, address `https://garage.sankrav.com/a/`, limit 64, 
 
 > Hello, {{workshop}} has shared the {{document}} for your vehicle {{vehicle}}. Use the button below to open it. We have sent the access details to your email address. Call {{phone}} for any questions about this document.
 
-Button: **Open document**, address `https://garage.sankrav.com/d/`, limit 64, then the link's token.
+Registered differently: the button is **Open**, address `https://garage.sankrav.com/`, limit 128, and Garage sends `d/<token>`.
 
 #### `garage_job_cancelled`
 

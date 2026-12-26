@@ -231,7 +231,7 @@ describe('JobIntakeComponent', () => {
     }
   });
 
-  it('allows sharing after the last upload fails and clears the shortcut when leaving Documents', () => {
+  it('sends the receipt by itself after the last upload fails, and lets staff try again when that fails', () => {
     const { http, router } = setup();
     const fixture = TestBed.createComponent(JobDetailComponent);
     const items = signal([photoItem('p1')]);
@@ -248,8 +248,11 @@ describe('JobIntakeComponent', () => {
     http.expectOne('/api/jobs/j1/documents').flush({ versions: [], defaultLanguage: 'en-IN' });
     http.expectOne('/api/jobs/j1/photos').flush([]);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[data-testid="share-intake"]') as HTMLButtonElement;
-    expect(button.disabled).toBe(false);
+    http.expectOne({ method: 'POST', url: '/api/jobs/j1/documents' }).flush(null, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+    // Tried once only: the button is for staff.
+    http.expectNone({ method: 'POST', url: '/api/jobs/j1/documents' });
+    expect(fixture.nativeElement.querySelector('[data-testid="share-intake"]')).not.toBeNull();
     const component = fixture.componentInstance as unknown as { selectTab(tab: 'intake'): void };
     component.selectTab('intake');
     expect(router.navigate).toHaveBeenCalledWith([], { queryParams: { share: null }, queryParamsHandling: 'merge', replaceUrl: true });

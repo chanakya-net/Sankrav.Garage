@@ -109,6 +109,9 @@ public sealed record CreatedDocumentLinkDto(
     DateTimeOffset EndsAt,
     DateTimeOffset CreatedAt)
 {
+    /// <summary>The customer also gets the link by WhatsApp, so staff need not share it.</summary>
+    public bool LinkSentByWhatsApp { get; init; }
+
     public override string ToString() => nameof(CreatedDocumentLinkDto);
 }
 

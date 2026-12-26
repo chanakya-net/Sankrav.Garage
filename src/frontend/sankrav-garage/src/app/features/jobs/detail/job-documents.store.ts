@@ -15,7 +15,7 @@ import type {
   WorkshopDocumentSettingsDto,
 } from '../../../core/api/documents.contracts';
 import type { JobPhotoDto } from '../../../core/api/photos.contracts';
-import { extractProblemMessage } from '../../../core/api/problem-error';
+import { extractProblemCode, extractProblemMessage } from '../../../core/api/problem-error';
 import { DocumentService } from '../../../core/documents/document.service';
 import { PhotoService } from '../../../core/photos/photo.service';
 import {
@@ -231,7 +231,12 @@ export const JobDocumentsStore = signalStore(
       return trackRequest(store, store._problem, async () => {
         const jobId = store.jobId();
         const target = store.shareTarget();
-        const created = await firstValueFrom(store._docs.createLink(documentId, body));
+        const created = await firstValueFrom(store._docs.createLink(documentId, body)).catch((err: unknown) => {
+          // Sent without asking staff, and WhatsApp cannot reach the customer: the open panel asks for an email.
+          if (body.recipientEmail === null && extractProblemCode(err) === 'DocumentLink.EmailRequired') return null;
+          throw err;
+        });
+        if (!created) return null;
         if (jobId !== store.jobId() || target !== store.shareTarget()) return null;
         patchState(store, { createdLink: created });
         onCustomerEmailUpdated();

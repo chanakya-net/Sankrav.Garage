@@ -5,10 +5,28 @@ public sealed record GeneratedAccessCode(string FormattedCode, string HmacHashHe
     public override string ToString() => nameof(GeneratedAccessCode);
 }
 
+/// <summary>
+/// Both codes of one request. The document decides which one counts, see <c>DocumentVersion.HasShortAccessCode</c>.
+/// </summary>
+public sealed record DocumentAccessCodes(GeneratedAccessCode LongCode, GeneratedAccessCode ShortCode)
+{
+    public AccessCodeHashes Hashes => new(LongCode.HmacHashHex, ShortCode.HmacHashHex);
+
+    public override string ToString() => nameof(DocumentAccessCodes);
+}
+
+public sealed record AccessCodeHashes(string LongCode, string ShortCode)
+{
+    public override string ToString() => nameof(AccessCodeHashes);
+}
+
 public interface IDocumentAccessCodePrimitives
 {
-    /// <summary>Creates an 8-character code from the unambiguous 31-character alphabet, formatted <c>XXXX-XXXX</c>.</summary>
-    GeneratedAccessCode CreateAccessCode(Guid linkId);
+    /// <summary>
+    /// Creates an 8-character code from the unambiguous 31-character alphabet, formatted <c>XXXX-XXXX</c>, and a
+    /// 6-digit code.
+    /// </summary>
+    DocumentAccessCodes CreateAccessCodes(Guid linkId);
 
     /// <summary>Computes the keyed HMAC-SHA256 hash of a user-entered access code for <paramref name="linkId"/>.</summary>
     string HashAccessCode(Guid linkId, string rawCode);

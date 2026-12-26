@@ -35,7 +35,6 @@ public sealed record DocumentStrings(
     string CodePromptTitle,
     string CodePromptSubtitle,
     string CodeInputLabel,
-    string CodeInputPlaceholder,
     string CodeSubmitButton,
     string CheckSpamHint,
     string LostCodeHint,

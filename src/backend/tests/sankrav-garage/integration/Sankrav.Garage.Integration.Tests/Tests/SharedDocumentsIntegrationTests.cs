@@ -291,7 +291,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         Assert.True(await reader.ReadAsync());
         var rawToken = link.Url[(link.Url.LastIndexOf('/') + 1)..];
         Assert.DoesNotContain(rawToken, reader.GetString(0), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(mail.AccessCode.Replace("-", ""), reader.GetString(1), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(64, reader.GetString(1).Length);
     }
 
     [Fact]

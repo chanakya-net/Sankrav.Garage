@@ -250,6 +250,12 @@
         "Failed": "ಕಳುಹಿಸಲಾಗಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಗ್ರಾಹಕರಿಗೆ ಕರೆ ಮಾಡಿ.",
         "Unconfirmed": "ದೃಢಪಟ್ಟಿಲ್ಲ. ಸಂದೇಶ ತಲುಪಿರಬಹುದು, ಆದ್ದರಿಂದ ಖಚಿತಪಡಿಸಲು ಗ್ರಾಹಕರಿಗೆ ಕರೆ ಮಾಡಿ."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp ನಲ್ಲಿ ಲಿಂಕ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "DocumentCodeEmailed": "WhatsApp ನಲ್ಲಿ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "DocumentCodeEmailFailed": "WhatsApp ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ",
+      "DocumentCodeResent": "WhatsApp ನಲ್ಲಿ ಹೊಸ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಕಳುಹಿಸಲಾಗಿದೆ"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF ಸಿದ್ಧವಾಗುತ್ತಿದೆ…",
     "shareMethod": {
       "share": "ಫೋನ್‌ನಿಂದ ಹಂಚಿಕೊಳ್ಳಲಾಗಿದೆ",
-      "copy": "ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ"
+      "copy": "ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ",
+      "whatsapp": "WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲಾಗಿದೆ"
     },
     "lockReason": {
       "hourlyLimit": "10 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (1 ಗಂಟೆ ಲಾಕ್)",
-      "dailyLimit": "30 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (ಮತ್ತೆ ಕಳುಹಿಸುವವರೆಗೆ ಲಾಕ್)"
+      "dailyLimit": "30 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (ಮತ್ತೆ ಕಳುಹಿಸುವವರೆಗೆ ಲಾಕ್)",
+      "shortCodeLimit": "5 ತಪ್ಪು ಪ್ರಯತ್ನಗಳು (ಮತ್ತೆ ಕಳುಹಿಸುವವರೆಗೆ ಲಾಕ್)"
     },
     "kindTitle": {
       "Intake": "ಸ್ವೀಕೃತಿ ರಸೀದಿ",
       "Estimate": "ಎಸ್ಟಿಮೇಟ್",
       "Completion": "ಕೆಲಸ ಮುಗಿದ ಸಾರಾಂಶ"
+    },
+    "linkAndCodeByWhatsApp": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಮತ್ತು ಲಿಂಕ್ ಅನ್ನು ಗ್ರಾಹಕರಿಗೆ WhatsApp ({{ phone }}) ನಲ್ಲಿ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ.",
+    "codeByWhatsApp": "ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ ಅನ್ನು ಗ್ರಾಹಕರಿಗೆ WhatsApp ({{ phone }}) ನಲ್ಲಿ ಕಳುಹಿಸಲಾಗುತ್ತಿದೆ. ಈ ಲಿಂಕ್ ಅನ್ನೂ ಅವರಿಗೆ ಕಳುಹಿಸಿ: ಅವರಿಗೆ ಎರಡೂ ಅಗತ್ಯ.",
+    "codeByWhatsAppOrEmail": "ಗ್ರಾಹಕರಿಗೆ ಆ್ಯಕ್ಸೆಸ್ ಕೋಡ್ WhatsApp ನಲ್ಲಿ ಸಿಗುತ್ತದೆ, WhatsApp ಸಾಧ್ಯವಾಗದಿದ್ದರೆ ಇಮೇಲ್ ಮೂಲಕ ಸಿಗುತ್ತದೆ.",
+    "whatsAppStatus": {
+      "Queued": "ಕೋಡ್ ಇನ್ನೂ WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಿಲ್ಲ",
+      "Sent": "ಕೋಡ್ WhatsApp ನಲ್ಲಿ ಕಳುಹಿಸಲಾಗಿದೆ",
+      "Failed": "WhatsApp ಕೋಡ್ ಕಳುಹಿಸಲು ಆಗಲಿಲ್ಲ"
     }
   },
   "alerts": {

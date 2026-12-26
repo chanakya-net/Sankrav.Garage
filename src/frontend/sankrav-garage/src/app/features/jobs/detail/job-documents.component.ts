@@ -17,7 +17,13 @@ import {
   type IbSelectOption,
   IbTagComponent,
 } from '@sankrav.garage/ui';
-import type { CreateDocumentLinkRequest, DocumentLinkDto, DocumentVersionDto } from '../../../core/api/documents.contracts';
+import {
+  type CreateDocumentLinkRequest,
+  type CreatedDocumentLinkDto,
+  type DocumentLinkDto,
+  type DocumentVersionDto,
+  isSentByWhatsApp,
+} from '../../../core/api/documents.contracts';
 import type { JobDetailDto } from '../../../core/api/jobs.contracts';
 import { AuthService } from '../../../core/auth/auth.service';
 import { NATIVE_LANGUAGE_NAMES, SUPPORTED_LANGUAGES } from '../../../core/i18n/language.constants';
@@ -78,12 +84,22 @@ export class JobDocumentsComponent {
     SUPPORTED_LANGUAGES.map((code) => ({ value: code, label: NATIVE_LANGUAGE_NAMES[code] })),
   );
 
+  /** The job whose receipt was already sent by itself. After a failure, staff try again with the button. */
+  private sentForJob: string | null = null;
+
   private readonly loadId = computed(() => this.afterIntake() && this.waitingPhotos() > 0 ? null : this.job().id);
 
   constructor() {
     effect(() => {
       const id = this.loadId();
       if (id) untracked(() => this.store.load(id));
+    });
+    effect(() => {
+      const id = this.job().id;
+      const ready = this.firstReceipt() && this.canCreate() && !this.shareDisabled() && this.store.jobId() === id;
+      if (!ready || this.sentForJob === id) return;
+      this.sentForJob = id;
+      untracked(() => void this.saveReceipt(true, true));
     });
   }
 
@@ -102,6 +118,10 @@ export class JobDocumentsComponent {
 
   protected shortDateLabel(value: string): string {
     return formatWorkshopShort(value, this.localization.currentLanguage(), this.job().timeZone);
+  }
+
+  protected codeStatusKey(link: DocumentLinkDto): string {
+    return `documents.${isSentByWhatsApp(link) ? 'whatsAppStatus' : 'emailStatus'}.${link.codeEmailStatus}`;
   }
 
   protected linkStatusKey(link: DocumentLinkDto): string {
@@ -146,23 +166,37 @@ export class JobDocumentsComponent {
     await this.store.requestPreview(this.job().revision);
   }
 
-  protected async saveReceipt(share = false): Promise<void> {
+  /** With `automatic`, nobody pressed anything, so the phone's share sheet must not open by itself. */
+  protected async saveReceipt(share = false, automatic = false): Promise<void> {
     if (!this.canCreate() || (share && this.shareDisabled())) return;
     const job = this.job();
-    const email = job.customerEmail?.trim();
     const member = this.auth.activeWorkshop()?.memberId;
     const current = () => !this.destroy.destroyed && this.job().id === job.id && this.auth.activeWorkshop()?.memberId === member;
     const version = await this.store.createVersion(job.revision, () => this.jobDetail.reload());
     if (!version || !current() || version.jobId !== job.id || version.kind !== 'Intake') return;
     this.receiptSaved.emit();
-    if (!share) return;
-    this.quickShare.set(version.id);
-    this.store.openSharePanel(version);
-    if (!email || email !== this.job().customerEmail?.trim()) return;
-    await this.shareNewReceipt(version.id, email, current);
+    if (share) await this.shareReceipt(version, job.customerEmail?.trim() ?? '', current, automatic);
   }
 
-  private async shareNewReceipt(documentId: string, email: string, current: () => boolean): Promise<void> {
+  private async shareReceipt(
+    version: DocumentVersionDto,
+    email: string,
+    current: () => boolean,
+    automatic: boolean,
+  ): Promise<void> {
+    this.quickShare.set(version.id);
+    this.store.openSharePanel(version);
+    // The customer was edited in the meantime: staff choose the address themselves.
+    if (email !== (this.job().customerEmail?.trim() ?? '')) return;
+    const link = await this.createReceiptLink(version.id, email || null, current);
+    if (link && !link.linkSentByWhatsApp && !automatic) await this.openShareSheet(link, current);
+  }
+
+  private async createReceiptLink(
+    documentId: string,
+    email: string | null,
+    current: () => boolean,
+  ): Promise<CreatedDocumentLinkDto | null> {
     const defaults = this.store.linkDefaults();
     const link = await this.store.createLink(documentId, {
       recipientEmail: email,
@@ -170,7 +204,10 @@ export class JobDocumentsComponent {
       deleteAfterDeliveryDays: defaults.deleteAfterDeliveryDefault ? defaults.deleteAfterDeliveryDays : null,
       saveEmailToCustomer: false,
     }, () => this.jobDetail.reload());
-    if (!current() || !link || link.documentId !== documentId || this.store.createdLink()?.id !== link.id) return;
+    return current() && link?.documentId === documentId && this.store.createdLink()?.id === link.id ? link : null;
+  }
+
+  private async openShareSheet(link: CreatedDocumentLinkDto, current: () => boolean): Promise<void> {
     if (!navigator.share || document.hidden) return;
     try {
       await navigator.share({ url: link.url });

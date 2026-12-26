@@ -100,6 +100,28 @@ public sealed class CustomerMessagingTests
     }
 
     [Fact]
+    public async Task TestRecipient_GetsEveryMessage_InsteadOfTheCustomer()
+    {
+        var publisher = Substitute.For<IMessageBridgePublisher>();
+        SendUtilityCommand? sent = null;
+        publisher.PublishUtilityAsync(Arg.Do<SendUtilityCommand>(c => sent = c), Arg.Any<CancellationToken>())
+            .Returns(new MessageBridgePublisherResult("id", "id", ""));
+        var options = Options.Create(Settings("https://messages.example", testRecipient: "90000 00001"));
+        using var messaging = new SankravMessaging(options, publisher, NullLogger<SankravMessaging>.Instance, null);
+
+        await messaging.SendAsync(Message(), TestContext.Current.CancellationToken);
+
+        Assert.Equal("+919000000001", sent?.PhoneNumber);
+    }
+
+    [Theory]
+    [InlineData("9000000001", true, true)]
+    [InlineData("9000000001", false, false)]
+    [InlineData("12345", true, false)]
+    public void TestRecipient_IsOnlyForLocalUse_AndMustBeAnIndianMobile(string number, bool local, bool valid) =>
+        Assert.Equal(valid, Failures(Settings("https://messages.example", testRecipient: number), local, Broker, Key).Length == 0);
+
+    [Fact]
     public async Task Send_TellsAWrongMessageFromABrokerFailure()
     {
         var publisher = Substitute.For<IMessageBridgePublisher>();
@@ -177,7 +199,7 @@ public sealed class CustomerMessagingTests
         [.. MessagingOptionsValidator.Failures(options, local, name => name == MessagingOptions.ConnectionVariable ? broker : key)];
 
     internal static MessagingOptions Settings(
-        string api, string contactToken = "contact-token", string consentNotice = "notice-v1") =>
+        string api, string contactToken = "contact-token", string consentNotice = "notice-v1", string testRecipient = "") =>
         new()
         {
             Enabled = true,
@@ -186,6 +208,7 @@ public sealed class CustomerMessagingTests
             StatusToken = "status-token",
             ContactToken = contactToken,
             ConsentNotice = consentNotice,
+            TestRecipient = testRecipient,
         };
 
     internal static SankravMessaging Create(IMessageBridgePublisher publisher, HttpClient? http = null) =>

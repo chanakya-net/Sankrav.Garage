@@ -124,7 +124,8 @@ export interface CreateDocumentRequest {
 }
 
 export interface CreateDocumentLinkRequest {
-  readonly recipientEmail: string;
+  /** Null when there is no email: the access code can then only go by WhatsApp. */
+  readonly recipientEmail: string | null;
   readonly expiresInDays: number;
   readonly deleteAfterDeliveryDays: number | null;
   readonly saveEmailToCustomer?: boolean;
@@ -140,10 +141,17 @@ export interface CreatedDocumentLinkDto {
   readonly deleteAfterDeliveryDays: number | null;
   readonly endsAt: string;
   readonly createdAt: string;
+  /** The customer also gets the link by WhatsApp, so staff need not share it. */
+  readonly linkSentByWhatsApp?: boolean;
 }
 
 export interface ResendAccessCodeResultDto {
   readonly linkId: string;
   readonly recipientEmailMasked: string;
   readonly codeEmailStatus: DocumentCodeEmailStatus;
+}
+
+/** A code sent by WhatsApp shows a masked phone number where an emailed one shows a masked address. */
+export function isSentByWhatsApp(link: { readonly recipientEmailMasked: string }): boolean {
+  return !link.recipientEmailMasked.includes('@');
 }

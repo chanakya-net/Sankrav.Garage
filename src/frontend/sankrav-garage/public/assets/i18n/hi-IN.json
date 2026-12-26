@@ -250,6 +250,12 @@
         "Failed": "नहीं भेजा गया। फिर से कोशिश करें या ग्राहक को कॉल करें।",
         "Unconfirmed": "पुष्टि नहीं हुई। संदेश पहुँचा हो सकता है, इसलिए पक्का करने के लिए ग्राहक को फ़ोन करें।"
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp पर लिंक भेजा गया",
+      "DocumentCodeEmailed": "WhatsApp पर एक्सेस कोड भेजा गया",
+      "DocumentCodeEmailFailed": "WhatsApp एक्सेस कोड नहीं भेज सका",
+      "DocumentCodeResent": "WhatsApp पर नया एक्सेस कोड भेजा गया"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF तैयार हो रहा है…",
     "shareMethod": {
       "share": "फ़ोन से साझा किया गया",
-      "copy": "लिंक कॉपी किया गया"
+      "copy": "लिंक कॉपी किया गया",
+      "whatsapp": "WhatsApp पर भेजा गया"
     },
     "lockReason": {
       "hourlyLimit": "10 गलत प्रयास (1 घंटे के लिए लॉक)",
-      "dailyLimit": "30 गलत प्रयास (पुनः भेजने तक लॉक)"
+      "dailyLimit": "30 गलत प्रयास (पुनः भेजने तक लॉक)",
+      "shortCodeLimit": "5 गलत प्रयास (पुनः भेजने तक लॉक)"
     },
     "kindTitle": {
       "Intake": "गाड़ी जमा रसीद",
       "Estimate": "एस्टिमेट",
       "Completion": "काम पूरा होने का सार"
+    },
+    "linkAndCodeByWhatsApp": "एक्सेस कोड और लिंक ग्राहक को WhatsApp ({{ phone }}) पर भेजे जा रहे हैं।",
+    "codeByWhatsApp": "एक्सेस कोड ग्राहक को WhatsApp ({{ phone }}) पर भेजा जा रहा है। यह लिंक भी उन्हें भेजें: उन्हें दोनों चाहिए।",
+    "codeByWhatsAppOrEmail": "ग्राहक को एक्सेस कोड WhatsApp पर मिलेगा, और WhatsApp संभव न हो तो ईमेल से।",
+    "whatsAppStatus": {
+      "Queued": "कोड अभी WhatsApp पर नहीं भेजा गया",
+      "Sent": "कोड WhatsApp पर भेजा गया",
+      "Failed": "WhatsApp कोड नहीं भेज सका"
     }
   },
   "alerts": {

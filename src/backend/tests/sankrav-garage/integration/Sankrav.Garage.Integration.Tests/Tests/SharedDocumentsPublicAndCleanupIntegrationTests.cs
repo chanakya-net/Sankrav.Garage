@@ -80,13 +80,14 @@ public sealed class SharedDocumentsPublicAndCleanupIntegrationTests(SharedPostgr
         AssertSecretsAbsentFromLogs(
             factory,
             path[(path.LastIndexOf('/') + 1)..],
-            mail.AccessCode,
-            mail2.AccessCode,
+            // The digits alone can also appear in times and sizes.
+            $"code={mail.AccessCode}",
+            $"code={mail2.AccessCode}",
             "ravi.customer@gmail.com");
     }
 
     [Fact]
-    public async Task WrongCodes_LockForOneHourAt10AndUntilStaffResendAt30InADay()
+    public async Task FiveWrongCodes_LockAnIntakeReceiptUntilStaffResend()
     {
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         await using var db = await postgres.CloneDatabaseAsync();
@@ -96,27 +97,14 @@ public sealed class SharedDocumentsPublicAndCleanupIntegrationTests(SharedPostgr
         var openPath = $"{new Uri(link.Url).AbsolutePath}/open";
         using var cust = factory.CreateClient();
 
-        for (var i = 1; i <= 9; i++)
+        Assert.Matches("^[0-9]{6}$", mail.AccessCode);
+        for (var i = 1; i <= 4; i++)
         {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await PostCodeAsync(cust, openPath, "AAAA-BBBB")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await PostCodeAsync(cust, openPath, "AAAA")).StatusCode);
+            clock.Advance(TimeSpan.FromDays(1));
         }
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostCodeAsync(cust, openPath, "AAAA-BBBB")).StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostCodeAsync(cust, openPath, mail.AccessCode)).StatusCode);
-
-        clock.Advance(TimeSpan.FromMinutes(61));
-        for (var i = 11; i <= 20; i++)
-        {
-            await PostCodeAsync(cust, openPath, "AAAA-BBBB");
-        }
-
-        clock.Advance(TimeSpan.FromMinutes(61));
-        for (var i = 21; i <= 29; i++)
-        {
-            Assert.Equal(HttpStatusCode.Unauthorized, (await PostCodeAsync(cust, openPath, "AAAA-BBBB")).StatusCode);
-        }
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostCodeAsync(cust, openPath, "AAAA-BBBB")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await PostCodeAsync(cust, openPath, "AAAA")).StatusCode);
         clock.Advance(TimeSpan.FromDays(2));
         Assert.Equal(HttpStatusCode.TooManyRequests, (await PostCodeAsync(cust, openPath, mail.AccessCode)).StatusCode);
 

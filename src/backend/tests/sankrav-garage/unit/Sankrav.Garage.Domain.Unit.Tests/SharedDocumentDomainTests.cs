@@ -169,5 +169,19 @@ public sealed class SharedDocumentDomainTests
         Assert.False(link.ReplaceAccessCode(new string('3', 64), Now.AddHours(4)).IsError);
         Assert.False(link.LockedUntilResend);
         Assert.False(link.IsLocked(Now.AddHours(4)));
+
+        // A six-digit code allows five wrong tries in all, however slowly, and they still count once it goes by email.
+        Assert.False(link.ReplaceAccessCode(new string('4', 64), Now.AddHours(5), "+919000011111").IsError);
+        for (var i = 1; i <= 4; i++)
+        {
+            Assert.Equal(WrongCodeOutcome.Wrong, link.RecordWrongCode(Now.AddDays(i), isShortCode: true));
+        }
+
+        Assert.False(link.FallBackToEmail(new string('3', 64), Now.AddDays(5)));
+        Assert.True(link.FallBackToEmail(new string('4', 64), Now.AddDays(5)));
+        Assert.Equal(new string('4', 64), link.AccessCodeHash);
+        Assert.False(link.IsSentByMessage);
+        Assert.Equal(WrongCodeOutcome.LockedUntilResend, link.RecordWrongCode(Now.AddDays(6), isShortCode: true));
+        Assert.True(link.IsLocked(Now.AddDays(7)));
     }
 }

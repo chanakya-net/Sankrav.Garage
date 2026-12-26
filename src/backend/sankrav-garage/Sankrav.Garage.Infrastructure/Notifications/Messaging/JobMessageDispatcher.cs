@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Application.Features.Messages;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Infrastructure.Hosting;
@@ -135,7 +136,7 @@ public sealed partial class JobMessageDispatcher(
             var delivery = await messaging.GetStatusAsync(message.DispatchId, cancellationToken);
             return delivery is null
                 ? m => m.RetryLater(time.GetUtcNow())
-                : m => m.ApplyDelivery(ToStatus(delivery), delivery.Reason, delivery.Version, time.GetUtcNow());
+                : m => m.ApplyDelivery(MessageDelivery.ToStatus(delivery), delivery.Reason, delivery.Version, time.GetUtcNow());
         }
         catch (Exception ex) when (
             ex is HttpRequestException or JsonException or OperationCanceledException
@@ -145,22 +146,6 @@ public sealed partial class JobMessageDispatcher(
             return m => m.RetryLater(time.GetUtcNow());
         }
     }
-
-    /// <summary>
-    /// Null for a state that says nothing new: Messages still has it. Conflicting reports never count as a failure,
-    /// because staff could then send the message twice. A delivery receipt still proves that it arrived.
-    /// </summary>
-    internal static JobMessageStatus? ToStatus(MessageDeliveryStatus delivery) =>
-        delivery.State switch
-        {
-            "Delivered" => JobMessageStatus.Delivered,
-            "Read" => JobMessageStatus.Read,
-            "Unknown" => JobMessageStatus.Unconfirmed,
-            _ when delivery.Conflict => JobMessageStatus.Unconfirmed,
-            "Accepted" or "Simulated" or "Sent" => JobMessageStatus.Sent,
-            "Failed" or "Suppressed" or "Expired" => JobMessageStatus.Failed,
-            _ => null,
-        };
 
     internal static CustomerConsent ToConsent(JobMessage message)
     {

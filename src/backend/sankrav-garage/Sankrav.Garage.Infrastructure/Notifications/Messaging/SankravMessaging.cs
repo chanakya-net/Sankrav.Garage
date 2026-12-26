@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client.Exceptions;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Domain.Common;
 
 namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
 
@@ -32,6 +33,9 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     private readonly IMessageBridgePublisher _publisher;
     private readonly ILogger<SankravMessaging> _logger;
 
+    /// <summary>Set only for local testing. Every number leaves through this class, so nothing gets past it.</summary>
+    private readonly string? _testRecipient;
+
     public SankravMessaging(
         IOptions<MessagingOptions> options, IMessageBridgePublisher publisher, ILogger<SankravMessaging> logger)
         : this(options, publisher, logger, null)
@@ -46,6 +50,7 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options.Value;
+        _testRecipient = ContactNormalization.IndianMobile(_options.TestRecipient);
         _publisher = publisher;
         _logger = logger;
         if (http is null)
@@ -81,7 +86,8 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(_options.ApiBaseUrl), "product/contact"));
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _options.ContactToken);
-            request.Content = JsonContent.Create(ToUpdate(consent, consent.Notice ?? _options.ConsentNotice));
+            request.Content = JsonContent.Create(ToUpdate(
+                consent with { PhoneNumber = _testRecipient ?? consent.PhoneNumber }, consent.Notice ?? _options.ConsentNotice));
             using var response = await _http.SendAsync(request, cancellationToken);
             var outcome = ToOutcome(response.StatusCode);
             if (outcome != ConsentOutcome.Registered)
@@ -102,9 +108,10 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
     public async Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
+        var command = ToCommand(message with { PhoneNumber = _testRecipient ?? message.PhoneNumber }, _options.ApplicationId);
         try
         {
-            var result = await _publisher.PublishUtilityAsync(ToCommand(message, _options.ApplicationId), cancellationToken);
+            var result = await _publisher.PublishUtilityAsync(command, cancellationToken);
             if (!result.IsError)
             {
                 return CustomerMessageOutcome.Queued;

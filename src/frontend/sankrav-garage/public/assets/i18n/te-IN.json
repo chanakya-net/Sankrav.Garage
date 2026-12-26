@@ -250,6 +250,12 @@
         "Failed": "పంపబడలేదు. మళ్లీ ప్రయత్నించండి లేదా కస్టమర్‌కు కాల్ చేయండి.",
         "Unconfirmed": "నిర్ధారణ కాలేదు. సందేశం చేరి ఉండవచ్చు, కాబట్టి నిర్ధారించుకోవడానికి కస్టమర్‌కు ఫోన్ చేయండి."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsAppలో లింక్ పంపబడింది",
+      "DocumentCodeEmailed": "WhatsAppలో యాక్సెస్ కోడ్ పంపబడింది",
+      "DocumentCodeEmailFailed": "WhatsApp యాక్సెస్ కోడ్‌ను పంపలేకపోయింది",
+      "DocumentCodeResent": "WhatsAppలో కొత్త యాక్సెస్ కోడ్ పంపబడింది"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF సిద్ధమవుతోంది…",
     "shareMethod": {
       "share": "ఫోన్ నుండి షేర్ చేయబడింది",
-      "copy": "లింక్ కాపీ చేయబడింది"
+      "copy": "లింక్ కాపీ చేయబడింది",
+      "whatsapp": "WhatsAppలో పంపబడింది"
     },
     "lockReason": {
       "hourlyLimit": "10 తప్పు ప్రయత్నాలు (1 గంట లాక్)",
-      "dailyLimit": "30 తప్పు ప్రయత్నాలు (మళ్లీ పంపే వరకు లాక్)"
+      "dailyLimit": "30 తప్పు ప్రయత్నాలు (మళ్లీ పంపే వరకు లాక్)",
+      "shortCodeLimit": "5 తప్పు ప్రయత్నాలు (మళ్లీ పంపే వరకు లాక్)"
     },
     "kindTitle": {
       "Intake": "ఇన్‌టేక్ రసీదు",
       "Estimate": "ఎస్టిమేట్",
       "Completion": "పూర్తి సారాంశం"
+    },
+    "linkAndCodeByWhatsApp": "యాక్సెస్ కోడ్, లింక్ కస్టమర్‌కు WhatsApp ({{ phone }})లో పంపబడుతున్నాయి.",
+    "codeByWhatsApp": "యాక్సెస్ కోడ్ కస్టమర్‌కు WhatsApp ({{ phone }})లో పంపబడుతోంది. ఈ లింక్‌ను కూడా వారికి పంపండి: వారికి రెండూ అవసరం.",
+    "codeByWhatsAppOrEmail": "కస్టమర్‌కు యాక్సెస్ కోడ్ WhatsAppలో వస్తుంది, WhatsApp వీలు కాకపోతే ఇమెయిల్‌లో వస్తుంది.",
+    "whatsAppStatus": {
+      "Queued": "కోడ్ ఇంకా WhatsAppలో పంపలేదు",
+      "Sent": "కోడ్ WhatsAppలో పంపబడింది",
+      "Failed": "WhatsApp కోడ్‌ను పంపలేకపోయింది"
     }
   },
   "alerts": {

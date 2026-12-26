@@ -28,8 +28,8 @@
       @if (firstReceipt()) {
         @if (job().customerEmail) {
           <p class="break-all text-sm">{{ job().customerEmail }}</p>
-          <p class="text-sm text-[var(--ib-muted)]">{{ 'documents.accessCodeNotice' | transloco }}</p>
         }
+        <p class="text-sm text-[var(--ib-muted)]">{{ 'documents.codeByWhatsAppOrEmail' | transloco }}</p>
         <button ibButton variant="primary" type="button" size="lg" data-testid="share-intake"
                 [disabled]="shareDisabled()"
                 (click)="saveReceipt(true)">
@@ -205,7 +205,7 @@
                     <span>{{ 'documents.endsOn' | transloco: { date: shortDateLabel(link.endsAt) } }}</span>
                     <span class="inline-flex items-center gap-1" data-testid="code-email-status">
                       <svg lucideMail [size]="13" aria-hidden="true"></svg>
-                      <span>{{ ('documents.emailStatus.' + link.codeEmailStatus) | transloco }}</span>
+                      <span>{{ codeStatusKey(link) | transloco }}</span>
                     </span>
                   </div>
                   @if (canShare() && isLinkLive(link)) {

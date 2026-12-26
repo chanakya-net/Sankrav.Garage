@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Options;
@@ -34,6 +35,7 @@ public sealed class DocumentAccessCodePrimitives : IDocumentAccessCodePrimitives
     // 31 unambiguous characters: digits 2-9 (no 0 or 1) and letters A-Z without I, L or O.
     public const string Alphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
     public const int CodeLength = 8;
+    public const int ShortCodeLength = 6;
 
     private readonly byte[] _hmacKey;
     private readonly string _publicBaseUrl;
@@ -55,7 +57,16 @@ public sealed class DocumentAccessCodePrimitives : IDocumentAccessCodePrimitives
 
     public IReadOnlyList<TimeSpan> EmailRetryDelays { get; }
 
-    public GeneratedAccessCode CreateAccessCode(Guid linkId)
+    public DocumentAccessCodes CreateAccessCodes(Guid linkId) => new(CreateLongCode(linkId), CreateShortCode(linkId));
+
+    private GeneratedAccessCode CreateShortCode(Guid linkId)
+    {
+        // Never a leading zero: Meta checks the value, and does not say whether it reads it as a number.
+        var code = RandomNumberGenerator.GetInt32(100_000, 1_000_000).ToString(CultureInfo.InvariantCulture);
+        return new GeneratedAccessCode(code, ComputeHmacHex(linkId, code));
+    }
+
+    private GeneratedAccessCode CreateLongCode(Guid linkId)
     {
         Span<char> raw = stackalloc char[CodeLength];
         for (var i = 0; i < CodeLength; i++)
@@ -82,7 +93,7 @@ public sealed class DocumentAccessCodePrimitives : IDocumentAccessCodePrimitives
         }
 
         var canonical = NormalizeCode(candidateCode);
-        if (canonical.Length != CodeLength)
+        if (canonical.Length is not (CodeLength or ShortCodeLength))
         {
             return false;
         }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import {
   type AbstractControl,
   FormControl,
@@ -10,12 +10,13 @@ import {
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideCheck, LucideCopy, LucideShare2 } from '@lucide/angular';
 import { IbButtonDirective, IbToastService } from '@sankrav.garage/ui';
-import type {
-  CreateDocumentLinkRequest,
-  CreatedDocumentLinkDto,
-  DocumentShareChannel,
-  DocumentVersionDto,
-  WorkshopDocumentSettingsDto,
+import {
+  type CreateDocumentLinkRequest,
+  type CreatedDocumentLinkDto,
+  type DocumentShareChannel,
+  type DocumentVersionDto,
+  type WorkshopDocumentSettingsDto,
+  isSentByWhatsApp,
 } from '../../../core/api/documents.contracts';
 
 export interface LinkSharedEvent {
@@ -25,6 +26,7 @@ export interface LinkSharedEvent {
 
 const MIN_DAYS = 1;
 const MAX_DAYS = 60;
+const EMAIL_RULES = [Validators.email, Validators.maxLength(254)];
 
 function wholeNumber(control: AbstractControl<number | null>): ValidationErrors | null {
   return control.value === null || Number.isInteger(control.value) ? null : { integer: true };
@@ -60,7 +62,7 @@ export class JobDocumentSharePanelComponent {
   protected readonly form = new FormGroup({
     recipientEmail: new FormControl('', {
       nonNullable: true,
-      validators: [Validators.required, Validators.email, Validators.maxLength(254)],
+      validators: [Validators.required, ...EMAIL_RULES],
     }),
     saveEmailToCustomer: new FormControl<boolean>(true, { nonNullable: true }),
     expiresInDays: new FormControl<number | null>(30, [
@@ -77,13 +79,25 @@ export class JobDocumentSharePanelComponent {
     ]),
   });
 
+  /** How this link's code reaches the customer, or for a new link, how it can. */
+  protected readonly noticeKey = computed(() => {
+    const link = this.createdLink();
+    if (!link) return this.canUseWhatsApp() ? 'documents.codeByWhatsAppOrEmail' : 'documents.accessCodeNotice';
+    if (link.linkSentByWhatsApp) return 'documents.linkAndCodeByWhatsApp';
+    return isSentByWhatsApp(link) ? 'documents.codeByWhatsApp' : 'documents.accessCodeNotice';
+  });
+  /** The approved WhatsApp wording names the vehicle intake, so other documents need an email. */
+  private readonly canUseWhatsApp = computed(() => this.version().kind === 'Intake');
+
   constructor() {
     effect(() => {
       const email = this.customerEmail() ?? '';
       const defs = this.defaults();
       const canSave = this.canSaveEmailToCustomer();
+      const emailRules = this.canUseWhatsApp() ? EMAIL_RULES : [Validators.required, ...EMAIL_RULES];
       this.version();
       untracked(() => {
+        this.form.controls.recipientEmail.setValidators(emailRules);
         this.copied.set(false);
         this.form.reset({
           recipientEmail: email,

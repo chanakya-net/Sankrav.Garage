@@ -250,6 +250,12 @@
         "Failed": "Not sent. Try again or call the customer.",
         "Unconfirmed": "Not confirmed. It may have arrived, so call the customer to be sure."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "Link sent on WhatsApp",
+      "DocumentCodeEmailed": "Access code sent on WhatsApp",
+      "DocumentCodeEmailFailed": "WhatsApp could not send the access code",
+      "DocumentCodeResent": "New access code sent on WhatsApp"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF is being prepared…",
     "shareMethod": {
       "share": "Shared from phone",
-      "copy": "Copied link"
+      "copy": "Copied link",
+      "whatsapp": "Sent on WhatsApp"
     },
     "lockReason": {
       "hourlyLimit": "10 wrong tries (1 hour lock)",
-      "dailyLimit": "30 wrong tries (locked until resend)"
+      "dailyLimit": "30 wrong tries (locked until resend)",
+      "shortCodeLimit": "5 wrong tries (locked until resend)"
     },
     "kindTitle": {
       "Intake": "Intake receipt",
       "Estimate": "Estimate",
       "Completion": "Completion summary"
+    },
+    "linkAndCodeByWhatsApp": "The access code and the link are on their way to the customer on WhatsApp ({{ phone }}).",
+    "codeByWhatsApp": "The access code is on its way to the customer on WhatsApp ({{ phone }}). Share this link with them too: they need both.",
+    "codeByWhatsAppOrEmail": "The customer gets the access code on WhatsApp, or by email if WhatsApp is not possible.",
+    "whatsAppStatus": {
+      "Queued": "Code not sent on WhatsApp yet",
+      "Sent": "Code sent on WhatsApp",
+      "Failed": "WhatsApp could not send the code"
     }
   },
   "alerts": {

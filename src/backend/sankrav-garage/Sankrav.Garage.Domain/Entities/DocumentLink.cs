@@ -18,17 +18,21 @@ public sealed record DocumentLinkCreateInput(
     Guid DocumentId,
     Guid JobId,
     string TokenHash,
-    string RecipientEmail,
+    string? RecipientEmail,
     string AccessCodeHash,
     int ExpiresInDays,
     int? DeleteAfterDeliveryDays,
     Guid CreatedBy,
     DateTimeOffset Now,
-    DateTimeOffset? JobDeliveredAt = null);
+    DateTimeOffset? JobDeliveredAt = null)
+{
+    /// <summary>Set when the access code goes to the customer's WhatsApp number. The email is then only a fallback.</summary>
+    public string? MessagePhone { get; init; }
+}
 
 /// <summary>
 /// A read-only share link for one frozen document version. Protected by a single reusable access code
-/// emailed to <see cref="RecipientEmail"/>. When the link ends, its token hash, code hash and email
+/// sent by WhatsApp, or emailed to <see cref="RecipientEmail"/>. When the link ends, its token hash, code hash and email
 /// are cleared while the row stays for job history.
 /// </summary>
 public sealed class DocumentLink
@@ -37,6 +41,9 @@ public sealed class DocumentLink
     public const int MaxLifetimeDays = 60;
     public const int HourlyLockThreshold = 10;
     public const int DailyLockThreshold = 30;
+
+    /// <summary>A short code has only six digits, so few guesses are allowed before a new code is needed.</summary>
+    public const int ShortCodeLockThreshold = 5;
     public static readonly TimeSpan HourlyLockDuration = TimeSpan.FromHours(1);
     public static readonly TimeSpan DailyWindowDuration = TimeSpan.FromHours(24);
 
@@ -50,7 +57,10 @@ public sealed class DocumentLink
     public Guid JobId { get; private set; }
     public string? TokenHash { get; private set; }
     public string? RecipientEmail { get; private set; }
+
+    /// <summary>Where the code went, masked: an email address, or a phone number when it went by WhatsApp.</summary>
     public string RecipientEmailMasked { get; private set; } = string.Empty;
+    public bool IsSentByMessage => !RecipientEmailMasked.Contains('@', StringComparison.Ordinal);
     public string? AccessCodeHash { get; private set; }
     public DateTimeOffset? CodeSentAt { get; private set; }
     public DateTimeOffset CodeQueuedAt { get; private set; }
@@ -74,7 +84,7 @@ public sealed class DocumentLink
     {
         ArgumentNullException.ThrowIfNull(input);
         var normalizedEmail = ContactNormalization.NormalizeOptionalEmail(input.RecipientEmail);
-        if (normalizedEmail is null || !ContactNormalization.IsValidEmail(normalizedEmail))
+        if (normalizedEmail is null ? input.MessagePhone is null : !ContactNormalization.IsValidEmail(normalizedEmail))
         {
             return GarageErrors.DocumentLink.EmailRequired;
         }
@@ -108,7 +118,7 @@ public sealed class DocumentLink
             JobId = input.JobId,
             TokenHash = input.TokenHash,
             RecipientEmail = normalizedEmail,
-            RecipientEmailMasked = ContactNormalization.MaskEmail(normalizedEmail),
+            RecipientEmailMasked = Mask(input.MessagePhone, normalizedEmail),
             AccessCodeHash = input.AccessCodeHash,
             CodeQueuedAt = input.Now,
             CodeEmailStatus = DocumentCodeEmailStatus.Queued,
@@ -129,9 +139,16 @@ public sealed class DocumentLink
     public bool IsLocked(DateTimeOffset now) =>
         LockedUntilResend || IsTemporarilyLocked(now);
 
-    public WrongCodeOutcome RecordWrongCode(DateTimeOffset now)
+    public WrongCodeOutcome RecordWrongCode(DateTimeOffset now, bool isShortCode = false)
     {
         FailedAttempts++;
+        if (isShortCode && FailedAttempts >= ShortCodeLockThreshold)
+        {
+            LockedUntilResend = true;
+            LockedUntil = null;
+            return WrongCodeOutcome.LockedUntilResend;
+        }
+
         if (DailyFailedWindowStart is null || now - DailyFailedWindowStart.Value >= DailyWindowDuration)
         {
             DailyFailedWindowStart = now;
@@ -177,15 +194,22 @@ public sealed class DocumentLink
         return true;
     }
 
-    public ErrorOr<Success> ReplaceAccessCode(string newAccessCodeHash, DateTimeOffset now)
+    /// <summary>A new code, sent by WhatsApp when <paramref name="messagePhone"/> is set and otherwise by email.</summary>
+    public ErrorOr<Success> ReplaceAccessCode(string newAccessCodeHash, DateTimeOffset now, string? messagePhone = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newAccessCodeHash);
-        if (!IsLive(now) || RecipientEmail is null)
+        if (!IsLive(now))
         {
             return GarageErrors.DocumentLink.NotActive;
         }
 
+        if (RecipientEmail is null && messagePhone is null)
+        {
+            return GarageErrors.DocumentLink.EmailRequired;
+        }
+
         AccessCodeHash = newAccessCodeHash;
+        RecipientEmailMasked = Mask(messagePhone, RecipientEmail);
         FailedAttempts = 0;
         DailyFailedAttempts = 0;
         DailyFailedWindowStart = null;
@@ -195,6 +219,21 @@ public sealed class DocumentLink
         CodeQueuedAt = now;
         CodeSentAt = null;
         return Result.Success;
+    }
+
+    /// <summary>WhatsApp did not take the code: the same code goes to the email address. Wrong tries still count.</summary>
+    public bool FallBackToEmail(string expectedAccessCodeHash, DateTimeOffset now)
+    {
+        if (EndedAt is not null || RecipientEmail is null || !IsSentByMessage
+            || !string.Equals(AccessCodeHash, expectedAccessCodeHash, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        RecipientEmailMasked = ContactNormalization.MaskEmail(RecipientEmail);
+        CodeEmailStatus = DocumentCodeEmailStatus.Queued;
+        CodeQueuedAt = now;
+        return true;
     }
 
     public bool MarkCodeEmailSent(string expectedAccessCodeHash, DateTimeOffset now)
@@ -282,6 +321,9 @@ public sealed class DocumentLink
         ClearSecrets();
         return reason;
     }
+
+    private static string Mask(string? messagePhone, string? email) =>
+        messagePhone is null ? ContactNormalization.MaskEmail(email!) : ContactNormalization.MaskPhone(messagePhone);
 
     private void ClearSecrets()
     {

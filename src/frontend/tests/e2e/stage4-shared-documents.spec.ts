@@ -177,7 +177,7 @@ test.describe('Stage 4 shared documents at 360x800', () => {
       links.splice(0, links.length, link);
       await route.fulfill({
         status: 201,
-        json: { id: 'lnk-1', url: 'https://garage.local/d/tok-secret-e2e', endsAt: link.endsAt, link },
+        json: { ...link, url: 'https://garage.local/d/tok-secret-e2e' },
       });
     });
     await page.route('**/api/document-links/lnk-1/shared', async (route) => {

@@ -10,6 +10,11 @@ locals {
     "dotplus-smtp-from-email",
     # Garage's certificate and private key for Identity's Publisher. Added when sign-in is connected.
     "garage-publisher-certificate",
+    # From Sankrav Messages, which sends the WhatsApp messages. Added with "vault_setup.py messages".
+    "garage-messaging-amqp-uri",
+    "garage-messaging-encryption-key",
+    "garage-messaging-status-token",
+    "garage-messaging-contact-token",
   ]
 }
 

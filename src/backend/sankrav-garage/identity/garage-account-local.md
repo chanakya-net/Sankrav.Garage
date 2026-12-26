@@ -20,7 +20,8 @@ leaf and key, plus five Garage API credentials. Code exchange and invitation reg
 private key stays in the Identity checkout. Do not commit or print any credential.
 
 For manual browser use, map `garage.sankrav.test` and `accounts.sankrav.test` to 127.0.0.1 and trust the
-development CA only in a test profile.
+development CA only in a test profile. Or run `bun scripts/identity/local-garage-window.mjs`, which opens a
+temporary browser window that does both and changes nothing on the computer.
 
 In Garage, create a private `.env` from `src/backend/.env.example` if it does not exist, then start the local stack with the overlay. Use a fresh project name and container prefix when
 another Garage stack exists. The host needs free ports 443, 5432, 10010, 1026 and 8026. See

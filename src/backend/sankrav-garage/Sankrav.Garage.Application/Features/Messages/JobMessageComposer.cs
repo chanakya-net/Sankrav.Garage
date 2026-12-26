@@ -76,7 +76,7 @@ public static partial class JobMessageComposer
         };
 
     // What Messages refuses in a Text field (TemplateSchema.Accepts): line breaks, links, braces and sign-in codes.
-    private static bool IsAllowed(string value) =>
+    internal static bool IsAllowed(string value) =>
         !value.Any(c => char.IsControl(c) || c is '{' or '}')
         && !value.Contains("://", StringComparison.Ordinal)
         && !SignInCode().IsMatch(value);

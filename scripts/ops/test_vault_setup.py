@@ -12,6 +12,8 @@ from unittest import mock
 import vault_setup
 
 AZURE = Path(__file__).resolve().parents[2] / 'infra/azure'
+KEYS = [base64.b64encode(bytes([number]) * 32).decode() for number in range(3)]
+CREDENTIALS = ['garage-dev-v1', 'p@ss/w+rd=', *KEYS]
 ANSWERS = ['smtp.example.com', 'mailer-login', 'p@ss word=1', 'no-reply@example.com']
 
 
@@ -135,12 +137,47 @@ class VaultSetupTests(unittest.TestCase):
         self.server.refuse = 403
         code, output = self.run_tool('generate')
         self.assertEqual(1, code)
-        self.assertIn('needs the temporary vault role', output)
+        self.assertIn('needs the temporary role', output)
+
+    def test_missing_permission_stops_before_the_first_question(self):
+        self.server.refuse = 403
+        for command in ('enter', 'messages'):
+            code, output = self.run_tool(command)
+            self.assertEqual(1, code)
+            self.assertIn('needs the temporary role', output)
+            self.assertNotIn('You need', output)
 
     def test_values_cannot_be_piped_in(self):
-        with self.assertRaises(SystemExit):
-            self.run_tool('enter', terminal=False)
+        for command in ('enter', 'messages'):
+            with self.assertRaises(SystemExit):
+                self.run_tool(command, terminal=False)
         self.assertEqual({}, self.server.stored)
+
+    def test_messages_credentials_are_saved_and_never_repeated(self):
+        code, output = self.run_tool('messages', CREDENTIALS)
+        self.assertEqual(0, code)
+        self.assertEqual(
+            'amqps://garage-dev-v1:p%40ss%2Fw%2Brd%3D@rabbitmq-dev.sankrav.com:5671/dev', self.secret('garage-messaging-amqp-uri'))
+        self.assertEqual(KEYS, [self.secret(item.name) for item in vault_setup.MESSAGES_ITEMS])
+        for value in CREDENTIALS[1:]:
+            self.assertNotIn(value, output)
+        self.assertNotIn('p%40ss', output)
+
+    def test_messages_credentials_that_are_cut_off_or_pasted_twice_are_asked_for_again(self):
+        answers = ['garage dev', *CREDENTIALS[:2], KEYS[0][:-5], KEYS[0], KEYS[0], *KEYS[1:]]
+        code, output = self.run_tool('messages', answers)
+        self.assertEqual(0, code)
+        self.assertIn('That is not complete', output)
+        self.assertIn('already pasted that', output)
+        self.assertEqual(KEYS[1], self.secret('garage-messaging-status-token'))
+
+    def test_a_broker_password_is_never_saved_without_its_username(self):
+        _, output = self.run_tool('messages', ['garage-dev-v1', '', *KEYS])
+        self.assertNotIn(('secrets', 'garage-messaging-amqp-uri'), self.server.stored)
+        self.assertIn('Still to add: BROKER PASSWORD', output)
+        self.run_tool('messages', [*CREDENTIALS[:2], '', '', 'y', KEYS[2]])
+        self.assertIn('garage-dev-v1', self.secret('garage-messaging-amqp-uri'))
+        self.assertEqual(KEYS[0], self.secret('garage-messaging-encryption-key'))
 
     def test_status_counts_every_item(self):
         self.run_tool('generate')
@@ -150,7 +187,8 @@ class VaultSetupTests(unittest.TestCase):
     def test_items_match_the_names_the_api_may_read(self):
         vault = (AZURE / 'bootstrap/vault.tf').read_text().split('api_secrets = [')[1].split(']')[0]
         settings = (AZURE.parents[1] / 'deploy/k3s/api.yaml').read_text()
-        items = {*vault_setup.RANDOM_SECRETS, *(item.name for item in vault_setup.ITEMS), vault_setup.LATER}
+        items = {*vault_setup.RANDOM_SECRETS, *(item.name for item in vault_setup.ITEMS), vault_setup.LATER,
+                 *vault_setup.MESSAGES_SECRETS}
         self.assertEqual(items, set(re.findall(r'^\s+"([^"]+)"', vault, re.M)))
         self.assertEqual(items, set(re.findall(r'\bkey: ([a-z-]+)', settings)))
 

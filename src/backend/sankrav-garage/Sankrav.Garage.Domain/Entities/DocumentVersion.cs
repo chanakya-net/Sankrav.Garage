@@ -29,6 +29,12 @@ public sealed class DocumentVersion
     public Guid WorkshopId { get; private set; }
     public Guid JobId { get; private set; }
     public DocumentKind Kind { get; private set; }
+
+    /// <summary>
+    /// An intake receipt uses the same six digits by WhatsApp and by email. Other documents keep the longer code.
+    /// </summary>
+    public bool HasShortAccessCode => Kind == DocumentKind.Intake;
+
     public int Version { get; private set; }
     public int SchemaVersion { get; private set; }
     public string ContentJson { get; private set; } = string.Empty;

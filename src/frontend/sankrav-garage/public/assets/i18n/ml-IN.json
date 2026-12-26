@@ -250,6 +250,12 @@
         "Failed": "അയച്ചില്ല. വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ ഉപഭോക്താവിനെ വിളിക്കുക.",
         "Unconfirmed": "സ്ഥിരീകരിച്ചിട്ടില്ല. സന്ദേശം എത്തിയിരിക്കാം, അതിനാൽ ഉറപ്പാക്കാൻ ഉപഭോക്താവിനെ വിളിക്കുക."
       }
+    },
+    "whatsAppHistory": {
+      "DocumentLinkShared": "WhatsApp-ൽ ലിങ്ക് അയച്ചു",
+      "DocumentCodeEmailed": "WhatsApp-ൽ ആക്‌സസ് കോഡ് അയച്ചു",
+      "DocumentCodeEmailFailed": "WhatsApp-ന് ആക്‌സസ് കോഡ് അയയ്ക്കാനായില്ല",
+      "DocumentCodeResent": "WhatsApp-ൽ പുതിയ ആക്‌സസ് കോഡ് അയച്ചു"
     }
   },
   "staff": {
@@ -604,16 +610,26 @@
     "pdfPreparing": "PDF തയ്യാറാകുന്നു…",
     "shareMethod": {
       "share": "ഫോണിൽ നിന്ന് പങ്കിട്ടു",
-      "copy": "ലിങ്ക് പകർത്തി"
+      "copy": "ലിങ്ക് പകർത്തി",
+      "whatsapp": "WhatsApp-ൽ അയച്ചത്"
     },
     "lockReason": {
       "hourlyLimit": "10 തെറ്റായ ശ്രമങ്ങൾ (1 മണിക്കൂർ ലോക്ക്)",
-      "dailyLimit": "30 തെറ്റായ ശ്രമങ്ങൾ (വീണ്ടും അയയ്ക്കുന്നതുവരെ ലോക്ക്)"
+      "dailyLimit": "30 തെറ്റായ ശ്രമങ്ങൾ (വീണ്ടും അയയ്ക്കുന്നതുവരെ ലോക്ക്)",
+      "shortCodeLimit": "5 തെറ്റായ ശ്രമങ്ങൾ (വീണ്ടും അയയ്ക്കുന്നതുവരെ ലോക്ക്)"
     },
     "kindTitle": {
       "Intake": "ഇൻടേക്ക് രസീത്",
       "Estimate": "എസ്റ്റിമേറ്റ്",
       "Completion": "പണി പൂർത്തിയായ സംഗ്രഹം"
+    },
+    "linkAndCodeByWhatsApp": "ആക്‌സസ് കോഡും ലിങ്കും ഉപഭോക്താവിന് WhatsApp-ൽ ({{ phone }}) അയയ്ക്കുന്നു.",
+    "codeByWhatsApp": "ആക്‌സസ് കോഡ് ഉപഭോക്താവിന് WhatsApp-ൽ ({{ phone }}) അയയ്ക്കുന്നു. ഈ ലിങ്കും അവർക്ക് അയയ്ക്കുക: അവർക്ക് രണ്ടും ആവശ്യമാണ്.",
+    "codeByWhatsAppOrEmail": "ഉപഭോക്താവിന് ആക്‌സസ് കോഡ് WhatsApp-ൽ ലഭിക്കും, WhatsApp സാധ്യമല്ലെങ്കിൽ ഇമെയിലിൽ ലഭിക്കും.",
+    "whatsAppStatus": {
+      "Queued": "കോഡ് ഇതുവരെ WhatsApp-ൽ അയച്ചിട്ടില്ല",
+      "Sent": "കോഡ് WhatsApp-ൽ അയച്ചു",
+      "Failed": "WhatsApp-ന് കോഡ് അയയ്ക്കാനായില്ല"
     }
   },
   "alerts": {
