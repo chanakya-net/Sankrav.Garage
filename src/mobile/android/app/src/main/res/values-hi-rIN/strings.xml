@@ -133,6 +133,10 @@
     <string name="jobs_history_job_delivered">गाड़ी सौंप दी गई</string>
     <string name="jobs_history_customer_changed">ग्राहक की जानकारी बदली गई</string>
     <string name="jobs_history_customer_message_requested">WhatsApp संदेश भेजने को कहा गया</string>
+    <string name="jobs_whatsapp_history_document_link_shared">WhatsApp पर लिंक भेजा गया</string>
+    <string name="jobs_whatsapp_history_document_code_emailed">WhatsApp पर एक्सेस कोड भेजा गया</string>
+    <string name="jobs_whatsapp_history_document_code_email_failed">WhatsApp एक्सेस कोड नहीं भेज सका</string>
+    <string name="jobs_whatsapp_history_document_code_resent">WhatsApp पर नया एक्सेस कोड भेजा गया</string>
     <string name="jobs_messages_title">WhatsApp संदेश</string>
     <string name="jobs_messages_allowed_yes">अनुमति है</string>
     <string name="jobs_messages_allowed_no">अनुमति नहीं है</string>
@@ -292,8 +296,10 @@
     <string name="documents_version_badge">सं. %1$s</string>
     <string name="documents_share_method_share">फ़ोन से साझा किया गया</string>
     <string name="documents_share_method_copy">लिंक कॉपी किया गया</string>
+    <string name="documents_share_method_whatsapp">WhatsApp पर भेजा गया</string>
     <string name="documents_lock_reason_hourly_limit">10 गलत प्रयास (1 घंटे के लिए लॉक)</string>
     <string name="documents_lock_reason_daily_limit">30 गलत प्रयास (पुनः भेजने तक लॉक)</string>
+    <string name="documents_lock_reason_short_code_limit">5 गलत प्रयास (पुनः भेजने तक लॉक)</string>
     <string name="work_kind_part">पार्ट</string>
     <string name="work_kind_labour">मज़दूरी</string>
     <string name="work_estimate_waiting">एस्टिमेट v%1$s: %2$s आइटम को मंज़ूरी चाहिए</string>
@@ -556,6 +562,12 @@
     <string name="documents_email_status_queued">कोड ईमेल अभी नहीं भेजा गया</string>
     <string name="documents_email_status_sent">कोड ईमेल भेजा गया</string>
     <string name="documents_email_status_failed">कोड ईमेल विफल रहा</string>
+    <string name="documents_whatsapp_status_queued">कोड अभी WhatsApp पर नहीं भेजा गया</string>
+    <string name="documents_whatsapp_status_sent">कोड WhatsApp पर भेजा गया</string>
+    <string name="documents_whatsapp_status_failed">WhatsApp कोड नहीं भेज सका</string>
+    <string name="documents_link_and_code_by_whatsapp">एक्सेस कोड और लिंक ग्राहक को WhatsApp (%1$s) पर भेजे जा रहे हैं।</string>
+    <string name="documents_code_by_whatsapp">एक्सेस कोड ग्राहक को WhatsApp (%1$s) पर भेजा जा रहा है। यह लिंक भी उन्हें भेजें: उन्हें दोनों चाहिए।</string>
+    <string name="documents_code_by_whatsapp_or_email">ग्राहक को एक्सेस कोड WhatsApp पर मिलेगा, और WhatsApp संभव न हो तो ईमेल से।</string>
     <string name="documents_link_status_active">सक्रिय</string>
     <string name="documents_link_status_locked">लॉक</string>
     <string name="documents_link_status_expired">समाप्त</string>

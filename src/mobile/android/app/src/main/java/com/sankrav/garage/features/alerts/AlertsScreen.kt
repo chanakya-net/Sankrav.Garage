@@ -1,8 +1,8 @@
 package com.sankrav.garage.features.alerts
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -28,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,8 +50,7 @@ import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 
 /**
- * Screen 15: newest first. Unread rows sit on a tinted surface with a heavier title; reading one opens its job's Work
- * through [onOpen]. [polling] says the list refreshes itself every minute because push is not in use.
+ * Screen 15: newest first. Unread alert cards carry a primary border and dot; tapping opens the job's Work tab.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,11 +61,10 @@ internal fun AlertsScreen(
 ) {
     val state = model.state
     val alerts = state.alerts
-    // Inside a server cooldown (Retry-After) nothing is sent: show the wait and disable every control that would send.
     val cooling = secondsUntil(state.retryAt) > 0
-    Column(Modifier.fillMaxSize().testTag("alerts")) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTag("alerts")) {
         AlertsHeader(model, cooling)
-        val inset = Modifier.padding(horizontal = Scale.gap)
+        val inset = Modifier.padding(horizontal = Scale.gap, vertical = Scale.xs)
         if (cooling) Box(inset) { retryCountdown(state.retryAt) }
         if (polling) NoticeBanner(stringResource(R.string.alerts_polling_notice), Tone.Info, inset)
         if (state.held) NoticeBanner(stringResource(R.string.alerts_unsaved_changes), Tone.Warning, inset)
@@ -87,7 +86,11 @@ internal fun AlertsScreen(
                     if (alerts.alerts.isEmpty()) {
                         EmptyState(stringResource(R.string.alerts_empty), Modifier.fillMaxSize())
                     } else {
-                        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = Scale.gap)) {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(Scale.gap),
+                            verticalArrangement = Arrangement.spacedBy(Scale.field),
+                        ) {
                             items(alerts.alerts, key = { it.id }) { alert -> AlertRow(alert) { onOpen(alert) } }
                         }
                     }
@@ -103,15 +106,23 @@ private fun AlertsHeader(
     cooling: Boolean,
 ) {
     val state = model.state
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = Scale.control).padding(start = Scale.gap, end = Scale.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.alerts_heading), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-        if (state.unread > 0) {
-            TextButton(onClick = model::markAllRead, enabled = !state.marking && !cooling, modifier = Modifier.testTag("alerts-read-all")) {
-                Text(stringResource(R.string.alerts_mark_all_read))
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), color = scheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Scale.control).padding(start = Scale.gap, end = Scale.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.alerts_heading), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                if (state.unread > 0) {
+                    TextButton(
+                        onClick = model::markAllRead,
+                        enabled = !state.marking && !cooling,
+                        modifier = Modifier.testTag("alerts-read-all"),
+                    ) { Text(stringResource(R.string.alerts_mark_all_read)) }
+                }
             }
+            HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
         }
     }
 }
@@ -124,45 +135,64 @@ private fun AlertRow(
     val scheme = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     val status = stringResource(if (alert.unread) R.string.alerts_unread else R.string.alerts_read)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(if (alert.unread) scheme.surfaceContainerHigh else scheme.surface)
-            .clickable(role = Role.Button, onClick = onOpen)
-            .semantics(mergeDescendants = true) { stateDescription = status }
-            .padding(horizontal = Scale.gap, vertical = Scale.field)
-            .testTag("alert-row"),
-        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+    Surface(
+        onClick = onOpen,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) { stateDescription = status }
+                .testTag("alert-row"),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, if (alert.unread) scheme.primary else scheme.outlineVariant),
     ) {
-        // Wraps rather than squeezing: at large text sizes the job number moves to its own line instead of vanishing.
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-            verticalArrangement = Arrangement.spacedBy(Scale.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            PlateBadge(alert.registration)
-            Text(stringResource(R.string.jobs_job_number, alert.jobNumber), style = NumberType.body)
+        Column(Modifier.padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FlowRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+                    verticalArrangement = Arrangement.spacedBy(Scale.xs),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PlateBadge(alert.registration)
+                    Text(
+                        stringResource(R.string.jobs_job_number, alert.jobNumber),
+                        style = NumberType.small,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+                    Text(
+                        WorkshopDates.formatShort(alert.createdAt.toString(), null, locale),
+                        style = NumberType.small,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    if (alert.unread) Box(Modifier.size(Scale.dot).background(scheme.primary, Scale.pill))
+                }
+            }
             Text(
-                WorkshopDates.formatShort(alert.createdAt.toString(), null, locale),
-                style = NumberType.small,
-                color = scheme.onSurfaceVariant,
+                alertText(alert),
+                style = if (alert.unread) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
             )
-        }
-        Text(
-            alertText(alert),
-            style = if (alert.unread) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge,
-        )
-        alert.customerComment?.takeIf { it.isNotBlank() }?.let { comment ->
-            Text(
-                stringResource(R.string.alerts_customer_comment, comment),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
+            alert.customerComment?.takeIf { it.isNotBlank() }?.let { comment ->
+                Surface(Modifier.fillMaxWidth(), shape = Scale.corner, color = scheme.surfaceContainerLow) {
+                    Text(
+                        stringResource(R.string.alerts_customer_comment, comment),
+                        modifier = Modifier.padding(Scale.field),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
-    HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
 }
 
 /** The alert's sentence. An alert without an estimate version uses wording that does not mention one. */

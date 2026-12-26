@@ -36,10 +36,13 @@ internal data class LinkDraft(
     val deleteAfterDelivery: Boolean,
     val deleteDays: String,
 ) {
-    val emailChanged get() = !email.trim().equals(savedEmail.orEmpty(), ignoreCase = true)
+    /** Approved WhatsApp wording names the vehicle intake, so other documents still require an email. */
+    val canUseWhatsApp get() = version.kind == com.sankrav.garage.core.documents.DocumentKind.Intake
+    val emailChanged get() = email.trim().isNotEmpty() && !email.trim().equals(savedEmail.orEmpty(), ignoreCase = true)
+    val emailValid get() = if (canUseWhatsApp && email.isBlank()) true else DocumentRules.validEmail(email)
     val valid
         get() =
-            DocumentRules.validEmail(email) &&
+            emailValid &&
                 DocumentRules.validDays(days.trim().toIntOrNull()) &&
                 (!deleteAfterDelivery || DocumentRules.validDays(deleteDays.trim().toIntOrNull()))
 
@@ -100,6 +103,7 @@ internal data class DocumentsState(
     val preparing: Set<String> = emptySet(),
     val handoff: PdfHandoff? = null,
     val reconcileLinks: Boolean = false,
+    val photoRenewalEnded: Int = 0,
 ) {
     val writeable get() = !busy && retryAt == null && pending.isEmpty() && !loadFailed
 

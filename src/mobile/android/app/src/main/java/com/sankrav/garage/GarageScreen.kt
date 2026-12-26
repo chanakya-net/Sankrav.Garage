@@ -60,6 +60,7 @@ import com.sankrav.garage.features.auth.AuthRoute
 import com.sankrav.garage.features.auth.PortalButton
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeRoute
+import com.sankrav.garage.features.jobs.JobTab
 import com.sankrav.garage.features.jobs.JobsModel
 import com.sankrav.garage.features.photos.IntakePhotos
 import com.sankrav.garage.features.staff.StaffModel
@@ -285,6 +286,11 @@ private fun ActiveContent(
     fold: Fold?,
     snackbar: SnackbarHostState,
 ) {
+    val jobs by features.jobs.state.collectAsStateWithLifecycle()
+    val onDocuments = !state.intake && state.destination == Destination.Jobs && jobs.detail?.tab == JobTab.Documents
+    LaunchedEffect(onDocuments) {
+        if (!onDocuments) features.tabs.documents.cancelAutoSend()
+    }
     if (state.intake) {
         AdaptiveFrame(fold) {
             IntakeRoute(

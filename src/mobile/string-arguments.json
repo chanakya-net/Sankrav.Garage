@@ -139,6 +139,12 @@
   "documents_code_resent": [
     "email"
   ],
+  "documents_link_and_code_by_whatsapp": [
+    "phone"
+  ],
+  "documents_code_by_whatsapp": [
+    "phone"
+  ],
   "alerts_title": [
     "count"
   ],

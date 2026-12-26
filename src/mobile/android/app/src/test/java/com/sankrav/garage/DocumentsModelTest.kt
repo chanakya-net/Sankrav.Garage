@@ -36,6 +36,7 @@ internal class DocumentsModelTest {
                 "GET /api/jobs/$JOB_ID/documents" -> json(200, documentsJson(""))
                 "GET /api/jobs/$JOB_ID/photos" -> json(200, if (reads.getAndIncrement() == 0) before else after)
                 "POST /api/jobs/$JOB_ID/documents" -> json(201, versionJson(language = "kn-IN", photoCount = 1))
+                "POST /api/documents/$DOC_ID/links" -> json(400, """{"code":"DocumentLink.EmailRequired"}""")
                 else -> null
             }
         }.use { h ->
@@ -111,6 +112,30 @@ internal class DocumentsModelTest {
             h.act {
                 val token = requireNotNull(docs.links.shareToken())
                 assertTrue(docs.links.takeChooser(token))
+                assertTrue(!docs.links.takeChooser(token))
+            }
+            h.done(docs)
+        }
+    }
+
+    @Test
+    fun intakeShareSentByWhatsAppSkipsPhoneChooser() {
+        JobsHarness { request ->
+            when (route(request)) {
+                "GET /api/jobs/$JOB_ID/documents" -> json(200, documentsJson())
+                "GET /api/jobs/$JOB_ID/photos" -> json(200, "[]")
+                "POST /api/jobs/$JOB_ID/documents" -> json(201, versionJson(photoCount = 0))
+                "POST /api/documents/$DOC_ID/links" -> json(201, createdLinkJson(recipient = "+91 ****12", linkSentByWhatsApp = true))
+                else -> null
+            }
+        }.use { h ->
+            val docs = documentsModel(h)
+            h.act { docs.bind(h.workspace, detail().copy(customerEmail = null), documentsHost()) }
+            h.waitFor { !docs.state.busy && docs.state.documents != null }
+            h.act { docs.shareReceipt() }
+            h.waitFor { !docs.state.busy && docs.state.sheet is DocumentSheet.Created }
+            h.act {
+                val token = requireNotNull(docs.links.shareToken())
                 assertTrue(!docs.links.takeChooser(token))
             }
             h.done(docs)

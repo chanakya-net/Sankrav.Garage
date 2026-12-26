@@ -40,10 +40,12 @@ internal class DocumentLinks(
         version: DocumentVersionDto,
         repo: DocumentRepository,
         recipient: String?,
+        launchChooser: Boolean = true,
     ) {
         val draft = defaults(version) ?: return
-        if (draft.valid && draft.savedEmail == recipient) {
-            createLink(repo, draft, launchChooser = true)
+        val expected = recipient?.trim()?.ifEmpty { null }
+        if (draft.valid && draft.savedEmail == expected) {
+            createLink(repo, draft, launchChooser = launchChooser, fallbackToSheet = draft.email.isBlank())
         } else {
             model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
         }
@@ -81,34 +83,50 @@ internal class DocumentLinks(
         repo: DocumentRepository,
         draft: LinkDraft,
         launchChooser: Boolean,
+        fallbackToSheet: Boolean = false,
     ) {
         val job = model.detail ?: return
         if (!draft.valid || !model.desk) return
-        // The job may have closed while the sheet was open; the customer record is then left alone.
         val saveEmail = draft.saveToCustomer && draft.emailChanged && !job.workStatus.workLocked
+        val email = draft.email.trim().ifEmpty { null }
         val request =
             LinkRequest(
-                recipientEmail = draft.email.trim(),
+                recipientEmail = email,
                 expiresInDays = draft.days.trim().toInt(),
                 deleteAfterDeliveryDays = if (draft.deleteAfterDelivery) draft.deleteDays.trim().toInt() else null,
                 saveEmailToCustomer = saveEmail,
             )
         model.state = model.state.copy(error = null, notice = null, reconcileLinks = false)
-        val link =
-            try {
-                repo.createLink(draft.version.id, request)
-            } catch (failure: GarageFailure) {
-                if (!model.current(repo) || !uncertain(failure)) throw failure
-                reconcile(repo, failure)
-                return
-            }
+        val link = sendLink(repo, draft, request, fallbackToSheet && email == null) ?: return
         if (!model.current(repo)) return
-        val created = CreatedLink(draft.version, link, UUID.randomUUID().toString(), launchChooser = launchChooser)
-        val notice = R.string.documents_link_created
-        model.state = model.state.copy(sheet = DocumentSheet.Created(created), notice = notice, noticeArg = null)
+        val chooser = launchChooser && !link.linkSentByWhatsApp
+        val created = CreatedLink(draft.version, link, UUID.randomUUID().toString(), launchChooser = chooser)
+        model.state = model.state.copy(sheet = DocumentSheet.Created(created), notice = R.string.documents_link_created, noticeArg = null)
         if (saveEmail) model.host?.customerChanged?.invoke()
         refreshQuietly(repo)
     }
+
+    private suspend fun sendLink(
+        repo: DocumentRepository,
+        draft: LinkDraft,
+        request: LinkRequest,
+        fallbackToSheet: Boolean,
+    ): com.sankrav.garage.core.documents.CreatedLinkDto? =
+        try {
+            repo.createLink(draft.version.id, request)
+        } catch (failure: GarageFailure) {
+            if (fallbackToSheet && (failure as? ApiFailure)?.code == "DocumentLink.EmailRequired") {
+                if (model.current(repo)) {
+                    model.state = model.state.copy(sheet = DocumentSheet.Share(draft), error = null, notice = null)
+                }
+                null
+            } else if (!model.current(repo) || !uncertain(failure)) {
+                throw failure
+            } else {
+                reconcile(repo, failure)
+                null
+            }
+        }
 
     fun takeChooser(token: String): Boolean {
         val created = (model.state.sheet as? DocumentSheet.Created)?.created ?: return false

@@ -32,6 +32,7 @@ import com.sankrav.garage.core.work.desk
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.util.UUID
 
 /**
@@ -44,6 +45,7 @@ internal class DocumentsModel(
     private val journal: OperationJournal,
     private val pdfs: PdfStore,
     private val readinessInterval: Long = READINESS_INTERVAL_MS,
+    now: () -> Instant = Instant::now,
 ) : ViewModel() {
     var state by mutableStateOf(DocumentsState())
         internal set
@@ -59,22 +61,41 @@ internal class DocumentsModel(
     private var handoffs = 0L
     private var refreshPending = false
     private var checksStopped = false
+    private var queueLoaded = false
     private var waitingPhotos = false
     private var includeUploads = false
+    private var autoIntakeJob: String? = null
+    private val autoAttempted = mutableSetOf<String>()
     val links = DocumentLinks(this, viewModelScope)
+    val photos = DocumentPhotos(this, viewModelScope, now)
 
     fun reset() {
         task?.cancel()
         cooldown?.cancel()
         readiness?.cancel()
+        photos.reset()
         refreshPending = false
         checksStopped = false
+        queueLoaded = false
         waitingPhotos = false
         includeUploads = false
+        autoIntakeJob = null
+        autoAttempted.clear()
         repository = null
         host = null
         job = null
         state = DocumentsState()
+    }
+
+    /** Marks [jobId] as just confirmed from intake so Documents sends its first receipt once uploads settle. */
+    fun expectIntake(jobId: String) {
+        autoIntakeJob = jobId
+        autoAttempted.remove(jobId)
+    }
+
+    /** Staff left Documents before an automatic send started: cancel automatic sending for this visit. */
+    fun cancelAutoSend() {
+        autoIntakeJob = null
     }
 
     fun matches(
@@ -89,7 +110,9 @@ internal class DocumentsModel(
     ) {
         val fresh = !matches(workspace, detail)
         if (fresh) {
+            val expected = autoIntakeJob?.takeIf { it == detail.id }
             reset()
+            autoIntakeJob = expected
             repository = DocumentRepository(api, session, journal, pdfs, workspace, detail.id)
         }
         // An estimate, completion or delivery saved on Work advances the revision and may have frozen a new version.
@@ -100,6 +123,8 @@ internal class DocumentsModel(
             reload()
         } else if (advanced) {
             refresh()
+        } else if (photos.hasExpired()) {
+            photos.renew()
         }
     }
 
@@ -123,29 +148,26 @@ internal class DocumentsModel(
         withPhotos: Boolean = canCreate,
     ) {
         refreshPending = false
-        val settled = withPhotos && !waitingPhotos
+        val settled = withPhotos && queueLoaded && !waitingPhotos
         val documents = repo.load()
         if (!current(repo)) return
-        val photos = if (withPhotos) repo.savedPhotos() else state.photos
+        val savedPhotos = if (withPhotos) repo.savedPhotos() else state.photos
         if (!current(repo)) return
         val pending = repo.pending()
         if (!current(repo)) return
-        val ids = photos.map { it.id }
+        val ids = savedPhotos.map { it.id }
         val receipt = state.receipt ?: ReceiptDraft(DocumentRules.language(documents.defaultLanguage), ids)
         val selected = receipt.selected.filter { it in ids }
         // Keep language, order and deliberate deselections when the last staged upload finishes.
         val added = if (withPhotos && includeUploads) ids - state.photos.map { it.id }.toSet() else emptyList()
         if (settled && !waitingPhotos && !refreshPending) includeUploads = false
         val kept = receipt.copy(selected = (selected + added).distinct())
-        val ready =
-            documents.versions
-                .filter { it.pdfReady }
-                .map { it.id }
-                .toSet()
+        val ready = documents.versions.filter { it.pdfReady }.mapTo(mutableSetOf()) { it.id }
+        if (withPhotos) photos.refreshed()
         state =
             state.copy(
                 documents = documents,
-                photos = photos,
+                photos = savedPhotos,
                 receipt = kept,
                 pending = pending,
                 loadFailed = false,
@@ -154,25 +176,39 @@ internal class DocumentsModel(
         watchReadiness(repo)
     }
 
-    fun uploads(count: Int) {
-        val wasWaiting = waitingPhotos
+    /** [count] is null while the durable upload queue has not emitted yet, so automatic sending waits for it. */
+    fun uploads(count: Int?) {
+        if (count == null) {
+            queueLoaded = false
+            return
+        }
+        queueLoaded = true
         waitingPhotos = count > 0
-        if (waitingPhotos && firstReceipt) includeUploads = true
-        if (wasWaiting && !waitingPhotos && includeUploads) refresh()
+        if (waitingPhotos && firstReceipt && canCreate) includeUploads = true
+        if (!waitingPhotos && includeUploads) refresh() else maybeAutoSend()
     }
 
-    val firstReceipt: Boolean
-        get() {
-            val versions = state.documents?.versions ?: return true
-            return versions.none { it.kind == DocumentKind.Intake }
-        }
+    val firstReceipt: Boolean get() = state.documents?.versions?.none { it.kind == DocumentKind.Intake } ?: true
 
-    fun shareReceipt() {
+    fun shareReceipt() = startReceiptShare(automatic = false)
+
+    private fun maybeAutoSend() {
+        val jobId = repository?.jobId ?: return
+        val ready =
+            autoIntakeJob == jobId && jobId !in autoAttempted && state.documents != null && firstReceipt && canCreate &&
+                state.writeable && state.error == null && queueLoaded && !waitingPhotos && !includeUploads && !refreshPending
+        if (!ready) return
+        autoIntakeJob = null
+        autoAttempted += jobId
+        startReceiptShare(automatic = true)
+    }
+
+    private fun startReceiptShare(automatic: Boolean) {
         val receipt = state.receipt ?: return
         val revision = job?.revision ?: return
-        if (!canCreate || !state.writeable || waitingPhotos || !firstReceipt) return
-        val request = ReceiptRequest("Intake", revision, UUID.randomUUID().toString(), receipt.language, receipt.selected)
-        submit(request, retry = false, share = true)
+        val ready = !automatic || queueLoaded
+        if (!canCreate || !state.writeable || !ready || waitingPhotos || state.documents == null || !firstReceipt) return
+        submit(ReceiptRequest("Intake", revision, UUID.randomUUID().toString(), receipt.language, receipt.selected), false, true, automatic)
     }
 
     fun setLanguage(language: String) {
@@ -233,7 +269,8 @@ internal class DocumentsModel(
         request: ReceiptRequest,
         retry: Boolean,
         share: Boolean = false,
-        recipient: String? = job?.customerEmail?.trim(),
+        automatic: Boolean = false,
+        recipient: String? = job?.customerEmail?.trim()?.ifEmpty { null },
     ) = launchTask { repo ->
         state = state.copy(error = null, notice = null)
         when (val result = repo.saveReceipt(request, retry)) {
@@ -241,7 +278,7 @@ internal class DocumentsModel(
                 if (!current(repo)) return@launchTask
                 saved(result.value)
                 host?.refreshJob?.invoke()
-                if (share) links.offer(result.value, repo, recipient)
+                if (share) links.offer(result.value, repo, recipient, launchChooser = !automatic)
                 if (current(repo)) fetch(repo)
             }
 
@@ -314,18 +351,12 @@ internal class DocumentsModel(
         repository?.let { repo -> watchReadiness(repo) }
     }
 
-    private val waiting
-        get() =
-            state.preparing.isNotEmpty() ||
-                state.documents
-                    ?.versions
-                    .orEmpty()
-                    .any { !it.pdfReady }
+    private val waiting: Boolean
+        get() {
+            val versions = state.documents?.versions.orEmpty()
+            return state.preparing.isNotEmpty() || versions.any { !it.pdfReady }
+        }
 
-    /**
-     * A rendered PDF appears on a later read. Checks a few times while the tab is on screen, then stops the spinner and
-     * waits for staff. A PDF the list called ready but the download did not ([DocumentsState.preparing]) counts too.
-     */
     private fun watchReadiness(repo: DocumentRepository) {
         if (!waiting || checksStopped || readiness?.isActive == true) return
         readiness =
@@ -344,23 +375,20 @@ internal class DocumentsModel(
             fetch(repo, withPhotos = false)
             true
         } catch (_: GarageFailure) {
-            // StorageFailure is a GarageFailure too: a background read gives up quietly either way.
             false
         }
 
-    /** The tab left the screen or the app went to the background: background reads stop until [returned]. */
     fun stopChecks() {
         checksStopped = true
         readiness?.cancel()
+        photos.cancel()
     }
 
-    /** A job revision moved on while a request was running or cooling down: read once it has finished. */
     private fun refresh() {
         refreshPending = state.busy || coolingDown(state.retryAt)
         if (!refreshPending) launchTask { repo -> fetch(repo) }
     }
 
-    /** Called by the view once it has launched (or failed to launch) the handoff. */
     fun handedOff(
         id: Long,
         launched: Boolean,
@@ -369,11 +397,11 @@ internal class DocumentsModel(
         state = state.copy(handoff = null, error = if (launched) state.error else R.string.documents_no_viewer)
     }
 
-    /** Back on the tab, or back from the viewer: its temporary read access ends here and readiness checks resume. */
     fun returned() {
         revokeGrants()
         checksStopped = false
         repository?.takeIf(::current)?.let(::watchReadiness)
+        if (photos.hasExpired()) photos.renew()
     }
 
     fun revokeGrants() = pdfs.revokeAll()
@@ -381,22 +409,26 @@ internal class DocumentsModel(
     internal fun launchTask(block: suspend (DocumentRepository) -> Unit) {
         val repo = repository ?: return
         if (!current(repo) || state.busy || coolingDown(state.retryAt)) return
+        photos.cancel()
         state = state.copy(busy = true)
-        // A background readiness read must not land on top of what this task reads or writes. It restarts afterwards.
         readiness?.cancel()
         task =
             viewModelScope.launch {
                 try {
                     block(repo)
                 } catch (_: StorageFailure) {
-                    // Caught first: a StorageFailure is also a GarageFailure, but it is the phone's, not the server's.
                     if (current(repo)) state = state.copy(error = R.string.documents_storage_failed, notice = null)
                 } catch (failure: GarageFailure) {
                     if (current(repo) && !lost(failure)) failed(repo, failure)
                 } finally {
                     if (current(repo)) {
                         state = state.copy(busy = false)
-                        if (refreshPending) refresh() else watchReadiness(repo)
+                        if (refreshPending) {
+                            refresh()
+                        } else {
+                            watchReadiness(repo)
+                            maybeAutoSend()
+                        }
                     }
                 }
             }
@@ -411,10 +443,6 @@ internal class DocumentsModel(
         cool(repo, (failure as? ApiFailure)?.retryAt)
     }
 
-    /**
-     * A stale revision or a job closed elsewhere: take the server's current job when it sent one, otherwise read it, so
-     * the next preview or save uses the latest revision instead of failing the same way again.
-     */
     private fun jobChanged(
         repo: DocumentRepository,
         failure: ApiFailure,
@@ -441,7 +469,7 @@ internal class DocumentsModel(
 
     internal fun cool(
         repo: DocumentRepository,
-        until: java.time.Instant?,
+        until: Instant?,
     ) {
         if (!coolingDown(until)) return
         state = state.copy(retryAt = until)
@@ -451,7 +479,7 @@ internal class DocumentsModel(
                 waitFor(until?.plusMillis(1))
                 if (!current(repo)) return@launch
                 state = state.copy(retryAt = null)
-                if (refreshPending) refresh()
+                if (refreshPending) refresh() else maybeAutoSend()
             }
     }
 

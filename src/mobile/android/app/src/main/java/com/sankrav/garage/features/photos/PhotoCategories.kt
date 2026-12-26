@@ -1,16 +1,21 @@
 package com.sankrav.garage.features.photos
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -18,8 +23,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,11 +36,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import com.sankrav.garage.R
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.localizedCount
+import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
+import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
+
+private val FILTER_ORDER = listOf(Kind.All, Kind.FuelGauge, Kind.Outside, Kind.Damage, Kind.Other)
 
 /** The same selection filters the gallery and sets the destination for free capture and import. */
 @Composable
@@ -46,7 +60,7 @@ internal fun CategoryChoices(capture: PhotoCapture) {
         modifier = Modifier.fillMaxWidth().testTag("photo-categories"),
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
     ) {
-        Kind.entries.forEach { kind ->
+        FILTER_ORDER.forEach { kind ->
             val selected = capture.filter == kind
             val label = stringResource(kind.label)
             FilterChip(
@@ -72,44 +86,135 @@ internal fun CategoryChoices(capture: PhotoCapture) {
     }
 }
 
+/** Top card showing honest guided inspection progress across Fuel gauge, 4 Outside views and Damage. */
 @Composable
-internal fun GalleryFilter(
-    capture: PhotoCapture,
+internal fun GuidedInspectionCard(
+    task: PhotoTask,
     kinds: List<String?>,
 ) {
-    var open by remember { mutableStateOf(false) }
-    val label = if (capture.filter == Kind.All) R.string.ui_categories else capture.filter.label
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.ui_count, stringResource(R.string.ui_photos), localizedCount(kinds.size.toLong())),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.weight(1f),
-        )
-        TextButton(
-            onClick = { open = true },
-            modifier = Modifier.testTag("photo-filter"),
-            enabled = !capture.busy && !capture.pickerOpen && !capture.choosing,
-        ) {
-            Text(stringResource(label))
-            Icon(painterResource(R.drawable.ic_expand_more), null)
+    val capture = task.capture
+    val enabled = !capture.busy && !capture.pickerOpen && !LocalBusy.current
+    val scheme = MaterialTheme.colorScheme
+    val fuelDone = kinds.any { it == Kind.FuelGauge.name }
+    val outsideCount = kinds.count { it == Kind.Outside.name }.coerceAtMost(OUTSIDE_TARGET)
+    val damageDone = kinds.any { it == Kind.Damage.name }
+    val totalDone = (if (fuelDone) 1 else 0) + outsideCount + (if (damageDone) 1 else 0)
+    Surface(
+        onClick = {
+            task.dismissRemoval()
+            capture.start(true)
+        },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().testTag("guided-card"),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.photos_guide_start),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    localizedCount(totalDone.toLong()) + "/" + localizedCount(Prompt.entries.size.toLong()),
+                    style = NumberType.small,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+            ) {
+                GuidedStatusPill(stringResource(R.string.photos_kind_fuel_gauge), fuelDone)
+                val outsideProgress = localizedCount(outsideCount.toLong()) + "/" + localizedCount(OUTSIDE_TARGET.toLong())
+                GuidedStatusPill(
+                    stringResource(R.string.ui_count, stringResource(R.string.photos_kind_outside), outsideProgress),
+                    outsideCount >= OUTSIDE_TARGET,
+                )
+                GuidedStatusPill(stringResource(R.string.photos_kind_damage), damageDone)
+            }
         }
     }
-    if (open) {
-        GarageSheet(onDismiss = { open = false }, title = stringResource(R.string.photos_choose_category)) {
-            Kind.entries.forEach { kind ->
-                val count = kinds.count { kind == Kind.All || kind.name == it }
-                TextButton(
-                    onClick = {
-                        capture.filter = kind
-                        open = false
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("category-" + kind.name),
+}
+
+@Composable
+private fun GuidedStatusPill(
+    label: String,
+    done: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val success = toneColors(Tone.Success)
+    Surface(
+        shape = Scale.pill,
+        color = if (done) success.container else scheme.surfaceContainerLowest,
+        contentColor = if (done) success.content else scheme.onSurfaceVariant,
+        border = BorderStroke(Scale.stroke, if (done) success.accent else scheme.outlineVariant),
+    ) {
+        Row(
+            Modifier.padding(horizontal = Scale.field, vertical = Scale.xs),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+        ) {
+            if (done) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = null,
+                    modifier = Modifier.size(Scale.iconSm),
+                    tint = success.accent,
+                )
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+    }
+}
+
+private const val OUTSIDE_TARGET = 4
+
+/** Direct horizontal pill filter bar for photo categories. */
+@Composable
+internal fun GalleryFilter(capture: PhotoCapture) {
+    val scheme = MaterialTheme.colorScheme
+    val enabled = !capture.busy && !capture.pickerOpen && !capture.choosing
+    val categoriesLabel = stringResource(R.string.ui_categories)
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .semantics { contentDescription = categoriesLabel }
+                .testTag("photo-filter"),
+        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FILTER_ORDER.forEach { kind ->
+            val isSelected = capture.filter == kind
+            Surface(
+                onClick = { capture.filter = kind },
+                enabled = enabled,
+                modifier =
+                    Modifier
+                        .heightIn(min = Scale.chipHeight)
+                        .semantics { selected = isSelected }
+                        .testTag("category-" + kind.name),
+                shape = Scale.pill,
+                color = if (isSelected) scheme.primary else scheme.surfaceContainerLowest,
+                contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
+                border = if (isSelected) null else BorderStroke(Scale.stroke, scheme.outlineVariant),
+            ) {
+                Box(
+                    Modifier.padding(horizontal = Scale.gap, vertical = Scale.xs),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        stringResource(R.string.ui_count, stringResource(kind.label), localizedCount(count.toLong())),
-                        Modifier.weight(1f),
-                    )
-                    if (capture.filter == kind) Icon(painterResource(R.drawable.ic_check), null)
+                    Text(stringResource(kind.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }
         }
@@ -125,34 +230,55 @@ internal fun CaptureOptions(
     val capture = task.capture
     val enabled = !capture.busy && !capture.pickerOpen && !LocalBusy.current
     var options by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
     val camera = {
         task.dismissRemoval()
         capture.start(false)
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        FlowRow(horizontalArrangement = Arrangement.Center) {
-            TextButton(enabled = enabled, onClick = {
-                task.dismissRemoval()
-                capture.start(true)
-            }) { Text(stringResource(R.string.photos_guide_start)) }
-            TextButton(onClick = { options = true }) { Text(stringResource(R.string.photos_details_location)) }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        BoxWithConstraints(Modifier.padding(horizontal = Scale.gap, vertical = Scale.sm).widthIn(max = Scale.form).fillMaxWidth()) {
-            if (maxWidth >= Scale.compact && LocalDensity.current.fontScale <= 1.3f) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                    GalleryButton(Modifier.weight(1f), enabled, pick)
-                    CaptureButton(Modifier.weight(1.3f), enabled, camera)
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                    GalleryButton(Modifier.fillMaxWidth(), enabled, pick)
-                    CaptureButton(Modifier.fillMaxWidth(), enabled, camera)
+    Surface(Modifier.fillMaxWidth(), color = scheme.surfaceContainerLowest) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
+            BoxWithConstraints(Modifier.padding(horizontal = Scale.gap, vertical = Scale.field).widthIn(max = Scale.form).fillMaxWidth()) {
+                if (maxWidth >= Scale.compact && LocalDensity.current.fontScale <= 1.3f) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm), verticalAlignment = Alignment.CenterVertically) {
+                        LocationButton { options = true }
+                        GalleryButton(Modifier.weight(1f), enabled, pick)
+                        CaptureButton(Modifier.weight(1.25f), enabled, camera)
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm), verticalAlignment = Alignment.CenterVertically) {
+                            LocationButton { options = true }
+                            GalleryButton(Modifier.weight(1f), enabled, pick)
+                        }
+                        CaptureButton(Modifier.fillMaxWidth(), enabled, camera)
+                    }
                 }
             }
         }
     }
     if (options) GarageSheet(onDismiss = { options = false }, title = stringResource(R.string.photos_details_location)) { location() }
+}
+
+@Composable
+private fun LocationButton(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.size(Scale.control),
+        shape = Scale.tile,
+        color = scheme.surfaceContainerLow,
+        contentColor = scheme.onSurfaceVariant,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_location),
+                contentDescription = stringResource(R.string.photos_details_location),
+                modifier = Modifier.size(Scale.icon),
+            )
+        }
+    }
 }
 
 @Composable

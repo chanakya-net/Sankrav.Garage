@@ -62,10 +62,12 @@ losing in-progress state:
   optional photos and then the required rough estimate. Only Open job submits. Confirmation opens Documents.
   After the journal commits the new job ID on staged photos, the submitter wakes the outbox even in the background.
   The first receipt waits for active uploads and preserves the chosen language and photo order. Failed or blocked
-  photos remain in Photos for review. Share records the saved version before requesting the customer link, so a
-  failed link can be retried from that version. It uses the displayed customer email and workshop defaults.
-  If there is no email, staff enter one in the existing link form. Only a tap can create a receipt or email a code.
-  The created link has a one-shot chooser flag which the resumed view consumes before opening Android Sharesheet.
+  photos remain in Photos for review. Once documents and uploads settle after a confirmed intake (and while staff stay
+  on Documents), Android automatically freezes the first intake receipt and creates the customer link once per job,
+  matching the web flow: it sends the link and access code by WhatsApp when no email is set and WhatsApp is enabled,
+  never opens the Android Sharesheet automatically, and opens the link form cleanly when email is required or changed
+  meanwhile. Manual share records the saved version before requesting the link and uses a one-shot chooser flag when
+  WhatsApp did not deliver the link.
 - **Layout.** Pre-shell screens use `resolveLayout(navigation = false)` with the brand companion beside sign-in; the
   shell resolves the area below its top bar with navigation and hands destinations the layout in their own coordinates.
   The keyboard pads panes, never the whole window, so it cannot collapse a two-pane layout.

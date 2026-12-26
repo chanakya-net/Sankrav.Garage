@@ -1,21 +1,27 @@
 package com.sankrav.garage.features.jobs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,11 +60,7 @@ internal fun historyTimeline(
     events: List<JobEventDto>,
     timeZone: String,
     locale: Locale,
-): List<HistoryEventView> =
-    // The server already removes amounts this member may not see (HidePricesFromMechanics) and always sends a price
-    // change as priceChanged, which stays redacted. Hiding the amounts it does send again would hide them from every
-    // mechanic, so the history shows what arrived.
-    JobHistoryFormat.timeline(historyEvents(events), FormatContext(locale, timeZone, canSeePrices = true))
+): List<HistoryEventView> = JobHistoryFormat.timeline(historyEvents(events), FormatContext(locale, timeZone, canSeePrices = true))
 
 @Composable
 internal fun HistoryTab(
@@ -70,7 +72,11 @@ internal fun HistoryTab(
     val events = (history as? Load.Ready)?.value
     val views =
         remember(events, job.timeZone, locale) { events?.let { historyTimeline(it, job.timeZone, locale) } }
-    LazyColumn(Modifier.fillMaxSize().testTag("history")) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag("history"),
+        contentPadding = PaddingValues(Scale.gap),
+        verticalArrangement = Arrangement.spacedBy(Scale.field),
+    ) {
         when {
             history is Load.Failed -> {
                 item(key = "error") {
@@ -88,10 +94,7 @@ internal fun HistoryTab(
 
             else -> {
                 item(key = "zone") { ZoneNote(job.timeZone, locale) }
-                itemsIndexed(views, key = { _, view -> view.id }) { index, view ->
-                    if (index > 0) HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
-                    HistoryEntry(view)
-                }
+                items(views, key = { it.id }) { view -> HistoryEntry(view) }
             }
         }
     }
@@ -99,18 +102,30 @@ internal fun HistoryTab(
 
 @Composable
 private fun HistoryEntry(view: HistoryEventView) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field),
-        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
-        Text(view.title.resolve(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        val who = view.who
-        Text(
-            if (who.isNullOrBlank()) view.whenText else stringResource(R.string.jobs_detail_by_at, who, view.whenText),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        view.changes.forEach { ChangeLine(it) }
+        Row(
+            Modifier.fillMaxWidth().padding(Scale.cardPad),
+            horizontalArrangement = Arrangement.spacedBy(Scale.field),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(Modifier.padding(top = Scale.sm).size(Scale.dot).background(scheme.primary, Scale.pill))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                Text(view.title.resolve(), style = MaterialTheme.typography.titleSmall, color = scheme.onSurface)
+                val who = view.who
+                Text(
+                    if (who.isNullOrBlank()) view.whenText else stringResource(R.string.jobs_detail_by_at, who, view.whenText),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                view.changes.forEach { ChangeLine(it) }
+            }
+        }
     }
 }
 
@@ -122,16 +137,11 @@ private fun ZoneNote(
 ) {
     Text(
         stringResource(R.string.jobs_history_times_in, WorkshopDates.zoneName(timeZone, locale)),
-        modifier = Modifier.padding(start = Scale.gap, end = Scale.gap, top = Scale.field),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
-/**
- * One field change: the old value struck through, then the new one. A first value (nothing recorded before) shows
- * alone, and a redacted price shows neither amount.
- */
 @Composable
 private fun ChangeLine(change: HistoryChangeView) {
     val label = change.label.resolve()
@@ -160,7 +170,7 @@ private fun HistorySkeleton() {
         repeat(SKELETON_ENTRIES) { index ->
             if (index > 0) HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field),
+                Modifier.fillMaxWidth().padding(vertical = Scale.field),
                 verticalArrangement = Arrangement.spacedBy(Scale.sm),
             ) {
                 Box(Modifier.fillMaxWidth(TITLE_FRACTION).height(Scale.skeletonTitle).background(block, Scale.skeleton))

@@ -1,16 +1,22 @@
 package com.sankrav.garage.features.work
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -18,7 +24,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,11 +35,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.sankrav.garage.R
@@ -57,6 +70,7 @@ import com.sankrav.garage.core.work.WorkRules
 import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 import java.time.Instant
 
 @Composable
@@ -113,22 +127,7 @@ private fun WorkContent(
             }
             if (rules == null) return@LazyColumn
             items(state.pending, key = { it.id }) { PendingCard(it, rules, model) }
-            item("totals") {
-                SectionHeader(stringResource(R.string.work_lines_title))
-                if (rules.work.lines.isEmpty()) Text(stringResource(R.string.work_no_lines), Modifier.padding(vertical = Scale.field))
-                if (rules.canEdit) {
-                    FilledTonalButton(
-                        onClick = { model.edit(ItemEditor()) },
-                        enabled = state.writeable && !LocalBusy.current,
-                        modifier = Modifier.widthIn(max = Scale.regionMin).fillMaxWidth().heightIn(min = Scale.target),
-                        shape = Scale.tile,
-                    ) {
-                        Icon(painterResource(R.drawable.ic_add), null)
-                        Text(stringResource(R.string.work_add_line))
-                    }
-                }
-                WorkSummary(model, state, rules)
-            }
+            item("summary") { WorkSummary(model, state, rules) }
             items(rules.work.lines, key = { it.id }) { line -> WorkLine(line, rules, model) }
             item("estimates") { Estimates(rules, model) }
             if (rules.requests.isNotEmpty()) item("requests") { SectionHeader(stringResource(R.string.work_requests_title)) }
@@ -146,17 +145,100 @@ private fun WorkSummary(
     rules: WorkRules,
 ) {
     var show by rememberSaveable { mutableStateOf(false) }
-    if (rules.desk) WorkLink(R.string.work_favourites_title, onClick = model.favourites::open)
-    if (rules.seePrices && rules.work.lines.isEmpty()) {
-        TextButton(onClick = { show = !show }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.ui_cost), Modifier.weight(1f))
-            Icon(painterResource(if (show) R.drawable.ic_expand_more else R.drawable.ic_chevron_right), null)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+        if (rules.seePrices && rules.work.lines.isEmpty()) {
+            TextButton(onClick = { show = !show }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.ui_cost), Modifier.weight(1f))
+                Icon(painterResource(if (show) R.drawable.ic_expand_more else R.drawable.ic_chevron_right), null)
+            }
+            if (show) WorkTotals(rules)
+        } else {
+            WorkTotals(rules)
         }
-        if (show) WorkTotals(rules)
-    } else {
-        WorkTotals(rules)
+        if (rules.canEdit || rules.desk) WorkActionRow(model, state, rules)
+        SectionHeader(
+            text = stringResource(R.string.work_lines_title),
+            trailing =
+                if (!state.stale) {
+                    { WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload) }
+                } else {
+                    null
+                },
+        )
+        if (rules.work.lines.isEmpty()) {
+            Text(
+                stringResource(R.string.work_no_lines),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
-    if (!state.stale) WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload)
+}
+
+@Composable
+private fun WorkActionRow(
+    model: WorkModel,
+    state: WorkState,
+    rules: WorkRules,
+) {
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    if (stacked || !(rules.canEdit && rules.desk)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            if (rules.canEdit) AddLineButton(state, model, Modifier.fillMaxWidth())
+            if (rules.desk) FavouritesButton(model, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            AddLineButton(state, model, Modifier.weight(1f))
+            FavouritesButton(model, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun AddLineButton(
+    state: WorkState,
+    model: WorkModel,
+    modifier: Modifier,
+) {
+    FilledTonalButton(
+        onClick = { model.edit(ItemEditor()) },
+        enabled = state.writeable && !LocalBusy.current,
+        modifier = modifier.heightIn(min = Scale.control),
+        shape = Scale.tile,
+        contentPadding = PaddingValues(horizontal = Scale.field, vertical = Scale.sm),
+    ) {
+        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(Scale.icon))
+        Text(
+            stringResource(R.string.work_add_line),
+            Modifier.padding(start = Scale.xs),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun FavouritesButton(
+    model: WorkModel,
+    modifier: Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    OutlinedButton(
+        onClick = model.favourites::open,
+        enabled = !LocalBusy.current,
+        modifier = modifier.heightIn(min = Scale.control),
+        shape = Scale.tile,
+        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+        contentPadding = PaddingValues(horizontal = Scale.field, vertical = Scale.sm),
+    ) {
+        Text(
+            stringResource(R.string.work_favourites_title),
+            color = scheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -210,8 +292,17 @@ private fun PendingCard(
 }
 
 @Composable
-internal fun WorkCard(content: @Composable ColumnScope.() -> Unit) {
-    OutlinedCard(Modifier.fillMaxWidth(), shape = Scale.tile) {
+internal fun WorkCard(
+    danger: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = Scale.card,
+        color = scheme.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, if (danger) scheme.error else scheme.outlineVariant),
+    ) {
         Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.sm), content = content)
     }
 }
@@ -228,17 +319,28 @@ internal fun WorkLink(
 @Composable
 internal fun WorkTotals(rules: WorkRules) {
     val work = rules.work
+    val scheme = MaterialTheme.colorScheme
     if (!rules.seePrices) {
         NoticeBanner(stringResource(R.string.work_prices_hidden_banner), Tone.Info)
     } else {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(Scale.field),
-        ) {
-            Total(R.string.work_planned, work.plannedTotalPaise)
-            Total(R.string.work_approved, work.approvedTotalPaise)
-            Total(R.string.work_actual, work.actualTotalPaise)
+        WorkCard {
+            WorkTotalMetrics(work.plannedTotalPaise, work.approvedTotalPaise, work.actualTotalPaise)
+            val planned = work.plannedTotalPaise ?: 0L
+            val approved = work.approvedTotalPaise ?: 0L
+            if (planned > 0L) {
+                val fraction = (approved.toFloat() / planned.toFloat()).coerceIn(0f, 1f)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Scale.progressHeight)
+                        .clip(Scale.pill)
+                        .background(toneColors(Tone.Warning).accent),
+                ) {
+                    if (fraction > 0f) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(toneColors(Tone.Success).accent))
+                    }
+                }
+            }
         }
     }
     when (work.approvalState) {
@@ -248,13 +350,68 @@ internal fun WorkTotals(rules: WorkRules) {
 }
 
 @Composable
+private fun WorkTotalMetrics(
+    planned: Long?,
+    approved: Long?,
+    actual: Long?,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val amounts = listOfNotNull(planned, approved, actual).map(MoneyMath::formatRupees)
+    val style = NumberType.small
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columnWidthPx = with(density) { ((maxWidth - Scale.xs * 2) / 3 - Scale.sm * 2).toPx() }
+        val fitsRow =
+            density.fontScale <= 1.3f &&
+                amounts.all { text -> measurer.measure(text, style = style).size.width <= columnWidthPx }
+        if (fitsRow) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                Total(R.string.work_planned, planned, scheme.onSurface, Modifier.weight(1f), stacked = false)
+                Total(R.string.work_approved, approved, toneColors(Tone.Success).content, Modifier.weight(1f), stacked = false)
+                Total(R.string.work_actual, actual, scheme.onSurface, Modifier.weight(1f), stacked = false)
+            }
+        } else {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                Total(R.string.work_planned, planned, scheme.onSurface, Modifier.fillMaxWidth(), stacked = true)
+                Total(R.string.work_approved, approved, toneColors(Tone.Success).content, Modifier.fillMaxWidth(), stacked = true)
+                Total(R.string.work_actual, actual, scheme.onSurface, Modifier.fillMaxWidth(), stacked = true)
+            }
+        }
+    }
+}
+
+@Composable
 private fun Total(
     @StringRes title: Int,
     paise: Long?,
+    color: Color,
+    modifier: Modifier,
+    stacked: Boolean,
 ) {
-    Column(Modifier.padding(end = Scale.sm, bottom = Scale.sm)) {
-        Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
-        if (paise != null) Text(MoneyMath.formatRupees(paise), style = NumberType.title)
+    val scheme = MaterialTheme.colorScheme
+    Surface(modifier, shape = Scale.tile, color = scheme.surfaceContainerLow) {
+        if (stacked) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = Scale.field, vertical = Scale.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(title), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (paise != null) Text(MoneyMath.formatRupees(paise), style = NumberType.body, color = color)
+            }
+        } else {
+            Column(Modifier.padding(Scale.sm), verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
+                Text(
+                    stringResource(title),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (paise != null) Text(MoneyMath.formatRupees(paise), style = NumberType.small, color = color)
+            }
+        }
     }
 }
 

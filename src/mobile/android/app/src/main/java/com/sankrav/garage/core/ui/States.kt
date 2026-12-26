@@ -39,11 +39,13 @@ internal fun NoticeBanner(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    announce: Boolean = true,
 ) {
     val colors = toneColors(tone)
     val mode = if (tone == Tone.Danger) LiveRegionMode.Assertive else LiveRegionMode.Polite
+    val live = if (announce) Modifier.semantics { liveRegion = mode } else Modifier
     Surface(
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = mode },
+        modifier = modifier.fillMaxWidth().then(live),
         shape = Scale.corner,
         color = colors.container,
         contentColor = colors.content,

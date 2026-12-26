@@ -13,4 +13,5 @@
     <string name="ui_count">%1$s · %2$s</string>
     <string name="ui_next">Next</string>
     <string name="ui_cost">Cost summary</string>
+    <string name="ui_plate_ind" translatable="false">IND</string>
 </resources>

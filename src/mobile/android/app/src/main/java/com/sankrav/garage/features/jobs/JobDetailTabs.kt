@@ -8,27 +8,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.auth.Workspace
-import com.sankrav.garage.core.ui.OptionSheet
 import com.sankrav.garage.theme.Scale
 import kotlinx.coroutines.flow.drop
 
@@ -41,8 +42,8 @@ internal class TabHost(
 )
 
 /**
- * The job's sections as swipeable pages under a scrollable tab row. Only tabs that exist are shown. The selected tab
- * lives in the model, so folding or rotating keeps it.
+ * All job sections as direct swipeable tabs under a smooth scrollable tab row (no hidden "More" modal trap).
+ * The selected tab lives in the model, so folding or rotating keeps it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,14 +57,14 @@ internal fun JobTabs(
     val visible =
         remember(host.slots) {
             val available = visibleTabs(host.slots)
-            listOf(JobTab.Intake, JobTab.Work, JobTab.Photos, JobTab.Documents, JobTab.Notes, JobTab.History).filter { it in available }
+            listOf(JobTab.Intake, JobTab.Photos, JobTab.Work, JobTab.Documents, JobTab.Notes, JobTab.History).filter { it in available }
         }
+    val hasDocuments = JobTab.Documents in visible
     val index = visible.indexOf(detail.tab).coerceAtLeast(0)
     val pager = key(job.id) { rememberPagerState(initialPage = index) { visible.size } }
     val select by rememberUpdatedState<(JobTab) -> Unit>(actions::selectTab)
     LaunchedEffect(pager, index) { if (pager.currentPage != index) pager.animateScrollToPage(index) }
     LaunchedEffect(pager, visible) {
-        // A restored pager can contain an older page than the model (for example after guided intake).
         snapshotFlow { pager.settledPage }.drop(1).collect { page ->
             if (page == pager.targetPage) visible.getOrNull(page)?.let(select)
         }
@@ -72,9 +73,23 @@ internal fun JobTabs(
         SectionTabs(visible, index, host.slots, actions::selectTab)
         HorizontalPager(state = pager, modifier = Modifier.weight(1f).fillMaxWidth(), key = { visible[it] }) { page ->
             when (val tab = visible[page]) {
-                JobTab.Intake -> IntakeTab(state, detail, job, actions.intake) { JobMessagesSection(host.messages, host.workspace, job) }
-                JobTab.History -> HistoryTab(detail.history, job, actions::retryHistory)
-                else -> if (tab == detail.tab) SuppliedTab(host, tab, job)
+                JobTab.Intake -> {
+                    IntakeTab(
+                        state = state,
+                        detail = detail,
+                        job = job,
+                        actions = actions.intake,
+                        onDocuments = { actions.selectTab(JobTab.Documents) }.takeIf { hasDocuments },
+                    ) { JobMessagesSection(host.messages, host.workspace, job) }
+                }
+
+                JobTab.History -> {
+                    HistoryTab(detail.history, job, actions::retryHistory)
+                }
+
+                else -> {
+                    if (tab == detail.tab) SuppliedTab(host, tab, job)
+                }
             }
         }
     }
@@ -88,37 +103,42 @@ private fun SectionTabs(
     slots: List<JobTabSlot>,
     select: (JobTab) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val sections = stringResource(R.string.jobs_detail_tabs_label)
-    val main = visible.filter { it == JobTab.Intake || it == JobTab.Work || it == JobTab.Photos }
-    val others = visible - main.toSet()
     val labels = visible.associateWith { tabLabel(it, slots) }
-    var choosing by remember { mutableStateOf(false) }
-    PrimaryTabRow(
-        selectedTabIndex = index.coerceAtMost(main.size),
+    PrimaryScrollableTabRow(
+        selectedTabIndex = index,
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = sections },
+        containerColor = scheme.surfaceContainerLowest,
+        contentColor = scheme.primary,
+        edgePadding = Scale.field,
+        minTabWidth = Scale.target,
+        indicator = {
+            TabRowDefaults.PrimaryIndicator(
+                modifier = Modifier.tabIndicatorOffset(index, matchContentSize = true),
+                width = Dp.Unspecified,
+                color = scheme.primary,
+            )
+        },
+        divider = { HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant) },
     ) {
-        main.forEach { tab ->
-            Tab(selected = visible[index] == tab, onClick = { select(tab) }, modifier = Modifier.testTag("tab-" + tab.name)) {
-                Text(labels.getValue(tab), Modifier.padding(vertical = Scale.cardPad))
+        visible.forEach { tab ->
+            val selected = visible[index] == tab
+            Tab(
+                selected = selected,
+                onClick = { select(tab) },
+                modifier = Modifier.testTag("tab-" + tab.name),
+                selectedContentColor = scheme.primary,
+                unselectedContentColor = scheme.onSurfaceVariant,
+            ) {
+                Text(
+                    labels.getValue(tab),
+                    Modifier.padding(vertical = Scale.cardPad, horizontal = Scale.sm),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                )
             }
         }
-        val extra = visible[index].takeIf { it in others }
-        Tab(selected = extra != null, onClick = { choosing = true }, modifier = Modifier.testTag("tab-More")) {
-            Text(extra?.let { labels.getValue(it) } ?: stringResource(R.string.ui_more), Modifier.padding(vertical = Scale.cardPad))
-        }
-    }
-    if (choosing) {
-        OptionSheet(
-            title = sections,
-            options = others,
-            selected = visible[index],
-            label = { labels.getValue(it) },
-            onSelect = {
-                choosing = false
-                select(it)
-            },
-            onDismiss = { choosing = false },
-        )
     }
 }
 

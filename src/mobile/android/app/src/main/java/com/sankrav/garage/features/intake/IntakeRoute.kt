@@ -1,12 +1,17 @@
 package com.sankrav.garage.features.intake
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
@@ -35,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpRect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -132,8 +139,9 @@ internal fun IntakeScreen(
     posture: Fold? = null,
     photos: @Composable (String, () -> Unit) -> Unit = { _, _ -> },
 ) {
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.exclude(WindowInsets.ime))) {
+            IntakeStepBar(state.step)
             val finishing = state.step == IntakeStep.Photos || state.step == IntakeStep.Estimate
             IntakePanes(controlsFit = !finishing, modifier = Modifier.weight(1f), posture = posture) { layout ->
                 if (finishing) {
@@ -246,6 +254,40 @@ private fun ChooseVehicleHint() {
 }
 
 private val DESK_ROLES = setOf(WorkshopRole.Owner, WorkshopRole.Manager, WorkshopRole.Adviser)
+
+/** Clean 4-step progress strip across Customer, Details, Photos and Estimate. */
+@Composable
+private fun IntakeStepBar(step: IntakeStep) {
+    val active =
+        when (step) {
+            IntakeStep.Pick -> 1
+            IntakeStep.Details -> 2
+            IntakeStep.Photos -> 3
+            IntakeStep.Estimate -> 4
+        }
+    val scheme = MaterialTheme.colorScheme
+    val stepDescription = stringResource(R.string.photos_guide_step, active.toString(), INTAKE_TOTAL_STEPS.toString())
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(scheme.surfaceContainerLowest)
+            .padding(horizontal = Scale.gap, vertical = Scale.xs)
+            .semantics(mergeDescendants = true) { contentDescription = stepDescription },
+        horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+    ) {
+        repeat(INTAKE_TOTAL_STEPS) { index ->
+            val filled = index < active
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(Scale.xs)
+                    .background(if (filled) scheme.primary else scheme.surfaceContainerHigh, Scale.pill),
+            )
+        }
+    }
+}
+
+private const val INTAKE_TOTAL_STEPS = 4
 
 /** Places a pane at its resolved region inside [IntakePanes]. */
 internal fun Modifier.region(rect: DpRect) = offset(rect.left, rect.top).size(rect.right - rect.left, rect.bottom - rect.top)

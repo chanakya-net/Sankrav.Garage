@@ -34,7 +34,9 @@ import com.sankrav.garage.features.photos.PhotosTab
 import com.sankrav.garage.features.work.WorkHost
 import com.sankrav.garage.features.work.WorkModel
 import com.sankrav.garage.features.work.WorkTab
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 
 /** Cross-feature routing lives above the adaptive panes. No feature owns another feature's state. */
@@ -67,12 +69,22 @@ internal fun observeEvidence(
     workspace: Workspace,
     features: FeatureModels,
     online: Boolean,
-): List<OutboxItem> =
+): List<OutboxItem>? =
     key(workspace.epoch) {
         val tabs = features.tabs
         val jobs = features.jobs
-        val rows = remember { tabs.outbox.observe(workspace).catch { emit(emptyList()) } }
-        val queue by rows.collectAsStateWithLifecycle(emptyList())
+        val rows =
+            remember {
+                tabs.outbox
+                    .observe(workspace)
+                    .map<List<OutboxItem>, List<OutboxItem>?> { it }
+                    .retryWhen { _, _ ->
+                        emit(null)
+                        delay(QUEUE_RETRY_MS)
+                        true
+                    }
+            }
+        val queue by rows.collectAsStateWithLifecycle(initialValue = null)
         val scope = rememberCoroutineScope()
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
             // Back from a PDF viewer or the print service, whichever screen is showing: its read access ends.
@@ -96,7 +108,7 @@ internal fun observeEvidence(
                 }
             }
         }
-        queue.filter { it.belongsTo(workspace.scope) && !it.jobId.startsWith("intake:") }
+        queue?.filter { it.belongsTo(workspace.scope) && !it.jobId.startsWith("intake:") }
     }
 
 private suspend fun JobFeatures.wake() {
@@ -117,7 +129,7 @@ internal fun List<OutboxItem>.uploadingPhotos(jobId: String?): Int =
 internal fun JobDestination(
     workspace: Workspace,
     features: FeatureModels,
-    queue: List<OutboxItem>,
+    queue: List<OutboxItem>?,
     onAction: (ShellAction) -> Unit,
 ) {
     val jobs = features.jobs
@@ -125,10 +137,11 @@ internal fun JobDestination(
     val book by jobs.state.collectAsStateWithLifecycle()
     val id = book.selectedId
     BindJobState(book, jobs, tabs, workspace)
-    val photoCount = queue.uploadingPhotos(id)
+    val items = queue.orEmpty()
+    val photoCount = queue?.uploadingPhotos(id)
     val slots =
         listOf(
-            JobTabSlot(JobTab.Photos, photoCount) { scope ->
+            JobTabSlot(JobTab.Photos, photoCount ?: 0) { scope ->
                 PhotosTab(tabs.photos, scope.workspace, scope.job, scope.refreshJob)
             },
             JobTabSlot(JobTab.Work) { scope ->
@@ -144,7 +157,7 @@ internal fun JobDestination(
                     ),
                 )
             },
-            JobTabSlot(JobTab.Notes) { scope -> NotesTab(tabs.notes, scope.workspace, scope.job, queue) },
+            JobTabSlot(JobTab.Notes) { scope -> NotesTab(tabs.notes, scope.workspace, scope.job, items) },
             JobTabSlot(JobTab.Documents) { scope ->
                 val refresh = { if (jobs.state.value.selectedId == scope.job.id) jobs.openJob(scope.job.id) }
                 // A saved customer email leaves the job revision as it was, so Work reads its contact flags itself.
@@ -196,3 +209,5 @@ private fun BindJobState(
         }
     }
 }
+
+private const val QUEUE_RETRY_MS = 5_000L

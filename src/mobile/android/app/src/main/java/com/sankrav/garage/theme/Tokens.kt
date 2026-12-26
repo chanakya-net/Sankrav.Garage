@@ -37,6 +37,7 @@ internal object Scale {
     val iconLg = 24.dp
     val badge = 40.dp
     val symbol = 40.dp
+    val authEmblem = 56.dp
     val target = 48.dp
     val control = 52.dp
     val hero = 112.dp
@@ -57,12 +58,22 @@ internal object Scale {
     val fuelSegmentReadOnly = 10.dp
     val fuelGap = 4.dp
 
-    /** Indian registration plate. */
+    /** Indian registration plate (HSRP). */
     val plateEdge = 1.5.dp
-    val plateCompactPadH = 6.dp
-    val plateCompactPadV = 2.dp
+    val plateCompactPadH = 8.dp
+    val plateCompactPadV = 3.dp
     val plateLargePadH = 12.dp
     val plateLargePadV = 6.dp
+    val plateIndCompact = 18.dp
+    val plateIndLarge = 22.dp
+    val plateChakra = 5.dp
+
+    /** Progress bars, indicators and avatars. */
+    val progressHeight = 7.dp
+    val dot = 8.dp
+    val avatar = 36.dp
+    val chipHeight = 36.dp
+    val fabPadding = 88.dp
 
     /** Bottom sheets: content padding, bottom breathing room and the widest a sheet grows. */
     val sheetPad = 24.dp
@@ -92,7 +103,7 @@ internal object Scale {
     val tile = RoundedCornerShape(WebTokens.radiusLg.dp)
     val card = RoundedCornerShape(WebTokens.radiusXl.dp)
     val dialog = RoundedCornerShape(28.dp)
-    val plate = RoundedCornerShape(4.dp)
+    val plate = RoundedCornerShape(5.dp)
     val skeleton = RoundedCornerShape(WebTokens.radiusXs.dp)
 }
 
@@ -102,10 +113,12 @@ internal const val MAX_SPLIT_FONT_SCALE = 1.65f
 /** Fuel is recorded in eighths: 0 is empty, 8 is full. */
 internal const val FUEL_STEPS = 8
 
-/** Registration plates keep a white face and dark characters in every palette and mode. */
+/** Registration plates keep a white face, dark ink and royal-blue IND strip in every palette and mode. */
 internal object PlateColors {
     val face = Color(0xFFFFFFFF)
-    val ink = Color(0xFF111418)
+    val ink = Color(0xFF0F172A)
+    val indBand = Color(0xFF1449B8)
+    val indInk = Color(0xFFFFFFFF)
 }
 
 private fun family(
@@ -157,10 +170,12 @@ internal val GarageTypography =
  * line up without a third typeface.
  */
 internal object NumberType {
+    val hero = title(30, 38).copy(fontFeatureSettings = TABULAR)
     val large = title(22, 30).copy(fontFeatureSettings = TABULAR)
     val title = title(18, 26).copy(fontFeatureSettings = TABULAR)
     val body = copy(17, 26, FontWeight.Medium).copy(fontFeatureSettings = TABULAR)
     val small = copy(14, 22, FontWeight.Medium).copy(fontFeatureSettings = TABULAR)
-    val plate = title(22, 28).copy(fontFeatureSettings = TABULAR, letterSpacing = 0.5.sp)
-    val plateCompact = title(16, 22).copy(fontFeatureSettings = TABULAR, letterSpacing = 0.3.sp)
+    val plate = title(20, 26).copy(fontFeatureSettings = TABULAR, letterSpacing = 0.6.sp)
+    val plateCompact = title(15, 20).copy(fontFeatureSettings = TABULAR, letterSpacing = 0.4.sp)
+    val plateInd = title(8, 9).copy(letterSpacing = 0.2.sp)
 }

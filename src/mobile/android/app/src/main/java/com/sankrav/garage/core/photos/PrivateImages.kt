@@ -30,13 +30,20 @@ private fun developmentUrl(
     url: okhttp3.HttpUrl,
     api: String,
 ): String? {
+    if (BuildConfig.EMULATOR_PHOTO_PORT <= 0) return null
     // Only the development flavor can reach Azurite through the emulator bridge or adb reverse.
-    val local = api.toHttpUrlOrNull()?.takeIf { !it.isHttps && it.host in setOf("10.0.2.2", "127.0.0.1") } ?: return null
-    val emulator = url.host in setOf("localhost", "127.0.0.1", local.host) && url.port == BuildConfig.EMULATOR_PHOTO_PORT
+    val apiUrl = api.toHttpUrlOrNull() ?: return null
+    val bridgeHost =
+        when {
+            !apiUrl.isHttps && apiUrl.host in setOf("10.0.2.2", "127.0.0.1") -> apiUrl.host
+            apiUrl.isHttps && apiUrl.host.endsWith(".sankrav.test") -> "127.0.0.1"
+            else -> return null
+        }
+    val emulator = url.host in setOf("localhost", "127.0.0.1", bridgeHost) && url.port == BuildConfig.EMULATOR_PHOTO_PORT
     if (!emulator || url.isHttps || !url.encodedPath.startsWith("/devstoreaccount1/")) return null
     return url
         .newBuilder()
-        .host(local.host)
+        .host(bridgeHost)
         .build()
         .toString()
 }

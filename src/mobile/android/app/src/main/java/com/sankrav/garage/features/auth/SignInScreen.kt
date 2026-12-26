@@ -2,10 +2,15 @@ package com.sankrav.garage.features.auth
 
 import android.content.ActivityNotFoundException
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
@@ -17,7 +22,7 @@ import com.sankrav.garage.theme.Tone
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun SignInForm(
+internal fun ColumnScope.SignInForm(
     model: AuthModel,
     state: AuthUiState,
     reason: SignedOutReason,
@@ -35,13 +40,15 @@ internal fun SignInForm(
         onClick = { model.start() },
         tag = "sign-in",
     )
-    PortalButton(model, devices = true)
+    PortalButton(model, devices = true, modifier = Modifier.align(Alignment.CenterHorizontally), subtle = true)
 }
 
 @Composable
 internal fun PortalButton(
     model: AuthModel,
+    modifier: Modifier = Modifier,
     devices: Boolean = false,
+    subtle: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -55,17 +62,27 @@ internal fun PortalButton(
             .makeText(context, R.string.sso_unavailable, android.widget.Toast.LENGTH_SHORT)
             .show()
     }
-    TextButton(onClick = {
-        scope.launch {
-            try {
-                CustomTabsIntent.Builder().build().launchUrl(context, (model.portal() + path).toUri())
-            } catch (_: ActivityNotFoundException) {
-                unavailable()
-            } catch (_: GarageFailure) {
-                unavailable()
-            }
+    val colors =
+        if (subtle) {
+            ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            ButtonDefaults.textButtonColors()
         }
-    }) {
+    TextButton(
+        onClick = {
+            scope.launch {
+                try {
+                    CustomTabsIntent.Builder().build().launchUrl(context, (model.portal() + path).toUri())
+                } catch (_: ActivityNotFoundException) {
+                    unavailable()
+                } catch (_: GarageFailure) {
+                    unavailable()
+                }
+            }
+        },
+        modifier = modifier,
+        colors = colors,
+    ) {
         Text(stringResource(if (devices) R.string.sso_everywhere else R.string.sso_manage))
     }
 }

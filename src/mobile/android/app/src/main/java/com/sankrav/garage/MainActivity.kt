@@ -86,7 +86,7 @@ internal class MainActivity : ComponentActivity() {
         factory {
             val app = services
             val store = AppearanceStore(applicationContext)
-            val hooks = FeatureHooks(auth, workshop, jobs, intake, shell)
+            val hooks = FeatureHooks(auth, workshop, jobs, intake, documents, shell)
             GarageModel(app.session, StoredAppearance(store), hooks, app::start, Connectivity(applicationContext).online)
         }
     }
@@ -199,6 +199,7 @@ private class FeatureHooks(
     private val workshop: WorkshopModel,
     private val jobs: JobsModel,
     private val intake: IntakeModel,
+    private val documents: DocumentsModel,
     private val shell: ShellFeatures,
 ) : ShellHooks {
     override fun resetWorkspace(signedOut: Boolean) {
@@ -209,10 +210,22 @@ private class FeatureHooks(
         shell.reset()
     }
 
-    override fun openJob(jobId: String) {
-        jobs.openJob(jobId)
-        jobs.selectTab(JobTab.Documents)
-    }
+    override fun openJob(jobId: String) = openCreatedJob(jobs, documents, jobId)
+}
+
+/**
+ * Opens a newly confirmed intake job on Documents and arms the automatic first receipt.
+ * Order matters: [JobsModel.openJob] resets the previous job's tab models, including [DocumentsModel], so
+ * [DocumentsModel.expectIntake] must run after it.
+ */
+internal fun openCreatedJob(
+    jobs: JobsModel,
+    documents: DocumentsModel,
+    jobId: String,
+) {
+    jobs.openJob(jobId)
+    documents.expectIntake(jobId)
+    jobs.selectTab(JobTab.Documents)
 }
 
 private class StoredAppearance(
