@@ -187,7 +187,7 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
         ArgumentNullException.ThrowIfNull(consent);
         var answeredAt = consent.AnsweredAt.ToUniversalTime();
         return new ContactUpdate(
-            $"consent:{consent.Reference}:{consent.TemplateKey}", "Grant", "", consent.TemplateKey, consent.Reference, answeredAt)
+            ConsentEventId(consent.Reference, consent.TemplateKey), "Grant", "", consent.TemplateKey, consent.Reference, answeredAt)
         {
             Recipient = consent.PhoneNumber,
             Notice = notice,
@@ -195,6 +195,8 @@ public sealed partial class SankravMessaging : ICustomerMessaging, IDisposable
             Until = answeredAt.AddYears(ConsentYears),
         };
     }
+
+    internal static string ConsentEventId(string reference, string template) => $"consent:{reference}:{template}";
 
     // A correct repeat is accepted again. A conflict means that Messages holds this answer with other content, such as
     // an older wording version, and would block the message, so it is a refusal and never counts as registered.

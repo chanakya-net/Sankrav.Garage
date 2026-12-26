@@ -19,7 +19,7 @@ public sealed class MessageTemplateNamesTests
     private const string PublishedId = "garage_inrake_car";
 
     private const string Manifest = """
-        [{"key":"garage_inrake_car","locale":"en-US","variant":"Text","number":1,"category":"AUTHENTICATION","named":false,
+        [{"key":"garage_inrake_car","locale":"en-US","variant":"Text","number":2,"category":"AUTHENTICATION","named":false,
           "header":[],"body":[{"name":"1","type":"Text","limit":15}],"buttons":[]},
          {"key":"garage_intake_form","locale":"en-US","variant":"Text","number":1,"category":"AUTHENTICATION","named":false,
           "header":[],"body":[{"name":"1","type":"Text","limit":15}],"buttons":[]},
@@ -47,7 +47,7 @@ public sealed class MessageTemplateNamesTests
         await messaging.SendAsync(Message(), Token);
 
         // The other template that is published under Garage's own name is not the one from the settings.
-        Assert.Equal([OwnName, "garage_document_ready"], templates.Select(t => t.Key));
+        Assert.Equal([(OwnName, 2), ("garage_document_ready", 1)], templates.Select(t => (t.Key, t.Number)));
         using var consent = JsonDocument.Parse(handler.Requests[1].Body);
         Assert.Equal(PublishedId, consent.RootElement.GetProperty("purpose").GetString());
         Assert.Equal(PublishedId, sent?.TemplateId);
@@ -92,6 +92,29 @@ public sealed class MessageTemplateNamesTests
 
         Assert.Equal(id, settings.TemplateNames[name]);
         Assert.Equal(valid, Failures(settings, false, Broker, Key).Length == 0);
+    }
+
+    /// <summary>Messages allows 128 characters, and the ID of a consent also holds its reference.</summary>
+    [Theory]
+    [InlineData(87, true)]
+    [InlineData(88, false)]
+    public void AnIdThatIsTooLongForAConsent_IsRefused(int length, bool valid) =>
+        Assert.Equal(valid, new MessageTemplateNames(new Dictionary<string, string> { [OwnName] = new('a', length) }).AreValid);
+
+    /// <summary>A button without room for the token would leave every link unsent, so the check must not call it ready.</summary>
+    [Theory]
+    [InlineData(45, true)]
+    [InlineData(44, false)]
+    public async Task ALinkButtonThatIsTooShort_IsNotReady(int limit, bool ready)
+    {
+        var manifest = Manifest.Replace("\"limit\":128", $"\"limit\":{limit}", StringComparison.Ordinal);
+        using var handler = new ScriptedHandler((HttpStatusCode.OK, manifest));
+        using var http = new HttpClient(handler, disposeHandler: false);
+        using var messaging = Create(Substitute.For<IMessageBridgePublisher>(), http);
+
+        var results = await new MessagingConnectionCheck(Options.Create(WithNames()), messaging).TemplatesAsync(Token);
+
+        Assert.Equal(ready, results.Single(r => r.Step == "Template garage_document_ready").Passed);
     }
 
     private static MessagingOptions WithNames() => new()

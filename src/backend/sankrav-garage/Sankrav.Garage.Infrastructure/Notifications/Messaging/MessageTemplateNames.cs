@@ -19,7 +19,8 @@ internal sealed class MessageTemplateNames(IReadOnlyDictionary<string, string> p
     ];
 
     public bool AreValid =>
-        published.All(pair => All.Contains(pair.Key) && UtilityWire.ValidId(pair.Value))
+        published.All(pair => All.Contains(pair.Key) && UtilityWire.ValidId(pair.Value)
+            && UtilityWire.ValidId(SankravMessaging.ConsentEventId(Guid.Empty.ToString("N"), pair.Value)))
         && All.Select(ToPublished).Distinct(StringComparer.Ordinal).Count() == All.Count;
 
     public string ToPublished(string name) => published.GetValueOrDefault(name, name);

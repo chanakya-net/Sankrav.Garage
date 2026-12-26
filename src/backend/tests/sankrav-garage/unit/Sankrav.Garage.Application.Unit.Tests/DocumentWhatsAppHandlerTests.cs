@@ -58,6 +58,38 @@ public sealed class DocumentWhatsAppHandlerTests
             command.Scope.WorkshopId, command.LinkId, Hash, false, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task WhenMessagesCannotAnswer_TheMessageIsTriedAgain()
+    {
+        var command = HandedOver("Accepted", false) with { IsHandedOver = false };
+        _messaging.RegisterConsentAsync(command.Consent, Arg.Any<CancellationToken>())
+            .Returns<ConsentOutcome>(_ => throw new HttpRequestException("Messages is down"));
+
+        await CreateSut().Handle(command, CancellationToken.None);
+
+        await _bus.Received(1).PublishAsync(
+            Arg.Is<DispatchDocumentWhatsAppMessage>(m => m.Attempt == 2 && !m.IsHandedOver), Arg.Any<DeliveryOptions>());
+    }
+
+    /// <summary>Messages also refuses a consent that is a few seconds ahead of its clock, so a fresh one gets another try.</summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(60, true)]
+    public async Task ARefusedConsent_NeverSendsTheMessage_AndOnlyAFreshOneIsTriedAgain(int ageInMinutes, bool isFinal)
+    {
+        var command = HandedOver("Accepted", false) with { IsHandedOver = false };
+        command = command with { Consent = command.Consent with { AnsweredAt = DateTimeOffset.UtcNow.AddMinutes(-ageInMinutes) } };
+        _messaging.RegisterConsentAsync(command.Consent, Arg.Any<CancellationToken>()).Returns(ConsentOutcome.Rejected);
+
+        await CreateSut().Handle(command, CancellationToken.None);
+
+        await _messaging.DidNotReceiveWithAnyArgs().SendAsync(default!, default);
+        await _persistence.Received(isFinal ? 1 : 0).FallBackToEmailAsync(
+            command.Scope.WorkshopId, command.LinkId, Hash, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        await _bus.Received(isFinal ? 0 : 1).PublishAsync(
+            Arg.Is<DispatchDocumentWhatsAppMessage>(m => m.Attempt == 2), Arg.Any<DeliveryOptions>());
+    }
+
     private DocumentWhatsAppHandler CreateSut()
     {
         var primitives = Substitute.For<IDocumentAccessCodePrimitives>();

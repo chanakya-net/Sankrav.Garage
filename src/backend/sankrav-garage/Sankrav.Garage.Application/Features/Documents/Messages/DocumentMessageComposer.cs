@@ -41,6 +41,9 @@ public static class DocumentMessageComposer
     private const string Locale = "en-US";
     private const string DocumentName = "intake receipt";
 
+    /// <summary>"d/" and the 32-byte token in Base64Url.</summary>
+    private const int LinkPathLength = 45;
+
     /// <summary>Messages refuses a code that is valid for longer than 90 minutes after the request.</summary>
     private static readonly TimeSpan Lifetime = TimeSpan.FromHours(1);
 
@@ -59,7 +62,7 @@ public static class DocumentMessageComposer
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(facts);
         var template = Newest(templates, LinkTemplateKey, "UTILITY");
-        if (template is not { Named: true, Header.Count: 0, Body.Count: 4, Buttons: [{ Type: "URL" }] })
+        if (template is not { Named: true, Header.Count: 0, Body.Count: 4, Buttons: [{ Type: "URL", Limit: >= LinkPathLength }] })
         {
             return null;
         }
