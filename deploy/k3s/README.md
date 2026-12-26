@@ -126,3 +126,18 @@ To replace the credentials, run step 2 again with the new ones and restart the A
 - The environment `dev-k3s` has a required reviewer and allows only the `main` branch. Its variables `K3S_API_URL` and `K3S_CA_CERT` have
   the same values as in Sankrav.Identity. It must never get an Azure identity.
 - The repository variable `K3S_RELEASES` must be `on`, or Release does nothing.
+
+## Kubernetes access during the WireGuard pilot
+
+Use the usual release or rollback from main. The approved job in `dev-k3s` uses peer `10.250.64.12/32`. Keep `K3S_API_URL` public for HTTPS probes and TLS identity. Keep `K3S_CA_CERT` unchanged.
+The operator registers the peer first, sets the environment secret `WG_PRIVATE_KEY` and variable `WG_SERVER_PUBLIC_KEY`,
+then selects `K3S_PRIVATE_API_URL=https://10.250.64.1:6443` last. Keep both new variables at environment level only. Only Kubernetes traffic takes the tunnel.
+Private releases require a main ancestor whose release script, library and token helper match the dispatch revision.
+If they differ, review and build a compatible version. Rollback uses main scripts with saved settings and images.
+Approve only trusted application commits. Scripts on this sudo-enabled runner could read the active peer key.
+Revoke it if exposure is suspected. Verify first because a failed release login can mark history as interrupted.
+
+Use the matching **Verify private connection** choice to check login and permissions without changing the release.
+If it fails, check the peer mapping, UDP 51820, handshake and certificate. There is no automatic retry over the public route.
+Only while public 6443 remains open, drain jobs, remove just the private URL and explicitly verify the public connection
+from a fresh main dispatch. Never rerun a historical workflow. Follow the [platform recovery guide](https://github.com/chanakya-net/Sankrav.Identity/tree/main/infra/azure/platform/wireguard).
