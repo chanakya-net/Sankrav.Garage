@@ -119,6 +119,7 @@ application's data must be copied back from there.
 ```bash
 bash .github/scripts/test-infrastructure.sh
 bash .github/scripts/test-delivery-contracts.sh
+python3 eng/bootstrap-packages.py
 docker build -f src/backend/sankrav-garage/Dockerfile.migrate -t garage-migration:test .
 bash .github/scripts/test-migration-image.sh garage-migration:test
 ```

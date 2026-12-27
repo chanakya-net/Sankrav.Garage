@@ -28,16 +28,15 @@ See the [backend](src/backend/sankrav-garage/README.md), [PWA](src/frontend/sank
 - `src/frontend/` — Angular PWA, shared UI, lint configuration and browser tests.
 - `src/mobile/` — native Android application and verification documentation.
 - `src/contracts/` — shared test contracts; `src/package.json` and `src/bun.lock` define the Bun workspace and install dependencies under `src/node_modules`.
-- `eng/identity/`, `eng/messaging/` — pinned Identity and Messages package feeds; `scripts/` — quality, database, identity and mobile tooling.
+- `eng/identity/`, `eng/messaging/` — [verified local package caches](eng/identity-packages.md); `scripts/` — quality, database, identity and mobile tooling.
 - `deploy/k3s/`, `infra/azure/`, `scripts/ops/` and `.github/` — cluster setup, Azure setup, the vault script and the delivery workflows; backend Identity guides are in `src/backend/sankrav-garage/identity/`.
 
 ## Build and test
 
-Run these commands from the repository root. Install the pinned .NET SDK and Bun version, Docker with Compose, and JDK 21 plus the Android SDK for Android work.
+Run these commands from the repository root. Install Python 3.9+, the pinned .NET SDK and Bun version, Docker with Compose, and JDK 21 plus the Android SDK for Android work.
 
 ```sh
-bash eng/verify-identity.sh
-bash eng/verify-messaging.sh
+python3 eng/bootstrap-packages.py
 bun install --cwd src --frozen-lockfile
 (cd src/backend && dotnet build Sankrav.Garage.slnx -c Release)
 (cd src/backend && dotnet test --solution Sankrav.Garage.slnx -c Release --no-build)
@@ -68,7 +67,7 @@ Read [AGENTS.md](AGENTS.md) before changing the repository. `CLAUDE.md` and `GEM
 
 ## Identity delivery operations
 
-Use the [verified Identity package set](eng/identity-packages.md) for local testing. Apply the additive SignalAttempts migration before starting updated workers.
+Use the [verified packages](eng/identity-packages.md) for local testing. Apply the additive SignalAttempts migration before starting updated workers.
 Keep the additive schema during application rollback. Older workers may not respect parking. Pause delivery before rollback and verify pending IDs and due times before resuming.
 
 Signal and review submissions can return 429 or 503. Keep the same ID and payload, observe Retry-After and leave protected operations pending. Credential refusals can be transient. Investigate repeated 401 or 403 responses before retrying. Twelve unsuccessful background attempts park the work.

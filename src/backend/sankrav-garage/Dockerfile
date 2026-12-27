@@ -7,10 +7,10 @@ WORKDIR /src
 COPY src/backend/NuGet.Config src/backend/NuGet.Config
 COPY eng/identity/ eng/identity/
 COPY eng/messaging/ eng/messaging/
-COPY eng/verify-identity.sh eng/verify-messaging.sh eng/
-RUN bash eng/verify-identity.sh && bash eng/verify-messaging.sh
 COPY src/.editorconfig src/.editorconfig
 COPY src/backend/global.json src/backend/Directory.Build.props src/backend/Directory.Build.targets src/backend/Directory.Packages.props src/backend/
+COPY eng/verify-packages.sh eng/
+RUN bash eng/verify-packages.sh
 COPY scripts/quality/SourceSizeAnalyzer.cs scripts/quality/SourceSizeAnalyzer.cs
 COPY src/backend/sankrav-garage/Sankrav.Garage.Domain/Sankrav.Garage.Domain.csproj src/backend/sankrav-garage/Sankrav.Garage.Domain/
 COPY src/backend/sankrav-garage/Sankrav.Garage.Application/Sankrav.Garage.Application.csproj src/backend/sankrav-garage/Sankrav.Garage.Application/

@@ -19,9 +19,8 @@ A hosted environment can collect the registration and its five credentials from 
 ## Build, Run, Test
 
 ```bash
-# Verify the pinned local package feeds before restore
-bash eng/verify-identity.sh
-bash eng/verify-messaging.sh
+# Fetch and verify both pinned package feeds before restore or Docker builds (Python 3.9+)
+python3 eng/bootstrap-packages.py
 
 # Build all backend projects and analyzers
 (cd src/backend && dotnet build Sankrav.Garage.slnx)
@@ -79,7 +78,7 @@ Garage can send WhatsApp messages to customers through Sankrav Messages. Two flo
 - Intake receipt: when an intake is finished on the web, the receipt and its share link are made without a press. The access code goes to the customer by WhatsApp (`garage_intake_form`), and so does the link (`garage_document_ready`). This needs messaging on, both templates published, an Indian mobile number and the customer's Yes. Otherwise, or when WhatsApp does not take the code, the code goes by email if there is an address. Messages are always in English. No migration is needed.
 - Job received: staff press **Send** on the job's Intake tab (web or Android) to tell the customer the vehicle was received. This one is never sent automatically. The button needs messaging on, the published template `garage_job_received` and an Indian mobile number for the customer (`+91` is added to ten digits when the customer is saved). Migration `JobMessages` adds one empty table, `job_messages` (keep it when rolling the application back); re-run the grants stage after it.
 - Consent: the customer form has a switch for WhatsApp messages, on by default. Only a customer whose saved answer is Yes can get a message, and Garage registers that answer with Messages first. Migration `CustomerConsent` adds columns to `customers` and `job_messages`, and no existing customer gets an answer; keep them when rolling the application back. See [Customer consent](messaging/job-received-message.md#customer-consent).
-- Packages: `MessageBridge.Contracts` and `MessageBridge.Publisher` come from `eng/messaging`. Run `bash eng/verify-messaging.sh` before restore. `2.0.0-preview.1.local.1` was packed on 2026-12-23 from the code now in [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93), before it was committed, so the commit named inside the packages does not contain that code. Replace them once that PR is merged: pack both with a new version, then update `Directory.Packages.props`, `eng/verify-messaging.sh` and `SHA256SUMS`.
+- Packages: prepare `MessageBridge.Contracts` and `MessageBridge.Publisher` with `python3 eng/bootstrap-packages.py` before restore. See the [package update instructions](../../../eng/identity-packages.md).
 - Settings: `Messaging:EnvironmentPrefix`, `ApplicationId`, `ApiBaseUrl`, `StatusToken`, `ContactToken` (registers consents), `ConsentNotice` (the version of the consent wording, the same as in Messages) and, for a private certificate authority, `CaCertificateFile`. `ContactToken` may be empty only in Development and Testing; no consent is registered then. The publisher reads `GARAGE_MESSAGING_AMQP_URI` and `GARAGE_MESSAGING_ENCRYPTION_KEY` straight from the environment. Outside Development and Testing the broker address must be `amqps://`.
 - Template names: `Messaging:TemplateNames:<Garage's name>` gives the ID of a template that has another one in this Messages environment, such as `Messaging__TemplateNames__garage_intake_form=garage_inrake_car`. Garage's own names are `garage_intake_form`, `garage_document_ready` and `garage_job_received`. `messaging-check` shows whether all three can be used, and what is published when one cannot. The access code template may have a fixed purpose or leave it to Garage, which then sends "Vehicle intake". Meta refuses a long purpose.
 - Test number: `Messaging:TestRecipient` sends every WhatsApp message to one Indian mobile number instead of the customer's. It is for local testing only: the API refuses to start with it outside Development and Testing.
