@@ -1,7 +1,5 @@
 # Android verification
 
-Distribution, foldable transition, and baseline profile verification helpers for the Sankrav Garage Android client.
-
 ## Distribution checks
 
 ```sh

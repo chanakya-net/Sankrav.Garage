@@ -10,6 +10,7 @@ distribution signing key was involved, so nothing here proves delivery of a real
 From the Garage repository root with JDK 21 and one booted Android device, run
 
 ```sh
+python3 eng/bootstrap-packages.py
 bun run --cwd src check:mobile
 bun run --cwd src check:android
 (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest)
@@ -54,8 +55,8 @@ format are enough to build and start the app.
 
 `StageThreeScreensTest` rendered Documents, Alerts and Staff at 360 dp in light and dark, at 2× text, and Staff
 unfolded at 884 dp. Review found and fixed a job number lost at 2× text, a truncated role picker, day labels that
-overflowed their fields and a mislabelled refresh action. See
-[the visit report](../../../.unslop-anything/visits/2026-12-18-0558-android-documents-alerts-staff.md).
+overflowed their fields and a mislabelled refresh action. Local review record
+`.unslop-anything/visits/2026-12-18-0558-android-documents-alerts-staff.md`.
 
 ## Review follow-up
 
@@ -93,7 +94,7 @@ only: version 26 deprecates `onNewToken` and the service implements its replacem
 
 - Real FCM delivery with a Firebase project: registration, a data message while the app is killed, in the background
   and in the foreground, a tap from the lock screen, and token rotation.
-- §8.5 cases 1, 2, 3 and 6 across process death on physical hardware, including a delayed push after a different
+- [§8.5](../SPEC.md#85-release-acceptance-scenarios) cases 1, 2, 3 and 6 across process death on physical hardware, including a delayed push after a different
   person signs in on the same phone.
 - The system print dialog, real share targets and a PDF viewer on hardware.
 - TalkBack across the three new screens.

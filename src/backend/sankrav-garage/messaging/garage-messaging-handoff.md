@@ -1,8 +1,7 @@
-# Customer messages: handoff
+# Customer messages
 
-Status on 2026-12-26. The intake receipt's access code and link go out by themselves when an intake is finished on the web. Staff can send the first message, **job received**, with a button on the job (web and Android). Messaging is off by default, and the message cannot be sent until its approved template is published to Garage.
-
-A plain summary of what was built and what is left is in [Job received message](job-received-message.md). Setup and commands are in the [backend README](../README.md#customer-messages). The rules a sending flow must keep are in the [architecture guide](../architecture_doc/architecture.md#customer-messages).
+See [connection setup](../README.md#customer-messages), [consent](job-received-message.md#customer-consent)
+and [security decisions](../architecture_doc/architecture.md#customer-messages).
 
 ## Owner's decisions
 
@@ -14,72 +13,31 @@ A plain summary of what was built and what is left is in [Job received message](
 - Customer consent (changed on 2026-12-25): a switch on the customer form, on by default, with no time limit. See [Customer consent](job-received-message.md#customer-consent).
 - Job received comes first.
 
-## Done
+## Operator checks
 
-| Part | What it does | Where |
-|---|---|---|
-| Sending | Hands one message to Messages over an encrypted queue | `ICustomerMessaging`, `SankravMessaging` |
-| Status | Reads what happened to a message | `ICustomerMessaging.GetStatusAsync` |
-| Templates | Downloads the published templates once at start and saves them in `message_templates`. If Messages is down, Garage still starts, keeps the last copy and retries every minute | `MessageTemplateWorker`, `IMessageTemplateCatalog` |
-| Connection check | `messaging-check` tests settings, templates, status and broker sign-in without sending | `MessagingCheckCommand` |
-| Safety | Refuses to start with an incomplete connection, needs `amqps://` outside Development and Testing, and removes broker credentials from logs | `MessagingOptions`, `LogEventRedactor` |
-| Local setup | Optional Compose overlay. A relay keeps the API off the Messages network | `src/backend/docker-compose.messaging.yml` |
-| Packages | `MessageBridge.Contracts` and `MessageBridge.Publisher`, with a checksum check in CI | `eng/messaging`, `eng/bootstrap-packages.py` |
-| Intake receipt | Sends the access code and the link when the share link is made, follows the status and falls back to email | `DocumentMessageLookup`, `DocumentMessageComposer`, `DocumentWhatsAppHandler` |
-| Job received | A button on the job's Intake tab for Owner, Manager and Adviser. The message is saved with the job, sent by a background worker, retried safely and shown with its status | `JobMessagesController`, `JobMessagePersistence`, `JobMessageDispatcher`, `job_messages` |
+1. Confirm Meta approval and publication to `sankrav-garage` independently in each environment. The six
+   [drafts](#template-drafts) were submitted through MetaTest. Revision 1 of `garage_job_received` was
+   reported approved on 24 December 2026. Preserve its numbered order of workshop, vehicle, job number
+   and phone, each limited to 64 characters. Check the actual wording with Meta because the catalog omits it.
+2. Confirm `MessageTemplates`, `JobMessages` and `CustomerConsent` migrations and runtime grants.
+   Keep additions on rollback. Verify the API alone holds the AMQPS address, encryption key, status token
+   and contact/file token. Confirm the notice version before enabling real sends. Azure Dev sends real messages.
+3. Restart Garage after publishing or withdrawing templates. Run `messaging-check` and confirm the current
+   revision. A cached template can outlast an outage. Agree any automatic refresh policy with the owner.
+4. Test job received first on the allowlisted MetaTest phone. A real test was accepted by WhatsApp, but
+   MetaTest gave no delivery receipt. Confirm arrival on the phone. Never resend solely for absent status.
 
-### What was proven
+## Intake receipt compatibility
 
-- One real test message, sent with Garage's own sending code to the allowlisted MetaTest number, was **accepted by WhatsApp**. This also proved the encryption key. Delivery has to be confirmed on the phone, because MetaTest reports none.
-- Garage's startup code saved the published template from the running Messages stack into a temporary database. After a restart with Messages unreachable, the saved copy was still there.
+The owner chose one six-digit format across WhatsApp and email. Meta rejected `XXXX-XXXX` and four digits
+with error 100, accepted six digits, refused “opening your service intake document” and accepted “Vehicle intake”.
+Limit intake codes to five wrong attempts, including older eight-character intake links. Keep other document
+types on email because the approved code wording names the intake.
 
-### What was not tested
-
-- The complete Garage app running with messaging on. The two checks above used small temporary programs around Garage's real code.
-- Any Azure environment.
-
-## Pending before customers get messages
-
-### 1. Templates (Harbour and Meta)
-
-- [x] The six drafts [below](#template-drafts) are submitted from local MetaTest, with `https://garage.sankrav.com/` as trusted prefix.
-- [x] Meta approved `garage_job_received` revision 1 (reported by the Messages session on 2026-12-24). Its fields are numbered, not named: `1` workshop, `2` vehicle, `3` job number, `4` phone, 64 characters each.
-- [ ] Meta approves the other five. Check whether their fields are numbered too.
-- [ ] Publish each approved template to `sankrav-garage`, then restart Garage so it downloads them. Until then the button is replaced by "This message is not ready to be sent yet."
-- [ ] Check which templates the Messages environment on Azure Dev has. Approval there is separate from local MetaTest.
-
-### 2. Decisions for the owner
-
-- [x] **Consent on Azure Dev.** Decided on 2026-12-25: Garage saves the customer's answer and registers it with Messages before each message.
-- [ ] Refresh the templates while Garage runs? Today a template published or withdrawn later is noticed only after a restart. An hourly refresh is suggested.
-- [ ] The production web address. `garage.sankrav.com` is Azure Dev. A button's address is part of the approved template, so a different one needs new versions of those two templates.
-
-### 3. Code
-
-- [ ] The other five messages, on the same path: add a `JobMessageKind`, its template in `JobMessageComposer`, and its wording on web and Android. Skip the delayed message when the job has no expected date.
-- [ ] **Links.** Only a hash of an approval link's token is stored, so the outbox needs a safe way to build the button. Use a Text template with a website button. `CustomerMessage` does not support the SecureLink, Attachment or Image variants.
-- [ ] Delete old `job_messages` rows. They hold customer numbers and are kept for now.
-
-### 4. Packages
-
-Use the [published package pair](../../../../eng/identity-packages.md). Keep the producer and command in application-only mode without a tenant ID.
-
-### 5. Deployment
-
-- [ ] On each existing database, run migrations `MessageTemplates`, `JobMessages` and `CustomerConsent`, then the grants script. The first two each add one empty table; the third adds empty columns to `customers` and `job_messages`. A rollback keeps them.
-- [ ] Garage on Azure has no messaging settings yet. It needs the `amqps://` address of Messages on Azure Dev and the four secrets (broker address, encryption key, status token, contact and file token), held by the API only, and `Messaging:ConsentNotice`. That environment sends real WhatsApp messages.
-- [ ] Keep `Messaging:Enabled` false until those are in place.
-
-## Suggested next step
-
-When `garage_job_received` is published, send one from a job to the allowlisted MetaTest number. Then add vehicle ready.
-
-## Facts to remember
-
-- `Queued` means Messages has the message. `Accepted` means WhatsApp took it. Neither means the customer received it.
-- A status can be missing just after sending. Do not send again because of that.
-- MetaTest sends only to its one allowlisted number.
-- The template list gives field names and limits, but not the message wording.
+A rollback to eight-character validation prevents opening six-digit links. Staff should share again by email,
+especially when the original link has no email address. Confirm the production destination with the owner.
+Changing an approved button's Dev address requires fresh approval for affected templates. Keep approval
+tokens out of durable message storage. A delayed-job notice needs an expected date.
 
 ## Template drafts
 

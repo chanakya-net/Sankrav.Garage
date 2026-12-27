@@ -49,21 +49,13 @@ resolvable HTTPS and a trusted certificate. The local CA alone cannot prove App 
 
 ## Traffic and trust
 
-- The public Caddy edge listens on loopback 443 and passes only web traffic to Express. Neither the API
-  nor Express publishes a host port. The web proxy validates the incoming edge and host, strips supplied
-  forwarding headers and sets the exact public host and HTTPS scheme. Both edges suppress request logs.
-- The second Caddy container has no published port. It answers only the two signed delivery routes on
-  `https://garage-receiver.sankrav.test` and forwards them to the API's private port 8081. The Identity
-  worker resolves that name over the private clients network. The public edge rejects `/internal/*`.
-- The API stays off the shared Identity network. A fixed TCP relay forwards only the issuer's TLS traffic.
-  The API validates the issuer certificate using the development CA. It cannot receive a direct connection
-  from another product's client container. Signed delivery validation still applies on the private receiver.
-- Garage trusts only its two immediate proxy addresses. The local subnet is `172.30.76.0/24`, with dynamic
-  allocation restricted to the upper half. If changing it, update both fixed addresses and proxy trust
-  entries, including `TRUSTED_EDGE`.
-- The API mounts only the five credentials and the CA certificate read-only and keeps its Data Protection keys in a separate,
-  private named volume. Keep those keys when refreshing containers. Test and production require separate
-  origins, keys, certificates and credentials.
+Keep the public edge on loopback and test that it rejects `/internal/*`. Route only signed deliveries through
+`https://garage-receiver.sankrav.test` on the private clients network. Keep API ports unpublished and the API
+off the shared network. Preserve the issuer-only TLS relay and certificate validation.
+
+When changing `172.30.76.0/24`, reserve the fixed addresses outside the dynamic range. Update both proxy
+addresses and their trust entries, including `TRUSTED_EDGE`. Disable request logging on both edges to
+protect callbacks. Keep the private Data Protection volume across restarts and isolate credentials by environment.
 
 ## Stop the stack
 

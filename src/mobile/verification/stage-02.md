@@ -10,6 +10,7 @@ No real customer mailbox, production host or distribution signing key is needed 
 From the Garage repository root with JDK 21 and one booted Android device, run
 
 ```sh
+python3 eng/bootstrap-packages.py
 bun run --cwd src check:mobile
 bun run --cwd src check:android
 (cd src/mobile/android && ./gradlew :app:connectedDevelopmentDebugAndroidTest)
