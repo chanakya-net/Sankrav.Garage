@@ -30,7 +30,8 @@ spec:
         - name: web
           image: ${WEB_IMAGE}
           env:
-            - { name: ANDROID_CERT_SHA256, value: "" }
+            # The certificate of the fixed Dev signing key (DEV_APK_KEYSTORE). Sign-in returns only to an app with this signature.
+            - { name: ANDROID_CERT_SHA256, value: "C0:E7:FE:D7:59:99:14:6D:36:74:65:D9:45:55:F5:ED:D8:9A:DD:62:6C:A9:6E:BE:5D:82:43:3A:8D:CF:85:40" }
             - { name: ANDROID_PACKAGE, value: com.sankrav.garage.dev.cloud }
             - { name: API_ORIGIN, value: "http://api:8080" }
             - { name: NODE_ENV, value: production }

@@ -15,8 +15,9 @@ reads only the first two, so put the host name in that file to build the cloud a
 Install `artifacts/mobile/Sankrav-Garage-dev.apk` on Android 13 or newer. Cloud builds use `com.sankrav.garage.dev.cloud`
 and local Docker builds use `com.sankrav.garage.dev`. Download the same artifact from an approved Dev release
 or a manual Native mobile run on `main`. CI uses the fixed key in the
-`DEV_APK_KEYSTORE` secret (a base64 `debug.keystore` with the standard Android debug passwords). Without it, keys
-differ between runs and sign-in cannot return to the app. A signature
+`DEV_APK_KEYSTORE` secret (a base64 `debug.keystore` with the standard Android debug passwords). Its
+SHA-256 fingerprint must match `ANDROID_CERT_SHA256` in `deploy/k3s/web.yaml`, or sign-in cannot return to the app. The
+CI build stops if the secret is missing or the two differ. APKs built on your computer use your own debug key. A signature
 mismatch requires reinstalling the cloud app, which deletes its unsynced local data. Sync first.
 
 ## Run locally
