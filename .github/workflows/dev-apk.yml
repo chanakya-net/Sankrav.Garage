@@ -46,7 +46,9 @@ jobs:
             echo '::error::Set the DEV_APK_KEYSTORE secret. Without the fixed key, sign-in cannot return to this APK.'
             exit 1
           fi
-          keys="${ANDROID_USER_HOME:-$HOME/.android}"
+          # Without ANDROID_USER_HOME, Gradle prefers a used $XDG_CONFIG_HOME/.android and signs with a new key there.
+          keys="$HOME/.android"
+          echo "ANDROID_USER_HOME=$keys" >>"$GITHUB_ENV"
           mkdir -p "$keys"
           (umask 077 && base64 --decode <<<"$DEV_APK_KEYSTORE" >"$keys/debug.keystore")
           keytool -list -keystore "$keys/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
