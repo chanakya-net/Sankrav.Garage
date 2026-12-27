@@ -1,19 +1,14 @@
-# Sankrav Garage Frontend (PWA)
+# Sankrav Garage PWA
 
-Installable Angular Progressive Web App built with Spartan UI (`@spartan-ng/brain`), Tailwind CSS v4, Lucide icons, and Transloco (all 9 supported languages).
+Use the standalone server for simulated API responses. For real sign-in follow the
+[local HTTPS guide](../../backend/sankrav-garage/identity/garage-account-local.md).
+Keep Identity credentials in the API. See [frontend decisions and acceptance checks](architecture_doc/architecture.md).
 
-For the complete HTTPS sign-in stack, use [the local account guide](../../backend/sankrav-garage/identity/garage-account-local.md).
-Only the Garage API talks to Sankrav Account. The PWA never needs credentials for the Identity client.
-The standalone development server is useful for UI work and tests with simulated API responses.
+## Creating a workshop
 
-For service-worker API isolation and session security invariants, read [architecture_doc/architecture.md](architecture_doc/architecture.md).
-
-### Creating a workshop
-
-Enter the workshop details and press **Create workshop** once. If verification is required, Sankrav
-Account opens in the same tab. Set up the authenticator or complete its challenge, save the recovery
-codes if offered, then continue to Garage. The workshop opens automatically. Cancelling returns to
-the editable form. Sign out to remove saved details from the phone.
+Test on a shared phone. Tap **Create workshop** once, complete Account verification in the same tab and
+save any recovery codes privately. Confirm the workshop opens once. Repeat with cancellation and verify
+the details remain editable until sign-out.
 
 ## Commands
 
@@ -39,26 +34,18 @@ bun run --cwd src lint:frontend
 bun run --cwd src test:e2e
 ```
 
-## Proxy Server Environment Variables (`src/server.ts`)
+## Device and proxy checks
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `API_ORIGIN` | Upstream Garage API origin proxied for `/api/**`, the customer pages `/d/**` and `/a/**`, and `/health` | unset (static only) |
-| `PHOTO_STORAGE_ORIGIN` | Photo blob storage origin added to CSP `img-src` so short-lived photo links load (for example `https://<account>.blob.core.windows.net`, or `http://localhost:10010` for Azurite). Anything that is not an http(s) origin is ignored. | unset (no photo origin) |
-| `PORT` | HTTP listen port | `4000` |
-| `WEB_BIND_HOST` | Bind interface | `0.0.0.0` |
-| `PUBLIC_ORIGIN` | Exact HTTPS origin for sign-in behind the TLS edge | unset |
-| `TRUSTED_EDGE` | Trusted TLS proxies: IP addresses or CIDR ranges, separated by commas. Only the last `X-Forwarded-For` entry, which the proxy adds, is believed. When set, other callers are refused | unset |
-| `RECEIVER_ORIGIN` | Second HTTPS origin, used only by Sankrav Identity's messages. Public in Dev; production is not decided | unset |
-| `RECEIVER_TARGET` | The API's receiver port, for example `http://garage-api:8081`. Required with `RECEIVER_ORIGIN` | unset |
-| `ANDROID_PACKAGE` | Android application ID for this origin | unset |
-| `ANDROID_CERT_SHA256` | Colon-separated certificate fingerprint, or comma-separated list during key rotation | unset |
+Use HTTPS or localhost forwarding for phone photo tests. Plain LAN HTTP lacks the required secure context.
+Test at 360 × 800 with touch targets of at least 44 px. Verify translations in all supported locales.
 
-`/healthz` answers container health probes on any host name except the receiver's. It does not check the API.
+Terminate TLS at the edge, set the exact `PUBLIC_ORIGIN` and restrict `TRUSTED_EDGE` to the proxies you
+control. Disable query logging on sign-in and callback paths. Set `PHOTO_STORAGE_ORIGIN` to the storage
+origin only. Check API reachability independently of the web health probe.
 
-The API receives its own host name in `Host` and the public one in `X-Forwarded-Host`. The API accepts
-sign-in requests only over HTTPS, so the web app also tells it that the visitor used HTTPS. On the cluster `API_ORIGIN` is `http://api:8080`.
+Dev exposes only Identity's two signed delivery routes on a separate HTTPS receiver host. Confirm the
+ordinary host rejects internal routes and the receiver rejects unrelated paths. Agree the production
+network boundary with the owner before changing it.
 
-The public origin must be served over HTTPS at the edge. Restrict access to the web server to the
-edge and disable access logging of queries on the callback and app sign-in paths. See the
-[local account guide](../../backend/sankrav-garage/identity/garage-account-local.md) for the optional real Identity test.
+For Android verified links, configure the package ID and signing certificate fingerprint for that origin.
+Allow both fingerprints during key rotation.
