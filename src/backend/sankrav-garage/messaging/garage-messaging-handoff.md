@@ -24,7 +24,7 @@ A plain summary of what was built and what is left is in [Job received message](
 | Connection check | `messaging-check` tests settings, templates, status and broker sign-in without sending | `MessagingCheckCommand` |
 | Safety | Refuses to start with an incomplete connection, needs `amqps://` outside Development and Testing, and removes broker credentials from logs | `MessagingOptions`, `LogEventRedactor` |
 | Local setup | Optional Compose overlay. A relay keeps the API off the Messages network | `src/backend/docker-compose.messaging.yml` |
-| Packages | `MessageBridge.Contracts` and `MessageBridge.Publisher`, with a checksum check in CI | `eng/messaging`, `eng/verify-messaging.sh` |
+| Packages | `MessageBridge.Contracts` and `MessageBridge.Publisher`, with a checksum check in CI | `eng/messaging`, `eng/bootstrap-packages.py` |
 | Intake receipt | Sends the access code and the link when the share link is made, follows the status and falls back to email | `DocumentMessageLookup`, `DocumentMessageComposer`, `DocumentWhatsAppHandler` |
 | Job received | A button on the job's Intake tab for Owner, Manager and Adviser. The message is saved with the job, sent by a background worker, retried safely and shown with its status | `JobMessagesController`, `JobMessagePersistence`, `JobMessageDispatcher`, `job_messages` |
 
@@ -62,7 +62,7 @@ A plain summary of what was built and what is left is in [Job received message](
 
 ### 4. Packages
 
-- [ ] Rebuild `2.0.0-preview.1.local.1` from Messages `main` before a release, so its source is traceable. [Messages PR 93](https://github.com/chanakya-net/Sankrav.Messages/pull/93) is merged, and a comparison on 2026-12-24 found no difference in behaviour. The README lists the files to change.
+Use the [published package pair](../../../../eng/identity-packages.md). Keep the producer and command in application-only mode without a tenant ID.
 
 ### 5. Deployment
 

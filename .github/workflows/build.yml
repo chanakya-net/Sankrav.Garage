@@ -63,6 +63,9 @@ concurrency:
 
 jobs:
   changes:
+    permissions:
+      contents: read
+      packages: read
     runs-on: ubuntu-26.04
     outputs:
       garage_backend: ${{ steps.detect.outputs.garage_backend }}
@@ -73,8 +76,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: bash eng/verify-identity.sh
-      - run: bash eng/verify-messaging.sh
       - id: detect
         env:
           EVENT: ${{ github.event_name }}
@@ -94,12 +95,31 @@ jobs:
             "$detect" --all >>"$GITHUB_OUTPUT"
           fi
 
+      # Even a web-only push to main publishes all images. Keep the package token out of Docker.
+      - name: Fetch pinned backend packages
+        if: github.event_name != 'pull_request' || steps.detect.outputs.garage_backend == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.repository == 'chanakya-net/Sankrav.Garage' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.token || '' }}
+        run: python3 eng/bootstrap-packages.py
+      - name: Share verified packages within this run
+        if: github.event_name != 'pull_request' || steps.detect.outputs.garage_backend == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: garage-backend-packages
+          path: |
+            eng/identity/*.nupkg
+            eng/messaging/*.nupkg
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
   contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: python3 eng/test-bootstrap-packages.py
       - run: bash .github/scripts/test-delivery-contracts.sh
 
   infrastructure:
@@ -123,6 +143,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download backend packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: garage-backend-packages
+          path: eng
+      - name: Verify downloaded packages
+        run: python3 eng/bootstrap-packages.py --verify-only
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: src/backend/global.json
@@ -138,6 +165,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download backend packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: garage-backend-packages
+          path: eng
+      - name: Verify downloaded packages
+        run: python3 eng/bootstrap-packages.py --verify-only
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: src/backend/global.json
@@ -218,6 +252,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download backend packages
+        if: matrix.image.name != 'web'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: garage-backend-packages
+          path: eng
+      - name: Verify downloaded packages
+        if: matrix.image.name != 'web'
+        run: python3 eng/bootstrap-packages.py --verify-only
 
       - name: Build pull-request image
         env:
@@ -315,6 +358,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Download backend packages
+        if: matrix.image.name != 'web'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: garage-backend-packages
+          path: eng
+      - name: Verify downloaded packages
+        if: matrix.image.name != 'web'
+        run: python3 eng/bootstrap-packages.py --verify-only
 
       - name: Login to GHCR
         uses: docker/login-action@abd2ef45e78c5afb21d64d4ca52ee8550d9572c7 # v4.5.1

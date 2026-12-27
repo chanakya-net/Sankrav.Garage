@@ -12,6 +12,8 @@ check() {
     jq -e --arg names "$5" 'map(.name) | join(",") == $names' >/dev/null
 }
 check src/backend/sankrav-garage/New.cs true false true api,migrate
+check eng/identity/SHA256SUMS true false false api,migrate
+check eng/messaging/SHA256SUMS true false false api,migrate
 check scripts/db/new.sql true false false api,migrate
 check src/frontend/shared/ui/fonts/new.ttf false true true web
 check src/frontend/tests/e2e/new.ts false true false web

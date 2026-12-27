@@ -1,6 +1,7 @@
 # Local stack for Sankrav Garage, shaped like the Sankrav Retail stack.
 #
 #   docker compose up -d                      PostgreSQL only (for dotnet run / ng serve)
+#   python3 ../../eng/bootstrap-packages.py
 #   docker compose -f docker-compose.yml -f docker-compose.identity.yml --profile full up -d --build
 #
 # Every host port is bound to 127.0.0.1 and can be moved with a GARAGE_*_PORT variable

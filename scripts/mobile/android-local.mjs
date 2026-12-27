@@ -13,7 +13,12 @@ const photos = process.env.GARAGE_AZURITE_BLOB_PORT ?? '10010';
 const app = 'com.sankrav.garage.dev';
 
 const health = await fetch('http://127.0.0.1:' + api + '/health').catch(() => null);
-if (!health?.ok) throw new Error('The local API is not healthy. Run: docker compose --profile full up -d --build');
+if (!health?.ok) {
+  throw new Error(
+    'The local API is not healthy. From the Garage root, run python3 eng/bootstrap-packages.py ' +
+    'then docker compose -f src/backend/docker-compose.yml --profile full up -d --build.'
+  );
+}
 
 const devices = execFileSync(adb, ['devices'], { encoding: 'utf8' })
   .split('\n').slice(1).filter((line) => line.endsWith('\tdevice')).map((line) => line.split('\t')[0]);

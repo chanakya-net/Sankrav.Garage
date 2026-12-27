@@ -1,22 +1,14 @@
-# Sankrav Identity packages 1.1.0-preview.11
+# Garage backend packages
 
-| | |
-| --- | --- |
-| Repository | chanakya-net/Sankrav.Identity |
-| Commit | `36307d90d16d396ca08f1a03a73ad773afef9518` (main) |
-| Build | `.github/workflows/build.yml`, push to main, run 51998408313, attempt 1, success |
-| Artifact | `identity-packages-36307d90d16d396ca08f1a03a73ad773afef9518`, ID 17933605223, expires 2027-03-26 |
-| Artifact ZIP SHA-256 | `e2d3e924520db9fa7701a87e871ec433321fc4ee0e3578c15a7e0cb930ad3ae5` |
+Run `python3 eng/bootstrap-packages.py` from the Garage root after cloning or updating package pins, before the first restore, build, test or Docker Compose build. Python 3.9 or newer suffices. The script downloads missing files and verifies SHA-256. To check a populated cache offline, run `python3 eng/bootstrap-packages.py --verify-only`. Public NuGet dependencies still need their usual cache or connectivity.
 
-Verification on 2026-12-27
+| Source | Packages | Manifest |
+| --- | --- | --- |
+| [Sankrav Identity releases](https://github.com/chanakya-net/Sankrav.Identity/releases) | Sankrav.Identity.AspNetCore, Sankrav.Identity.Client, Sankrav.Identity.Contracts | [identity/SHA256SUMS](identity/SHA256SUMS) |
+| [Sankrav Messages releases](https://github.com/chanakya-net/Sankrav.Messages/releases) | MessageBridge.Contracts, MessageBridge.Publisher | [messaging/SHA256SUMS](messaging/SHA256SUMS) |
 
-- The downloaded ZIP has the same SHA-256 that GitHub reports for the artifact.
-- All three packages have version `1.1.0-preview.11` and name the commit above in their nuspec.
-- AspNetCore depends on Client, and Client on Contracts, at this version.
+Local and fork builds use public GitHub release assets tagged `packages-vX.Y.Z` without credentials. The main repository's CI downloads from GitHub Packages in a job with read-only access, shares the package files within that run and verifies them again before each backend build. The transfer artifact expires after one day. If a delayed job retry needs it again, rerun the entire build. The Docker builds check the same files offline. Never pass a package token or a NuGet credentials file to Docker.
 
-The local feed manifest in [identity/SHA256SUMS](identity/SHA256SUMS) records the hashes of these three files.
+[Directory.Packages.props](../src/backend/Directory.Packages.props) selects one exact stable version per family. [NuGet.Config](../src/backend/NuGet.Config) maps the two families to their local directories. Only the manifests belong in Git. On a mismatch, stop and compare the reviewed manifest with the producer release. Remove a corrupt cached file, then rerun bootstrap. If you tried another build under the same version in your global NuGet cache, restore with a fresh `NUGET_PACKAGES` directory.
 
-This CI candidate is for local verification. Before publishing or deploying this product, obtain the official
-Identity packages and release checksums, check all three package versions and source commits, and rerun
-restore, build and integration tests if any bytes differ. Keep the three packages, pins, verification and
-manifest together. Builds with a `.local.*` suffix have different hashes.
+For a version change, review the producer's release, attestation and checksums. Change only the corresponding pins and manifest together, in package name order. Keep both MessageBridge packages on the same version. Garage supplies its own persistence. Run bootstrap, a clean restore, the Release build and integration suite, then both backend Docker builds. Before accepting a Messages update, check the application-only utility route, including protobuf field 18 and the absence of a tenant ID.

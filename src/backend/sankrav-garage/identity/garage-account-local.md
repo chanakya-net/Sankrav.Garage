@@ -28,6 +28,7 @@ another Garage stack exists. The host needs free ports 443, 5432, 10010, 1026 an
 `docker-compose.yml` for the database, Azurite and Mailpit port overrides.
 
 ```sh
+python3 eng/bootstrap-packages.py
 export GARAGE_CONTAINER_PREFIX=garage_account
 export GARAGE_IDENTITY_DIR="$HOME/.local/share/garage-private/identity"
 export IDENTITY_CLIENTS_NETWORK=identity-local_clients
