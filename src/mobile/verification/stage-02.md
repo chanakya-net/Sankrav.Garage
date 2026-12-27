@@ -75,7 +75,7 @@ results through a second signed-in client. Never include credentials, approval l
 - Repeated the interrupted note send with Keep me signed in unchecked. The process returned to Sign in.
   The fixture received neither a refresh nor another note until the same account signed back in. It then
   received the identical note ID and body and the queue cleared.
-  Real process death while the system picker is open remains a device check.
+- Real process death while the system picker is open remains a device check.
 - The web run passed 201 Vitest cases and 10 phone-width Playwright scenarios. The production build
   passed with a warning for the 856.03 kB initial bundle against the 750 kB warning budget.
 
