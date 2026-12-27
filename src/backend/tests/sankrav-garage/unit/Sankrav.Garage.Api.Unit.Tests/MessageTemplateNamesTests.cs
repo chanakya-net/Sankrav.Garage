@@ -67,7 +67,11 @@ public sealed class MessageTemplateNamesTests
                 new("Templates", true, "2 published to Garage"),
                 new($"Template {PublishedId}", true, "ready"),
                 new("Template garage_document_ready", true, "ready, its button opens https://garage.example/"),
+                new("Template garage_estimate_ready", false, "not published to Garage"),
                 new("Template garage_job_received", false, "not published to Garage"),
+                new("Template garage_job_delayed", false, "not published to Garage"),
+                new("Template garage_vehicle_ready", false, "not published to Garage"),
+                new("Template garage_job_cancelled", false, "not published to Garage"),
             ],
             results);
     }

@@ -56,3 +56,23 @@ public sealed class RequestJobMessageCommandHandler(
         return await persistence.RequestAsync(input, cancellationToken);
     }
 }
+
+/// <summary>Staff pressed "Don't send" while a message about a delay or a cancellation was still waiting.</summary>
+public sealed record StopJobMessageCommand(Guid JobId, Guid MessageId);
+
+public sealed class StopJobMessageCommandHandler(
+    IJobMessagePersistence persistence,
+    ICurrentStaffContext currentStaff,
+    TimeProvider timeProvider)
+{
+    public async Task<ErrorOr<JobMessagesDto>> Handle(StopJobMessageCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var scope = currentStaff.ResolveWorkshopScope();
+        return scope.IsError
+            ? scope.Errors
+            : await persistence.StopAsync(
+                new StopJobMessageInput(scope.Value, command.JobId, command.MessageId, timeProvider.GetUtcNow()),
+                cancellationToken);
+    }
+}

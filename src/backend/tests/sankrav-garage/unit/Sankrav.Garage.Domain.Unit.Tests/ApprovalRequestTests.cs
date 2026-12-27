@@ -82,6 +82,43 @@ public sealed class ApprovalRequestTests
         Assert.Equal(DocumentCodeEmailStatus.Failed, queued.EmailStatus);
     }
 
+    [Fact]
+    public void ALinkSentByWhatsApp_FallsBackToEmail_OnlyWhileItIsStillTheCurrentLink()
+    {
+        var request = NewRequest();
+        Assert.False(request.IsSentByMessage);
+        Assert.False(request.FallBackToEmail("token", Now));
+
+        request.Resend(Link("token-2", "ravi@gmail.com"), Now);
+        Assert.Equal((true, "+91 •••••• 3210"), (request.IsSentByMessage, request.RecipientEmailMasked));
+        Assert.False(request.FallBackToEmail("token", Now));
+        Assert.True(request.FallBackToEmail("token-2", Now));
+        Assert.Equal((false, "r•••@g•••.com"), (request.IsSentByMessage, request.RecipientEmailMasked));
+
+        request.Resend(Link("token-3", ""), Now);
+        Assert.False(request.FallBackToEmail("token-3", Now));
+        request.Resend(Link("token-4", "ravi@gmail.com"), Now);
+        request.Answer(ApprovalDecision.Approved, Now);
+        Assert.False(request.FallBackToEmail("token-4", Now));
+    }
+
+    [Fact]
+    public void AWhatsAppMessageCanFailAfterItWasTaken_AnEmailCannot()
+    {
+        var request = NewRequest();
+        request.RecordEmailResult(succeeded: true);
+        Assert.False(request.RecordEmailResult(succeeded: false));
+        Assert.Equal(DocumentCodeEmailStatus.Sent, request.EmailStatus);
+
+        request.Resend(Link("token-2", ""), Now);
+        request.RecordEmailResult(succeeded: true);
+        Assert.True(request.RecordEmailResult(succeeded: false));
+        Assert.Equal(DocumentCodeEmailStatus.Failed, request.EmailStatus);
+    }
+
+    private static ApprovalResendInput Link(string token, string email) =>
+        new(token, "identity", email, 3, false) { MessagePhone = "+919876543210" };
+
     private static ApprovalRequest NewRequest(bool senderChangedContact = false) =>
         ApprovalRequest.Create(
             new ApprovalRequestCreateInput(

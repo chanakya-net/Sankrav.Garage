@@ -9,11 +9,11 @@ using Sankrav.Garage.Domain.Errors;
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>Locks a job row for a work change and builds the Work tab afterwards. Shared by the work stores.</summary>
-internal sealed class WorkJobAccess(GarageDbContext dbContext)
+internal sealed class WorkJobAccess(GarageDbContext dbContext, ApprovalMessageLookup whatsApp)
 {
     private readonly JobQueries _jobQueries = new(dbContext);
 
-    public WorkDtoBuilder Builder { get; } = new(dbContext);
+    public WorkDtoBuilder Builder { get; } = new(dbContext, whatsApp);
 
     public async Task<Job?> LockJobAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
     {

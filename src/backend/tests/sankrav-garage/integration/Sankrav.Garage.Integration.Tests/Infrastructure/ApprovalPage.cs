@@ -120,6 +120,15 @@ internal static class ApprovalPage
         return (path, await EstimatesWorkAndHandoverIntegrationTests.GetWorkAsync(staff, jobId), estimate.Document.Id);
     }
 
+    /// <summary>Makes a new version of the estimate and sends it, which replaces the open request.</summary>
+    public static async Task<Guid> SendNewVersionAsync(GarageApiFactory factory, HttpClient staff, Guid jobId)
+    {
+        var work = await EstimatesWorkAndHandoverIntegrationTests.GetWorkAsync(staff, jobId);
+        var estimate = await EstimatesWorkAndHandoverIntegrationTests.CreateEstimateAsync(staff, jobId, work.Revision);
+        await SendAsync(factory, staff, estimate.Document.Id);
+        return estimate.Document.Id;
+    }
+
     /// <summary>Another customer, vehicle and job in the same workshop.</summary>
     public static async Task<(CustomerDto Customer, VehicleDto Vehicle, JobDetailDto Job)> OpenJobAsync(
         HttpClient staff,

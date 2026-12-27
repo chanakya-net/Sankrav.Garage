@@ -9,6 +9,8 @@ services:
       Messaging__Enabled: "true"
       Messaging__EnvironmentPrefix: metatest
       Messaging__ApplicationId: sankrav-garage
+      # Local tests do not wait. Everywhere else a delay or a cancellation waits 5 minutes, so staff can stop it.
+      Messaging__ChangeNoticeDelay: "00:00:00"
       Messaging__ApiBaseUrl: https://messages-meta.sankrav.test
       Messaging__CaCertificateFile: /run/garage-messaging/ca.pem
     depends_on:

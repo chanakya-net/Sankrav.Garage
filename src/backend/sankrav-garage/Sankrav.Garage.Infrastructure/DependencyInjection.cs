@@ -120,6 +120,8 @@ public static class DependencyInjection
         services.AddScoped<IDocumentPersistence, DocumentPersistence>();
         services.AddScoped<IJobWorkPersistence, JobWorkPersistence>();
         services.AddScoped<IApprovalPersistence, ApprovalPersistence>();
+        services.AddScoped<JobMessageTriggers>();
+        services.AddScoped<ApprovalMessageLookup>();
         services.AddScoped<IJobMessagePersistence, JobMessagePersistence>();
         services.AddSingleton<IApprovalIdentityPrimitives, ApprovalIdentityPrimitives>();
         services.AddSingleton<IApprovalPageRenderer, ApprovalPageRenderer>();

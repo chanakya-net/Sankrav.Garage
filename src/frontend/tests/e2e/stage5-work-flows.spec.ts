@@ -85,6 +85,7 @@ function work(overrides: Record<string, unknown> = {}): Record<string, unknown> 
     timeZone: 'Asia/Kolkata',
     permissions: ALL_ALLOWED,
     customerHasEmail: true,
+    customerGetsWhatsApp: false,
     customerPhoneUsable: true,
     plannedTotalPaise: 0,
     approvedTotalPaise: 0,

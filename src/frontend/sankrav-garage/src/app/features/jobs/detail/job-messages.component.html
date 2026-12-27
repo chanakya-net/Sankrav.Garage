@@ -19,47 +19,43 @@
         <p class="break-words text-sm text-[var(--ib-muted)]">
           {{ 'jobs.detail.byAt' | transloco: { name: message.requestedByName, time: timeLabel(message.requestedAt) } }}
         </p>
-      </div>
-    }
-    <ib-error-banner [message]="sendError()" />
-    @for (option of view.options; track option.kind) {
-      @switch (option.blocked) {
-        @case (null) {
-          <p class="text-sm text-[var(--ib-muted)]">{{ ('jobs.messages.about.' + option.kind) | transloco }}</p>
+        @if (message.stoppableUntil; as leavesAt) {
+          <p class="break-words text-sm text-[var(--ib-muted)]" data-testid="message-leaves-at">
+            {{ 'jobs.messages.leavesAt' | transloco: { time: timeLabel(leavesAt) } }}
+          </p>
           <button
             ibButton
             variant="secondary"
             type="button"
             class="min-h-[44px] justify-self-start"
-            [attr.data-testid]="'send-message-' + option.kind"
+            data-testid="stop-message"
             [disabled]="sending()"
-            [loading]="sending()"
-            (click)="send(option.kind, view.recipientKey)">
-            <svg lucideSend [size]="15" aria-hidden="true"></svg>
-            <span>{{ 'jobs.messages.send' | transloco: { phone: view.recipientPhone } }}</span>
+            (click)="stop(message.id)">
+            {{ 'jobs.messages.stop' | transloco }}
           </button>
         }
-        @case ('PhoneNotIndian') {
-          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
-            {{ 'errors.codes.Message_PhoneNotIndian' | transloco }}
-          </p>
-        }
-        @case ('ConsentDeclined') {
-          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
-            {{ 'errors.codes.Message_ConsentDeclined' | transloco }}
-          </p>
-        }
-        @case ('ConsentMissing') {
-          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
-            {{ 'errors.codes.Message_ConsentMissing' | transloco }}
-          </p>
-        }
-        @case ('TemplateUnavailable') {
-          <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
-            {{ 'errors.codes.Message_TemplateUnavailable' | transloco }}
-          </p>
-        }
-      }
+      </div>
+    }
+    <ib-error-banner [message]="sendError()" />
+    @for (option of sendable(); track option.kind) {
+      <p class="text-sm text-[var(--ib-muted)]">{{ ('jobs.messages.about.' + option.kind) | transloco }}</p>
+      <button
+        ibButton
+        variant="secondary"
+        type="button"
+        class="min-h-[44px] justify-self-start"
+        [attr.data-testid]="'send-message-' + option.kind"
+        [disabled]="sending()"
+        [loading]="sending()"
+        (click)="send(option.kind, view.recipientKey)">
+        <svg lucideSend [size]="15" aria-hidden="true"></svg>
+        <span>{{ 'jobs.messages.send' | transloco: { phone: view.recipientPhone } }}</span>
+      </button>
+    }
+    @for (reason of blockedReasons(); track reason) {
+      <p class="text-sm text-[var(--ib-muted)]" data-testid="message-blocked">
+        {{ ('errors.codes.Message_' + reason) | transloco }}
+      </p>
     }
   </section>
 }

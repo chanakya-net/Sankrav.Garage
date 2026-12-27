@@ -192,6 +192,12 @@ describe('JobWorkApprovalsComponent why the link cannot be sent', () => {
     expect(el.textContent?.match(/work\.noEmailForApproval/g)).toHaveLength(1);
   });
 
+  it('sends to a customer without an email address who gets WhatsApp messages', async () => {
+    const { el } = await mountWork({ ...noEmail(true), customerGetsWhatsApp: true });
+    expect(testId(el, 'send-blocked-reason')).toBeNull();
+    expect(testId(el, 'send-approval')).not.toBeNull();
+  });
+
   it('shows no send reason to someone who may not send', async () => {
     const { el } = await mountWork(noEmail(false));
     expect(testId(el, 'send-blocked-reason')).toBeNull();

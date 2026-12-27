@@ -40,8 +40,40 @@ public sealed class JobMessageComposerTests
                 new JobMessageField("4", "+91 98765 43210"),
             ],
             content!.Body);
-        Assert.NotNull(Compose(Facts with { WorkshopName = new string('x', 64) }));
-        Assert.Null(Compose(Facts with { WorkshopName = new string('x', 65) }));
+        Assert.Equal(new string('x', 64), Compose(Facts with { WorkshopName = new string('x', 64) })!.Body[0].Value);
+    }
+
+    /// <summary>Only the workshop's name may be cut. A cut number or registration would be wrong.</summary>
+    [Fact]
+    public void ALongWorkshopName_IsShortened_AndNothingElseIs()
+    {
+        Assert.Equal(new string('x', 63) + "…", Compose(Facts with { WorkshopName = new string('x', 65) })!.Body[0].Value);
+        Assert.Equal(new string('x', 62) + "…", Compose(Facts with { WorkshopName = new string('x', 62) + " motors" })!.Body[0].Value);
+        Assert.Equal(new string('x', 62) + "…", Compose(Facts with { WorkshopName = new string('x', 62) + "🚗🚗" })!.Body[0].Value);
+        Assert.Null(Compose(Facts with { WorkshopPhone = new string('9', 65) }));
+    }
+
+    [Theory]
+    [InlineData(JobMessageKind.JobDelayed, "garage_job_delayed", "ready_date", "3 October 2026")]
+    [InlineData(JobMessageKind.VehicleReady, "garage_vehicle_ready", null, null)]
+    [InlineData(JobMessageKind.JobCancelled, "garage_job_cancelled", "job_number", "JC-1042")]
+    public void EachKind_FillsItsOwnTemplate(JobMessageKind kind, string key, string? extra, string? value)
+    {
+        string[] fields = extra is null ? ["vehicle", "workshop", "phone"] : ["vehicle", "workshop", "phone", extra];
+        var template = new MessageTemplate(key, "en-US", "Text", 1, "UTILITY")
+        {
+            Named = true,
+            Body = [.. fields.Select(f => new MessageTemplateField(f, "Text", 64))],
+        };
+        var facts = Facts with { ReadyDate = new DateOnly(2026, 10, 3) };
+
+        var content = JobMessageComposer.Compose(kind, [Numbered, template], facts);
+
+        Assert.Equal(key, content!.TemplateKey);
+        Assert.Equal(key, JobMessageComposer.TemplateOf(kind));
+        Assert.Equal(value, content.Body.SingleOrDefault(f => f.Name == extra)?.Value);
+        Assert.Null(JobMessageComposer.Compose(kind, [Numbered], facts));
+        Assert.Equal(kind == JobMessageKind.JobDelayed, JobMessageComposer.Compose(kind, [template], Facts) is null);
     }
 
     [Fact]

@@ -15,12 +15,14 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 public sealed class JobWorkPersistence(
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts,
-    IDocumentPersistence documents) : IJobWorkPersistence
+    IDocumentPersistence documents,
+    JobMessageTriggers messages,
+    ApprovalMessageLookup whatsApp) : IJobWorkPersistence
 {
-    private readonly WorkLineStore _lines = new(dbContext, lockTimeouts);
-    private readonly WorkDocumentStore _documents = new(dbContext, lockTimeouts, documents);
-    private readonly WorkApprovalStore _approvals = new(dbContext, lockTimeouts);
-    private readonly WorkSettingsStore _settings = new(dbContext, lockTimeouts);
+    private readonly WorkLineStore _lines = new(dbContext, lockTimeouts, whatsApp);
+    private readonly WorkDocumentStore _documents = new(dbContext, lockTimeouts, documents, messages, whatsApp);
+    private readonly WorkApprovalStore _approvals = new(dbContext, lockTimeouts, whatsApp);
+    private readonly WorkSettingsStore _settings = new(dbContext, lockTimeouts, whatsApp);
 
     public Task<ErrorOr<JobWorkDto>> GetWorkAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken) =>
         _lines.GetWorkAsync(scope, jobId, cancellationToken);

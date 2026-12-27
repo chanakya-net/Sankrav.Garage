@@ -2,6 +2,10 @@ using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Application.Features.Messages.Contracts;
 
+/// <summary>
+/// StoppableUntil is set while a message about a delay or a cancellation has not left yet. It goes out at that time
+/// unless staff stop it.
+/// </summary>
 public sealed record JobMessageDto(
     Guid Id,
     JobMessageKind Kind,
@@ -10,7 +14,8 @@ public sealed record JobMessageDto(
     string RecipientPhone,
     string RequestedByName,
     DateTimeOffset RequestedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? StoppableUntil);
 
 /// <summary>One message the job screen can offer. Blocked is null when the button may be pressed.</summary>
 public sealed record JobMessageOptionDto(JobMessageKind Kind, JobMessageBlock? Blocked);

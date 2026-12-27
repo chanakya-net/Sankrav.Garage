@@ -46,6 +46,16 @@ internal class JobRepository(
         }
     }
 
+    /** Stops a message that is still held back, before it reaches the customer. */
+    suspend fun stopMessage(
+        workspace: Workspace,
+        jobId: String,
+        messageId: String,
+    ): JobMessagesDto =
+        session.write(workspace.epoch) { token ->
+            api.send<JobMessagesDto>(Verb.Post, "jobs/$jobId/messages/$messageId/stop", token, null).value
+        }
+
     /**
      * Sends a frozen POST jobs body byte for byte. 201 is a first save and 200 a replay of the same request key.
      * Use IntakeSubmitter, which journals the body before sending.

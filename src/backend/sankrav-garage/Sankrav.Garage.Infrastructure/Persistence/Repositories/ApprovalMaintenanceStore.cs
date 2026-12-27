@@ -246,8 +246,14 @@ internal sealed class ApprovalMaintenanceStore(GarageDbContext dbContext, Databa
         var marked = 0;
         foreach (var request in requests.Where(r => r.MarkStaleQueuedEmailFailed(staleBefore)))
         {
-            ApprovalSendStore.RecordEmailFailed(dbContext, request, now);
             marked++;
+
+            // Dropped because a newer estimate exists, which staff send instead: there is nothing to tell them.
+            if (await ApprovalSendStore.IsLatestEstimateAsync(
+                    dbContext, workshopId, request.JobId, request.DocumentId, cancellationToken))
+            {
+                ApprovalSendStore.RecordEmailFailed(dbContext, request, now);
+            }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

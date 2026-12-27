@@ -61,7 +61,7 @@ public static partial class GarageErrors
     {
         public static Error CustomerEmailRequired => Error.Validation(
             "Approval.CustomerEmailRequired",
-            "The customer has no email address. Ask by phone or in person and record the answer.");
+            "The customer has no email address and cannot get WhatsApp messages. Ask by phone or in person and record the answer.");
 
         public static Error CustomerPhoneTooShort => Error.Validation(
             "Approval.CustomerPhoneTooShort",

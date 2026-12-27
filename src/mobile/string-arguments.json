@@ -11,6 +11,9 @@
   "jobs_messages_send": [
     "phone"
   ],
+  "jobs_messages_leaves_at": [
+    "time"
+  ],
   "jobs_detail_move_to": [
     "status"
   ],

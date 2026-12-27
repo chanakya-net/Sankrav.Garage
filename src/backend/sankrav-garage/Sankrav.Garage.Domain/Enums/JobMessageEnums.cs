@@ -4,6 +4,14 @@ namespace Sankrav.Garage.Domain.Enums;
 public enum JobMessageKind
 {
     JobReceived = 1,
+
+    /// <summary>The expected handover moved to a later day. It may go again for each new later day.</summary>
+    JobDelayed = 2,
+
+    /// <summary>The work is complete, with its summary, so the vehicle can be collected.</summary>
+    VehicleReady = 3,
+
+    JobCancelled = 4,
 }
 
 public enum JobMessageStatus
@@ -28,6 +36,12 @@ public enum JobMessageStatus
     /// send another, because the customer could get it twice.
     /// </summary>
     Unconfirmed = 7,
+
+    /// <summary>
+    /// Shown for a message that staff stopped before it left. It is saved as Failed with its reason, so an older
+    /// version of Garage can read the row.
+    /// </summary>
+    Stopped = 8,
 }
 
 /// <summary>Why the button cannot send a message now.</summary>
@@ -52,4 +66,7 @@ public enum JobMessageBlock
 
     /// <summary>Nobody saved whether the customer agrees to WhatsApp messages.</summary>
     ConsentMissing = 7,
+
+    /// <summary>The job is not at the point this message tells about.</summary>
+    NotNeeded = 8,
 }

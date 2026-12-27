@@ -16,7 +16,7 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// Builds the Work tab for one job. Prices are left out for mechanics when the owner hides them. The approval link and
 /// the customer's identity details are never part of it.
 /// </summary>
-internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
+internal sealed class WorkDtoBuilder(GarageDbContext dbContext, ApprovalMessageLookup whatsApp)
 {
     private const int MinPhoneDigits = 6;
 
@@ -66,11 +66,12 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
             cancellationToken);
         var estimates = await BuildEstimatesAsync(scope.WorkshopId, versions, approvals, names, seesPrices, cancellationToken);
         var hasEmail = !string.IsNullOrWhiteSpace(customer.Email);
+        var getsWhatsApp = await whatsApp.CanReachAsync(job, customer, cancellationToken);
         var phoneUsable = customer.PhoneNormalized.Count(char.IsAsciiDigit) >= MinPhoneDigits;
         var resend = new ResendContext(
             estimateVersions,
             names,
-            seesPrices && hasEmail && phoneUsable,
+            seesPrices && (hasEmail || getsWhatsApp) && phoneUsable,
             versions.Where(v => v.Kind == DocumentKind.Estimate).MaxBy(v => v.Version)?.Id,
             approvals.Select(a => a.DocumentId).ToHashSet());
         var requests = await BuildRequestsAsync(scope, job, resend, cancellationToken);
@@ -84,6 +85,7 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
             workshop.TimeZone,
             Permissions(scope, job, seesPrices),
             hasEmail,
+            getsWhatsApp,
             phoneUsable,
             seesPrices ? PlannedTotal(state) : null,
             seesPrices ? state.ApprovedTotalPaise : null,
@@ -309,7 +311,7 @@ internal sealed class WorkDtoBuilder(GarageDbContext dbContext)
             names.GetValueOrDefault(r.SentBy, string.Empty),
             r.SenderChangedContact,
             // The same checks the resend endpoint makes: the newest request, still resendable, for the newest estimate
-            // version, not answered yet, by someone who may send (prices visible) to a customer with email and phone.
+            // version, not answered yet, by someone who may send (prices visible) to a customer who can get it.
             CanResend: canSendAtAll
                 && !job.IsWorkLocked
                 && r.Id == latestId

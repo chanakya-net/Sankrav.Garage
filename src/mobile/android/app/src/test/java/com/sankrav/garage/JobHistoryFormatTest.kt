@@ -48,7 +48,7 @@ internal class JobHistoryFormatTest {
             }
         }
         assertEquals("Vehicle delivered", TestStrings.raw(JobEventKind.JobDelivered.title))
-        assertEquals("Approval link emailed again", TestStrings.raw(JobEventKind.ApprovalRequestResent.title))
+        assertEquals("Approval link sent again", TestStrings.raw(JobEventKind.ApprovalRequestResent.title))
     }
 
     @Test

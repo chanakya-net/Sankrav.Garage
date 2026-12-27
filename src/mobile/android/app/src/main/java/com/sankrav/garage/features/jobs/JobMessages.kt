@@ -32,7 +32,7 @@ internal data class MessagesState(
     val problem: Problem? = null,
 )
 
-/** WhatsApp messages of the open job. Nothing is sent until the person presses the button. */
+/** WhatsApp messages of the open job. The server sends them by itself; a press sends one that failed or could not go. */
 internal class JobMessages(
     private val jobs: JobRepository,
     private val parent: CoroutineScope,
@@ -66,7 +66,7 @@ internal class JobMessages(
         corrections.update { it + 1 }
     }
 
-    /** Loads the job's messages and, while one is on its way, checks its status for about two minutes. */
+    /** Loads the job's messages and follows the ones on their way. */
     suspend fun follow(
         workspace: Workspace,
         jobId: String,
@@ -76,20 +76,38 @@ internal class JobMessages(
             mutable.value = MessagesState(jobId)
         }
         corrections.collectLatest {
-            refresh(workspace, jobId)
+            readUntilAnswered(workspace, jobId)
             followStatus(workspace, jobId)
         }
     }
 
+    /** A read without an answer is repeated: a message that staff can still stop may be missing on the screen. */
+    private suspend fun readUntilAnswered(
+        workspace: Workspace,
+        jobId: String,
+    ) {
+        var pause = STATUS_CHECK_MS
+        repeat(STATUS_CHECKS) {
+            if (refresh(workspace, jobId)) return
+            delay(pause)
+            pause = minOf(pause * 2, HELD_CHECK_MS)
+        }
+    }
+
+    /** Two minutes of quick checks after each change, and slow ones for as long as a message is held back. */
     private suspend fun followStatus(
         workspace: Workspace,
         jobId: String,
     ) = state.map { it.view }.distinctUntilChanged().collectLatest { view ->
-        if (view?.moving == true) {
-            repeat(STATUS_CHECKS) {
-                delay(STATUS_CHECK_MS)
-                refresh(workspace, jobId)
-            }
+        val moving = view?.messages.orEmpty().filter { it.status in onItsWay }
+        var quick = 0
+        while (true) {
+            val leaving = Instant.now().plusMillis(STATUS_CHECK_MS)
+            val held = moving.count { it.stoppableUntil?.isAfter(leaving) == true }
+            quick = if (moving.size > held && quick < STATUS_CHECKS) quick + 1 else 0
+            if (quick == 0 && held == 0) break
+            delay(if (quick > 0) STATUS_CHECK_MS else HELD_CHECK_MS)
+            refresh(workspace, jobId)
         }
     }
 
@@ -132,19 +150,50 @@ internal class JobMessages(
             }
     }
 
-    /** A failed read keeps what is on screen: the job itself reports that the server cannot be reached. */
+    /** The message may have left in the meantime. Then the server says no and the screen is read again. */
+    fun stop(
+        workspace: Workspace,
+        jobId: String,
+        messageId: String,
+    ) {
+        if (state.value.jobId != jobId || state.value.sending || coolingDown(retryAt)) return
+        mutable.update { it.copy(sending = true, problem = null) }
+        work =
+            parent.launch {
+                val outcome = attempt { jobs.stopMessage(workspace, jobId, messageId) }
+                if (state.value.jobId != jobId) return@launch
+                when (outcome) {
+                    is Outcome.Done -> {
+                        generation++
+                        mutable.update { it.copy(view = outcome.value, sending = false) }
+                    }
+
+                    is Outcome.Failed -> {
+                        retryAt = retryAtOf(outcome.failure)
+                        mutable.update { it.copy(sending = false, problem = problemOf(outcome.failure)) }
+                        if (refused(outcome.failure)) refresh(workspace, jobId)
+                    }
+                }
+            }
+    }
+
+    /**
+     * A failed read keeps what is on screen: the job itself reports that the server cannot be reached.
+     * False when there was no answer.
+     */
     private suspend fun refresh(
         workspace: Workspace,
         jobId: String,
-    ) {
+    ): Boolean {
         waitFor(retryAt)
         val mine = ++generation
         val outcome = attempt { jobs.messages(workspace, jobId) }
-        if (state.value.jobId != jobId || generation != mine) return
+        if (state.value.jobId != jobId || generation != mine) return true
         when (outcome) {
             is Outcome.Done -> mutable.update { it.copy(view = outcome.value) }
             is Outcome.Failed -> retryAt = retryAtOf(outcome.failure)
         }
+        return outcome is Outcome.Done
     }
 
     /** The server answered no, so nothing was saved under this ID and the screen is out of date. */
@@ -153,6 +202,9 @@ internal class JobMessages(
     private companion object {
         const val STATUS_CHECK_MS = 5_000L
         const val STATUS_CHECKS = 24
+
+        /** A held back message only changes when it leaves or someone stops it. */
+        const val HELD_CHECK_MS = 30_000L
         const val HTTP_CONFLICT = 409
     }
 }
@@ -162,6 +214,3 @@ private val onItsWay =
     setOf(JobMessageStatus.Waiting, JobMessageStatus.Queued, JobMessageStatus.Sent, JobMessageStatus.Unconfirmed)
 
 private fun JobMessagesDto.holds(request: SendJobMessageRequest): Boolean = messages.any { it.id == request.messageId }
-
-private val JobMessagesDto.moving: Boolean
-    get() = messages.any { it.status in onItsWay }

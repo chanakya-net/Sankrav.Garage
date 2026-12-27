@@ -23,8 +23,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-flow@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await ApprovalSql.ExecAsync(db, "UPDATE customers SET messages_allowed = NULL, messages_answer_id = NULL");
 
         // A customer from before Garage asked stays without an answer, also when an older app edits the name.
@@ -69,8 +69,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-off@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         await EditAsync(owner.Client, job.CustomerId, "90000 11111", false);
 
@@ -89,8 +89,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { ConsentAnswer = ConsentOutcome.Unavailable };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-wait@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         await DispatchAsync(factory);
         clock.Advance(TimeSpan.FromMinutes(2));
@@ -117,8 +117,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { ConsentAnswer = ConsentOutcome.Rejected };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-refused@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
 
         await DispatchAsync(factory);
@@ -136,8 +136,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-number@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         Assert.True((await EditAsync(owner.Client, job.CustomerId, "90000 55555", true)).MessagesAllowed);
         await DispatchAsync(factory);
@@ -161,8 +161,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { Crashes = true };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-lost@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         await DispatchAsync(factory);
 
@@ -182,8 +182,8 @@ public sealed class CustomerConsentIntegrationTests(SharedPostgresFixture postgr
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "consent-wording@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
 
         whatsApp.ConsentNotice = "notice-v2";
         whatsApp.ConsentAnswer = ConsentOutcome.Rejected;

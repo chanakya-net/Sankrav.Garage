@@ -130,6 +130,7 @@ public sealed record JobWorkDto(
     string TimeZone,
     WorkPermissionsDto Permissions,
     bool CustomerHasEmail,
+    bool CustomerGetsWhatsApp,
     bool CustomerPhoneUsable,
     long? PlannedTotalPaise,
     long? ApprovedTotalPaise,

@@ -19,7 +19,8 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// </summary>
 public sealed class JobPersistence(
     GarageDbContext dbContext,
-    DatabaseLockTimeouts lockTimeouts) : IJobPersistence
+    DatabaseLockTimeouts lockTimeouts,
+    JobMessageTriggers messages) : IJobPersistence
 {
     private const int NotePreviewLength = 200;
     private readonly JobQueries _queries = new(dbContext);
@@ -127,6 +128,7 @@ public sealed class JobPersistence(
         var intake = await dbContext.JobIntakes
             .AsTracking()
             .SingleAsync(i => i.WorkshopId == scope.WorkshopId && i.JobId == job.Id, cancellationToken);
+        var (handoverBefore, wasLocked) = (job.ExpectedHandover, job.IsWorkLocked);
         var applied = change.Apply(job, intake);
         if (applied.IsError)
         {
@@ -136,20 +138,26 @@ public sealed class JobPersistence(
         if (applied.Value.Event is { } jobEvent)
         {
             dbContext.JobEvents.Add(jobEvent);
-
-            // A cancelled job ends its approval request in the same transaction (Stage 5 rule 6), so the customer's
-            // link stops working and no answer can arrive for a job that is closed.
-            if (job.WorkStatus == JobWorkStatus.Cancelled)
-            {
-                await WorkApprovalStore.CancelWaitingRequestsAsync(dbContext, job, scope.MemberId, now, cancellationToken);
-            }
-
-            await dbContext.SaveChangesAsync(cancellationToken);
+            var cause = new JobMessageCause(scope.MemberId, now);
+            await SaveChangeAsync(job, cause, cancellationToken);
+            await messages.JobChangedAsync(job, handoverBefore, wasLocked, cause, cancellationToken);
         }
 
         var detail = await _queries.BuildDetailAsync(scope, job, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return detail;
+    }
+
+    private async Task SaveChangeAsync(Job job, JobMessageCause cause, CancellationToken cancellationToken)
+    {
+        // A cancelled job ends its approval request in the same transaction (Stage 5 rule 6), so the customer's
+        // link stops working and no answer can arrive for a job that is closed.
+        if (job.WorkStatus == JobWorkStatus.Cancelled)
+        {
+            await WorkApprovalStore.CancelWaitingRequestsAsync(dbContext, job, cause.MemberId, cause.Now, cancellationToken);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<ErrorOr<JobNoteDto>> AddNoteAsync(AddJobNoteInput input, CancellationToken cancellationToken)
@@ -262,6 +270,7 @@ public sealed class JobPersistence(
         dbContext.JobIntakes.Add(opened.Value.Intake);
         dbContext.JobEvents.Add(opened.Value.Event);
         await dbContext.SaveChangesAsync(cancellationToken);
+        await messages.JobOpenedAsync(opened.Value.Job, new JobMessageCause(scope.MemberId, input.Now), cancellationToken);
         return opened.Value.Job;
     }
 

@@ -9,7 +9,7 @@ public sealed record JobMessageField(string Name, string Value)
     public override string ToString() => nameof(JobMessageField);
 }
 
-/// <summary>The approved template revision and its values, frozen when staff press the button.</summary>
+/// <summary>The approved template revision and its values, frozen when the message is saved.</summary>
 public sealed record JobMessageContent(string TemplateKey, string Locale, int Revision, string Category)
 {
     public IReadOnlyList<JobMessageField> Body { get; init; } = [];
@@ -26,13 +26,20 @@ public sealed record JobMessageInput(
 {
     /// <summary>The customer's answer this message relies on.</summary>
     public required JobMessageConsent Consent { get; init; }
+
+    /// <summary>How long the message waits, so staff can still stop it.</summary>
+    public TimeSpan Wait { get; init; }
+
+    /// <summary>For a delayed job: the later day it tells.</summary>
+    public DateOnly? HandoverDate { get; init; }
 }
 
 /// <summary>The customer's saved Yes: which answer it was and when staff saved it.</summary>
 public sealed record JobMessageConsent(Guid AnswerId, DateTimeOffset AnsweredAt, string? Notice);
 
 /// <summary>
-/// One WhatsApp message staff asked for on a job. It is saved in the transaction of the request and sent afterwards.
+/// One WhatsApp message to the customer of a job. It is saved in the transaction of the change it tells about, or of
+/// the request when staff send it themselves, and sent afterwards.
 /// The content never changes, so every retry repeats the same message under the same dispatch ID and Messages
 /// delivers it once.
 /// </summary>
@@ -41,6 +48,12 @@ public sealed class JobMessage
     public const int PhoneMaxLength = 16;
     public const int TemplateTextMaxLength = 128;
     public const int OutcomeMaxLength = 64;
+
+    /// <summary>The outcome of a stopped message that a later change to the job made out of date.</summary>
+    public const string Replaced = "Replaced";
+
+    /// <summary>The outcome of a message that staff stopped.</summary>
+    public const string StoppedByStaff = "StoppedByStaff";
 
     /// <summary>A message about a vehicle just received is old news after this. Messages allows at most 24 hours.</summary>
     public static readonly TimeSpan SendWindow = TimeSpan.FromHours(6);
@@ -60,7 +73,7 @@ public sealed class JobMessage
     {
     }
 
-    /// <summary>Made by the browser or phone, so a repeated request finds the first one.</summary>
+    /// <summary>Made by the browser or phone when staff send it, so a repeated request finds the first one.</summary>
     public Guid Id { get; private set; }
     public Guid WorkshopId { get; private set; }
     public Guid JobId { get; private set; }
@@ -101,8 +114,14 @@ public sealed class JobMessage
     public bool MayHaveLeft => Attempts - HeldBack > 1;
     public long DeliveryVersion { get; private set; }
 
-    /// <summary>Why it failed, as a short code. Never provider text.</summary>
+    /// <summary>Why it failed or was stopped, as a short code. Never provider text.</summary>
     public string? Outcome { get; private set; }
+
+    /// <summary>For a delayed job: the later day this message tells the customer.</summary>
+    public DateOnly? HandoverDate { get; private set; }
+
+    /// <summary>It is certain that the message has not left Garage: every claim ended before it was handed over.</summary>
+    public bool IsUnsent => Status == JobMessageStatus.Waiting && Attempts == HeldBack;
 
     public static JobMessage Create(JobMessageInput input, DateTimeOffset now)
     {
@@ -126,9 +145,10 @@ public sealed class JobMessage
             ConsentAnsweredAt = input.Consent.AnsweredAt,
             ConsentNotice = input.Consent.Notice,
             RequestedAt = now,
-            ExpiresAt = now + SendWindow,
+            ExpiresAt = now + input.Wait + SendWindow,
             UpdatedAt = now,
-            NextActionAt = now,
+            NextActionAt = now + input.Wait,
+            HandoverDate = input.HandoverDate,
         };
     }
 
@@ -142,7 +162,14 @@ public sealed class JobMessage
     public void RetryLater(DateTimeOffset now) => Schedule(now);
 
     /// <summary>
-    /// This attempt stopped before the message was handed over, so it does not count as one that may have left.
+    /// The question about the status got no answer. Asked again however old the message is: an outage must not hide
+    /// that it failed.
+    /// </summary>
+    public void AskAgainLater(DateTimeOffset now) => NextActionAt = now + NextDelay();
+
+    /// <summary>
+    /// This attempt stopped before the message was handed over, so it does not count as one that may have left. Also for
+    /// a known result that could not be saved yet: it is due again even when the status is no longer followed.
     /// </summary>
     public void HoldBack(DateTimeOffset now)
     {
@@ -201,6 +228,20 @@ public sealed class JobMessage
         NextActionAt = null;
     }
 
+    public bool IsStoppedByStaff => Status == JobMessageStatus.Failed && Outcome == StoppedByStaff;
+
+    /// <summary>False when the message has left, or may have.</summary>
+    public bool Stop(string outcome, DateTimeOffset now)
+    {
+        if (!IsUnsent)
+        {
+            return false;
+        }
+
+        Fail(outcome, now);
+        return true;
+    }
+
     private void MoveTo(JobMessageStatus status, DateTimeOffset now)
     {
         Status = status;
@@ -214,6 +255,9 @@ public sealed class JobMessage
             || now >= ExpiresAt + StatusWindow;
         NextActionAt = finished
             ? null
-            : now.AddSeconds(DelaySeconds[Math.Clamp(Attempts - HeldBack - 1, 0, DelaySeconds.Length - 1)]);
+            : now + NextDelay();
     }
+
+    private TimeSpan NextDelay() =>
+        TimeSpan.FromSeconds(DelaySeconds[Math.Clamp(Attempts - HeldBack - 1, 0, DelaySeconds.Length - 1)]);
 }

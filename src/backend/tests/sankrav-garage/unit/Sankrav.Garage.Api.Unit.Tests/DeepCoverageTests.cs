@@ -137,7 +137,7 @@ public sealed class DeepCoverageTests
             new VerifyApprovalIdentityCommand(caller, "SEC", "SEC"),
             new SubmitApprovalDecisionCommand(caller, [], "SEC", "SEC", "SEC"),
             new ReviewApprovalDecisionCommand(caller, [], "SEC"),
-            new ApprovalEmailContext(Guid.NewGuid(), Guid.NewGuid(), "SEC", "SEC@b.in", "W", "KL07", 1, now, "Asia/Kolkata", "en-IN"),
+            new ApprovalEmailContext(Guid.NewGuid(), Guid.NewGuid(), "SEC", "SEC@b.in", "W", "KL07", 1, now, "Asia/Kolkata"),
             new DecisionEmailContext("SEC@b.in", "W", "1042", 2, 1, 2, "SEC"),
             new PublicDecisionInput("SEC", "SEC", [], "SEC", "SEC", "SEC", now),
         ];
@@ -165,6 +165,24 @@ public sealed class DeepCoverageTests
         await handler.Handle(message, CancellationToken.None);
         await persistence.Received(1).RecordEmailResultAsync(
             workshopId, requestId, "hash-1", true, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+
+        // The request or the address changed while the email waited: nothing goes out any more.
+        foreach (var state in new[] { ApprovalLinkState.Superseded, ApprovalLinkState.ContactChanged })
+        {
+            sender.ClearReceivedCalls();
+            persistence.ClearReceivedCalls();
+            persistence.CheckEmailLinkAsync(
+                workshopId, requestId, "hash-1", "c@b.in", Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(state);
+            await handler.Handle(message, CancellationToken.None);
+            Assert.Empty(sender.ReceivedCalls());
+            await persistence.Received(state == ApprovalLinkState.ContactChanged ? 1 : 0).RecordEmailResultAsync(
+                workshopId, requestId, "hash-1", false, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+        }
+
+        persistence.ClearReceivedCalls();
+        persistence.CheckEmailLinkAsync(
+            workshopId, requestId, "hash-1", "c@b.in", Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(ApprovalLinkState.Current);
 
         // With no retries left a failure is recorded, and a failure to record it is logged, never thrown.
         sender.SendApprovalRequestAsync(Arg.Any<ApprovalRequestEmailMessage>(), Arg.Any<CancellationToken>())

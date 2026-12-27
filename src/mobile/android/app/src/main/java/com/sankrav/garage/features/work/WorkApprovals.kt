@@ -67,7 +67,7 @@ private fun EmailAction(
     if (rules.canSend && rules.asked.isNotEmpty()) {
         val problem =
             when {
-                !rules.work.customerHasEmail -> R.string.work_no_email_for_approval
+                !rules.canReach -> R.string.work_no_email_for_approval
                 !rules.work.customerPhoneUsable -> R.string.work_no_phone_for_approval
                 else -> null
             }

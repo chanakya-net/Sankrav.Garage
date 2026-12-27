@@ -17,13 +17,14 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
-/** A customer message leaves only when the button is pressed, and a lost reply never sends it twice. */
+/** A press sends one message, a lost reply never sends it twice, and a held back message can be stopped. */
 internal class JobMessagesTest {
     private val path = "/api/jobs/$JOB_ID/messages"
     private val sent = CopyOnWriteArrayList<String>()
@@ -83,6 +84,11 @@ internal class JobMessagesTest {
                 post(sent.size)
             }
 
+            "POST $path/m2/stop" -> {
+                sent += "stop"
+                post(sent.size)
+            }
+
             else -> {
                 null
             }
@@ -91,6 +97,16 @@ internal class JobMessagesTest {
 
     private fun customerJson(phone: String) =
         """{"id":"$CUSTOMER","name":"Ravi Kumar","phone":"$phone","createdAt":"2026-12-01T10:00:00+00:00","vehicles":[]}"""
+
+    private fun heldJson(
+        status: String,
+        until: String?,
+    ): String {
+        val leaves = until?.let { "\"$it\"" } ?: "null"
+        return """{"enabled":true,"recipientPhone":"+919876543210","recipientKey":"key-1","options":[],
+            "messages":[{"id":"m2","kind":"JobCancelled","status":"$status","recipientPhone":"+919876543210",
+            "requestedByName":"Asha","requestedAt":"2026-12-24T05:00:00Z","stoppableUntil":$leaves}]}"""
+    }
 
     private fun messageId(request: RecordedRequest): String =
         checkNotNull(Regex("\"messageId\":\"([^\"]+)\"").find(checkNotNull(request.body).utf8())).groupValues[1]
@@ -260,6 +276,60 @@ internal class JobMessagesTest {
                 // The status is read every five seconds, as long as the harness waits.
                 Thread.sleep(2_000)
                 harness.settled { state -> state.view?.messages?.any { it.status == JobMessageStatus.Delivered } == true }
+            }
+        }
+    }
+
+    @Test
+    fun aFirstReadWithoutAnAnswerIsRepeated() {
+        val read = { count: Int -> if (count == 1) json(503, "{}") else json(200, messagesJson(null)) }
+        harness(read) { json(500, "{}") }.use { harness ->
+            harness.bind()
+            harness.act { select(JOB_ID) }
+            harness.await { it.detail?.job != null && it.detail.history is Load.Ready }
+            val screen = CoroutineScope(Dispatchers.Default)
+            try {
+                screen.launch { harness.model.messages.follow(harness.workspace, JOB_ID) }
+                Thread.sleep(2_000)
+                harness.settled { it.view != null }
+                assertEquals(2, reads.get())
+            } finally {
+                screen.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun aHeldBackMessageIsStoppedOnceAndNotAskedAboutEveryFewSeconds() {
+        val until = Instant.now().plusSeconds(300).toString()
+        harness({ json(200, heldJson("Waiting", until)) }) { json(200, heldJson("Stopped", null)) }.use { harness ->
+            harness.opened {
+                Thread.sleep(6_000)
+                assertEquals(1, reads.get())
+                val current = harness.workspace
+                harness.act {
+                    messages.stop(current, JOB_ID, "m2")
+                    messages.stop(current, JOB_ID, "m2")
+                }
+                val message = checkNotNull(harness.settled { !it.sending }.view).messages.single()
+                assertEquals(JobMessageStatus.Stopped, message.status)
+                assertEquals(JobMessageKind.JobCancelled, message.kind)
+                assertNull(message.stoppableUntil)
+                assertEquals(1, sent.size)
+            }
+        }
+    }
+
+    @Test
+    fun aMessageThatLeftFirstCannotBeStoppedAndTheScreenShowsIt() {
+        val until = Instant.now().plusSeconds(300).toString()
+        val read = { count: Int -> json(200, if (count == 1) heldJson("Waiting", until) else heldJson("Read", null)) }
+        harness(read) { json(409, """{"code":"Message.TooLateToStop"}""") }.use { harness ->
+            harness.opened {
+                val current = harness.workspace
+                harness.act { messages.stop(current, JOB_ID, "m2") }
+                val state = harness.settled { now -> now.view?.messages?.any { it.status == JobMessageStatus.Read } == true }
+                assertEquals(R.string.error_message_too_late_to_stop, state.problem?.message)
             }
         }
     }

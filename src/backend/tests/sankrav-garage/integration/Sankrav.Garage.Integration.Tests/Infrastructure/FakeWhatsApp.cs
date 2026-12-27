@@ -3,7 +3,7 @@ using Sankrav.Garage.Application.Abstractions.Notifications;
 
 namespace Sankrav.Garage.Integration.Tests.Infrastructure;
 
-/// <summary>Stands in for Sankrav Messages with the templates of a job and its intake receipt published.</summary>
+/// <summary>Stands in for Sankrav Messages with every template that Garage uses published.</summary>
 internal sealed class FakeWhatsApp : ICustomerMessaging
 {
     public ConcurrentQueue<CustomerMessage> Sent { get; } = new();
@@ -24,16 +24,34 @@ internal sealed class FakeWhatsApp : ICustomerMessaging
 
     public bool Crashes { get; set; }
 
-    public Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken)
+    /// <summary>Runs once, while the next message is being handed over.</summary>
+    public Func<Task>? Meanwhile { get; set; }
+
+    /// <summary>Runs once, after the next message was taken.</summary>
+    public Func<Task>? MeanwhileSending { get; set; }
+
+    public async Task<ConsentOutcome> RegisterConsentAsync(CustomerConsent consent, CancellationToken cancellationToken)
     {
         Consents.Enqueue(consent);
-        return Task.FromResult(ConsentAnswer);
+        if (Meanwhile is { } change)
+        {
+            Meanwhile = null;
+            await change();
+        }
+
+        return ConsentAnswer;
     }
 
-    public Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
+    public async Task<CustomerMessageOutcome> SendAsync(CustomerMessage message, CancellationToken cancellationToken)
     {
         Sent.Enqueue(message);
-        return Crashes ? throw new InvalidOperationException("Stopped here") : Task.FromResult(Outcome);
+        if (MeanwhileSending is { } change)
+        {
+            MeanwhileSending = null;
+            await change();
+        }
+
+        return Crashes ? throw new InvalidOperationException("Stopped here") : Outcome;
     }
 
     public Task<IReadOnlyList<MessageTemplate>> GetTemplatesAsync(CancellationToken cancellationToken) =>
@@ -50,7 +68,19 @@ internal sealed class FakeWhatsApp : ICustomerMessaging
                 Body = [new("workshop", "Text", 64), new("document", "Text", 64), new("vehicle", "Text", 64), new("phone", "Text", 64)],
                 Buttons = [new(0, "URL", "https://garage.sankrav.com/", 128)],
             },
+            new("garage_estimate_ready", "en-US", "Text", 1, "UTILITY")
+            {
+                Named = true,
+                Body = [new("workshop", "Text", 64), new("vehicle", "Text", 64), new("phone", "Text", 64)],
+                Buttons = [new(0, "URL", "https://garage.sankrav.com/", 128)],
+            },
+            Named("garage_job_delayed", "vehicle", "workshop", "ready_date", "phone"),
+            Named("garage_vehicle_ready", "vehicle", "workshop", "phone"),
+            Named("garage_job_cancelled", "job_number", "vehicle", "workshop", "phone"),
         ]);
+
+    private static MessageTemplate Named(string key, params string[] fields) =>
+        new(key, "en-US", "Text", 1, "UTILITY") { Named = true, Body = [.. fields.Select(f => new MessageTemplateField(f, "Text", 64))] };
 
     public Task<MessageDeliveryStatus?> GetStatusAsync(Guid messageId, CancellationToken cancellationToken) =>
         StatusFails ? throw new HttpRequestException("Messages is down") : Task.FromResult(Status);

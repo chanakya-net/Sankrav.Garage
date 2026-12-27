@@ -21,8 +21,8 @@ public sealed record ResendApprovalRequestCommand(Guid RequestId);
 public sealed record CancelApprovalRequestCommand(Guid RequestId);
 
 /// <summary>
-/// Sends, resends and cancels approval requests. The emailed link is built here from the raw token and goes only into
-/// the email message; no staff response ever carries it.
+/// Sends, resends and cancels approval requests. The link is built here from the raw token and goes only into the
+/// WhatsApp message or the email; no staff response ever carries it.
 /// </summary>
 public sealed class ApprovalRequestCommandHandler(
     IApprovalPersistence persistence,
@@ -34,6 +34,9 @@ public sealed class ApprovalRequestCommandHandler(
     TimeProvider timeProvider)
 {
     private const int LinkTokenBytes = 32;
+
+    /// <summary>Messages to customers are always in English, whatever the language of the estimate.</summary>
+    private const string MessageLanguage = "en-IN";
 
     public async Task<ErrorOr<JobWorkDto>> Handle(SendApprovalRequestCommand command, CancellationToken cancellationToken)
     {
@@ -54,7 +57,7 @@ public sealed class ApprovalRequestCommandHandler(
         var sent = await persistence.SendAsync(
             new SendApprovalInput(scope.Value, command.DocumentId, token.Hash, identity.HashIdentity, timeProvider.GetUtcNow()),
             cancellationToken);
-        return sent.IsError ? sent.Errors : await QueueEmailAsync(sent.Value, token);
+        return sent.IsError ? sent.Errors : await QueueAsync(sent.Value, token);
     }
 
     public async Task<ErrorOr<JobWorkDto>> Handle(ResendApprovalRequestCommand command, CancellationToken cancellationToken)
@@ -76,7 +79,7 @@ public sealed class ApprovalRequestCommandHandler(
         var sent = await persistence.ResendAsync(
             new ResendApprovalInput(scope.Value, command.RequestId, token.Hash, identity.HashIdentity, timeProvider.GetUtcNow()),
             cancellationToken);
-        return sent.IsError ? sent.Errors : await QueueEmailAsync(sent.Value, token);
+        return sent.IsError ? sent.Errors : await QueueAsync(sent.Value, token);
     }
 
     public async Task<ErrorOr<JobWorkDto>> Handle(CancelApprovalRequestCommand command, CancellationToken cancellationToken)
@@ -92,22 +95,43 @@ public sealed class ApprovalRequestCommandHandler(
     private Task<ErrorOr<Success>> EnsureSeesPricesAsync(WorkshopScope scope, CancellationToken cancellationToken) =>
         WorkPriceAccess.EnsureSeesPricesAsync(work, scope, cancellationToken);
 
-    private async Task<ErrorOr<JobWorkDto>> QueueEmailAsync(SentApprovalRecord record, OpaqueToken token)
+    /// <summary>By WhatsApp when the customer can get it there, with the email as the fallback. Otherwise by email.</summary>
+    private async Task<ErrorOr<JobWorkDto>> QueueAsync(SentApprovalRecord record, OpaqueToken token)
     {
-        var email = record.Email;
-        await bus.PublishAsync(new DispatchApprovalRequestEmailMessage(
-            email.WorkshopId,
-            email.RequestId,
-            token.Hash,
-            new ApprovalRequestEmailMessage(
-                email.RecipientEmail,
-                email.WorkshopName,
-                email.VehicleRegistration,
-                email.EstimatedTotalPaise,
+        if (record.Email is not { } context)
+        {
+            return record.Work;
+        }
+
+        var email = context.RecipientEmail is null
+            ? null
+            : new ApprovalRequestEmailMessage(
+                context.RecipientEmail,
+                context.WorkshopName,
+                context.VehicleRegistration,
+                context.EstimatedTotalPaise,
                 identity.BuildApprovalUrl(token.Plaintext),
-                email.LinkEndsAt,
-                email.TimeZone,
-                email.Language)));
+                context.LinkEndsAt,
+                context.TimeZone,
+                MessageLanguage);
+        if (record.WhatsApp is { } target)
+        {
+            await bus.PublishAsync(new DispatchApprovalWhatsAppMessage(
+                context.WorkshopId,
+                context.RequestId,
+                token.Hash,
+                ApprovalMessageComposer.Consent(target),
+                ApprovalMessageComposer.Message(target, token.Plaintext, timeProvider.GetUtcNow()))
+            {
+                Fallback = email,
+            });
+        }
+        else
+        {
+            await bus.PublishAsync(new DispatchApprovalRequestEmailMessage(
+                context.WorkshopId, context.RequestId, token.Hash, email!));
+        }
+
         return record.Work;
     }
 }

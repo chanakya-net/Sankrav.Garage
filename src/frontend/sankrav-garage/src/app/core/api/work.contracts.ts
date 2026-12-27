@@ -167,6 +167,8 @@ export interface JobWorkDto {
   readonly timeZone: string;
   readonly permissions: WorkPermissionsDto;
   readonly customerHasEmail: boolean;
+  /** The approval link goes by WhatsApp first, so a customer without an email address can still get it. */
+  readonly customerGetsWhatsApp: boolean;
   readonly customerPhoneUsable: boolean;
   readonly plannedTotalPaise: number | null;
   readonly approvedTotalPaise: number | null;

@@ -26,10 +26,10 @@ public sealed class ApprovalReviewRound4IntegrationTests(SharedPostgresFixture p
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db, timeProvider: clock, photoStorageConnectionString: Blob);
         var (owner, job) = await Stage5.SetupJobAsync(factory, "same-tick@g.in", "KL07ST0001", "st@gmail.com");
-        var (_, _, documentId) = await ApprovalPage.EstimateAndSendAsync(factory, owner.Client, job.Id, ("Brake pads", 180_000));
+        await ApprovalPage.EstimateAndSendAsync(factory, owner.Client, job.Id, ("Brake pads", 180_000));
         for (var i = 1; i < SendsInOneTick; i++)
         {
-            await ApprovalPage.SendAsync(factory, owner.Client, documentId);
+            await ApprovalPage.SendNewVersionAsync(factory, owner.Client, job.Id);
         }
 
         var requests = (await Stage5.GetWorkAsync(owner.Client, job.Id)).Requests;
