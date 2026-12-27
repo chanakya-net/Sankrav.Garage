@@ -8,8 +8,8 @@ wording. Customer messages remain English. Treat “Not confirmed” as a possib
 ## Customer consent
 
 On 25 December 2026 the owner chose a default-on staff switch and no expiry. The owner accepted the risk
-that this does not establish affirmative customer opt-in. Ask explicitly before saving, including edits to
-customers with no previous answer. Record refusals and obtain new permission when a number changes.
+that this does not establish affirmative customer opt-in. No extra click was required. Staff turn the switch
+off if the customer declines. Keep refusals and never transfer a Yes to a new number.
 Never describe the staff switch as a customer action.
 
 Check consent in an environment that enforces it. MetaTest bypasses consent and refuses registrations.

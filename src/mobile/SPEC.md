@@ -29,7 +29,7 @@ system Back and reserve interrupting confirmations for actions with consequences
 ### 3.1 Workshop roles
 
 These are ceilings. Apply the latest server permissions even if they remove an action normally available to a role.
-- Desk staff (Owner, Manager, Adviser) handle intake, assignment, customers, favourites, phone or in-person
+- Desk staff (Owner, Manager, Adviser) handle intake, assignment, customers, favourites, phone, in-person or message
   decisions, documents and delivery. Only Owners manage staff and policy. Protect the last Owner.
 - Mechanics see assigned jobs only, including search and alert destinations. Permit recording use, notes,
   photos and line changes only within current access. Price visibility, price editing and sending for approval
@@ -91,6 +91,8 @@ Recheck the current binding and alert on tap. Open the dialler without making a 
 ## 5. Staff tasks
 
 ### Screen 7. Job Book
+
+Use workshop notation for job numbers. Show job 8 as #8.
 
 Start in the active workshop's live Job Book. Include completed work awaiting delivery. Search by job,
 registration, customer or phone. Distinguish an empty workshop from no matches or no assignments.

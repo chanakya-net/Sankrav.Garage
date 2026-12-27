@@ -35,9 +35,6 @@ shrinking, privacy settings, dependency licences and compiled profiles. The prof
 - The API 33 emulator passed all 65 connected `developmentDebug` tests. The report verifier confirmed execution.
   A copy of the minified staging APK signed only for this emulator reached Sign in. The release outputs remain unsigned.
 - All 448 backend tests passed, including 122 integration tests.
-- The final coverage regression test submitted a completion against a waiting estimate, refreshed the work
-  projection after rejection and retained the server's blocking line IDs. A waiting estimate can include work
-  that was never used. The server checks approval for the actual charges.
 
 ## Evidence collected
 
@@ -78,55 +75,13 @@ results through a second signed-in client. Never include credentials, approval l
 - Repeated the interrupted note send with Keep me signed in unchecked. The process returned to Sign in.
   The fixture received neither a refresh nor another note until the same account signed back in. It then
   received the identical note ID and body and the queue cleared.
-- The connected suite opened Settings → Library licenses and found both the CameraX/libyuv and Checker Framework
-  notices. It also verified that the job pencil disappears when a desk user loses customer-edit permission.
-
-### Completed jobs and photo navigation
-
-- `JobConcurrencyAndHistoryIntegrationTests` exercised a mechanic completing work, rejection of edits for both
-  an Owner and a Manager, rejection of combined reopen and delay changes, a Manager reopening the job, and an
-  Adviser and assigned Mechanic editing it afterwards. A previous note replayed successfully during the lock.
-- `PhotoUploadIntegrationTests` verified that Work complete rejects new uploads and deletion, accepts a matching
-  replay, and allows uploads again after reopening. Delivered and Cancelled jobs retain saved photos and
-  accept notes, but reject new uploads and server removal. Delivery with a changed bill is rejected. After reopening,
-  another completion saves a new version and delivery can proceed with the saved bill.
-- `JobsScreenTest` checked that the identity stays in the same position on phone and unfolded layouts while
-  the summary scrolls, and that Manager and Adviser controls respect the lock.
-- `PhotoCategoriesTest` checked category selection, matching tiles, the empty state, capture and import buttons,
-  and read-only access. Screens were inspected in light and dark mode and at 200% text on a 320 dp layout.
-- `PhotoLifecycleTest` simulated picker result restoration and rejected another member, role or job.
   Real process death while the system picker is open remains a device check.
 - The web run passed 201 Vitest cases and 10 phone-width Playwright scenarios. The production build
   passed with a warning for the 856.03 kB initial bundle against the 750 kB warning budget.
-
-## Regression and Stage 3 handoff
-
-- `OutboxDatabaseTest` and `OutboxSenderTest` cover claim expiry, interrupted preparation, stale workers, replacement
-  membership, server cooldowns and conflicting IDs. `PhotoPipelineTest` and `PhotoProcessorTest` cover time and GPS
-  eligibility, orientation, JPEG processing and signed origins.
-- `JobWorkTest` provides the expired-request fixture and checks stale estimates, role permissions and corrections.
-  `JobWorkRecoveryTest` covers stale revisions, blocked line IDs, lost access and frozen completion replay.
-  `JobWorkFailuresTest` covers throttling, uncertain delivery, business rules and conflict recovery. It delays
-  a Work read while completion or reopening arrives, and checks one follow-up read with no stale editor.
-  Resume preserves command feedback until the user explicitly refreshes.
-  `JobWorkJournalTest` covers unreadable rows and definitive responses to frozen retries.
-  `FavouriteModelTest` checks workshop-level changes, mechanic permissions and read failures.
-  `WorkApprovalScreenTest` exercises a phone decision through book and tabletop layouts, Kannada and 2× text.
-- `WorkCompleteAccessIntegrationTests` verifies the short photo write lock timeout against a competing
-  PostgreSQL row lock. Waiting approval links return the neutral page for both new and verified visitors
-  while work is complete. A valid request becomes available again after the job is reopened.
-- The backend integration suite covers online answers and replaced requests. In particular,
-  `ApprovalAnswerFlowIntegrationTests` verifies that delivery cancels a pending request and caps a 30-day link at
-  seven days under the test policy. `EstimatesWorkAndHandoverIntegrationTests` exercises two approved estimates,
-  a reduced actual total and rejection of a changed bill at delivery.
-- Stage 3 should read saved photo IDs from the gallery projection, use the job work projection for current permissions
-  and handover versions, and reuse the favourites editor. The active job has a pending estimate. The delivered job
-  has a staff-recorded decision. Use the automated fixture for expiry without modifying a database clock.
 
 ## Remaining device checks
 
 Repeat the camera, location and picker checks on physical hardware. The emulator force-stop covers a note in
 flight with both sign-in modes and a separate shift change after sign-out. Test the other preparation, rename,
 claim, send and cleanup boundaries with remembered and memory-only sessions on hardware. Exercise
-signed storage on a configured staging domain before distribution. The customer document browser, link management,
-push and alert screens remain Stage 3 work.
+signed storage on a configured staging domain before distribution.
