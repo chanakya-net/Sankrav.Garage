@@ -11,7 +11,7 @@ using Sankrav.Garage.Infrastructure.Hosting;
 namespace Sankrav.Garage.Infrastructure.Notifications.Messaging;
 
 /// <summary>
-/// Sends the messages staff asked for and then follows their delivery status. Each workshop has its own scope and
+/// Sends the saved messages and then follows their delivery status. Each workshop has its own scope and
 /// failure boundary. Sending twice is harmless: a retry repeats the same dispatch ID and content.
 /// </summary>
 public sealed partial class JobMessageDispatcher(
@@ -68,7 +68,7 @@ public sealed partial class JobMessageDispatcher(
                     : await ReadStatusAsync(message, cancellationToken);
 
                 // Written even when shutting down: the message may already have left.
-                await store.RecordAsync(message, apply, CancellationToken.None);
+                await store.RecordAsync(message, apply, time.GetUtcNow(), CancellationToken.None);
             }
 
             return handled;
@@ -91,9 +91,9 @@ public sealed partial class JobMessageDispatcher(
             return m => GiveUp(m, "NotSentInTime");
         }
 
-        if (!await store.IsStillAllowedAsync(message, cancellationToken))
+        if (await store.FindObstacleAsync(message, time.GetUtcNow(), cancellationToken) is { } obstacle)
         {
-            return m => GiveUp(m, "ConsentWithdrawn");
+            return m => Stay(m, obstacle);
         }
 
         var registered = await messaging.RegisterConsentAsync(ToConsent(message), cancellationToken);
@@ -107,6 +107,12 @@ public sealed partial class JobMessageDispatcher(
             return m => m.HoldBack(time.GetUtcNow());
         }
 
+        // Asked again: registering can take a while, and staff may have changed the job in the meantime.
+        if (await store.FindObstacleAsync(message, time.GetUtcNow(), cancellationToken) is { } late)
+        {
+            return m => Stay(m, late);
+        }
+
         var outcome = await messaging.SendAsync(ToCustomerMessage(message), cancellationToken);
         return outcome switch
         {
@@ -114,6 +120,18 @@ public sealed partial class JobMessageDispatcher(
             CustomerMessageOutcome.Rejected => m => GiveUp(m, "Rejected"),
             _ => m => m.RetryLater(time.GetUtcNow()),
         };
+    }
+
+    private void Stay(JobMessage message, string obstacle)
+    {
+        if (obstacle == JobMessageDispatchStore.EarlierUnsettled)
+        {
+            message.HoldBack(time.GetUtcNow());
+        }
+        else
+        {
+            GiveUp(message, obstacle);
+        }
     }
 
     /// <summary>A lost confirmation is not proof that nothing was sent, so only a first attempt can fail here.</summary>
@@ -143,7 +161,7 @@ public sealed partial class JobMessageDispatcher(
             && !cancellationToken.IsCancellationRequested)
         {
             LogStatusFailed(logger, ex.GetType().Name);
-            return m => m.RetryLater(time.GetUtcNow());
+            return m => m.AskAgainLater(time.GetUtcNow());
         }
     }
 

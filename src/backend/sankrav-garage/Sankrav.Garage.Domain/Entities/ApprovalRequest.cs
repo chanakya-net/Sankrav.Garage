@@ -15,17 +15,24 @@ public sealed record ApprovalRequestCreateInput(
     int LinkDays,
     string Language,
     long EstimatedTotalPaise,
-    bool SenderChangedContact);
+    bool SenderChangedContact)
+{
+    /// <summary>Set when the link goes by WhatsApp. The email, if there is one, is then only the fallback.</summary>
+    public string? MessagePhone { get; init; }
+}
 
 public sealed record ApprovalResendInput(
     string TokenHash,
     string IdentityCheckHash,
     string RecipientEmail,
     int LinkDays,
-    bool SenderChangedContact);
+    bool SenderChangedContact)
+{
+    public string? MessagePhone { get; init; }
+}
 
 /// <summary>
-/// An emailed request for the customer to approve an estimate version. Only the token's hash is stored; the link
+/// A request for the customer to approve an estimate version, sent by WhatsApp or email. Only the token's hash is stored; the link
 /// itself goes only to the customer. The identity check (job card number and last 6 phone digits) is stored as one
 /// keyed hash made when the request is sent. One open request per job: sending a newer version replaces it.
 /// </summary>
@@ -45,8 +52,17 @@ public sealed class ApprovalRequest
     public Guid JobId { get; private set; }
     public Guid DocumentId { get; private set; }
     public string? TokenHash { get; private set; }
+
+    /// <summary>
+    /// Empty when the customer has no email address and the link went by WhatsApp. Not null, because the version of
+    /// Garage before this one requires a value and must still run after a rollback.
+    /// </summary>
     public string RecipientEmail { get; private set; } = string.Empty;
+
+    /// <summary>Where the link went, masked: an email address, or a phone number when it went by WhatsApp.</summary>
     public string RecipientEmailMasked { get; private set; } = string.Empty;
+
+    public bool IsSentByMessage => !RecipientEmailMasked.Contains('@', StringComparison.Ordinal);
     public string IdentityCheckHash { get; private set; } = string.Empty;
     public ApprovalRequestStatus Status { get; private set; }
     public DocumentCodeEmailStatus EmailStatus { get; private set; }
@@ -78,7 +94,7 @@ public sealed class ApprovalRequest
             DocumentId = input.DocumentId,
             TokenHash = input.TokenHash,
             RecipientEmail = input.RecipientEmail,
-            RecipientEmailMasked = ContactNormalization.MaskEmail(input.RecipientEmail),
+            RecipientEmailMasked = Mask(input.MessagePhone, input.RecipientEmail),
             IdentityCheckHash = input.IdentityCheckHash,
             Status = ApprovalRequestStatus.Sent,
             EmailStatus = DocumentCodeEmailStatus.Queued,
@@ -159,7 +175,7 @@ public sealed class ApprovalRequest
     }
 
     /// <summary>
-    /// A new link and email for the same version, to the customer's current email. The old link stops working and the
+    /// A new link for the same version, to the customer's current number or email. The old link stops working and the
     /// failed-check count resets. A contact-change flag is never cleared by a resend, only added.
     /// </summary>
     public void Resend(ApprovalResendInput input, DateTimeOffset now)
@@ -168,7 +184,7 @@ public sealed class ApprovalRequest
         TokenHash = input.TokenHash;
         IdentityCheckHash = input.IdentityCheckHash;
         RecipientEmail = input.RecipientEmail;
-        RecipientEmailMasked = ContactNormalization.MaskEmail(input.RecipientEmail);
+        RecipientEmailMasked = Mask(input.MessagePhone, input.RecipientEmail);
         SenderChangedContact = SenderChangedContact || input.SenderChangedContact;
         var linkDays = input.LinkDays;
         FailedIdentityChecks = 0;
@@ -180,12 +196,34 @@ public sealed class ApprovalRequest
         ExpiresAt = now.AddDays(Math.Clamp(linkDays, MinLinkDays, MaxLinkDays));
     }
 
+    /// <summary>
+    /// WhatsApp did not take the link: the same link goes to the email address. False when there is none, or when the
+    /// request was resent or ended since.
+    /// </summary>
+    public bool FallBackToEmail(string expectedTokenHash, DateTimeOffset now)
+    {
+        if (!IsWaiting || RecipientEmail.Length == 0 || !IsSentByMessage
+            || !string.Equals(TokenHash, expectedTokenHash, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        RecipientEmailMasked = ContactNormalization.MaskEmail(RecipientEmail);
+        EmailStatus = DocumentCodeEmailStatus.Queued;
+        EmailQueuedAt = now;
+        return true;
+    }
+
+    private static string Mask(string? messagePhone, string email) =>
+        messagePhone is null ? ContactNormalization.MaskEmail(email) : ContactNormalization.MaskPhone(messagePhone);
+
     public bool CanResend => IsWaiting || Status is ApprovalRequestStatus.Locked or ApprovalRequestStatus.Expired;
 
     /// <summary>
     /// Records what the mail worker reported. A success always shows as sent (a late success after the stale-email
     /// sweep marked it failed is still true news). A failure only changes a queued email, so a late failure after the
-    /// sweep already failed it never repeats the history entry and alert. True when a failure was newly recorded.
+    /// sweep already failed it never repeats the history entry and alert. WhatsApp can also report a failure after it
+    /// took the message. True when a failure was newly recorded.
     /// </summary>
     public bool RecordEmailResult(bool succeeded)
     {
@@ -195,13 +233,17 @@ public sealed class ApprovalRequest
             return false;
         }
 
-        if (EmailStatus != DocumentCodeEmailStatus.Queued)
+        var isNews = EmailStatus == DocumentCodeEmailStatus.Queued
+            || (EmailStatus == DocumentCodeEmailStatus.Sent && IsSentByMessage);
+        if (!isNews)
         {
             return false;
         }
 
         EmailStatus = DocumentCodeEmailStatus.Failed;
-        return true;
+
+        // Nobody needs an alert about a request that was cancelled or answered.
+        return IsWaiting;
     }
 
     /// <summary>

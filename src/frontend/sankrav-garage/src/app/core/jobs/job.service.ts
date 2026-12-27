@@ -77,6 +77,11 @@ export class JobService {
     return this.http.post<JobMessagesDto>(`/api/jobs/${jobId}/messages`, request);
   }
 
+  /** Stops a message that is still held back, before it reaches the customer. */
+  stopMessage(jobId: string, messageId: string): Observable<JobMessagesDto> {
+    return this.http.post<JobMessagesDto>(`/api/jobs/${jobId}/messages/${messageId}/stop`, null);
+  }
+
   history(jobId: string): Observable<readonly JobEventDto[]> {
     return this.http.get<readonly JobEventDto[]>(`/api/jobs/${jobId}/history`);
   }

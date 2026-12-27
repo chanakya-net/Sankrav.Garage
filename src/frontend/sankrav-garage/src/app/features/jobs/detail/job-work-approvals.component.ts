@@ -96,13 +96,13 @@ export class JobWorkApprovalsComponent {
     });
   }
 
-  /** Why the approval link cannot be emailed now, or null when it can (or the person may not send at all). */
+  /** Why the approval link cannot be sent now, or null when it can (or the person may not send at all). */
   protected readonly sendBlockedReason = computed<string | null>(() => {
     const work = this.store.work();
     if (!work?.permissions.canSendForApproval || this.openForAnswerable()) {
       return null;
     }
-    if (!work.customerHasEmail) {
+    if (!work.customerHasEmail && !work.customerGetsWhatsApp) {
       return 'work.noEmailForApproval';
     }
     return work.customerPhoneUsable ? null : 'work.noPhoneForApproval';
@@ -137,11 +137,11 @@ export class JobWorkApprovalsComponent {
 
   /**
    * A request can be sent again only for the estimate the customer can answer now, while that estimate still matches
-   * the job and the link can be emailed; the server refuses to resend a superseded version.
+   * the job and the link can be sent; the server refuses to resend a superseded version.
    */
   protected canResendRequest(request: ApprovalRequestDto): boolean {
     const work = this.store.work();
-    const contactOk = !!work && work.customerHasEmail && work.customerPhoneUsable;
+    const contactOk = !!work && (work.customerHasEmail || work.customerGetsWhatsApp) && work.customerPhoneUsable;
     return (
       request.canResend &&
       !!work?.permissions.canSendForApproval &&

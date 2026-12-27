@@ -93,7 +93,13 @@ internal object JobFieldFormat {
             "messages" to R.string.jobs_fields_messages,
         )
 
-    private val messages: Map<String, Int> = mapOf("JobReceived" to R.string.jobs_messages_kind_job_received)
+    private val messages: Map<String, Int> =
+        mapOf(
+            "JobReceived" to R.string.jobs_messages_kind_job_received,
+            "JobDelayed" to R.string.jobs_messages_kind_job_delayed,
+            "VehicleReady" to R.string.jobs_messages_kind_vehicle_ready,
+            "JobCancelled" to R.string.jobs_messages_kind_job_cancelled,
+        )
 
     private val messagesAllowed: Map<String, Int> =
         mapOf(

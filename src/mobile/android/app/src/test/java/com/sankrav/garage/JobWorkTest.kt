@@ -104,6 +104,7 @@ internal class JobWorkTest {
         assertTrue(WorkRules(fresh.copy(openRequest = request.copy(documentId = "old")), desk).canEmail)
         assertFalse(WorkRules(fresh.copy(customerPhoneUsable = false), desk).canEmail)
         assertFalse(WorkRules(fresh.copy(customerHasEmail = false), desk).canEmail)
+        assertTrue(WorkRules(fresh.copy(customerHasEmail = false, customerGetsWhatsApp = true), desk).canEmail)
         assertFalse(WorkRules(work, mechanic).canCancel(request))
         assertTrue(WorkRules(work, mechanic).canCancel(request.copy(sentBy = MEMBER_A)))
         assertFalse(WorkRules(work, mechanic).canRecord)

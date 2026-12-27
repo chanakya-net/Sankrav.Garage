@@ -1,35 +1,33 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using ErrorOr;
 using Microsoft.EntityFrameworkCore;
 using Sankrav.Garage.Application.Abstractions.Notifications;
 using Sankrav.Garage.Application.Abstractions.Security;
-using Sankrav.Garage.Application.Features.Messages;
 using Sankrav.Garage.Application.Features.Messages.Abstractions;
 using Sankrav.Garage.Application.Features.Messages.Contracts;
-using Sankrav.Garage.Domain.Common;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
 using Sankrav.Garage.Domain.Errors;
-using Sankrav.Garage.Domain.Jobs;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>
 /// Customer messages of a job. Lock order: jobs (FOR NO KEY UPDATE) → insert job_messages → job_events. The job lock
-/// makes two people pressing the button at once wait for each other, so only the first message is saved.
+/// makes two people sending the same message at once wait for each other, so only the first message is saved.
 /// </summary>
 public sealed class JobMessagePersistence(
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts,
     ICustomerMessaging messaging,
-    IMessageTemplateCatalog templates) : IJobMessagePersistence
+    JobMessageTriggers triggers,
+    TimeProvider timeProvider) : IJobMessagePersistence
 {
-    /// <summary>What a message would hold now, or why it cannot be sent.</summary>
-    private sealed record Draft(JobMessageBlock? Blocked, string? Phone, JobMessageContent? Content)
-    {
-        public JobMessageConsent? Consent { get; init; }
-    }
+    private const int PhoneKeyLength = 16;
+
+    private static readonly JobMessageKind[] LaterKinds =
+        [JobMessageKind.JobDelayed, JobMessageKind.VehicleReady, JobMessageKind.JobCancelled];
 
     public async Task<ErrorOr<JobMessagesDto>> GetAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
     {
@@ -55,11 +53,8 @@ public sealed class JobMessagePersistence(
         var scope = input.Scope;
         await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
         await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
-        var job = await dbContext.Jobs
-            .Where(j => j.WorkshopId == scope.WorkshopId && j.Id == input.JobId)
-            .ForNoKeyUpdate()
-            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
-        if (job is null || !JobQueries.CanSee(scope, job))
+        var job = await LockJobAsync(scope, input.JobId, cancellationToken);
+        if (job is null)
         {
             return GarageErrors.Job.NotFound;
         }
@@ -70,24 +65,34 @@ public sealed class JobMessagePersistence(
         {
             // A replay is the same request for the same number. Anything else needs an ID of its own.
             return saved.JobId == job.Id && saved.Kind == input.Kind
-                && input.RecipientKey == RecipientKey(job, saved.RecipientPhone)
+                && SeenPhone(input.RecipientKey) == PhoneKey(job, saved.RecipientPhone)
                 ? await BuildAsync(job, cancellationToken)
                 : GarageErrors.Message.IdTaken;
         }
 
-        var draft = await DraftAsync(job, input.Kind, cancellationToken);
+        var draft = await triggers.DraftAsync(job, input.Kind, input.Now, cancellationToken);
         if (draft.Blocked is { } blocked)
         {
             return GarageErrors.Message.For(blocked);
         }
 
         // The customer was edited after staff opened the screen: never send to a number they did not see.
-        if (input.RecipientKey != RecipientKey(job, draft.Phone!))
+        // A delay tells a day, so it must also be the choice of that day they saw, not a later one of the same day.
+        var seen = input.Kind == JobMessageKind.JobDelayed ? input.RecipientKey : SeenPhone(input.RecipientKey);
+        if (seen != RecipientKey(job, draft.Phone!, draft.HandoverChosenAt))
         {
             return GarageErrors.Message.RecipientChanged;
         }
 
-        Add(input, job, draft);
+        triggers.Add(
+            job,
+            new JobMessageInput(
+                input.MessageId, scope.WorkshopId, job.Id, input.Kind, draft.Phone!, draft.Content!, scope.MemberId)
+            {
+                Consent = draft.Consent!,
+                HandoverDate = draft.HandoverDate,
+            },
+            input.Now);
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -103,104 +108,106 @@ public sealed class JobMessagePersistence(
         return dto;
     }
 
-    private void Add(RequestJobMessageInput input, Job job, Draft draft)
+    public async Task<ErrorOr<JobMessagesDto>> StopAsync(StopJobMessageInput input, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(input);
         var scope = input.Scope;
-        dbContext.JobMessages.Add(JobMessage.Create(
-            new JobMessageInput(
-                input.MessageId, scope.WorkshopId, job.Id, input.Kind, draft.Phone!, draft.Content!, scope.MemberId)
-            {
-                Consent = draft.Consent!,
-            },
-            input.Now));
-        dbContext.JobEvents.Add(JobEvent.Record(
-            job,
-            JobEventKind.CustomerMessageRequested,
-            [new JobFieldChange("message", null, input.Kind.ToString())],
-            scope.MemberId,
-            input.Now));
+        await using var tx = await dbContext.BeginWorkshopTransactionAsync(scope.WorkshopId, cancellationToken);
+        await lockTimeouts.SetLockTimeoutAsync(dbContext, LockWait.Brief, cancellationToken);
+        var job = await LockJobAsync(scope, input.JobId, cancellationToken);
+        if (job is null)
+        {
+            return GarageErrors.Job.NotFound;
+        }
+
+        // Waits for a claim that is being saved, so the message is either stopped or on its way, never both.
+        var message = await dbContext.JobMessages
+            .Where(m => m.WorkshopId == scope.WorkshopId && m.Id == input.MessageId && m.JobId == job.Id)
+            .ForNoKeyUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+        if (message is null)
+        {
+            return GarageErrors.Message.NotFound;
+        }
+
+        var canBeStopped = message.Kind is JobMessageKind.JobDelayed or JobMessageKind.JobCancelled;
+        if (!message.IsStoppedByStaff && !(canBeStopped && message.Stop(JobMessage.StoppedByStaff, input.Now)))
+        {
+            return GarageErrors.Message.TooLateToStop;
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        var dto = await BuildAsync(job, cancellationToken);
+        await tx.CommitAsync(cancellationToken);
+        return dto;
     }
 
-    private static string RecipientKey(Job job, string phone) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{job.CustomerId:N}{phone}")))[..16];
-
-    private async Task<Draft> DraftAsync(Job job, JobMessageKind kind, CancellationToken cancellationToken)
+    private async Task<Job?> LockJobAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
     {
-        // The customer's number as it is now, so a corrected number works for a job already open.
-        var customer = await dbContext.Customers.AsNoTracking()
-            .Where(c => c.WorkshopId == job.WorkshopId && c.Id == job.CustomerId)
-            .Select(c => new { c.Phone, c.MessagesAllowed, c.MessagesAnswerId, c.MessagesAnsweredAt, c.MessagesNotice })
-            .SingleAsync(cancellationToken);
-        var phone = ContactNormalization.IndianMobile(customer.Phone);
-        if (!messaging.IsEnabled)
-        {
-            return new Draft(JobMessageBlock.Off, phone, null);
-        }
-
-        if (job.IsWorkLocked)
-        {
-            return new Draft(JobMessageBlock.JobClosed, phone, null);
-        }
-
-        if (phone is null)
-        {
-            return new Draft(JobMessageBlock.PhoneNotIndian, null, null);
-        }
-
-        var alreadySent = await dbContext.JobMessages.AsNoTracking().AnyAsync(
-            m => m.WorkshopId == job.WorkshopId && m.JobId == job.Id && m.Kind == kind && m.RecipientPhone == phone
-                && m.Status != JobMessageStatus.Failed,
-            cancellationToken);
-        if (alreadySent)
-        {
-            return new Draft(JobMessageBlock.AlreadySent, phone, null);
-        }
-
-        if (customer is not { MessagesAllowed: true, MessagesAnswerId: { } answerId, MessagesAnsweredAt: { } answeredAt })
-        {
-            var block = customer.MessagesAllowed == false ? JobMessageBlock.ConsentDeclined : JobMessageBlock.ConsentMissing;
-            return new Draft(block, phone, null);
-        }
-
-        var workshop = await dbContext.Workshops.AsNoTracking()
-            .Where(w => w.Id == job.WorkshopId)
-            .Select(w => new { w.Name, w.Phone })
-            .SingleAsync(cancellationToken);
-        var content = JobMessageComposer.Compose(
-            kind,
-            await templates.ListAsync(cancellationToken),
-            new JobMessageFacts(workshop.Name, workshop.Phone, job.RegistrationAtIntake, job.JobNumber));
-        return new Draft(content is null ? JobMessageBlock.TemplateUnavailable : null, phone, content)
-        {
-            Consent = new JobMessageConsent(answerId, answeredAt, customer.MessagesNotice),
-        };
+        var job = await dbContext.Jobs
+            .Where(j => j.WorkshopId == scope.WorkshopId && j.Id == jobId)
+            .ForNoKeyUpdate()
+            .LockSingleOrDefaultAsync(dbContext, cancellationToken);
+        return job is not null && JobQueries.CanSee(scope, job) ? job : null;
     }
+
+    /// <summary>What staff saw: the customer's number and, after it, when the later day they can tell was chosen.</summary>
+    private static string RecipientKey(Job job, string phone, DateTimeOffset? handoverChosenAt) =>
+        PhoneKey(job, phone) + handoverChosenAt?.UtcTicks.ToString("X", CultureInfo.InvariantCulture);
+
+    private static string PhoneKey(Job job, string phone) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{job.CustomerId:N}{phone}")))[..PhoneKeyLength];
+
+    private static string SeenPhone(string key) => key.Length > PhoneKeyLength ? key[..PhoneKeyLength] : key;
 
     private async Task<JobMessagesDto> BuildAsync(Job job, CancellationToken cancellationToken)
     {
-        var draft = await DraftAsync(job, JobMessageKind.JobReceived, cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var draft = await triggers.DraftAsync(job, JobMessageKind.JobReceived, now, cancellationToken);
+        var options = new List<JobMessageOptionDto> { new(JobMessageKind.JobReceived, draft.Blocked) };
+        DateTimeOffset? handoverChosenAt = null;
+        foreach (var kind in LaterKinds)
+        {
+            // Offered only once the job is at that point.
+            var later = await triggers.DraftAsync(job, kind, now, cancellationToken);
+            handoverChosenAt ??= later.HandoverChosenAt;
+            if (later.Blocked is not (JobMessageBlock.NotNeeded or JobMessageBlock.Off))
+            {
+                options.Add(new JobMessageOptionDto(kind, later.Blocked));
+            }
+        }
+
         var messages = await (
             from message in dbContext.JobMessages.AsNoTracking()
             join member in dbContext.WorkshopMembers.AsNoTracking()
                 on new { message.WorkshopId, Id = message.RequestedBy } equals new { member.WorkshopId, member.Id }
             join user in dbContext.StaffUsers.AsNoTracking() on member.StaffUserId equals user.Id
             where message.WorkshopId == job.WorkshopId && message.JobId == job.Id
+
+                // Replaced by a later change before it left: the customer never got it.
+                && (message.Outcome == null || message.Outcome != JobMessage.Replaced)
             orderby message.RequestedAt descending
             select new JobMessageDto(
                 message.Id,
                 message.Kind,
-                message.Status,
+                message.Status == JobMessageStatus.Failed && message.Outcome == JobMessage.StoppedByStaff
+                    ? JobMessageStatus.Stopped
+                    : message.Status,
                 message.Outcome,
                 message.RecipientPhone,
                 user.DisplayName,
                 message.RequestedAt,
-                message.UpdatedAt))
+                message.UpdatedAt,
+                message.Status == JobMessageStatus.Waiting && message.Attempts == message.HeldBack
+                    && (message.Kind == JobMessageKind.JobDelayed || message.Kind == JobMessageKind.JobCancelled)
+                        ? message.NextActionAt
+                        : null))
             .ToListAsync(cancellationToken);
         return new JobMessagesDto(
             messaging.IsEnabled,
             draft.Phone,
-            draft.Phone is null ? null : RecipientKey(job, draft.Phone),
-            [new JobMessageOptionDto(JobMessageKind.JobReceived, draft.Blocked)],
+            draft.Phone is null ? null : RecipientKey(job, draft.Phone, handoverChosenAt),
+            options,
             messages);
     }
 }

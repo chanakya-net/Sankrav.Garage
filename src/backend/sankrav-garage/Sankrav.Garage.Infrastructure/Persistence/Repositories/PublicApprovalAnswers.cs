@@ -147,7 +147,7 @@ internal sealed class PublicApprovalAnswers(GarageDbContext dbContext)
                 null),
             decisions.Value,
             new ApprovalEvidence(
-                request.RecipientEmail,
+                request.IsSentByMessage ? null : request.RecipientEmail,
                 input.ClientAddress,
                 input.ClientAgent,
                 request.SenderChangedContact ? ApprovalConcern.SenderChangedContact : ApprovalConcern.None),

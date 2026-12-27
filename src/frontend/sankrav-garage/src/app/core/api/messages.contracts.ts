@@ -1,7 +1,8 @@
-export type JobMessageKind = 'JobReceived';
-export type JobMessageStatus = 'Waiting' | 'Queued' | 'Sent' | 'Delivered' | 'Read' | 'Failed' | 'Unconfirmed';
+export type JobMessageKind = 'JobReceived' | 'JobDelayed' | 'VehicleReady' | 'JobCancelled';
+export type JobMessageStatus = 'Waiting' | 'Queued' | 'Sent' | 'Delivered' | 'Read' | 'Failed' | 'Unconfirmed' | 'Stopped';
 export type JobMessageBlock =
-  | 'Off' | 'JobClosed' | 'PhoneNotIndian' | 'ConsentDeclined' | 'ConsentMissing' | 'TemplateUnavailable' | 'AlreadySent';
+  | 'Off' | 'JobClosed' | 'PhoneNotIndian' | 'ConsentDeclined' | 'ConsentMissing' | 'TemplateUnavailable' | 'AlreadySent'
+  | 'NotNeeded';
 
 export interface JobMessageDto {
   readonly id: string;
@@ -13,6 +14,8 @@ export interface JobMessageDto {
   readonly requestedByName: string;
   readonly requestedAt: string;
   readonly updatedAt: string;
+  /** While set, the message is still held back and staff can stop it. It leaves at this time. */
+  readonly stoppableUntil: string | null;
 }
 
 export interface JobMessageOptionDto {

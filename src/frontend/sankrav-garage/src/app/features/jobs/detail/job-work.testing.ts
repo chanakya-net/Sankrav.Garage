@@ -49,6 +49,7 @@ export function work(overrides: Partial<JobWorkDto> = {}): JobWorkDto {
       canEditCustomer: true,
     },
     customerHasEmail: true,
+    customerGetsWhatsApp: false,
     customerPhoneUsable: true,
     plannedTotalPaise: 180_000,
     approvedTotalPaise: 0,

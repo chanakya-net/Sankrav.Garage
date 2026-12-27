@@ -36,6 +36,25 @@ public sealed partial class ApprovalDispatchHandler(
         var delays = retryPolicy.EmailRetryDelays;
         try
         {
+            // The request or the address may have changed since the email was queued or last tried.
+            var state = await persistence.CheckEmailLinkAsync(
+                command.WorkshopId,
+                command.RequestId,
+                command.ExpectedTokenHash,
+                command.Email.RecipientEmail,
+                timeProvider.GetUtcNow(),
+                cancellationToken);
+            if (state == ApprovalLinkState.Superseded)
+            {
+                return;
+            }
+
+            if (state == ApprovalLinkState.ContactChanged)
+            {
+                await RecordAsync(command, succeeded: false, cancellationToken);
+                return;
+            }
+
             await emailSender.SendApprovalRequestAsync(command.Email, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -82,6 +82,8 @@ public static class WolverineHostExtensions
             opts.LocalQueue("customer-emails").MaximumParallelMessages(4);
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.DispatchDocumentWhatsAppMessage>()
                 .ToLocalQueue("customer-messages");
+            opts.PublishMessage<Sankrav.Garage.Application.Features.Approvals.Messages.DispatchApprovalWhatsAppMessage>()
+                .ToLocalQueue("customer-messages");
             opts.LocalQueue("customer-messages").MaximumParallelMessages(2);
 
             opts.PublishMessage<Sankrav.Garage.Application.Features.Documents.Messages.RenderDocumentPdfMessage>()

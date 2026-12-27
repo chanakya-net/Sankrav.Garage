@@ -5,6 +5,7 @@ using MessageBridge.Contracts.V2;
 using MessageBridge.Publisher;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -120,6 +121,41 @@ public sealed class CustomerMessagingTests
     [InlineData("12345", true, false)]
     public void TestRecipient_IsOnlyForLocalUse_AndMustBeAnIndianMobile(string number, bool local, bool valid) =>
         Assert.Equal(valid, Failures(Settings("https://messages.example", testRecipient: number), local, Broker, Key).Length == 0);
+
+    /// <summary>Without a test number, a developer's machine would write to real customers.</summary>
+    [Theory]
+    [InlineData("Development", "", false)]
+    [InlineData("Development", "9000000001", true)]
+    [InlineData("Testing", "", true)]
+    [InlineData("Production", "", true)]
+    public void Development_NeedsATestRecipient(string environment, string number, bool valid)
+    {
+        var host = Substitute.For<IHostEnvironment>();
+        host.EnvironmentName.Returns(environment);
+        var result = new MessagingOptionsValidator(host).Validate(null, Settings("https://messages.example", testRecipient: number));
+        Assert.Equal(!valid, (result.Failures ?? []).Any(f => f.Contains("TestRecipient is required", StringComparison.Ordinal)));
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    [InlineData(-1, false)]
+    public void TheWaitOfAChangeNotice_IsAtMostAnHour(int minutes, bool valid)
+    {
+        var settings = new MessagingOptions
+        {
+            Enabled = true,
+            EnvironmentPrefix = "metatest",
+            ApiBaseUrl = "https://messages.example",
+            StatusToken = "status-token",
+            ContactToken = "contact-token",
+            ConsentNotice = "notice-v1",
+            ChangeNoticeDelay = TimeSpan.FromMinutes(minutes),
+        };
+        Assert.Equal(valid, Failures(settings, false, Broker, Key).Length == 0);
+        Assert.Equal(TimeSpan.FromMinutes(5), new MessagingOptions().ChangeNoticeDelay);
+    }
 
     [Fact]
     public async Task Send_TellsAWrongMessageFromABrokerFailure()

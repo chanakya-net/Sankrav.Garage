@@ -159,14 +159,14 @@
       "LineChanged": "Line changed",
       "LineRemoved": "Line removed",
       "EstimateCreated": "Estimate made",
-      "ApprovalRequestSent": "Approval link emailed",
-      "ApprovalRequestResent": "Approval link emailed again",
+      "ApprovalRequestSent": "Approval link sent",
+      "ApprovalRequestResent": "Approval link sent again",
       "ApprovalRequestCancelled": "Approval request cancelled",
       "ApprovalRequestReplaced": "Approval request replaced by a newer one",
       "ApprovalRequestOpened": "Customer opened the approval link",
       "ApprovalRequestLocked": "Approval link locked after wrong details",
       "ApprovalRequestExpired": "Approval link expired",
-      "ApprovalEmailFailed": "Approval email failed",
+      "ApprovalEmailFailed": "Approval link could not be sent",
       "ApprovalRecorded": "Customer's answer recorded",
       "WorkRecorded": "Use recorded",
       "WorkCorrected": "Use corrected",
@@ -235,10 +235,16 @@
         "no": "Not allowed"
       },
       "kind": {
-        "JobReceived": "Vehicle received"
+        "JobReceived": "Vehicle received",
+        "JobDelayed": "New ready date",
+        "VehicleReady": "Vehicle ready",
+        "JobCancelled": "Job cancelled"
       },
       "about": {
-        "JobReceived": "Tells the customer that you have the vehicle, and gives the job number."
+        "JobReceived": "Tells the customer that you have the vehicle, and gives the job number.",
+        "JobDelayed": "Tells the customer the new date for the vehicle.",
+        "VehicleReady": "Tells the customer that the vehicle can be collected.",
+        "JobCancelled": "Tells the customer that the job is cancelled."
       },
       "send": "Send to {{ phone }}",
       "status": {
@@ -248,8 +254,11 @@
         "Delivered": "Delivered",
         "Read": "Read",
         "Failed": "Not sent. Try again or call the customer.",
-        "Unconfirmed": "Not confirmed. It may have arrived, so call the customer to be sure."
-      }
+        "Unconfirmed": "Not confirmed. It may have arrived, so call the customer to be sure.",
+        "Stopped": "Not sent. It was stopped in time."
+      },
+      "leavesAt": "Goes to the customer at {{ time }}.",
+      "stop": "Don't send"
     },
     "whatsAppHistory": {
       "DocumentLinkShared": "Link sent on WhatsApp",
@@ -363,7 +372,7 @@
       "DocumentSettings_InvalidDeleteAfterDeliveryDays": "Delete-after-delivery days must be between 1 and 60.",
       "Approval_AlreadyAnswered": "This estimate has already been answered.",
       "Approval_CancelForbidden": "You can only cancel approval requests you sent.",
-      "Approval_CustomerEmailRequired": "Add the customer's email first.",
+      "Approval_CustomerEmailRequired": "The customer has no email address and cannot get WhatsApp messages. Add an email address first.",
       "Approval_CustomerPhoneTooShort": "The customer's phone number needs at least 6 digits so they can confirm who they are.",
       "Approval_DecisionIncomplete": "Choose approve or decline for every item.",
       "Approval_InvalidApprover": "Enter who gave the answer.",
@@ -404,7 +413,10 @@
       "Message_AlreadySent": "This message was already sent to this number.",
       "Message_IdTaken": "This message could not be saved. Try again.",
       "Message_ConsentDeclined": "This customer does not want WhatsApp messages. You can change this in the customer's details.",
-      "Message_ConsentMissing": "This customer has not been asked about WhatsApp messages. Edit the customer's details to save an answer."
+      "Message_ConsentMissing": "This customer has not been asked about WhatsApp messages. Edit the customer's details to save an answer.",
+      "Message_NotNeeded": "This message no longer fits the job.",
+      "Message_TooLateToStop": "The message has already left and cannot be stopped.",
+      "Message_NotFound": "Message not found."
     }
   },
   "theme": {
@@ -643,7 +655,7 @@
       "ApprovalRequestExpired": "Approval link for estimate v{{ version }} expired without an answer",
       "ApprovalRequestLocked": "Approval link locked after wrong details were entered",
       "AnswerFlagged": "Check this answer: estimate v{{ version }} was answered, but something looks unusual",
-      "ApprovalEmailFailed": "The approval email could not be sent"
+      "ApprovalEmailFailed": "The approval link could not be sent"
     }
   },
   "work": {
@@ -717,8 +729,8 @@
     "lineRemoved": "Line removed.",
     "usedRecorded": "Saved what was used.",
     "estimateCreated": "Estimate saved.",
-    "approvalSent": "Approval link emailed to the customer.",
-    "approvalResent": "Approval link emailed again.",
+    "approvalSent": "Approval link sent to the customer.",
+    "approvalResent": "Approval link sent again.",
     "approvalCancelled": "Approval request cancelled.",
     "approvalRecorded": "Approval recorded.",
     "completed": "Completion summary saved.",
@@ -727,8 +739,8 @@
     "createEstimate": "Make estimate",
     "noEstimates": "No estimate yet. Price the lines, then make an estimate.",
     "estimateWaiting": "Estimate v{{ version }}: {{ count }} items need approval",
-    "noEmailForApproval": "Add the customer's email to send an approval link. You can still record an approval given by phone or in person.",
-    "sendForApproval": "Email approval link",
+    "noEmailForApproval": "This customer has no email address and cannot get WhatsApp messages. Add an email address to send an approval link. You can still record an approval given by phone or in person.",
+    "sendForApproval": "Send approval link",
     "recordApproval": "Record approval",
     "approvedBy": "Who gave the answer",
     "methodLabel": "How",
@@ -755,9 +767,9 @@
     },
     "requestSentBy": "Sent by {{ name }} for estimate v{{ version }}",
     "emailStatus": {
-      "Queued": "Email not sent yet",
-      "Sent": "Email sent",
-      "Failed": "Email failed"
+      "Queued": "Not sent yet",
+      "Sent": "Sent",
+      "Failed": "Not sent"
     },
     "senderChangedContact": "The sender changed the customer's contact details shortly before sending.",
     "resend": "Send again",
@@ -796,7 +808,7 @@
     "declinedWarning": "The customer declined this. Do not do this work.",
     "customerComment": "Customer comment",
     "entryOnDeclined": "on declined work",
-    "noPhoneForApproval": "The approval page checks the customer's phone number, and the saved one cannot be used. Fix the customer's phone number to email an approval link, or record an answer given by phone or in person.",
+    "noPhoneForApproval": "The approval page checks the customer's phone number, and the saved one cannot be used. Fix the customer's phone number to send an approval link, or record an answer given by phone or in person.",
     "estimateChangedHint": "Lines changed since this estimate. Make a new estimate before asking the customer.",
     "estimateMadeAt": "Made {{ time }} by {{ name }}",
     "requestsTitle": "Approval links",

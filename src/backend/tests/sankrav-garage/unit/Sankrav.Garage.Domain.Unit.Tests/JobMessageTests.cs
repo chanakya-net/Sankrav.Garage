@@ -116,6 +116,21 @@ public sealed class JobMessageTests
     }
 
     [Fact]
+    public void AMessageCanBeStopped_OnlyWhileItIsCertainThatItHasNotLeft()
+    {
+        var message = Waiting(TimeSpan.FromMinutes(5));
+        Assert.Equal(Now.AddMinutes(5), message.NextActionAt);
+        Assert.Equal(Now.AddMinutes(5) + JobMessage.SendWindow, message.ExpiresAt);
+        message.Claim(Now);
+        Assert.False(message.Stop(JobMessage.StoppedByStaff, Now));
+        message.HoldBack(Now);
+        Assert.True(message.Stop(JobMessage.StoppedByStaff, Now));
+        Assert.Equal((JobMessageStatus.Failed, true), (message.Status, message.IsStoppedByStaff));
+        Assert.Null(message.NextActionAt);
+        Assert.False(Queued().Stop(JobMessage.Replaced, Now));
+    }
+
+    [Fact]
     public void ACustomersAnswer_KeepsItsReference_UntilItOrTheNumberChanges()
     {
         var staff = Guid.NewGuid();
@@ -187,7 +202,7 @@ public sealed class JobMessageTests
         return message;
     }
 
-    private static JobMessage Waiting()
+    private static JobMessage Waiting(TimeSpan wait = default)
     {
         var content = new JobMessageContent("garage_job_received", "en-US", 1, "UTILITY");
         return JobMessage.Create(
@@ -195,6 +210,7 @@ public sealed class JobMessageTests
                 Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), JobMessageKind.JobReceived, "+919876543210", content, Guid.NewGuid())
             {
                 Consent = new JobMessageConsent(Guid.NewGuid(), Now, "v1"),
+                Wait = wait,
             },
             Now);
     }

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using RabbitMQ.Client;
 using Sankrav.Garage.Application.Abstractions.Notifications;
+using Sankrav.Garage.Application.Features.Approvals.Messages;
 using Sankrav.Garage.Application.Features.Documents.Messages;
 using Sankrav.Garage.Application.Features.Messages;
 using Sankrav.Garage.Domain.Enums;
@@ -62,8 +63,8 @@ public sealed class MessagingConnectionCheck(IOptions<MessagingOptions> options,
     {
         const string sample = "Sample 1";
         var link = DocumentMessageComposer.ComposeLink(templates, new DocumentMessageFacts(sample, sample, sample));
-        var job = JobMessageComposer.Compose(
-            JobMessageKind.JobReceived, templates, new JobMessageFacts(sample, sample, sample, sample));
+        var estimate = ApprovalMessageComposer.Compose(templates, sample, sample, sample);
+        var facts = new JobMessageFacts(sample, sample, sample, sample) { ReadyDate = new DateOnly(2030, 9, 30) };
         var names = new MessageTemplateNames(settings.TemplateNames);
         MessagingCheckResult Result(string name, bool fits, string detail) =>
             new($"Template {names.ToPublished(name)}", fits, fits ? detail : Problem(templates, name));
@@ -72,7 +73,15 @@ public sealed class MessagingConnectionCheck(IOptions<MessagingOptions> options,
             DocumentMessageComposer.CodeTemplateKey, DocumentMessageComposer.FindCodeTemplate(templates) is not null, "ready");
         yield return Result(
             DocumentMessageComposer.LinkTemplateKey, link is not null, $"ready, its button opens {link?.Template.Buttons[0].Prefix}");
-        yield return Result(JobMessageComposer.JobReceivedTemplate, job is not null, "ready");
+        yield return Result(
+            ApprovalMessageComposer.TemplateKey,
+            estimate is not null,
+            $"ready, its button opens {estimate?.Template.Buttons[0].Prefix}");
+        foreach (var kind in Enum.GetValues<JobMessageKind>())
+        {
+            var job = JobMessageComposer.Compose(kind, templates, facts);
+            yield return Result(JobMessageComposer.TemplateOf(kind), job is not null, "ready");
+        }
     }
 
     /// <summary>A missing template is put right in Messages, one with other fields in Garage. Only field names are shown.</summary>

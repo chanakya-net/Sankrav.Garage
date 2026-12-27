@@ -41,8 +41,9 @@ import com.sankrav.garage.core.ui.StatusLabel
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 import com.sankrav.garage.theme.toneColors
+import java.time.Instant
 
-/** WhatsApp messages card on Intake, with live status pills and a one-tap send action naming the number. */
+/** WhatsApp messages card on Intake, with live status pills, a way to stop a held back message and a send action naming the number. */
 @Composable
 internal fun JobMessagesSection(
     messages: JobMessages,
@@ -69,7 +70,12 @@ internal fun JobMessagesSection(
                 }
                 Text(stringResource(R.string.jobs_messages_title), style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
             }
-            view.messages.forEachIndexed { index, message -> SentMessage(message, job.timeZone, newest = index == 0) }
+            view.messages.forEachIndexed { index, message ->
+                SentMessage(message, job.timeZone, newest = index == 0)
+                message.stoppableUntil?.let { leavesAt ->
+                    HeldBack(leavesAt, job.timeZone, enabled = !state.sending) { messages.stop(workspace, job.id, message.id) }
+                }
+            }
             state.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
             MessageOptions(view, state.sending) { kind, recipient -> messages.send(workspace, job.id, kind, recipient) }
         }
@@ -85,7 +91,7 @@ private fun SentMessage(
     val announced = if (newest) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
     val scheme = MaterialTheme.colorScheme
     val sentAt = WorkshopDates.formatStamp(message.requestedAt.toString(), timeZone, currentLocale())
-    val fullSentence = message.status == JobMessageStatus.Failed || message.status == JobMessageStatus.Unconfirmed
+    val fullSentence = message.status in fullSentences
     Surface(Modifier.fillMaxWidth(), shape = Scale.tile, color = scheme.surfaceContainerLow) {
         Column(Modifier.padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
             Row(
@@ -121,6 +127,29 @@ private fun SentMessage(
 }
 
 @Composable
+private fun HeldBack(
+    leavesAt: Instant,
+    timeZone: String,
+    enabled: Boolean,
+    stop: () -> Unit,
+) {
+    val time = WorkshopDates.formatStamp(leavesAt.toString(), timeZone, currentLocale())
+    Text(
+        stringResource(R.string.jobs_messages_leaves_at, time),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FilledTonalButton(
+        onClick = stop,
+        modifier = Modifier.fillMaxWidth().heightIn(min = Scale.control).testTag("stop-message"),
+        enabled = enabled,
+        shape = Scale.corner,
+    ) {
+        Text(stringResource(R.string.jobs_messages_stop))
+    }
+}
+
+@Composable
 private fun MessageOptions(
     view: JobMessagesDto,
     sending: Boolean,
@@ -128,12 +157,14 @@ private fun MessageOptions(
 ) {
     val phone = view.recipientPhone
     val recipient = view.recipientKey
-    view.options.filter { it.kind == JobMessageKind.JobReceived }.forEach { option ->
-        val reason = option.blocked?.explanation
-        if (reason != null) {
-            NoticeBanner(stringResource(reason), Tone.Warning, Modifier.testTag("message-blocked"))
-        } else if (option.blocked == null && phone != null && recipient != null) {
-            Hint(R.string.jobs_messages_about_job_received)
+    // Several messages are usually blocked for the same reason, which is said once.
+    view.options.mapNotNull { it.blocked?.explanation }.distinct().forEach { reason ->
+        NoticeBanner(stringResource(reason), Tone.Warning, Modifier.testTag("message-blocked"))
+    }
+    view.options.filter { it.blocked == null }.forEach { option ->
+        val about = option.kind.about
+        if (about != null && phone != null && recipient != null) {
+            Hint(about)
             FilledTonalButton(
                 onClick = { send(option.kind, recipient) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = Scale.control).testTag("send-message-" + option.kind.name),
@@ -161,7 +192,27 @@ private fun Hint(
 }
 
 private val JobMessageKind.title: Int?
-    get() = if (this == JobMessageKind.JobReceived) R.string.jobs_messages_kind_job_received else null
+    get() =
+        when (this) {
+            JobMessageKind.JobReceived -> R.string.jobs_messages_kind_job_received
+            JobMessageKind.JobDelayed -> R.string.jobs_messages_kind_job_delayed
+            JobMessageKind.VehicleReady -> R.string.jobs_messages_kind_vehicle_ready
+            JobMessageKind.JobCancelled -> R.string.jobs_messages_kind_job_cancelled
+            JobMessageKind.Unknown -> null
+        }
+
+private val JobMessageKind.about: Int?
+    get() =
+        when (this) {
+            JobMessageKind.JobReceived -> R.string.jobs_messages_about_job_received
+            JobMessageKind.JobDelayed -> R.string.jobs_messages_about_job_delayed
+            JobMessageKind.VehicleReady -> R.string.jobs_messages_about_vehicle_ready
+            JobMessageKind.JobCancelled -> R.string.jobs_messages_about_job_cancelled
+            JobMessageKind.Unknown -> null
+        }
+
+/** These say what to do next, which does not fit in a pill. */
+private val fullSentences = setOf(JobMessageStatus.Failed, JobMessageStatus.Unconfirmed, JobMessageStatus.Stopped)
 
 private val JobMessageStatus.tone: Tone
     get() =
@@ -193,5 +244,6 @@ private val JobMessageStatus.label: Int?
             JobMessageStatus.Read -> R.string.jobs_messages_status_read
             JobMessageStatus.Failed -> R.string.jobs_messages_status_failed
             JobMessageStatus.Unconfirmed -> R.string.jobs_messages_status_unconfirmed
+            JobMessageStatus.Stopped -> R.string.jobs_messages_status_stopped
             JobMessageStatus.Unknown -> null
         }

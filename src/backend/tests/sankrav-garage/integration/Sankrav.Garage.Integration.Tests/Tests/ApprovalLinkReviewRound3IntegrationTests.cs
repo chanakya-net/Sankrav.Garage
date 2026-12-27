@@ -74,13 +74,13 @@ public sealed class ApprovalLinkReviewRound3IntegrationTests(SharedPostgresFixtu
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: Blob);
         var (owner, job) = await Stage5.SetupJobAsync(factory, "replace-ans@g.in", "KL07RA0002", "rans@gmail.com");
-        var (oldPath, work, documentId) = await ApprovalPage.EstimateAndSendAsync(factory, owner.Client, job.Id, ("Brake pads", 180_000));
+        var (oldPath, work, _) = await ApprovalPage.EstimateAndSendAsync(factory, owner.Client, job.Id, ("Brake pads", 180_000));
         using var cust = factory.CreateClient();
         var oldCookie = await ApprovalPage.VerifyAsync(cust, oldPath, job.JobNumber);
         var lineId = work.Lines.Single().Id;
 
-        // Sent again: the first request is replaced. Staff then record the answer, which settles the new request.
-        await ApprovalPage.SendAsync(factory, owner.Client, documentId);
+        // A newer version replaces the first request. Staff then record the answer, which settles the new request.
+        var documentId = await ApprovalPage.SendNewVersionAsync(factory, owner.Client, job.Id);
         var recorded = await WorkCalls.RecordApprovalAsync(owner.Client, documentId, (lineId, true));
         Assert.Equal(HttpStatusCode.OK, recorded.StatusCode);
         var requests = (await Stage5.GetWorkAsync(owner.Client, job.Id)).Requests;

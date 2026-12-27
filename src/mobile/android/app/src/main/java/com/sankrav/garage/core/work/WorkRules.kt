@@ -47,7 +47,8 @@ internal class WorkRules(
     val canMake = canSend && stale
     val canRecord = open && desk && permissions.canRecordApproval && asked.isNotEmpty()
     val requests = (work.requests + listOfNotNull(work.openRequest)).distinctBy { it.id }
-    private val eligible = canSend && asked.isNotEmpty() && work.customerHasEmail && work.customerPhoneUsable
+    val canReach = work.customerHasEmail || work.customerGetsWhatsApp
+    private val eligible = canSend && asked.isNotEmpty() && canReach && work.customerPhoneUsable
     val canEmail = eligible && work.openRequest?.documentId != latest?.documentId && requests.firstOrNull()?.let(::canResend) != true
 
     // Frozen operations still require the current role and job permissions, even under the same member ID.

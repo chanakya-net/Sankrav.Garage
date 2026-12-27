@@ -7,6 +7,9 @@ import java.time.Instant
 @Serializable(with = JobMessageKindSerializer::class)
 internal enum class JobMessageKind {
     JobReceived,
+    JobDelayed,
+    VehicleReady,
+    JobCancelled,
     Unknown,
 }
 
@@ -22,6 +25,9 @@ internal enum class JobMessageStatus {
     Read,
     Failed,
     Unconfirmed,
+
+    /** It never left: staff stopped it while it was held back. */
+    Stopped,
     Unknown,
 }
 
@@ -38,12 +44,14 @@ internal enum class JobMessageBlock {
     AlreadySent,
     ConsentDeclined,
     ConsentMissing,
+    NotNeeded,
     Unknown,
 }
 
 internal object JobMessageBlockSerializer :
     TolerantEnumSerializer<JobMessageBlock>("JobMessageBlock", JobMessageBlock.entries, JobMessageBlock.Unknown)
 
+/** While [stoppableUntil] is set, the message is held back and staff can stop it. It leaves at that time. */
 @Serializable
 internal data class JobMessageDto(
     val id: String,
@@ -53,6 +61,8 @@ internal data class JobMessageDto(
     val requestedByName: String,
     @Serializable(with = InstantSerializer::class)
     val requestedAt: Instant,
+    @Serializable(with = InstantSerializer::class)
+    val stoppableUntil: Instant? = null,
 )
 
 @Serializable

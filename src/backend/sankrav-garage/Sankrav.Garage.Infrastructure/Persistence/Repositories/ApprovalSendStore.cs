@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Sankrav.Garage.Application.Abstractions.Security;
 using Sankrav.Garage.Application.Features.Approvals;
 using Sankrav.Garage.Application.Features.Approvals.Abstractions;
+using Sankrav.Garage.Application.Features.Approvals.Messages;
 using Sankrav.Garage.Application.Features.Work.Contracts;
 using Sankrav.Garage.Domain.Entities;
 using Sankrav.Garage.Domain.Enums;
@@ -16,9 +17,13 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// its hash reaches the database. Sending a newer version replaces the open request for the job. Every write locks the
 /// job row first and the request row second, the same order as the customer's answer, so the two never deadlock.
 /// </summary>
-internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts)
+internal sealed class ApprovalSendStore(
+    GarageDbContext dbContext,
+    DatabaseLockTimeouts lockTimeouts,
+    ApprovalMessageLookup whatsApp)
 {
-    private readonly WorkJobAccess _access = new(dbContext);
+    private readonly ApprovalRepeatGuard _guard = new(dbContext);
+    private readonly WorkJobAccess _access = new(dbContext, whatsApp);
 
     public async Task<ErrorOr<SentApprovalRecord>> SendAsync(SendApprovalInput input, CancellationToken cancellationToken)
     {
@@ -33,26 +38,33 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
         }
 
         var (job, document) = locked.Value;
-        var customer = await LoadCustomerAsync(job, cancellationToken);
-        var contact = CheckContact(customer);
-        if (contact.IsError)
+        if (await _guard.HasOpenLinkAsync(job, document.Id, input.Now, cancellationToken))
         {
-            return contact.Errors;
+            // Two people pressed the button, or a reply was lost. A second link would end the first one.
+            return await NothingToSendAsync(scope, job, cancellationToken);
         }
 
+        var found = await FindRecipientAsync(job, cancellationToken);
+        if (found.IsError)
+        {
+            return found.Errors;
+        }
+
+        var recipient = found.Value;
+
         await ReplaceOpenRequestAsync(job, scope.MemberId, input.Now, cancellationToken);
-        var request = await CreateRequestAsync(input, job, customer, document, cancellationToken);
+        var request = await CreateRequestAsync(input, job, recipient, document, cancellationToken);
         dbContext.ApprovalRequests.Add(request);
         RecordRequestEvent(job, JobEventKind.ApprovalRequestSent, request, scope.MemberId, input.Now);
         await AlertManagersIfMechanicAsync(scope, job, request, document.Version, input.Now, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-        var record = await BuildRecordAsync(scope, job, request, cancellationToken);
+        var record = await BuildRecordAsync(scope, job, request, recipient.WhatsApp, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return record;
     }
 
     /// <summary>
-    /// A new link for the same request, sent to the customer's current email. Every viewing session of the old link
+    /// A new link for the same request, sent to the customer's current number or email. Every viewing session of the old link
     /// ends, so a browser that passed the identity check before the resend has to pass it again.
     /// </summary>
     public async Task<ErrorOr<SentApprovalRecord>> ResendAsync(ResendApprovalInput input, CancellationToken cancellationToken)
@@ -68,28 +80,25 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
         }
 
         var (job, request) = loaded.Value;
-        var latestId = await LatestRequestIdAsync(scope.WorkshopId, job.Id, cancellationToken);
-        var answered = await dbContext.Approvals
-            .AnyAsync(a => a.WorkshopId == scope.WorkshopId && a.DocumentId == request.DocumentId, cancellationToken);
-        if (!request.CanResend || latestId != request.Id || answered)
+        if (await _guard.FindResendRefusalAsync(request, cancellationToken) is { } refusal)
         {
-            return GarageErrors.Approval.RequestNotOpen;
+            return refusal;
         }
 
-        // A newer estimate version has been made since: the customer would answer work that is out of date, and the
-        // answer would be refused anyway. Staff send the newer version instead.
-        if (!await IsLatestEstimateAsync(dbContext, scope.WorkshopId, job.Id, request.DocumentId, cancellationToken))
+        if (await _guard.WasJustResentAsync(job, request, input.Now, cancellationToken))
         {
-            return GarageErrors.Estimate.NotLatest;
+            return await NothingToSendAsync(scope, job, cancellationToken);
         }
 
-        var customer = await LoadCustomerAsync(job, cancellationToken);
-        var contact = CheckContact(customer);
-        if (contact.IsError)
+        var found = await FindRecipientAsync(job, cancellationToken);
+        if (found.IsError)
         {
-            return contact.Errors;
+            return found.Errors;
         }
 
+        var recipient = found.Value;
+
+        var customer = recipient.Customer;
         var changedContact = await ChangedContactAsync(customer, request.SentBy, cancellationToken)
             || (scope.MemberId != request.SentBy && await ChangedContactAsync(customer, scope.MemberId, cancellationToken));
         var identity = input.HashIdentity(request.Id, ApprovalIdentityText.NormalizeJobNumber(job.JobNumber), Digits(customer));
@@ -97,9 +106,12 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             new ApprovalResendInput(
                 input.TokenHash,
                 identity,
-                customer.Email!,
+                customer.Email ?? string.Empty,
                 await LinkDaysAsync(scope.WorkshopId, cancellationToken),
-                changedContact),
+                changedContact)
+            {
+                MessagePhone = recipient.WhatsApp?.PhoneNumber,
+            },
             input.Now);
         await dbContext.ApprovalViewSessions
             .Where(s => s.WorkshopId == scope.WorkshopId && s.RequestId == request.Id)
@@ -111,10 +123,13 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             .SingleAsync(cancellationToken);
         await AlertManagersIfMechanicAsync(scope, job, request, version, input.Now, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
-        var record = await BuildRecordAsync(scope, job, request, cancellationToken);
+        var record = await BuildRecordAsync(scope, job, request, recipient.WhatsApp, cancellationToken);
         await tx.CommitAsync(cancellationToken);
         return record;
     }
+
+    private async Task<SentApprovalRecord> NothingToSendAsync(WorkshopScope scope, Job job, CancellationToken cancellationToken) =>
+        new(await _access.BuildWorkAsync(scope, job, cancellationToken), null);
 
     /// <summary>Locks the job and checks the caller may see it before reading anything else about the estimate.</summary>
     private async Task<ErrorOr<(Job Job, DocumentVersion Document)>> LockSendTargetAsync(
@@ -219,7 +234,8 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             return;
         }
 
-        if (request.RecordEmailResult(succeeded))
+        if (request.RecordEmailResult(succeeded)
+            && await IsLatestEstimateAsync(dbContext, workshopId, job.Id, request.DocumentId, cancellationToken))
         {
             RecordEmailFailed(dbContext, request, now);
         }
@@ -288,28 +304,30 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
         return request is null ? GarageErrors.Approval.RequestNotFound : (job, request);
     }
 
-    /// <summary>Locks the request row. Always called after the job row is locked.</summary>
+    /// <summary>Locks the request row. Called after the job row is locked, whenever both are needed.</summary>
     private Task<ApprovalRequest?> LockRequestAsync(Guid workshopId, Guid requestId, CancellationToken cancellationToken) =>
         dbContext.ApprovalRequests
             .Where(r => r.WorkshopId == workshopId && r.Id == requestId)
             .ForUpdate()
             .LockSingleOrDefaultAsync(dbContext, cancellationToken);
 
-    private Task<Customer> LoadCustomerAsync(Job job, CancellationToken cancellationToken) =>
-        dbContext.Customers
+    private sealed record Recipient(Customer Customer, ApprovalMessageTarget? WhatsApp);
+
+    /// <summary>The customer as saved now. They need WhatsApp or an email address, and enough digits for the identity check.</summary>
+    private async Task<ErrorOr<Recipient>> FindRecipientAsync(Job job, CancellationToken cancellationToken)
+    {
+        var customer = await dbContext.Customers
             .AsNoTracking()
             .SingleAsync(c => c.WorkshopId == job.WorkshopId && c.Id == job.CustomerId, cancellationToken);
-
-    private static ErrorOr<Success> CheckContact(Customer customer)
-    {
-        if (string.IsNullOrWhiteSpace(customer.Email))
+        var target = await whatsApp.FindAsync(job, customer, cancellationToken);
+        if (target is null && string.IsNullOrWhiteSpace(customer.Email))
         {
             return GarageErrors.Approval.CustomerEmailRequired;
         }
 
         return Digits(customer).Length < ApprovalIdentityText.PhoneDigitsChecked
             ? GarageErrors.Approval.CustomerPhoneTooShort
-            : Result.Success;
+            : new Recipient(customer, target);
     }
 
     private static string Digits(Customer customer) => ApprovalIdentityText.LastPhoneDigits(customer.PhoneNormalized);
@@ -353,10 +371,11 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
     private async Task<ApprovalRequest> CreateRequestAsync(
         SendApprovalInput input,
         Job job,
-        Customer customer,
+        Recipient recipient,
         DocumentVersion document,
         CancellationToken cancellationToken)
     {
+        var customer = recipient.Customer;
         var scope = input.Scope;
         // Time-ordered, so IDs follow the send order across clock ticks (ApprovalRequestOrder does not rely on it).
         var requestId = Guid.CreateVersion7(input.Now);
@@ -371,23 +390,18 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
                 job.Id,
                 document.Id,
                 input.TokenHash,
-                customer.Email!,
+                customer.Email ?? string.Empty,
                 input.HashIdentity(requestId, ApprovalIdentityText.NormalizeJobNumber(job.JobNumber), Digits(customer)),
                 scope.MemberId,
                 await LinkDaysAsync(scope.WorkshopId, cancellationToken),
                 document.Language,
                 payable,
-                changedContact),
+                changedContact)
+            {
+                MessagePhone = recipient.WhatsApp?.PhoneNumber,
+            },
             input.Now);
     }
-
-    /// <summary>The newest request on the job, in the order the Work tab lists them (ApprovalRequestOrder).</summary>
-    private Task<Guid> LatestRequestIdAsync(Guid workshopId, Guid jobId, CancellationToken cancellationToken) =>
-        dbContext.ApprovalRequests
-            .Where(r => r.WorkshopId == workshopId && r.JobId == jobId)
-            .NewestFirst()
-            .Select(r => r.Id)
-            .FirstAsync(cancellationToken);
 
     private async Task<int> LinkDaysAsync(Guid workshopId, CancellationToken cancellationToken) =>
         await dbContext.WorkshopDocumentSettings
@@ -431,6 +445,7 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
         WorkshopScope scope,
         Job job,
         ApprovalRequest request,
+        ApprovalMessageTarget? target,
         CancellationToken cancellationToken)
     {
         var work = await _access.BuildWorkAsync(scope, job, cancellationToken);
@@ -439,18 +454,16 @@ internal sealed class ApprovalSendStore(GarageDbContext dbContext, DatabaseLockT
             .Where(v => v.WorkshopId == scope.WorkshopId && v.Id == job.VehicleId)
             .Select(v => v.RegistrationNumber)
             .SingleAsync(cancellationToken);
-        var dto = work.Requests.Single(r => r.Id == request.Id);
         var email = new ApprovalEmailContext(
             scope.WorkshopId,
             request.Id,
             request.TokenHash!,
-            request.RecipientEmail,
+            request.RecipientEmail.Length == 0 ? null : request.RecipientEmail,
             workshop.Name,
             registration,
             request.EstimatedTotalPaise,
             request.ExpiresAt,
-            workshop.TimeZone,
-            request.Language);
-        return new SentApprovalRecord(dto, work, email);
+            workshop.TimeZone);
+        return new SentApprovalRecord(work, email) { WhatsApp = target };
     }
 }

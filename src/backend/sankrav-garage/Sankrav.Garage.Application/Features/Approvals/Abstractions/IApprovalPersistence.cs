@@ -1,5 +1,6 @@
 using ErrorOr;
 using Sankrav.Garage.Application.Abstractions.Security;
+using Sankrav.Garage.Application.Features.Approvals.Messages;
 using Sankrav.Garage.Application.Features.Work.Abstractions;
 using Sankrav.Garage.Application.Features.Work.Contracts;
 using Sankrav.Garage.Domain.Enums;
@@ -20,23 +21,49 @@ public sealed record ResendApprovalInput(
     Func<Guid, string, string, string> HashIdentity,
     DateTimeOffset Now);
 
-/// <summary>What the approval email needs. It carries no job card number and no list of work.</summary>
+/// <summary>
+/// What the approval email needs. Without an email address the link goes only by WhatsApp. It carries no job card
+/// number and no list of work.
+/// </summary>
 public sealed record ApprovalEmailContext(
     Guid WorkshopId,
     Guid RequestId,
     string TokenHash,
-    string RecipientEmail,
+    string? RecipientEmail,
     string WorkshopName,
     string VehicleRegistration,
     long EstimatedTotalPaise,
     DateTimeOffset LinkEndsAt,
-    string TimeZone,
-    string Language)
+    string TimeZone)
 {
     public override string ToString() => nameof(ApprovalEmailContext);
 }
 
-public sealed record SentApprovalRecord(ApprovalRequestDto Request, JobWorkDto Work, ApprovalEmailContext Email);
+/// <summary>What to send. Email is null when the customer already has an open link for the estimate, so nothing is sent.</summary>
+public sealed record SentApprovalRecord(JobWorkDto Work, ApprovalEmailContext? Email)
+{
+    /// <summary>Null when the link goes by email.</summary>
+    public ApprovalMessageTarget? WhatsApp { get; init; }
+}
+
+public enum ApprovalLinkState
+{
+    Current = 1,
+
+    /// <summary>The request was answered, cancelled, replaced or sent again with another link.</summary>
+    Superseded = 2,
+
+    /// <summary>
+    /// The customer no longer agrees to messages, has another number or email address, or could not open the link now.
+    /// </summary>
+    ContactChanged = 3,
+}
+
+/// <summary>A link that is about to go to a customer, with the answer and the number it relies on.</summary>
+public sealed record ApprovalLinkCheck(Guid WorkshopId, Guid RequestId, string TokenHash, string ConsentReference, string PhoneNumber)
+{
+    public override string ToString() => nameof(ApprovalLinkCheck);
+}
 
 /// <summary>The email to the staff member who sent a request, after the customer answered.</summary>
 public sealed record DecisionEmailContext(
@@ -68,6 +95,26 @@ public interface IApprovalPersistence
         Guid requestId,
         string expectedTokenHash,
         bool succeeded,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>Asked before every attempt: the job or the customer may have changed since the link was queued.</summary>
+    Task<ApprovalLinkState> CheckLinkAsync(ApprovalLinkCheck link, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>The same question for a link that goes to an email address.</summary>
+    Task<ApprovalLinkState> CheckEmailLinkAsync(
+        Guid workshopId,
+        Guid requestId,
+        string expectedTokenHash,
+        string address,
+        DateTimeOffset now,
+        CancellationToken cancellationToken);
+
+    /// <summary>WhatsApp did not take the link. True when the same link may now go to the customer's email address.</summary>
+    Task<bool> FallBackToEmailAsync(
+        Guid workshopId,
+        Guid requestId,
+        string expectedTokenHash,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

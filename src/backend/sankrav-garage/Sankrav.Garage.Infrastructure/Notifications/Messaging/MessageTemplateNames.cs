@@ -1,4 +1,5 @@
 using MessageBridge.Contracts.V2;
+using Sankrav.Garage.Application.Features.Approvals.Messages;
 using Sankrav.Garage.Application.Features.Documents.Messages;
 using Sankrav.Garage.Application.Features.Messages;
 
@@ -16,6 +17,10 @@ internal sealed class MessageTemplateNames(IReadOnlyDictionary<string, string> p
         DocumentMessageComposer.CodeTemplateKey,
         DocumentMessageComposer.LinkTemplateKey,
         JobMessageComposer.JobReceivedTemplate,
+        JobMessageComposer.JobDelayedTemplate,
+        JobMessageComposer.VehicleReadyTemplate,
+        JobMessageComposer.JobCancelledTemplate,
+        ApprovalMessageComposer.TemplateKey,
     ];
 
     public bool AreValid =>

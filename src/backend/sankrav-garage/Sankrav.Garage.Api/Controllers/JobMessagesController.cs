@@ -11,8 +11,9 @@ using Wolverine;
 namespace Sankrav.Garage.Api.Controllers;
 
 /// <summary>
-/// WhatsApp messages to the customer of a job. Nothing is sent unless staff ask for it here. The body names the
-/// message and which number staff saw: the number itself, the template and its values come from the server.
+/// WhatsApp messages to the customer of a job. The server sends them by itself when the job changes. Staff can send
+/// one here when that failed, or stop one that still waits. The body names the message and which number staff saw: the
+/// number itself, the template and its values come from the server.
 /// </summary>
 [ApiController]
 [Route("api/jobs/{jobId:guid}/messages")]
@@ -39,6 +40,15 @@ public sealed class JobMessagesController(IMessageBus bus) : ControllerBase
             new RequestJobMessageCommand(jobId, request.MessageId, request.Kind, request.RecipientKey),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status202Accepted);
+    }
+
+    [HttpPost("{messageId:guid}/stop")]
+    [RequireGaragePermission(GarageAction.JobCreateShareDeliver)]
+    public async Task<IActionResult> StopMessage(Guid jobId, Guid messageId, CancellationToken cancellationToken)
+    {
+        var result = await bus.InvokeAsync<ErrorOr<JobMessagesDto>>(
+            new StopJobMessageCommand(jobId, messageId), cancellationToken);
+        return result.ToActionResult(this, StatusCodes.Status200OK);
     }
 }
 

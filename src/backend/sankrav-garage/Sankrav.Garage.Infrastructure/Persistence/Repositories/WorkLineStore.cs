@@ -16,9 +16,12 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 /// so the approval state stored on the job is worked out again from the same data the change saw.
 /// Lines and approvals raise the revision; work entries, like notes, do not.
 /// </summary>
-internal sealed class WorkLineStore(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts)
+internal sealed class WorkLineStore(
+    GarageDbContext dbContext,
+    DatabaseLockTimeouts lockTimeouts,
+    ApprovalMessageLookup whatsApp)
 {
-    private readonly WorkJobAccess _access = new(dbContext);
+    private readonly WorkJobAccess _access = new(dbContext, whatsApp);
 
     public async Task<ErrorOr<JobWorkDto>> GetWorkAsync(WorkshopScope scope, Guid jobId, CancellationToken cancellationToken)
     {

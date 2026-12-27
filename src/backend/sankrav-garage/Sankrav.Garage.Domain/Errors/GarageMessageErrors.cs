@@ -40,6 +40,18 @@ public static partial class GarageErrors
             "Message.IdTaken",
             "This message ID was already used for a different message.");
 
+        public static Error NotNeeded => Error.Conflict(
+            "Message.NotNeeded",
+            "This message no longer fits the job. Check the job and try again.");
+
+        public static Error TooLateToStop => Error.Conflict(
+            "Message.TooLateToStop",
+            "This message is already on its way and cannot be stopped.");
+
+        public static Error NotFound => Error.NotFound(
+            "Message.NotFound",
+            "This message was not found.");
+
         public static Error For(JobMessageBlock block) =>
             block switch
             {
@@ -49,6 +61,7 @@ public static partial class GarageErrors
                 JobMessageBlock.AlreadySent => AlreadySent,
                 JobMessageBlock.ConsentDeclined => ConsentDeclined,
                 JobMessageBlock.ConsentMissing => ConsentMissing,
+                JobMessageBlock.NotNeeded => NotNeeded,
                 _ => Off,
             };
     }

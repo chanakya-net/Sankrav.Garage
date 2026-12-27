@@ -38,7 +38,6 @@ public static class DocumentMessageComposer
     public const string LinkTemplateKey = "garage_document_ready";
 
     private const int CodeLength = 6;
-    private const string Locale = "en-US";
     private const string DocumentName = "intake receipt";
 
     /// <summary>
@@ -60,7 +59,7 @@ public static class DocumentMessageComposer
     public static MessageTemplate? FindCodeTemplate(IReadOnlyList<MessageTemplate> templates)
     {
         ArgumentNullException.ThrowIfNull(templates);
-        var template = Newest(templates, CodeTemplateKey, "AUTHENTICATION");
+        var template = TemplateFields.Newest(templates, CodeTemplateKey, "AUTHENTICATION");
         if (template is not { Named: false, Header.Count: 0, Buttons.Count: 0 })
         {
             return null;
@@ -79,26 +78,16 @@ public static class DocumentMessageComposer
     {
         ArgumentNullException.ThrowIfNull(templates);
         ArgumentNullException.ThrowIfNull(facts);
-        var template = Newest(templates, LinkTemplateKey, "UTILITY");
+        var template = TemplateFields.Newest(templates, LinkTemplateKey);
         if (template is not { Named: true, Header.Count: 0, Body.Count: 4, Buttons: [{ Type: "URL", Limit: >= LinkPathLength }] })
         {
             return null;
         }
 
-        var body = new List<MessageField>(template.Body.Count);
-        foreach (var field in template.Body)
-        {
-            var value = ValueOf(field.Name, facts)?.Trim();
-            if (field.Type != "Text" || string.IsNullOrEmpty(value) || value.Length > field.Limit
-                || !JobMessageComposer.IsAllowed(value))
-            {
-                return null;
-            }
-
-            body.Add(new MessageField(field.Name, value));
-        }
-
-        return new DocumentLinkMessageContent(template, body);
+        var names = template.Body.Select(f => f.Name).ToArray();
+        return TemplateFields.Fill(template, names, field => ValueOf(field, facts)) is { } body
+            ? new DocumentLinkMessageContent(template, body)
+            : null;
     }
 
     public static CustomerConsent Consent(DocumentMessageTarget target, string templateKey)
@@ -149,15 +138,10 @@ public static class DocumentMessageComposer
             ExpiresAt = now + Lifetime,
         };
 
-    private static MessageTemplate? Newest(IReadOnlyList<MessageTemplate> templates, string key, string category) =>
-        templates
-            .Where(t => t.Key == key && t.Category == category && t is { Locale: Locale, Variant: "Text" })
-            .MaxBy(t => t.Number);
-
     private static string? ValueOf(string field, DocumentMessageFacts facts) =>
         field switch
         {
-            "workshop" => facts.WorkshopName,
+            TemplateFields.Workshop => facts.WorkshopName,
             "document" => DocumentName,
             "vehicle" => facts.Registration,
             "phone" => facts.WorkshopPhone,

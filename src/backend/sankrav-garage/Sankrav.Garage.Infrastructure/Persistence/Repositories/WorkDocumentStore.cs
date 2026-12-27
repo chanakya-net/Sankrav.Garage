@@ -22,9 +22,11 @@ namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 internal sealed class WorkDocumentStore(
     GarageDbContext dbContext,
     DatabaseLockTimeouts lockTimeouts,
-    IDocumentPersistence documents)
+    IDocumentPersistence documents,
+    JobMessageTriggers messages,
+    ApprovalMessageLookup whatsApp)
 {
-    private readonly WorkJobAccess _access = new(dbContext);
+    private readonly WorkJobAccess _access = new(dbContext, whatsApp);
 
     public async Task<ErrorOr<CreatedWorkDocumentRecord>> CreateEstimateAsync(
         CreateWorkDocumentInput input,
@@ -191,6 +193,7 @@ internal sealed class WorkDocumentStore(
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await messages.JobCompletedAsync(job, new JobMessageCause(scope.MemberId, doc.Now), cancellationToken);
         return await RecordAsync(scope, job, version, FrozenDocumentContent.ForCompletion(content), false, cancellationToken);
     }
 

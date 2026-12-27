@@ -8,9 +8,12 @@ using Sankrav.Garage.Domain.Errors;
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>Favourite lines and the owner's work settings (approval link length, hiding prices from mechanics).</summary>
-internal sealed class WorkSettingsStore(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts)
+internal sealed class WorkSettingsStore(
+    GarageDbContext dbContext,
+    DatabaseLockTimeouts lockTimeouts,
+    ApprovalMessageLookup whatsApp)
 {
-    private readonly WorkDtoBuilder _builder = new(dbContext);
+    private readonly WorkDtoBuilder _builder = new(dbContext, whatsApp);
 
     public async Task<IReadOnlyList<FavouriteDto>> ListFavouritesAsync(WorkshopScope scope, CancellationToken cancellationToken)
     {

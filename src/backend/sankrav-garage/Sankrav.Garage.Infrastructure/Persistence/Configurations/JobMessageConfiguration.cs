@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Sankrav.Garage.Domain.Entities;
+using Sankrav.Garage.Domain.Enums;
 
 namespace Sankrav.Garage.Infrastructure.Persistence.Configurations;
 
@@ -20,7 +21,11 @@ internal sealed class JobMessageConfiguration : IEntityTypeConfiguration<JobMess
         // Message IDs are made by the client, so they are only unique within a workshop.
         builder.HasKey(m => new { m.WorkshopId, m.Id });
         builder.Property(m => m.Id).ValueGeneratedNever();
-        builder.Property(m => m.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
+        // An older version of Garage reads "kind" and knows only this one value.
+        builder.Property<string>("KindForOlderVersions")
+            .HasColumnName("kind").HasMaxLength(32).HasDefaultValue(nameof(JobMessageKind.JobReceived)).IsRequired();
+        builder.Property(m => m.Kind)
+            .HasColumnName("subject").HasConversion<string>().HasMaxLength(32).HasDefaultValue(JobMessageKind.JobReceived).IsRequired();
         builder.Property(m => m.Status).HasConversion<string>().HasMaxLength(16).IsRequired();
         builder.Property(m => m.RecipientPhone).HasMaxLength(JobMessage.PhoneMaxLength).IsRequired();
         builder.Property(m => m.TemplateKey).HasMaxLength(JobMessage.TemplateTextMaxLength).IsRequired();
@@ -55,10 +60,14 @@ internal sealed class JobMessageConfiguration : IEntityTypeConfiguration<JobMess
             .HasFilter("next_action_at IS NOT NULL")
             .HasDatabaseName("ix_job_messages_due");
 
-        // One message of a kind per number. A failed one may be sent again.
+        // One message of a kind per number, and for a delay one per day it tells. A failed or stopped one may be sent again.
         builder.HasIndex(m => new { m.WorkshopId, m.JobId, m.Kind, m.RecipientPhone })
             .IsUnique()
-            .HasFilter("status <> 'Failed'")
+            .HasFilter("subject <> 'JobDelayed' AND status <> 'Failed'")
             .HasDatabaseName("ux_job_messages_once");
+        builder.HasIndex(m => new { m.WorkshopId, m.JobId, m.RecipientPhone, m.HandoverDate })
+            .IsUnique()
+            .HasFilter("subject = 'JobDelayed' AND status <> 'Failed'")
+            .HasDatabaseName("ux_job_messages_delay_once");
     }
 }

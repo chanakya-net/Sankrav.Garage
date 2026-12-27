@@ -159,14 +159,14 @@
       "LineChanged": "લાઇન બદલાઈ",
       "LineRemoved": "લાઇન દૂર કરાઈ",
       "EstimateCreated": "એસ્ટિમેટ બનાવાયો",
-      "ApprovalRequestSent": "મંજૂરી લિંક ઈમેલ કરાઈ",
-      "ApprovalRequestResent": "મંજૂરી લિંક ફરી ઈમેલ કરાઈ",
+      "ApprovalRequestSent": "મંજૂરી લિંક મોકલાઈ",
+      "ApprovalRequestResent": "મંજૂરી લિંક ફરી મોકલાઈ",
       "ApprovalRequestCancelled": "મંજૂરી વિનંતી રદ કરાઈ",
       "ApprovalRequestReplaced": "મંજૂરી વિનંતીની જગ્યાએ નવી વિનંતી મોકલાઈ",
       "ApprovalRequestOpened": "ગ્રાહકે મંજૂરી લિંક ખોલી",
       "ApprovalRequestLocked": "ખોટી વિગતો પછી મંજૂરી લિંક લૉક થઈ",
       "ApprovalRequestExpired": "મંજૂરી લિંક સમાપ્ત થઈ",
-      "ApprovalEmailFailed": "મંજૂરી ઈમેલ મોકલી શકાયો નહીં",
+      "ApprovalEmailFailed": "મંજૂરી લિંક મોકલી શકાઈ નહીં",
       "ApprovalRecorded": "ગ્રાહકનો જવાબ નોંધાયો",
       "WorkRecorded": "વપરાશ નોંધાયો",
       "WorkCorrected": "વપરાશ સુધારાયો",
@@ -235,10 +235,16 @@
         "no": "મંજૂરી નથી"
       },
       "kind": {
-        "JobReceived": "વાહન મળ્યું"
+        "JobReceived": "વાહન મળ્યું",
+        "JobDelayed": "તૈયાર થવાની નવી તારીખ",
+        "VehicleReady": "વાહન તૈયાર છે",
+        "JobCancelled": "જોબ રદ"
       },
       "about": {
-        "JobReceived": "વાહન તમારી પાસે છે તે ગ્રાહકને જણાવે છે અને જોબ નંબર આપે છે."
+        "JobReceived": "વાહન તમારી પાસે છે તે ગ્રાહકને જણાવે છે અને જોબ નંબર આપે છે.",
+        "JobDelayed": "ગ્રાહકને વાહનની નવી તારીખ જણાવે છે.",
+        "VehicleReady": "વાહન લઈ જઈ શકાય છે તે ગ્રાહકને જણાવે છે.",
+        "JobCancelled": "જોબ રદ થયો છે તે ગ્રાહકને જણાવે છે."
       },
       "send": "{{ phone }} પર મોકલો",
       "status": {
@@ -248,8 +254,11 @@
         "Delivered": "પહોંચ્યો",
         "Read": "વાંચ્યો",
         "Failed": "મોકલાયો નહીં. ફરી પ્રયાસ કરો અથવા ગ્રાહકને કૉલ કરો.",
-        "Unconfirmed": "પુષ્ટિ થઈ નથી. સંદેશ પહોંચ્યો હોઈ શકે છે, તેથી ખાતરી માટે ગ્રાહકને ફોન કરો."
-      }
+        "Unconfirmed": "પુષ્ટિ થઈ નથી. સંદેશ પહોંચ્યો હોઈ શકે છે, તેથી ખાતરી માટે ગ્રાહકને ફોન કરો.",
+        "Stopped": "મોકલાયો નહીં. સમયસર રોકી દેવાયો."
+      },
+      "leavesAt": "ગ્રાહકને {{ time }} વાગ્યે જશે.",
+      "stop": "મોકલશો નહીં"
     },
     "whatsAppHistory": {
       "DocumentLinkShared": "WhatsApp પર લિંક મોકલાઈ",
@@ -363,7 +372,7 @@
       "DocumentSettings_InvalidDeleteAfterDeliveryDays": "સોંપણી પછી કાઢવાના દિવસો 1 થી 60 ની વચ્ચે હોવા જોઈએ.",
       "Approval_AlreadyAnswered": "આ એસ્ટિમેટનો જવાબ પહેલેથી આવી ગયો છે.",
       "Approval_CancelForbidden": "તમે ફક્ત તમે મોકલેલી મંજૂરી વિનંતીઓ જ રદ કરી શકો.",
-      "Approval_CustomerEmailRequired": "પહેલા ગ્રાહકનો ઈમેલ ઉમેરો.",
+      "Approval_CustomerEmailRequired": "ગ્રાહકનો ઈમેલ નથી અને તેમને WhatsApp સંદેશ મોકલી શકાતા નથી. પહેલા ઈમેલ ઉમેરો.",
       "Approval_CustomerPhoneTooShort": "ગ્રાહક પોતાની ઓળખ આપી શકે તે માટે ફોન નંબરમાં ઓછામાં ઓછા 6 અંક જોઈએ.",
       "Approval_DecisionIncomplete": "દરેક આઇટમ માટે મંજૂર કે નામંજૂર પસંદ કરો.",
       "Approval_InvalidApprover": "જવાબ કોણે આપ્યો તે લખો.",
@@ -404,7 +413,10 @@
       "Message_AlreadySent": "આ સંદેશ આ નંબર પર પહેલેથી મોકલ્યો છે.",
       "Message_IdTaken": "આ સંદેશ સાચવી શકાયો નહીં. ફરી પ્રયાસ કરો.",
       "Message_ConsentDeclined": "આ ગ્રાહકને WhatsApp સંદેશ જોઈતા નથી. તમે ગ્રાહકની વિગતોમાં આ બદલી શકો છો.",
-      "Message_ConsentMissing": "આ ગ્રાહકને WhatsApp સંદેશ વિશે પૂછવામાં આવ્યું નથી. જવાબ સાચવવા ગ્રાહકની વિગતો બદલો."
+      "Message_ConsentMissing": "આ ગ્રાહકને WhatsApp સંદેશ વિશે પૂછવામાં આવ્યું નથી. જવાબ સાચવવા ગ્રાહકની વિગતો બદલો.",
+      "Message_NotNeeded": "આ સંદેશ હવે આ જોબ માટે યોગ્ય નથી.",
+      "Message_TooLateToStop": "સંદેશ જઈ ચૂક્યો છે અને હવે રોકી શકાતો નથી.",
+      "Message_NotFound": "સંદેશ મળ્યો નહીં."
     }
   },
   "theme": {
@@ -643,7 +655,7 @@
       "ApprovalRequestExpired": "એસ્ટિમેટ v{{ version }} ની મંજૂરી લિંક જવાબ વગર સમાપ્ત થઈ",
       "ApprovalRequestLocked": "ખોટી વિગતો નાખવાથી મંજૂરી લિંક લોક થઈ ગઈ",
       "AnswerFlagged": "આ જવાબ તપાસો: એસ્ટિમેટ v{{ version }} નો જવાબ આવ્યો, પણ કંઈક અસામાન્ય લાગે છે",
-      "ApprovalEmailFailed": "મંજૂરીનો ઈમેલ મોકલી શકાયો નથી"
+      "ApprovalEmailFailed": "મંજૂરી લિંક મોકલી શકાઈ નહીં"
     }
   },
   "work": {
@@ -717,8 +729,8 @@
     "lineRemoved": "લાઇન કાઢી નાખી.",
     "usedRecorded": "વપરાયેલું સાચવ્યું.",
     "estimateCreated": "એસ્ટિમેટ સચવાયો.",
-    "approvalSent": "મંજૂરી લિંક ગ્રાહકને ઈમેલ કરી.",
-    "approvalResent": "મંજૂરી લિંક ફરી ઈમેલ કરી.",
+    "approvalSent": "મંજૂરી લિંક ગ્રાહકને મોકલી.",
+    "approvalResent": "મંજૂરી લિંક ફરી મોકલી.",
     "approvalCancelled": "મંજૂરી વિનંતી રદ થઈ.",
     "approvalRecorded": "મંજૂરી નોંધાઈ.",
     "completed": "કામ પૂર્ણ સારાંશ સચવાયો.",
@@ -727,8 +739,8 @@
     "createEstimate": "એસ્ટિમેટ બનાવો",
     "noEstimates": "હજી એસ્ટિમેટ નથી. લાઇનમાં ભાવ નાખો, પછી એસ્ટિમેટ બનાવો.",
     "estimateWaiting": "એસ્ટિમેટ v{{ version }}: {{ count }} આઇટમને મંજૂરી જોઈએ",
-    "noEmailForApproval": "મંજૂરી લિંક મોકલવા ગ્રાહકનો ઈમેલ ઉમેરો. ફોન પર કે રૂબરૂ મળેલી મંજૂરી તમે હજી નોંધી શકો છો.",
-    "sendForApproval": "મંજૂરી લિંક ઈમેલ કરો",
+    "noEmailForApproval": "આ ગ્રાહકનો ઈમેલ નથી અને તેમને WhatsApp સંદેશ મોકલી શકાતા નથી. મંજૂરી લિંક મોકલવા ઈમેલ ઉમેરો. ફોન પર કે રૂબરૂ મળેલી મંજૂરી તમે હજી નોંધી શકો છો.",
+    "sendForApproval": "મંજૂરી લિંક મોકલો",
     "recordApproval": "મંજૂરી નોંધો",
     "approvedBy": "જવાબ કોણે આપ્યો",
     "methodLabel": "કેવી રીતે",
@@ -755,9 +767,9 @@
     },
     "requestSentBy": "{{ name }} એ એસ્ટિમેટ v{{ version }} માટે મોકલ્યું",
     "emailStatus": {
-      "Queued": "ઈમેલ હજી મોકલાયો નથી",
-      "Sent": "ઈમેલ મોકલાયો",
-      "Failed": "ઈમેલ મોકલી શકાયો નથી"
+      "Queued": "હજી મોકલાઈ નથી",
+      "Sent": "મોકલાઈ",
+      "Failed": "મોકલી શકાઈ નથી"
     },
     "senderChangedContact": "મોકલનારે મોકલતા પહેલાં ગ્રાહકની સંપર્ક વિગતો બદલી હતી.",
     "resend": "ફરી મોકલો",
@@ -796,7 +808,7 @@
     "declinedWarning": "ગ્રાહકે આ નામંજૂર કર્યું છે. આ કામ ન કરો.",
     "customerComment": "ગ્રાહકની ટિપ્પણી",
     "entryOnDeclined": "નામંજૂર કામ પર",
-    "noPhoneForApproval": "મંજૂરી પેજ ગ્રાહકનો ફોન નંબર તપાસે છે, અને સેવ કરેલો નંબર વાપરી શકાતો નથી. મંજૂરી લિંક ઈમેલ કરવા ફોન નંબર સુધારો, અથવા ફોન પર કે રૂબરૂ મળેલો જવાબ નોંધો.",
+    "noPhoneForApproval": "મંજૂરી પેજ ગ્રાહકનો ફોન નંબર તપાસે છે, અને સેવ કરેલો નંબર વાપરી શકાતો નથી. મંજૂરી લિંક મોકલવા ફોન નંબર સુધારો, અથવા ફોન પર કે રૂબરૂ મળેલો જવાબ નોંધો.",
     "estimateChangedHint": "આ એસ્ટિમેટ પછી લાઇનો બદલાઈ છે. ગ્રાહકને પૂછતા પહેલાં નવો એસ્ટિમેટ બનાવો.",
     "estimateMadeAt": "{{ name }} એ {{ time }} એ બનાવ્યો",
     "requestsTitle": "મંજૂરી લિંક",

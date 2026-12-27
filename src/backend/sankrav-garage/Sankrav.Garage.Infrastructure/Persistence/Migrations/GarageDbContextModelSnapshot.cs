@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227030000_SignalAttempts";
+    public override string LastMigrationId => "20261227110442_CustomerMessageKinds";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1417,6 +1417,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("expires_at");
 
+                b.Property<DateOnly?>("HandoverDate")
+                    .HasColumnType("date")
+                    .HasColumnName("handover_date");
+
                 b.Property<int>("HeldBack")
                     .HasColumnType("integer")
                     .HasColumnName("held_back");
@@ -1427,8 +1431,18 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Kind")
                     .IsRequired()
+                    .ValueGeneratedOnAdd()
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
+                    .HasDefaultValue("JobReceived")
+                    .HasColumnName("subject");
+
+                b.Property<string>("KindForOlderVersions")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasDefaultValue("JobReceived")
                     .HasColumnName("kind");
 
                 b.Property<string>("Locale")
@@ -1497,7 +1511,12 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkshopId", "JobId", "Kind", "RecipientPhone")
                     .IsUnique()
                     .HasDatabaseName("ux_job_messages_once")
-                    .HasFilter("status <> 'Failed'");
+                    .HasFilter("subject <> 'JobDelayed' AND status <> 'Failed'");
+
+                b.HasIndex("WorkshopId", "JobId", "RecipientPhone", "HandoverDate")
+                    .IsUnique()
+                    .HasDatabaseName("ux_job_messages_delay_once")
+                    .HasFilter("subject = 'JobDelayed' AND status <> 'Failed'");
 
                 b.ToTable("job_messages");
             });

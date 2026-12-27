@@ -1,6 +1,6 @@
 # Job received message
 
-Use the [operator checklist](garage-messaging-handoff.md#operator-checks) before sending. Test the Intake
+Use the [operator checklist](garage-messaging-handoff.md#operator-checks) before sending. Test the message and the
 button on web and Android with an allowlisted number. Change the destination after opening the screen and
 confirm staff must review it again. Check workshop isolation and have native speakers review localized staff
 wording. Customer messages remain English. Treat “Not confirmed” as a possible send. Only retry a confirmed failure.

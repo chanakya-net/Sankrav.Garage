@@ -42,9 +42,15 @@ public sealed class MessagingOptions
 
     /// <summary>
     /// Local testing only: every message goes to this Indian mobile number instead of the customer's. Startup fails
-    /// when it is set anywhere else.
+    /// when it is set anywhere else, and in Development when it is missing.
     /// </summary>
     public string TestRecipient { get; init; } = "";
+
+    /// <summary>
+    /// How long a message about a delay or a cancellation waits, so staff can correct a mistake first. Zero sends it at
+    /// once, for local testing.
+    /// </summary>
+    public TimeSpan ChangeNoticeDelay { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
     /// The ID in this Messages environment, for each template that has another one there than Garage's own name.
@@ -74,6 +80,11 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
 
         var isLocal = environment is not null && (environment.IsDevelopment() || environment.IsEnvironment("Testing"));
         var failures = Failures(options, isLocal, Environment.GetEnvironmentVariable).ToList();
+        if (environment is not null && environment.IsDevelopment() && options.TestRecipient.Length == 0)
+        {
+            failures.Add("Messaging:TestRecipient is required in Development, so no test message reaches a customer.");
+        }
+
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 
@@ -109,6 +120,11 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
             yield return "Messaging:TestRecipient is for local testing only and must be an Indian mobile number.";
         }
 
+        if (options.ChangeNoticeDelay < TimeSpan.Zero || options.ChangeNoticeDelay > TimeSpan.FromHours(1))
+        {
+            yield return "Messaging:ChangeNoticeDelay must be between zero and one hour.";
+        }
+
         if (!new MessageTemplateNames(options.TemplateNames).AreValid)
         {
             yield return "Messaging:TemplateNames needs a valid ID, a different one each, and only for: "
@@ -120,6 +136,14 @@ internal sealed class MessagingOptionsValidator(IHostEnvironment? environment = 
             yield return "Messaging:CaCertificateFile does not exist.";
         }
 
+        foreach (var failure in SecretFailures(isLocal, read))
+        {
+            yield return failure;
+        }
+    }
+
+    private static IEnumerable<string> SecretFailures(bool isLocal, Func<string, string?> read)
+    {
         // Unencrypted AMQP is only for the local Docker network.
         if (!Uri.TryCreate(read(MessagingOptions.ConnectionVariable), UriKind.Absolute, out var broker)
             || broker.UserInfo.Length == 0 || !(broker.Scheme == "amqps" || isLocal && broker.Scheme == "amqp"))

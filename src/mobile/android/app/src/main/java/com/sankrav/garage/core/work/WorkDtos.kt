@@ -156,6 +156,8 @@ internal data class JobWorkDto(
     val permissions: WorkPermissionsDto,
     val customerHasEmail: Boolean,
     val customerPhoneUsable: Boolean,
+    /** The approval link goes by WhatsApp first, so a customer without an email address can still get it. */
+    val customerGetsWhatsApp: Boolean = false,
     val plannedTotalPaise: Long?,
     val approvedTotalPaise: Long?,
     val actualTotalPaise: Long?,

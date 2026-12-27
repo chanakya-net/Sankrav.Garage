@@ -11,9 +11,12 @@ using Sankrav.Garage.Domain.Jobs;
 namespace Sankrav.Garage.Infrastructure.Persistence.Repositories;
 
 /// <summary>Answers staff record for the customer (phone, in person, message), and the save path shared with the online page.</summary>
-internal sealed class WorkApprovalStore(GarageDbContext dbContext, DatabaseLockTimeouts lockTimeouts)
+internal sealed class WorkApprovalStore(
+    GarageDbContext dbContext,
+    DatabaseLockTimeouts lockTimeouts,
+    ApprovalMessageLookup whatsApp)
 {
-    private readonly WorkJobAccess _access = new(dbContext);
+    private readonly WorkJobAccess _access = new(dbContext, whatsApp);
 
     public async Task<ErrorOr<JobWorkDto>> RecordStaffApprovalAsync(
         RecordStaffApprovalInput input,

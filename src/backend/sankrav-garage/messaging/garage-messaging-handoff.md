@@ -5,22 +5,20 @@ and [security decisions](../architecture_doc/architecture.md#customer-messages).
 
 ## Owner's decisions
 
-- The intake access code and the receipt link are sent automatically, without a button (2026-12-26). The job received message still has its button.
+- The approved templates are used unchanged (2026-12-27). A new revision needs Meta's approval, so do not submit, withdraw or publish one without asking the owner.
 - Messages are always in English, never translated (2026-12-26).
 - `garage_document_ready` is used as approved for now, although its text says the access details went by email (2026-12-26). A corrected text needs a new approval by Meta.
-- For local testing, one setting sends every message to a fixed test number (2026-12-26).
-- Only Indian numbers. Staff type ten digits and Garage adds `+91` when it saves. Any other number is refused.
 - Customer consent (changed on 2026-12-25): a switch on the customer form, on by default, with no time limit. See [Customer consent](job-received-message.md#customer-consent).
-- Job received comes first.
 
 ## Operator checks
 
-1. Confirm Meta approval and publication to `sankrav-garage` independently in each environment. The six
+1. Confirm Meta approval and publication to `sankrav-garage` independently in each environment. The
    [drafts](#template-drafts) were submitted through MetaTest. Revision 1 of `garage_job_received` was
    reported approved on 24 December 2026. Preserve its numbered order of workshop, vehicle, job number
    and phone, each limited to 64 characters. Check the actual wording with Meta because the catalog omits it.
-2. Confirm `MessageTemplates`, `JobMessages` and `CustomerConsent` migrations and runtime grants.
-   Keep additions on rollback. Verify the API alone holds the AMQPS address, encryption key, status token
+2. Confirm `MessageTemplates`, `JobMessages`, `CustomerConsent` and `CustomerMessageKinds` migrations and runtime grants.
+   Keep additions on rollback. Going back past `CustomerMessageKinds` while a delay or cancellation still waits
+   sends it without checking that it is still true. Verify the API alone holds the AMQPS address, encryption key, status token
    and contact/file token. Confirm the notice version before enabling real sends. Azure Dev sends real messages.
 3. Restart Garage after publishing or withdrawing templates. Run `messaging-check` and confirm the current
    revision. A cached template can outlast an outage. Agree any automatic refresh policy with the owner.
@@ -42,6 +40,7 @@ tokens out of durable message storage. A delayed-job notice needs an expected da
 ## Template drafts
 
 All six: Utility, Text, English (US), no header or footer. This is the wording as drafted with named variables; `garage_job_received` was registered with numbered ones in the same order.
+The registered wording can differ from the draft. The wording and limits in Messages are what counts: every field was registered with a limit of 64.
 
 #### `garage_job_received`
 
@@ -60,6 +59,8 @@ Button: **Review estimate**, address `https://garage.sankrav.com/a/`, limit 64, 
 #### `garage_vehicle_ready`
 
 > Hello, the work on your vehicle {{vehicle}} is complete and it is ready to collect from {{workshop}}. Please bring your job number {{job_number}} when you come. Call {{phone}} for any questions before you visit.
+
+Registered differently: without the job number, and with two spelling mistakes in the fixed text. The owner accepted it as it is (2026-12-27).
 
 #### `garage_document_ready`
 

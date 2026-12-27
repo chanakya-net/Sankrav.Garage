@@ -16,7 +16,10 @@ using Sankrav.Garage.Integration.Tests.Infrastructure;
 
 namespace Sankrav.Garage.Integration.Tests.Tests;
 
-/// <summary>A WhatsApp message leaves only after staff ask for it, once per number, and only to an Indian mobile.</summary>
+/// <summary>
+/// The button for a message that could not go by itself: once per number, and only to an Indian mobile. These jobs are
+/// opened before the templates are published, so nothing is sent until staff ask for it.
+/// </summary>
 [Collection("Garage Integration")]
 public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
 {
@@ -27,13 +30,13 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task OpeningAJobSendsNothing_AndTheButtonSendsOneMessage()
+    public async Task AMessageThatCouldNotGoAtFirst_IsSentOnceByTheButton()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-flow@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
 
         Assert.Equal(0, await DispatchAsync(factory));
         Assert.Empty(whatsApp.Sent);
@@ -69,8 +72,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-phone@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
 
         foreach (var phone in new[] { "+65 8123 4567", "+1 900 001 1111" })
         {
@@ -92,8 +95,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { Outcome = CustomerMessageOutcome.Unavailable };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-retry@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
 
         await DispatchAsync(factory);
@@ -136,8 +139,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { Status = new MessageDeliveryStatus("Suppressed", "ConsentRequired", 1, false) };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-blocked@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         await DispatchAsync(factory);
         clock.Advance(TimeSpan.FromSeconds(10));
@@ -157,8 +160,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-late@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
 
         clock.Advance(TimeSpan.FromHours(7));
@@ -176,8 +179,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { Outcome = CustomerMessageOutcome.Unavailable };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-lost@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
         await DispatchAsync(factory);
 
@@ -206,9 +209,9 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
         var whatsApp = new FakeWhatsApp { Crashes = true };
         await using var factory = Factory(db, whatsApp, clock);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, first) = await OwnerWithJobAsync(factory, "msg-batch@g.in");
         var second = await GarageActors.OpenJobAsync(owner.Client, "Meera", "MH12CD5678");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, first.Id, Guid.NewGuid());
         await SendAsync(owner.Client, second.Id, Guid.NewGuid());
         await DispatchAsync(factory);
@@ -229,8 +232,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-changed@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         var seen = (await ListAsync(owner.Client, job.Id)).RecipientKey!;
         await SetPhoneAsync(owner.Client, job.CustomerId, "90000 33333");
 
@@ -251,9 +254,9 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, first) = await OwnerWithJobAsync(factory, "msg-twojobs@g.in");
         var second = await GarageActors.OpenJobAsync(owner.Client, "Meera", "MH12CD5678");
+        await PublishTemplateAsync(factory, whatsApp);
 
         for (var round = 0; round < 5; round++)
         {
@@ -277,8 +280,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-race@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
 
         var answers = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SendAsync(owner.Client, job.Id, Guid.NewGuid())));
 
@@ -316,8 +319,8 @@ public sealed class JobMessageIntegrationTests(SharedPostgresFixture postgres)
         await using var db = await postgres.CloneDatabaseAsync();
         var whatsApp = new FakeWhatsApp();
         await using var factory = Factory(db, whatsApp);
-        await PublishTemplateAsync(factory, whatsApp);
         var (owner, job) = await OwnerWithJobAsync(factory, "msg-rls@g.in");
+        await PublishTemplateAsync(factory, whatsApp);
         await SendAsync(owner.Client, job.Id, Guid.NewGuid());
 
         await using var runtime = new NpgsqlConnection(db.RuntimeConnectionString);
