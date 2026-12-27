@@ -30,7 +30,7 @@ format are enough to build and start the app.
   Lint clean. The licence check verified 241 runtime coordinates, including `com.google.android.datatransport` from
   Google Maven. The unconfigured staging and production APKs built at 8,024,660 and 8,024,652 bytes (about 3.87 MB
   download each).
-- Before the review rounds below, the Pixel 10 Pro Fold emulator (API 36, `sdk_gphone64_arm64`) passed all 81
+- Before the 18 December review fixes, the Pixel 10 Pro Fold emulator (API 36, `sdk_gphone64_arm64`) passed all 81
   connected `developmentDebug` tests and the report verifier confirmed they ran. **The connected tests have not been
   re-run since the review fixes** (Staff now uses a hub on phones, and `StageThreeScreensTest` was updated to match).
 - Configured Firebase mode: `assembleStagingRelease` and `lintStagingRelease` passed with `PUSH_CONFIGURED = true`

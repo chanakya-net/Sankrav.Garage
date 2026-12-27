@@ -177,5 +177,5 @@ Run connected UI tests and measured benchmarks separately from build and JVM che
 
 - Stage 1 covers secure entry, shop selection, intake and history. An adviser can open one job despite a lost reply.
 - [Stage 2](verification/stage-02.md) covers evidence and handover from offline capture through approved work and delivery.
-- [Stage 3](verification/stage-03.md) covers documents, staff, alerts and release checks. See S3-01 through S3-07
-  for recorded evidence and outstanding hardware checks.
+- [Stage 3](verification/stage-03.md) covers documents, staff, alerts and release checks. See the linked file
+  for dated evidence and outstanding hardware checks.
