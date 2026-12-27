@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IbButtonDirective, IbCardComponent, IbErrorBannerComponent } from '@sankrav.garage/ui';
+import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.garage/ui';
 import { StaffStore } from './staff.store';
 
 /** Matches Workshop.MaxJobAgeingDays on the server. */
@@ -23,7 +23,7 @@ function wholeNumber(control: AbstractControl<number | null>): ValidationErrors 
 @Component({
   selector: 'app-ageing-setting',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbCardComponent, IbErrorBannerComponent],
+  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbErrorBannerComponent],
   templateUrl: './ageing-setting.component.html',
 })
 export class AgeingSettingComponent {

@@ -1,11 +1,14 @@
 <div class="grid min-w-0 gap-2.5">
   @if (forwardMoves().length > 0) {
-    <div class="grid gap-2" [class.grid-cols-2]="forwardMoves().length > 1" data-testid="status-moves">
+    <div
+      class="garage-mobile-dock flex gap-2 lg:static lg:grid lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+      data-testid="status-moves">
       @for (status of forwardMoves(); track status; let first = $first) {
         <button
           ibButton
           type="button"
           size="lg"
+          class="flex-1 lg:w-full"
           [variant]="first ? 'primary' : 'secondary'"
           [attr.data-testid]="'move-' + status"
           [disabled]="busy()"
@@ -16,7 +19,7 @@
     </div>
   }
 
-  <div class="garage-fill grid min-w-0 gap-2" [class.grid-cols-2]="canAssign()">
+  <div class="garage-fill grid min-w-0 gap-2.5" [class.grid-cols-2]="canAssign()" [class.lg:grid-cols-1]="canAssign()">
     <div class="grid min-w-0 gap-1">
       <span class="truncate text-[0.8125rem] font-semibold text-[var(--ib-ink-2)]" id="job-delay-label">
         {{ 'jobs.detail.delayReason' | transloco }}
@@ -49,7 +52,7 @@
       ibButton
       type="button"
       variant="outline"
-      class="garage-danger-outline justify-self-start"
+      class="garage-danger-outline justify-self-start lg:w-full lg:justify-center"
       data-testid="move-Cancelled"
       [disabled]="busy()"
       (click)="move('Cancelled')">

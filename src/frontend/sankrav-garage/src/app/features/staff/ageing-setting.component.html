@@ -1,20 +1,26 @@
-<ib-card [title]="'staff.ageingTitle' | transloco">
-  <ib-error-banner [message]="store.ageingError()" />
-  <form class="grid gap-2" [formGroup]="form" (ngSubmit)="save()">
-    <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="ageing-days">{{ 'staff.ageingLabel' | transloco }}</label>
-    <div class="flex items-center gap-2">
-      <input
-        id="ageing-days"
-        class="ib-input w-28 text-base"
-        type="number"
-        inputmode="numeric"
-        min="1"
-        step="1"
-        [max]="maxDays"
-        data-testid="ageing-days"
-        [formControl]="days"
-        [attr.aria-invalid]="days.touched && days.invalid"
-        aria-describedby="ageing-hint" />
+<section class="garage-setting-row">
+  <div class="grid gap-1">
+    <h2 class="text-sm font-bold text-[var(--ib-ink)]">{{ 'staff.ageingTitle' | transloco }}</h2>
+    <p id="ageing-hint" class="text-[13px] leading-relaxed text-[var(--ib-muted)]">{{ 'staff.ageingHint' | transloco }}</p>
+  </div>
+  <div class="grid gap-2">
+    <ib-error-banner [message]="store.ageingError()" />
+    <form class="flex flex-wrap items-end gap-3" [formGroup]="form" (ngSubmit)="save()">
+      <div class="grid gap-1">
+        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="ageing-days">{{ 'staff.ageingLabel' | transloco }}</label>
+        <input
+          id="ageing-days"
+          class="ib-input garage-num-input text-base tabular-nums"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          step="1"
+          [max]="maxDays"
+          data-testid="ageing-days"
+          [formControl]="days"
+          [attr.aria-invalid]="days.touched && days.invalid"
+          aria-describedby="ageing-hint" />
+      </div>
       <button
         ibButton
         variant="primary"
@@ -24,7 +30,6 @@
         [loading]="store.ageingSaving()">
         {{ 'staff.ageingSave' | transloco }}
       </button>
-    </div>
-    <p id="ageing-hint" class="text-sm text-[var(--ib-muted)]">{{ 'staff.ageingHint' | transloco }}</p>
-  </form>
-</ib-card>
+    </form>
+  </div>
+</section>

@@ -3,18 +3,18 @@
 
   @if (store.work(); as work) {
     @if (work.permissions.canSeePrices) {
-      <section class="grid grid-cols-3 gap-2 text-center" data-testid="work-totals">
-        <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-2.5">
-          <p class="text-[11px] font-semibold uppercase text-[var(--ib-muted)]">{{ 'work.planned' | transloco }}</p>
-          <p class="text-base font-bold" data-testid="planned-total">{{ formatRupees(work.plannedTotalPaise) }}</p>
+      <section class="flex flex-wrap gap-2 lg:gap-3" data-testid="work-totals">
+        <div class="min-w-[140px] flex-1 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface)] px-3 py-2.5 text-center xl:p-4 xl:text-start">
+          <p class="whitespace-nowrap text-[11px] font-medium text-[var(--ib-muted)] xl:text-xs">{{ 'work.planned' | transloco }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-sm font-bold tabular-nums sm:text-base xl:font-(family-name:--ib-font-display) xl:text-xl" data-testid="planned-total">{{ formatRupees(work.plannedTotalPaise) }}</p>
         </div>
-        <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-2.5">
-          <p class="text-[11px] font-semibold uppercase text-[var(--ib-muted)]">{{ 'work.approved' | transloco }}</p>
-          <p class="text-base font-bold" data-testid="approved-total">{{ formatRupees(work.approvedTotalPaise) }}</p>
+        <div class="min-w-[140px] flex-1 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface)] px-3 py-2.5 text-center xl:p-4 xl:text-start">
+          <p class="whitespace-nowrap text-[11px] font-medium text-[var(--ib-muted)] xl:text-xs">{{ 'work.approved' | transloco }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-sm font-bold tabular-nums text-[var(--ib-success-fg)] sm:text-base xl:font-(family-name:--ib-font-display) xl:text-xl" data-testid="approved-total">{{ formatRupees(work.approvedTotalPaise) }}</p>
         </div>
-        <div class="rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-2.5">
-          <p class="text-[11px] font-semibold uppercase text-[var(--ib-muted)]">{{ 'work.actual' | transloco }}</p>
-          <p class="text-base font-bold" data-testid="actual-total">{{ formatRupees(work.actualTotalPaise) }}</p>
+        <div class="min-w-[140px] flex-1 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] bg-[var(--ib-surface)] px-3 py-2.5 text-center xl:p-4 xl:text-start">
+          <p class="whitespace-nowrap text-[11px] font-medium text-[var(--ib-muted)] xl:text-xs">{{ 'work.actual' | transloco }}</p>
+          <p class="mt-0.5 whitespace-nowrap text-sm font-bold tabular-nums sm:text-base xl:font-(family-name:--ib-font-display) xl:text-xl" data-testid="actual-total">{{ formatRupees(work.actualTotalPaise) }}</p>
         </div>
       </section>
     } @else {
@@ -39,157 +39,335 @@
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-base font-bold">{{ 'work.linesTitle' | transloco }}</h2>
         @if (canEdit() && editing() === null) {
-          <button ibButton variant="secondary" type="button" data-testid="add-line" (click)="editing.set('new')">
+          <button ibButton variant="secondary" type="button" data-testid="add-line" (click)="startEditLine('new')">
             {{ 'work.addLine' | transloco }}
           </button>
         }
       </div>
 
       @if (canEdit() && editing() === 'new') {
-        <app-job-line-form
-          [favourites]="store.favourites()"
-          [canSetPrices]="work.permissions.canSetPrices"
-          [busy]="store.busy()"
-          (saved)="saveLine($event)"
-          (cancelled)="editing.set(null)" />
-      }
-
-      @if (work.lines.length === 0) {
-        <p class="text-sm text-[var(--ib-muted)]" data-testid="no-lines">{{ 'work.noLines' | transloco }}</p>
-      }
-
-      @for (line of work.lines; track line.id) {
-        @if (canEdit() && editing() === line.id) {
+        <div #editFormHost class="scroll-mt-20">
           <app-job-line-form
-            [line]="line"
             [favourites]="store.favourites()"
             [canSetPrices]="work.permissions.canSetPrices"
             [busy]="store.busy()"
             (saved)="saveLine($event)"
             (cancelled)="editing.set(null)" />
-        } @else {
-          <article
-            class="grid gap-2 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3"
-            [style.border-color]="line.status === 'Declined' || isBlocked(line) ? 'var(--ib-danger-border)' : null"
-            [attr.data-blocked]="isBlocked(line) ? 'true' : null"
-            [attr.data-declined]="line.status === 'Declined' ? 'true' : null"
-            data-testid="work-line">
-            <div class="flex flex-wrap items-start justify-between gap-2">
-              <div class="grid min-w-0 gap-0.5">
-                <p class="font-semibold" [class.line-through]="line.status === 'Declined'" data-testid="line-title">{{ line.description }}</p>
-                <p class="text-xs text-[var(--ib-muted)]">
-                  {{ ('work.kind.' + line.kind) | transloco }} · {{ line.plannedQuantity }} {{ line.unit }}
-                  @if (line.unitPricePaise !== null) {
-                    · {{ formatRupees(line.unitPricePaise) }} = <strong>{{ formatRupees(line.plannedTotalPaise) }}</strong>
+        </div>
+      } @else if (canEdit() && editingLine(); as editLine) {
+        <div #editFormHost class="scroll-mt-20">
+          <app-job-line-form
+            [line]="editLine"
+            [favourites]="store.favourites()"
+            [canSetPrices]="work.permissions.canSetPrices"
+            [busy]="store.busy()"
+            (saved)="saveLine($event)"
+            (cancelled)="editing.set(null)" />
+        </div>
+      }
+
+      @if (work.lines.length === 0) {
+        <p class="text-sm text-[var(--ib-muted)]" data-testid="no-lines">{{ 'work.noLines' | transloco }}</p>
+      } @else {
+        <!-- Desktop 6-column Work Lines Ledger (2xl+, hairline ledger cards below 2xl so nothing clips) -->
+        <div class="garage-table-card hidden 2xl:block">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ 'work.description' | transloco }}</th>
+                <th class="text-end">{{ 'work.quantity' | transloco }}</th>
+                @if (work.permissions.canSeePrices) {
+                  <th class="text-end">{{ 'work.unitPrice' | transloco }}</th>
+                  <th class="text-end">{{ 'work.planned' | transloco }}</th>
+                }
+                <th class="text-center">{{ 'jobs.fields.approval' | transloco }}</th>
+                @if (canEdit()) {
+                  <th class="w-28 text-end"><span class="sr-only">{{ 'jobs.detail.actions' | transloco }}</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of work.lines; track line.id) {
+                <tr [class.garage-line-row--declined]="line.status === 'Declined'">
+                  <td class="min-w-[160px]">
+                    <p class="font-semibold text-[var(--ib-ink)]" [class.line-through]="line.status === 'Declined'" [class.text-[var(--ib-muted)]]="line.status === 'Declined'">
+                      {{ line.description }}
+                    </p>
+                    <p class="text-xs text-[var(--ib-muted)]">
+                      {{ ('work.kind.' + line.kind) | transloco }} · {{ line.proposedByName }} · {{ 'work.usedSoFar' | transloco: { quantity: line.usedQuantity, unit: line.unit } }}
+                    </p>
+                    @if (line.reasonNeeded) {
+                      <p class="mt-0.5 text-xs"><span class="font-semibold">{{ 'work.reasonNeeded' | transloco }}:</span> {{ line.reasonNeeded }}</p>
+                    }
+                    @if (line.impactIfNotDone) {
+                      <p class="mt-0.5 text-xs"><span class="font-semibold">{{ 'work.impactIfNotDone' | transloco }}:</span> {{ line.impactIfNotDone }}</p>
+                    }
+                    @if (line.need !== 'None') {
+                      <p class="mt-0.5 text-xs text-[var(--ib-warn-fg)]">{{ ('work.need.' + line.need) | transloco }}</p>
+                    }
+                    @if (isBlocked(line)) {
+                      <p class="mt-0.5 text-xs font-semibold text-[var(--ib-danger-fg)]">{{ 'work.lineNeedsApprovalBeforeCompleting' | transloco }}</p>
+                    }
+                    @if (line.status === 'Declined') {
+                      <p class="mt-0.5 text-xs font-semibold text-[var(--ib-danger-fg)]">{{ 'work.declinedWarning' | transloco }}</p>
+                    }
+                    @if (line.decision; as decision) {
+                      @if (decision.customerNote) {
+                        <p class="mt-0.5 text-xs italic">{{ 'work.customerNote' | transloco }}: {{ decision.customerNote }}</p>
+                      }
+                      @if (decision.customerComment) {
+                        <p class="mt-0.5 text-xs italic">{{ 'work.customerComment' | transloco }}: {{ decision.customerComment }}</p>
+                      }
+                    }
+                    @if (line.entries.length > 0) {
+                      <ul class="mt-1 grid gap-0.5 text-xs text-[var(--ib-muted)]">
+                        @for (entry of line.entries; track entry.id) {
+                          <li>
+                            {{ ('work.entryKind.' + entry.kind) | transloco: { quantity: entry.quantity, unit: line.unit } }} · {{ entry.memberName }} ·
+                            <time [attr.datetime]="entry.createdAt">{{ store.time(entry.createdAt) }}</time>
+                            @if (entry.reason) {
+                              · {{ entry.reason }}
+                            }
+                            @if (entry.onDeclinedLine) {
+                              <span class="font-semibold text-[var(--ib-danger-fg)]">· {{ 'work.entryOnDeclined' | transloco }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </td>
+                  <td class="whitespace-nowrap text-end text-xs tabular-nums text-[var(--ib-ink-2)]">
+                    {{ line.plannedQuantity }} {{ line.unit }}
+                  </td>
+                  @if (work.permissions.canSeePrices) {
+                    <td class="whitespace-nowrap text-end text-xs tabular-nums text-[var(--ib-ink-2)]">
+                      {{ line.unitPricePaise !== null ? formatRupees(line.unitPricePaise) : '-' }}
+                    </td>
+                    <td class="whitespace-nowrap text-end text-sm font-semibold tabular-nums" [class.text-[var(--ib-muted)]]="line.status === 'Declined'">
+                      {{ line.plannedTotalPaise !== null ? formatRupees(line.plannedTotalPaise) : '-' }}
+                    </td>
                   }
-                </p>
-                <p class="text-xs text-[var(--ib-muted)]">
-                  {{ 'work.usedSoFar' | transloco: { quantity: line.usedQuantity, unit: line.unit } }} · {{ line.proposedByName }}
-                </p>
-              </div>
-              <ib-tag [tone]="statusTone(line.status)" data-testid="line-status">{{ ('work.status.' + line.status) | transloco }}</ib-tag>
-            </div>
-            @if (line.reasonNeeded) {
-              <p class="text-xs"><span class="font-semibold">{{ 'work.reasonNeeded' | transloco }}:</span> {{ line.reasonNeeded }}</p>
-            }
-            @if (line.impactIfNotDone) {
-              <p class="text-xs"><span class="font-semibold">{{ 'work.impactIfNotDone' | transloco }}:</span> {{ line.impactIfNotDone }}</p>
-            }
-            @if (line.need !== 'None') {
-              <p class="text-xs text-[var(--ib-warn-fg)]">{{ ('work.need.' + line.need) | transloco }}</p>
-            }
-            @if (isBlocked(line)) {
-              <p class="text-xs font-semibold text-[var(--ib-danger-fg)]" role="alert" data-testid="line-blocks-completion">
-                {{ 'work.lineNeedsApprovalBeforeCompleting' | transloco }}
-              </p>
-            }
-            @if (line.status === 'Declined') {
-              <p
-                class="rounded-[var(--ib-radius-sm)] border border-[var(--ib-danger-border)] bg-[var(--ib-danger-bg)] p-2 text-xs font-semibold text-[var(--ib-danger-fg)]"
-                role="note"
-                data-testid="declined-warning">
-                {{ 'work.declinedWarning' | transloco }}
-              </p>
-            }
-            @if (line.decision; as decision) {
-              @if (decision.customerNote) {
-                <p class="text-xs italic" data-testid="line-customer-note">{{ 'work.customerNote' | transloco }}: {{ decision.customerNote }}</p>
-              }
-              @if (decision.customerComment) {
-                <p class="text-xs italic" data-testid="line-customer-comment">{{ 'work.customerComment' | transloco }}: {{ decision.customerComment }}</p>
-              }
-            }
-
-            @if (canEdit()) {
-              <div class="flex flex-wrap gap-2">
-                <button ibButton variant="secondary" size="sm" type="button" data-testid="record-used" (click)="openUsed(line)">
-                  {{ 'work.recordUsed' | transloco }}
-                </button>
-                <button ibButton variant="ghost" size="sm" type="button" data-testid="edit-line" (click)="editing.set(line.id)">
-                  {{ 'work.editLine' | transloco }}
-                </button>
-                @if (line.entries.length === 0) {
-                  <button ibButton variant="ghost" size="sm" type="button" data-testid="remove-line" [disabled]="store.busy()" (click)="removeLine(line)">
-                    {{ 'work.removeLine' | transloco }}
-                  </button>
+                  <td class="whitespace-nowrap text-center">
+                    <ib-tag [tone]="statusTone(line.status)">{{ ('work.status.' + line.status) | transloco }}</ib-tag>
+                  </td>
+                  @if (canEdit()) {
+                    <td class="whitespace-nowrap text-end">
+                      <div class="inline-flex items-center gap-0.5">
+                        <button
+                          ibButton
+                          variant="ghost"
+                          size="icon"
+                          type="button"
+                          class="garage-icon-sm"
+                          [attr.aria-label]="'work.recordUsed' | transloco"
+                          [title]="'work.recordUsed' | transloco"
+                          (click)="openUsed(line)">
+                          <svg lucideClipboardPlus [size]="15" aria-hidden="true"></svg>
+                        </button>
+                        <button
+                          ibButton
+                          variant="ghost"
+                          size="icon"
+                          type="button"
+                          class="garage-icon-sm"
+                          [attr.aria-label]="'work.editLine' | transloco"
+                          [title]="'work.editLine' | transloco"
+                          (click)="startEditLine(line.id)">
+                          <svg lucidePencil [size]="15" aria-hidden="true"></svg>
+                        </button>
+                        @if (line.entries.length === 0) {
+                          <button
+                            ibButton
+                            variant="ghost"
+                            size="icon"
+                            type="button"
+                            class="garage-icon-sm"
+                            [attr.aria-label]="'work.removeLine' | transloco"
+                            [title]="'work.removeLine' | transloco"
+                            [disabled]="store.busy()"
+                            (click)="removeLine(line)">
+                            <svg lucideTrash2 [size]="15" aria-hidden="true"></svg>
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  }
+                </tr>
+                @if (canEdit() && usingLine() === line.id) {
+                  <tr>
+                    <td [attr.colspan]="work.permissions.canSeePrices ? 6 : 4" class="bg-[var(--ib-surface-2)]">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <input
+                          class="ib-input w-28 text-sm tabular-nums"
+                          type="text"
+                          inputmode="decimal"
+                          [attr.aria-label]="'work.quantity' | transloco"
+                          [ngModel]="usedQuantity()"
+                          (ngModelChange)="usedQuantity.set($event)" />
+                        <label class="flex items-center gap-2 text-xs font-semibold">
+                          <input type="checkbox" class="h-4 w-4" [ngModel]="correction()" (ngModelChange)="correction.set($event)" />
+                          {{ 'work.correction' | transloco }}
+                        </label>
+                        <input
+                          class="ib-input min-w-[200px] flex-1 text-sm"
+                          type="text"
+                          [attr.maxlength]="usedReasonMax"
+                          [attr.placeholder]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
+                          [attr.aria-label]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
+                          [ngModel]="usedReason()"
+                          (ngModelChange)="usedReason.set($event)" />
+                        <button ibButton variant="primary" size="sm" type="button" [disabled]="!usedValid() || store.busy()" [loading]="store.busy()" (click)="recordUsed(line)">
+                          {{ 'work.saveUsed' | transloco }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 }
-              </div>
-            }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
 
-            @if (canEdit() && usingLine() === line.id) {
-              <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5" data-testid="used-form">
-                <div class="grid grid-cols-2 gap-2">
-                  <input
-                    class="ib-input text-base"
-                    type="text"
-                    inputmode="decimal"
-                    data-testid="used-quantity"
-                    [attr.aria-label]="'work.quantity' | transloco"
-                    [ngModel]="usedQuantity()"
-                    (ngModelChange)="usedQuantity.set($event)" />
-                  <label class="flex min-h-[44px] items-center gap-2 text-xs font-semibold">
-                    <input type="checkbox" class="h-4 w-4" [ngModel]="correction()" (ngModelChange)="correction.set($event)" />
-                    {{ 'work.correction' | transloco }}
-                  </label>
+      <!-- Mobile / tablet / laptop hairline-divided ledger (< 2xl) -->
+      @if (work.lines.length > 0) {
+        <div class="garage-list divide-y divide-[var(--ib-border)] 2xl:hidden">
+          @for (line of work.lines; track line.id) {
+            <article
+                class="grid gap-2 p-3.5"
+                [class.bg-[var(--ib-danger-bg)]]="line.status === 'Declined'"
+                [attr.data-blocked]="isBlocked(line) ? 'true' : null"
+                [attr.data-declined]="line.status === 'Declined' ? 'true' : null"
+                data-testid="work-line">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="grid min-w-0 gap-0.5">
+                    <p
+                      class="text-sm font-semibold text-[var(--ib-ink)]"
+                      [class.line-through]="line.status === 'Declined'"
+                      [class.text-[var(--ib-muted)]]="line.status === 'Declined'"
+                      data-testid="line-title">
+                      {{ line.description }}
+                    </p>
+                    <p class="text-xs text-[var(--ib-muted)]">
+                      {{ ('work.kind.' + line.kind) | transloco }} · {{ line.plannedQuantity }} {{ line.unit }} · {{ line.proposedByName }}
+                    </p>
+                    <p class="text-xs text-[var(--ib-muted)]">
+                      {{ 'work.usedSoFar' | transloco: { quantity: line.usedQuantity, unit: line.unit } }}
+                    </p>
+                  </div>
+                  <div class="grid shrink-0 justify-items-end gap-1">
+                    @if (line.plannedTotalPaise !== null) {
+                      <span
+                        class="text-sm font-bold tabular-nums"
+                        [class.text-[var(--ib-muted)]]="line.status === 'Declined'">
+                        {{ formatRupees(line.plannedTotalPaise) }}
+                      </span>
+                    }
+                    <ib-tag [tone]="statusTone(line.status)" data-testid="line-status">{{ ('work.status.' + line.status) | transloco }}</ib-tag>
+                  </div>
                 </div>
-                <input
-                  class="ib-input"
-                  type="text"
-                  [attr.maxlength]="usedReasonMax"
-                  data-testid="used-reason"
-                  [attr.placeholder]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
-                  [attr.aria-label]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
-                  [ngModel]="usedReason()"
-                  (ngModelChange)="usedReason.set($event)" />
-                <button ibButton variant="primary" type="button" data-testid="save-used" [disabled]="!usedValid() || store.busy()" [loading]="store.busy()" (click)="recordUsed(line)">
-                  {{ 'work.saveUsed' | transloco }}
-                </button>
-              </div>
-            }
-
-            @if (line.entries.length > 0) {
-              <ul class="grid gap-1 border-t border-[var(--ib-border)] pt-2 text-xs text-[var(--ib-muted)]">
-                @for (entry of line.entries; track entry.id) {
-                  <li data-testid="work-entry">
-                    {{ ('work.entryKind.' + entry.kind) | transloco: { quantity: entry.quantity, unit: line.unit } }} · {{ entry.memberName }} ·
-                    <time [attr.datetime]="entry.createdAt" data-testid="entry-time">{{ store.time(entry.createdAt) }}</time>
-                    @if (entry.reason) {
-                      · {{ entry.reason }}
-                    }
-                    @if (entry.onDeclinedLine) {
-                      <span class="font-semibold text-[var(--ib-danger-fg)]" data-testid="entry-on-declined">· {{ 'work.entryOnDeclined' | transloco }}</span>
-                    }
-                  </li>
+                @if (line.reasonNeeded) {
+                  <p class="text-xs"><span class="font-semibold">{{ 'work.reasonNeeded' | transloco }}:</span> {{ line.reasonNeeded }}</p>
                 }
-              </ul>
-            }
-          </article>
-        }
+                @if (line.impactIfNotDone) {
+                  <p class="text-xs"><span class="font-semibold">{{ 'work.impactIfNotDone' | transloco }}:</span> {{ line.impactIfNotDone }}</p>
+                }
+                @if (line.need !== 'None') {
+                  <p class="text-xs text-[var(--ib-warn-fg)]">{{ ('work.need.' + line.need) | transloco }}</p>
+                }
+                @if (isBlocked(line)) {
+                  <p class="text-xs font-semibold text-[var(--ib-danger-fg)]" role="alert" data-testid="line-blocks-completion">
+                    {{ 'work.lineNeedsApprovalBeforeCompleting' | transloco }}
+                  </p>
+                }
+                @if (line.status === 'Declined') {
+                  <p class="text-xs font-semibold text-[var(--ib-danger-fg)]" role="note" data-testid="declined-warning">
+                    {{ 'work.declinedWarning' | transloco }}
+                  </p>
+                }
+                @if (line.decision; as decision) {
+                  @if (decision.customerNote) {
+                    <p class="text-xs italic" data-testid="line-customer-note">{{ 'work.customerNote' | transloco }}: {{ decision.customerNote }}</p>
+                  }
+                  @if (decision.customerComment) {
+                    <p class="text-xs italic" data-testid="line-customer-comment">{{ 'work.customerComment' | transloco }}: {{ decision.customerComment }}</p>
+                  }
+                }
+
+                @if (canEdit()) {
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    <button ibButton variant="secondary" size="sm" type="button" data-testid="record-used" (click)="openUsed(line)">
+                      {{ 'work.recordUsed' | transloco }}
+                    </button>
+                    <button ibButton variant="ghost" size="sm" type="button" data-testid="edit-line" (click)="startEditLine(line.id)">
+                      {{ 'work.editLine' | transloco }}
+                    </button>
+                    @if (line.entries.length === 0) {
+                      <button ibButton variant="ghost" size="sm" type="button" data-testid="remove-line" [disabled]="store.busy()" (click)="removeLine(line)">
+                        {{ 'work.removeLine' | transloco }}
+                      </button>
+                    }
+                  </div>
+                }
+
+                @if (canEdit() && usingLine() === line.id) {
+                  <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5" data-testid="used-form">
+                    <div class="grid grid-cols-2 gap-2">
+                      <input
+                        class="ib-input text-base"
+                        type="text"
+                        inputmode="decimal"
+                        data-testid="used-quantity"
+                        [attr.aria-label]="'work.quantity' | transloco"
+                        [ngModel]="usedQuantity()"
+                        (ngModelChange)="usedQuantity.set($event)" />
+                      <label class="flex min-h-[44px] items-center gap-2 text-xs font-semibold">
+                        <input type="checkbox" class="h-4 w-4" [ngModel]="correction()" (ngModelChange)="correction.set($event)" />
+                        {{ 'work.correction' | transloco }}
+                      </label>
+                    </div>
+                    <input
+                      class="ib-input"
+                      type="text"
+                      [attr.maxlength]="usedReasonMax"
+                      data-testid="used-reason"
+                      [attr.placeholder]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
+                      [attr.aria-label]="(correction() ? 'work.correctionReason' : 'work.usedNote') | transloco"
+                      [ngModel]="usedReason()"
+                      (ngModelChange)="usedReason.set($event)" />
+                    <button ibButton variant="primary" type="button" data-testid="save-used" [disabled]="!usedValid() || store.busy()" [loading]="store.busy()" (click)="recordUsed(line)">
+                      {{ 'work.saveUsed' | transloco }}
+                    </button>
+                  </div>
+                }
+
+                @if (line.entries.length > 0) {
+                  <ul class="grid gap-1 border-t border-[var(--ib-border)] pt-2 text-xs text-[var(--ib-muted)]">
+                    @for (entry of line.entries; track entry.id) {
+                      <li data-testid="work-entry">
+                        {{ ('work.entryKind.' + entry.kind) | transloco: { quantity: entry.quantity, unit: line.unit } }} · {{ entry.memberName }} ·
+                        <time [attr.datetime]="entry.createdAt" data-testid="entry-time">{{ store.time(entry.createdAt) }}</time>
+                        @if (entry.reason) {
+                          · {{ entry.reason }}
+                        }
+                        @if (entry.onDeclinedLine) {
+                          <span class="font-semibold text-[var(--ib-danger-fg)]" data-testid="entry-on-declined">· {{ 'work.entryOnDeclined' | transloco }}</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </article>
+          }
+        </div>
       }
     </section>
 
-    <app-job-work-approvals />
-    <app-job-work-handover />
+    <!-- Bottom side-by-side split matching OpenPencil p3_work.png -->
+    <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+      <app-job-work-approvals />
+      <app-job-work-handover />
+    </div>
   } @else if (store.loading()) {
     <p class="text-sm text-[var(--ib-muted)]">{{ 'app.loading' | transloco }}</p>
   }

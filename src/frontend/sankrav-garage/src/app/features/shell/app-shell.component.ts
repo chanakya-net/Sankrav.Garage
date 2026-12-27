@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import {
   LucideClipboardList,
+  LucideCloudUpload,
   LucideLogOut,
+  LucidePlusCircle,
   LucideSlidersHorizontal,
+  LucideTriangleAlert,
   LucideUsers,
   LucideX,
 } from '@lucide/angular';
@@ -18,6 +23,7 @@ import {
 import { OwnerVerification } from '../auth/owner-verification';
 import { PortalLinkComponent } from '../auth/portal-link.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { isDeskRole } from '../../core/jobs/job-presentation';
 import { OutboxService } from '../../core/outbox/outbox.service';
 import { LanguageSwitcherComponent } from '../../shared/language-switcher.component';
 import { AlertsBellComponent } from './alerts-bell.component';
@@ -36,6 +42,9 @@ import { OutboxBarComponent } from './outbox-bar.component';
     IbSelectComponent,
     IbThemeToggleComponent,
     LucideClipboardList,
+    LucideCloudUpload,
+    LucidePlusCircle,
+    LucideTriangleAlert,
     LucideUsers,
     LucideLogOut,
     LucideSlidersHorizontal,
@@ -55,10 +64,30 @@ export class AppShellComponent {
   );
   protected readonly switchFailed = signal(false);
   protected readonly switching = signal(false);
-  private readonly outbox = inject(OutboxService);
+  protected readonly outbox = inject(OutboxService);
   private readonly confirm = inject(IbConfirmService);
   private readonly transloco = inject(TranslocoService);
   protected readonly mobileMenuOpen = signal(false);
+
+  protected readonly canOpenJobs = computed(() => isDeskRole(this.auth.activeWorkshop()?.role));
+  protected readonly userInitials = computed(() => {
+    const name = this.auth.user()?.displayName?.trim() ?? '';
+    if (!name) return '?';
+    const parts = name.split(/\s+/).slice(0, 2);
+    return parts.map((p) => p[0]?.toUpperCase() ?? '').join('');
+  });
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly isJobBookRoute = computed(() => {
+    const path = this.currentUrl().split('?')[0] ?? '';
+    return path === '/app/jobs' || (path.startsWith('/app/jobs/') && !path.startsWith('/app/jobs/new'));
+  });
 
   protected readonly workshopOptions = computed<readonly IbSelectOption<string>[]>(() =>
     this.auth.workshops().map((ws) => ({ label: ws.name, value: ws.workshopId })),

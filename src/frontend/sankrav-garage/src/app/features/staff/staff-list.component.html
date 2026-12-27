@@ -1,8 +1,9 @@
 <section class="grid gap-5">
   <ib-page-header [title]="'staff.title' | transloco">
-    <ib-tag ibHeaderActions tone="neutral">
-      {{ store.activeCount() }} {{ 'staff.statusActive' | transloco }} / {{ store.members().length }}
-    </ib-tag>
+    <button ibHeaderActions ibButton variant="primary" type="button" (click)="inviteOpen.set(!inviteOpen())">
+      <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+      <span>{{ 'staff.inviteButton' | transloco }}</span>
+    </button>
   </ib-page-header>
 
   <ib-error-banner
@@ -10,110 +11,285 @@
     [retryLabel]="'app.retry' | transloco"
     (retry)="store.reload()" />
 
-  <ib-card [title]="'staff.inviteTitle' | transloco">
-    <form
-      class="grid gap-3 sm:grid-cols-[1fr_168px_auto] sm:items-end"
-      [formGroup]="inviteForm"
-      (ngSubmit)="sendInvite()">
-      <div class="grid gap-1.5">
-        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="invite-email">
-          {{ 'staff.inviteEmail' | transloco }}
-        </label>
-        <input
-          id="invite-email"
-          class="ib-input"
-          type="email"
-          autocomplete="email"
-          [attr.aria-invalid]="inviteForm.controls.email.touched && inviteForm.controls.email.invalid"
-          formControlName="email" />
-      </div>
+  @if (inviteOpen()) {
+    <ib-card [title]="'staff.inviteTitle' | transloco">
+      <form
+        class="grid gap-3 sm:grid-cols-[1fr_168px_auto] sm:items-end"
+        [formGroup]="inviteForm"
+        (ngSubmit)="sendInvite()">
+        <div class="grid gap-1.5">
+          <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="invite-email">
+            {{ 'staff.inviteEmail' | transloco }}
+          </label>
+          <input
+            id="invite-email"
+            class="ib-input"
+            type="email"
+            autocomplete="email"
+            [attr.aria-invalid]="inviteForm.controls.email.touched && inviteForm.controls.email.invalid"
+            formControlName="email" />
+        </div>
 
-      <div class="grid gap-1.5">
-        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="invite-role">
-          {{ 'staff.inviteRole' | transloco }}
-        </label>
-        <ib-select
-          triggerId="invite-role"
-          [options]="roleOptions()"
-          [value]="inviteForm.controls.role.value"
-          [ariaLabel]="'staff.inviteRole' | transloco"
-          (valueChange)="onInviteRoleChange($event)" />
-      </div>
+        <div class="grid gap-1.5">
+          <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="invite-role">
+            {{ 'staff.inviteRole' | transloco }}
+          </label>
+          <ib-select
+            triggerId="invite-role"
+            [options]="roleOptions()"
+            [value]="inviteForm.controls.role.value"
+            [ariaLabel]="'staff.inviteRole' | transloco"
+            (valueChange)="onInviteRoleChange($event)" />
+        </div>
 
-      <button ibButton variant="primary" type="submit" [disabled]="store.busy()" [loading]="store.busy()">
-        <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
-        <span>{{ 'staff.inviteButton' | transloco }}</span>
-      </button>
-    </form>
-  </ib-card>
+        <button ibButton variant="primary" type="submit" [disabled]="store.busy()" [loading]="store.busy()">
+          <svg lucideUserPlus [size]="16" aria-hidden="true"></svg>
+          <span>{{ 'staff.inviteButton' | transloco }}</span>
+        </button>
+      </form>
+    </ib-card>
+  }
 
-  <ib-card [title]="'staff.membersHeading' | transloco">
-    <ib-tag ibCardActions tone="neutral">{{ store.activeCount() }} / {{ store.members().length }}</ib-tag>
+  <!-- Mobile rounded segmented pill tabs matching OpenPencil m5_staff.png -->
+  <nav class="garage-mobile-tabs lg:hidden" [attr.aria-label]="'staff.title' | transloco">
+    <button
+      type="button"
+      class="garage-mobile-tab"
+      [class.garage-mobile-tab--active]="activeTab() === 'team'"
+      [attr.aria-current]="activeTab() === 'team' ? 'page' : null"
+      (click)="activeTab.set('team')">
+      {{ 'staff.membersHeading' | transloco }} · {{ store.members().length }}
+    </button>
+    <button
+      type="button"
+      class="garage-mobile-tab"
+      [class.garage-mobile-tab--active]="activeTab() === 'invitations'"
+      [attr.aria-current]="activeTab() === 'invitations' ? 'page' : null"
+      (click)="activeTab.set('invitations')">
+      {{ 'staff.pendingInvitations' | transloco }} · {{ store.invitationEntities().length }}
+    </button>
+    <button
+      type="button"
+      class="garage-mobile-tab"
+      [class.garage-mobile-tab--active]="activeTab() === 'settings'"
+      [attr.aria-current]="activeTab() === 'settings' ? 'page' : null"
+      (click)="activeTab.set('settings')">
+      {{ 'work.settingsTitle' | transloco }}
+    </button>
+  </nav>
 
+  <!-- Clean underline sub-tabs matching OpenPencil 04 · Intake & Staff -->
+  <nav class="hidden items-end gap-6 overflow-x-auto border-b border-[var(--ib-border)] lg:flex" [attr.aria-label]="'staff.title' | transloco">
+    <button
+      type="button"
+      class="garage-detail-tab gap-2"
+      [class.garage-detail-tab--active]="activeTab() === 'team'"
+      [attr.aria-current]="activeTab() === 'team' ? 'page' : null"
+      (click)="activeTab.set('team')">
+      <span>{{ 'staff.membersHeading' | transloco }}</span>
+      <span class="rounded-full bg-[var(--ib-surface-2)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--ib-muted)]">
+        {{ store.members().length }}
+      </span>
+    </button>
+    <button
+      type="button"
+      class="garage-detail-tab gap-2"
+      [class.garage-detail-tab--active]="activeTab() === 'invitations'"
+      [attr.aria-current]="activeTab() === 'invitations' ? 'page' : null"
+      (click)="activeTab.set('invitations')">
+      <span>{{ 'staff.pendingInvitations' | transloco }}</span>
+      <span class="rounded-full bg-[var(--ib-surface-2)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--ib-muted)]">
+        {{ store.invitationEntities().length }}
+      </span>
+    </button>
+    <button
+      type="button"
+      class="garage-detail-tab"
+      [class.garage-detail-tab--active]="activeTab() === 'settings'"
+      [attr.aria-current]="activeTab() === 'settings' ? 'page' : null"
+      (click)="activeTab.set('settings')">
+      {{ 'work.settingsTitle' | transloco }}
+    </button>
+  </nav>
+
+  <div [class.hidden]="activeTab() !== 'team'">
     @if (store.loading() && store.members().length === 0) {
-      <div class="grid gap-3 py-2" aria-busy="true">
+      <div class="grid gap-3 rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] p-4" aria-busy="true">
         <div class="h-12 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"></div>
         <div class="h-12 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)]"></div>
       </div>
     } @else if (store.members().length === 0) {
-      <p class="py-4 text-sm text-[var(--ib-muted)]">{{ 'staff.emptyMembers' | transloco }}</p>
+      <p class="rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] px-5 py-8 text-sm text-[var(--ib-muted)]">
+        {{ 'staff.emptyMembers' | transloco }}
+      </p>
     } @else {
-      <ul class="divide-y divide-[var(--ib-border)]">
+      <!-- Crisp Members Ledger Table on sm+; stacked avatar cards on narrow phones matching OpenPencil m5_staff.png -->
+      <ul class="garage-list divide-y divide-[var(--ib-border)] sm:hidden">
         @for (member of store.members(); track member.memberId) {
-          <li class="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-            <div class="min-w-0">
-              <p class="truncate text-sm font-semibold text-[var(--ib-ink)]">{{ member.displayName }}</p>
-              <p class="truncate text-xs text-[var(--ib-muted)]">{{ member.email }}</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <li class="grid gap-3 p-3.5">
+            <div class="flex items-center justify-between gap-2.5">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ib-surface-2)] text-xs font-bold text-[var(--ib-ink-2)]"
+                  aria-hidden="true">
+                  {{ initials(member.displayName) }}
+                </span>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-bold text-[var(--ib-ink)]">{{ member.displayName }}</p>
+                  <p class="truncate text-xs text-[var(--ib-muted)]">{{ member.email }}</p>
+                </div>
+              </div>
               @if (member.status === 'Active') {
-                <ib-select
-                  size="sm"
-                  [options]="roleOptions()"
-                  [value]="member.role"
-                  [disabled]="store.busy()"
-                  [ariaLabel]="('staff.inviteRole' | transloco) + ': ' + member.displayName"
-                  (valueChange)="changeRole(member.memberId, $event)" />
-
+                <span class="garage-status-pill shrink-0 garage-status-pill--success">{{ 'staff.statusActive' | transloco }}</span>
+              } @else {
+                <span class="garage-status-pill shrink-0">{{ 'staff.statusRemoved' | transloco }}</span>
+              }
+            </div>
+            @if (member.status === 'Active') {
+              <div class="flex items-center gap-2">
+                <div class="min-w-0 flex-1">
+                  <ib-select
+                    size="sm"
+                    [options]="roleOptions()"
+                    [value]="member.role"
+                    [disabled]="store.busy()"
+                    [ariaLabel]="('staff.inviteRole' | transloco) + ': ' + member.displayName"
+                    (valueChange)="changeRole(member.memberId, $event)" />
+                </div>
                 <button
                   ibButton
-                  variant="danger-soft"
+                  [variant]="isSelf(member.memberId) ? 'ghost' : 'danger-soft'"
                   size="sm"
                   type="button"
                   [disabled]="store.busy() || isSelf(member.memberId)"
                   (click)="confirmRemoveMember(member)">
                   {{ 'staff.removeButton' | transloco }}
                 </button>
-              } @else {
-                <ib-tag tone="neutral">{{ 'staff.statusRemoved' | transloco }}</ib-tag>
-              }
-            </div>
+              </div>
+            }
           </li>
         }
       </ul>
+      <div class="garage-table-card hidden sm:block">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ 'staff.membersHeading' | transloco }}</th>
+              <th class="w-44">{{ 'staff.inviteRole' | transloco }}</th>
+              <th class="w-32 text-center">{{ 'jobs.fields.workStatus' | transloco }}</th>
+              <th class="w-28 text-end"><span class="sr-only">{{ 'staff.removeButton' | transloco }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (member of store.members(); track member.memberId) {
+              <tr>
+                <td>
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--ib-surface-2)] text-xs font-bold text-[var(--ib-ink-2)]"
+                      aria-hidden="true">
+                      {{ initials(member.displayName) }}
+                    </span>
+                    <div class="min-w-0">
+                      <p class="truncate text-sm font-semibold text-[var(--ib-ink)]">{{ member.displayName }}</p>
+                      <p class="truncate text-xs text-[var(--ib-muted)]">{{ member.email }}</p>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  @if (member.status === 'Active') {
+                    <ib-select
+                      size="sm"
+                      [options]="roleOptions()"
+                      [value]="member.role"
+                      [disabled]="store.busy()"
+                      [ariaLabel]="('staff.inviteRole' | transloco) + ': ' + member.displayName"
+                      (valueChange)="changeRole(member.memberId, $event)" />
+                  } @else {
+                    <span class="text-xs text-[var(--ib-muted)]">{{ ('roles.' + member.role) | transloco }}</span>
+                  }
+                </td>
+                <td class="text-center">
+                  @if (member.status === 'Active') {
+                    <span class="garage-status-pill garage-status-pill--success">{{ 'staff.statusActive' | transloco }}</span>
+                  } @else {
+                    <span class="garage-status-pill">{{ 'staff.statusRemoved' | transloco }}</span>
+                  }
+                </td>
+                <td class="text-end">
+                  @if (member.status === 'Active') {
+                    <button
+                      ibButton
+                      [variant]="isSelf(member.memberId) ? 'ghost' : 'danger-soft'"
+                      size="sm"
+                      type="button"
+                      [disabled]="store.busy() || isSelf(member.memberId)"
+                      (click)="confirmRemoveMember(member)">
+                      {{ 'staff.removeButton' | transloco }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     }
-  </ib-card>
-
-  @if (store.invitationEntities().length > 0) {
-    <ib-card [title]="'staff.pendingInvitations' | transloco">
-      <ib-tag ibCardActions tone="neutral">{{ store.invitationEntities().length }}</ib-tag>
-      <ul class="divide-y divide-[var(--ib-border)]">
-        @for (inv of store.invitationEntities(); track inv.id) {
-          <li class="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0 text-sm">
-            <span class="truncate text-[var(--ib-ink)]">{{ inv.maskedEmail }}</span>
-            <span>{{ ('staff.delivery.' + inv.deliveryState.toLowerCase()) | transloco }}</span>
-            <button ibButton size="sm" variant="secondary" [disabled]="store.busy()" (click)="store.withdraw(inv.id)">
-              {{ 'staff.cancel' | transloco }}
-            </button>
-            <ib-tag tone="info">{{ ('roles.' + inv.role) | transloco }}</ib-tag>
-          </li>
-        }
-      </ul>
-    </ib-card>
-  }
-
-  <app-ageing-setting />
-  <app-document-settings />
-  <app-work-settings />
+  </div>
+  <div class="min-w-0" [class.hidden]="activeTab() !== 'invitations'">
+      @if (store.invitationEntities().length === 0) {
+        <div class="garage-table-card">
+          <p class="px-5 py-8 text-sm text-[var(--ib-muted)]">{{ 'staff.pendingInvitations' | transloco }}: 0</p>
+        </div>
+      } @else {
+        <ul class="garage-list divide-y divide-[var(--ib-border)] sm:hidden">
+          @for (inv of store.invitationEntities(); track inv.id) {
+            <li class="grid grid-cols-[minmax(0,1fr)] gap-2.5 p-3.5">
+              <div class="flex items-start justify-between gap-2">
+                <p class="min-w-0 break-words text-sm font-medium text-[var(--ib-ink)]">{{ inv.maskedEmail }}</p>
+                <ib-tag tone="info" class="shrink-0">{{ ('roles.' + inv.role) | transloco }}</ib-tag>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs text-[var(--ib-muted)]">{{ ('staff.delivery.' + inv.deliveryState.toLowerCase()) | transloco }}</span>
+                <button ibButton variant="secondary" [disabled]="store.busy()" (click)="store.withdraw(inv.id)">
+                  {{ 'staff.cancel' | transloco }}
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+        <div class="garage-table-card hidden sm:block">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ 'staff.inviteEmail' | transloco }}</th>
+                <th class="w-36">{{ 'staff.inviteRole' | transloco }}</th>
+                <th class="w-40">{{ 'jobs.fields.workStatus' | transloco }}</th>
+                <th class="w-28 text-end"><span class="sr-only">{{ 'staff.cancel' | transloco }}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (inv of store.invitationEntities(); track inv.id) {
+                <tr>
+                  <td class="text-sm font-medium text-[var(--ib-ink)]">{{ inv.maskedEmail }}</td>
+                  <td><ib-tag tone="info">{{ ('roles.' + inv.role) | transloco }}</ib-tag></td>
+                  <td class="text-xs text-[var(--ib-muted)]">{{ ('staff.delivery.' + inv.deliveryState.toLowerCase()) | transloco }}</td>
+                  <td class="text-end">
+                    <button ibButton size="sm" variant="secondary" [disabled]="store.busy()" (click)="store.withdraw(inv.id)">
+                      {{ 'staff.cancel' | transloco }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+  </div>
+  <!-- Calm hairline-divided 2-column Workshop Settings sheet matching OpenPencil p4_settings_fixed.png -->
+  <div [class.hidden]="activeTab() !== 'settings'" class="grid divide-y divide-[var(--ib-border)] rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] px-5 lg:px-7">
+    <app-ageing-setting />
+    <app-document-settings />
+    <app-work-settings />
+  </div>
 </section>

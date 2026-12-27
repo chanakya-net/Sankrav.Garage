@@ -285,6 +285,7 @@ test.describe('Stage 4 shared documents at 360x800', () => {
     });
 
     await page.goto('/app/staff');
+    await page.locator('.garage-mobile-tab').last().click();
     await expect(page.getByTestId('doc-link-default-days')).toHaveValue('30');
     await expectNoHorizontalOverflow(page);
 

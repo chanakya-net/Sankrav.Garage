@@ -1,27 +1,27 @@
 <section class="ib-auth-shell">
-  <div class="ib-auth-stage">
+  <div class="ib-auth-stage garage-auth-stage">
+    <div class="ib-auth-topbar">
+      <img
+        class="garage-wordmark ib-auth-topbar__brand"
+        src="brand/logo.svg"
+        [alt]="'app.name' | transloco" />
+      <div class="ib-auth-topbar__controls">
+        <ng-content select="[auth-header-extra]" />
+        <app-language-switcher />
+        <ib-theme-toggle
+          mode="cycle"
+          [ariaLabel]="'theme.cycle' | transloco"
+          [appearanceLabel]="'theme.appearance' | transloco"
+          [modeLabel]="'theme.mode' | transloco"
+          [paletteLabel]="'theme.palette' | transloco"
+          [lightLabel]="'theme.light' | transloco"
+          [darkLabel]="'theme.dark' | transloco"
+          [systemLabel]="'theme.system' | transloco" />
+      </div>
+    </div>
+
     <main class="ib-auth-main">
       <article class="ib-auth-card">
-        <div class="ib-auth-topbar">
-          <img
-            class="garage-wordmark ib-auth-topbar__brand"
-            src="brand/logo.svg"
-            [alt]="'app.name' | transloco" />
-          <div class="ib-auth-topbar__controls">
-            <ng-content select="[auth-header-extra]" />
-            <app-language-switcher />
-            <ib-theme-toggle
-              mode="cycle"
-              [ariaLabel]="'theme.cycle' | transloco"
-              [appearanceLabel]="'theme.appearance' | transloco"
-              [modeLabel]="'theme.mode' | transloco"
-              [paletteLabel]="'theme.palette' | transloco"
-              [lightLabel]="'theme.light' | transloco"
-              [darkLabel]="'theme.dark' | transloco"
-              [systemLabel]="'theme.system' | transloco" />
-          </div>
-        </div>
-
         <ng-content />
 
         @if (loading()) {
@@ -32,13 +32,25 @@
       </article>
     </main>
 
+    <footer class="px-5 pb-6 pt-2 text-center text-xs text-[var(--ib-muted)] lg:hidden">
+      {{ 'auth.panelPointLanguages' | transloco }}
+    </footer>
+
     <aside class="ib-auth-visual" aria-hidden="true">
       <img class="garage-wordmark ib-auth-brand" src="brand/logo.svg" [alt]="'app.name' | transloco" />
-      <div class="ib-auth-visual__copy">
-        <p class="ib-auth-visual__eyebrow">{{ 'app.tagline' | transloco }}</p>
+      <div class="ib-auth-visual__copy" style="max-width: 30rem; gap: 1.125rem;">
+        <div class="garage-auth-accent"></div>
         <p class="ib-auth-visual__title">{{ 'auth.panelHeading' | transloco }}</p>
+        <ul class="hidden gap-2.5 pt-2 text-sm lg:grid" style="color: #d1d5db;">
+          <li>{{ 'auth.panelPointRoles' | transloco }}</li>
+          <li>{{ 'auth.panelPointLanguages' | transloco }}</li>
+        </ul>
       </div>
-      <p class="ib-auth-visual__meta">{{ 'app.name' | transloco }}</p>
+      <div class="flex flex-wrap items-center gap-2.5 lg:gap-3">
+        <span class="garage-plate" style="font-size: 0.75rem; padding: 0.125rem 0.5rem;">KA 03 MG 7714</span>
+        <span class="garage-plate" style="font-size: 0.75rem; padding: 0.125rem 0.5rem;">MH 12 DE 4821</span>
+        <p class="ib-auth-visual__meta hidden lg:block">{{ 'app.name' | transloco }}</p>
+      </div>
     </aside>
   </div>
 </section>

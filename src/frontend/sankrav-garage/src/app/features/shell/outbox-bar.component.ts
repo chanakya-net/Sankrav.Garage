@@ -14,7 +14,7 @@ import { OutboxService } from '../../core/outbox/outbox.service';
         class="border-b border-[var(--ib-warn-border)] bg-[var(--ib-warn-bg)] px-4 py-2 text-sm text-[var(--ib-warn-fg)] sm:px-6"
         role="status"
         data-testid="outbox-bar">
-        <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1">
+        <div class="flex w-full flex-wrap items-center gap-x-3 gap-y-1">
           @if (outbox.waitingCount() > 0) {
             <span class="inline-flex items-center gap-1.5 font-semibold" data-testid="outbox-waiting">
               @if (outbox.online()) {

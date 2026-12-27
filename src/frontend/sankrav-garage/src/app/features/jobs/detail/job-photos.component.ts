@@ -28,6 +28,7 @@ import { OutboxService } from '../../../core/outbox/outbox.service';
 import type { PhotoKind, PhotoSource } from '../../../core/photos/photo-evidence';
 import type { AddPhotoOutcome } from '../../../core/outbox/outbox.service';
 import { PhotoProcessor } from '../../../core/photos/photo-processor.service';
+import { formatWorkshopShort } from '../../../core/jobs/job-presentation';
 import { JobPhotosStore } from './job-photos.store';
 import { OutboxThumbComponent } from './outbox-thumb.component';
 import { PhotoViewerComponent } from './photo-viewer.component';
@@ -204,6 +205,11 @@ export class JobPhotosComponent {
 
   protected tileKey(tile: Tile): string {
     return tile.type === 'preparing' ? tile.id : tile.type === 'local' ? tile.item.id : tile.photo.id;
+  }
+
+  protected shortTime(value: string | number): string {
+    const iso = typeof value === 'number' ? new Date(value).toISOString() : value;
+    return formatWorkshopShort(iso, this.localization.currentLanguage(), this.timeZone() || 'UTC');
   }
 
   /** Every file the camera or gallery returns starts its own pipeline at once. */

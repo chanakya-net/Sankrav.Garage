@@ -8,7 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { IbButtonDirective, IbCardComponent, IbErrorBannerComponent } from '@sankrav.garage/ui';
+import { IbButtonDirective, IbErrorBannerComponent } from '@sankrav.garage/ui';
 import { StaffStore } from './staff.store';
 
 const MIN_DAYS = 1;
@@ -22,7 +22,7 @@ function wholeNumber(control: AbstractControl<number | null>): ValidationErrors 
 @Component({
   selector: 'app-document-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbCardComponent, IbErrorBannerComponent],
+  imports: [ReactiveFormsModule, TranslocoPipe, IbButtonDirective, IbErrorBannerComponent],
   templateUrl: './document-settings.component.html',
 })
 export class DocumentSettingsComponent {
