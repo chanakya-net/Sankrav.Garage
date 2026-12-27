@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { IbButtonDirective, IbCardComponent, IbConfirmService, IbErrorBannerComponent, IbToastService } from '@sankrav.garage/ui';
+import { IbButtonDirective, IbConfirmService, IbErrorBannerComponent, IbToastService } from '@sankrav.garage/ui';
 import { firstValueFrom } from 'rxjs';
 import type { FavouriteDto, JobLineKind } from '../../core/api/work.contracts';
 import { extractProblemMessage } from '../../core/api/problem-error';
@@ -48,7 +48,7 @@ const EMPTY_DRAFT: FavouriteDraft = {
 @Component({
   selector: 'app-work-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoPipe, IbButtonDirective, IbCardComponent, IbErrorBannerComponent],
+  imports: [FormsModule, TranslocoPipe, IbButtonDirective, IbErrorBannerComponent],
   templateUrl: './work-settings.component.html',
 })
 export class WorkSettingsComponent {

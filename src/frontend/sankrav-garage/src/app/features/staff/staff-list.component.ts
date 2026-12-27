@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { LucideUserPlus } from '@lucide/angular';
@@ -19,6 +19,7 @@ import { WorkSettingsComponent } from './work-settings.component';
 import { StaffStore } from './staff.store';
 
 const STAFF_ROLES: readonly WorkshopRole[] = ['Owner', 'Manager', 'Adviser', 'Mechanic'];
+type StaffTab = 'team' | 'invitations' | 'settings';
 
 @Component({
   selector: 'app-staff-list',
@@ -52,6 +53,13 @@ export class StaffListComponent {
       label: this.transloco.translate(`roles.${role}`),
     })),
   );
+  protected readonly activeTab = signal<StaffTab>('team');
+  protected readonly inviteOpen = signal(false);
+
+  protected initials(name: string): string {
+    const parts = name.trim().split(/\s+/).slice(0, 2);
+    return parts.map((p) => p[0]?.toUpperCase() ?? '').join('') || '?';
+  }
 
   protected readonly inviteForm = this.fb.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],

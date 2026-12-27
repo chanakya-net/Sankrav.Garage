@@ -241,7 +241,8 @@ test.describe('Stage 3 photos and the phone queue at 360x800', () => {
     await expect(page.getByTestId('outbox-bar')).toContainText('No network');
     await expectNoHorizontalOverflow(page);
 
-    await page.getByTestId('sign-out-button').first().click();
+    await page.getByRole('button', { name: 'Workshop menu' }).click();
+    await page.getByRole('banner').getByTestId('sign-out-button').click();
     await expect(page.getByText('Not uploaded yet')).toBeVisible();
     await page.getByRole('button', { name: 'Stay signed in' }).click();
     await expect(page).toHaveURL(/\/app\/jobs\/j1$/);

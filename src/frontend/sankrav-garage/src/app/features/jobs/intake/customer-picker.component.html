@@ -55,7 +55,7 @@
             @if (customer.vehicles.length === 0) {
               <p class="text-sm text-[var(--ib-muted)]">{{ 'intake.noVehicles' | transloco }}</p>
             }
-            <div class="grid min-w-0 gap-2">
+            <div class="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               @for (vehicle of customer.vehicles; track vehicle.id) {
                 <button
                   ibButton

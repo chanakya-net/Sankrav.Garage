@@ -1,8 +1,8 @@
-<div class="grid min-w-0 gap-4" data-testid="job-documents">
-  <ib-error-banner [message]="store.errorMessage()" [retryLabel]="'app.retry' | transloco" (retry)="store.reload()" />
+<div class="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start" data-testid="job-documents">
+  <ib-error-banner class="xl:col-span-2" [message]="store.errorMessage()" [retryLabel]="'app.retry' | transloco" (retry)="store.reload()" />
 
   @if (afterIntake() && waitingPhotos() > 0) {
-    <p class="text-sm font-semibold" role="status">{{ 'photos.waitingOnJob' | transloco: { count: waitingPhotos() } }}</p>
+    <p class="text-sm font-semibold xl:col-span-2" role="status">{{ 'photos.waitingOnJob' | transloco: { count: waitingPhotos() } }}</p>
   }
   @if (canCreate() && !(quickShare() && quickShare() === store.shareTarget()?.id)) {
     <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="create-receipt-card">

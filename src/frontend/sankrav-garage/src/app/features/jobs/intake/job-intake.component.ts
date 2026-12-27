@@ -52,11 +52,26 @@ export class JobIntakeComponent {
     return this.store.step() === 'details' ? 1 : this.store.step() === 'photos' ? 2 : 3;
   }
 
-  protected stepClass(active: boolean): string {
-    const base = 'border-t-4 pt-2 break-words';
-    return active
-      ? `${base} border-[var(--ib-primary)] text-[var(--ib-ink)]`
-      : `${base} border-[var(--ib-surface-3)] text-[var(--ib-muted)]`;
+  protected stepBarClass(index: number): string {
+    const current = this.stepIndex();
+    if (current > index) return 'h-1.5 rounded-full bg-[var(--ib-success)]';
+    if (current === index) return 'h-1.5 rounded-full bg-[var(--ib-primary)]';
+    return 'h-1.5 rounded-full bg-[var(--ib-surface-3)]';
+  }
+
+  protected stepBadgeClass(index: number): string {
+    const base = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums';
+    const current = this.stepIndex();
+    if (current > index) return `${base} bg-[var(--ib-success)] text-white`;
+    if (current === index) return `${base} bg-[var(--ib-primary)] text-[var(--ib-primary-fg)]`;
+    return `${base} bg-[var(--ib-surface-2)] text-[var(--ib-muted)]`;
+  }
+
+  protected stepLabelClass(index: number): string {
+    const current = this.stepIndex();
+    if (current === index) return 'min-w-0 break-words font-bold text-[var(--ib-ink)]';
+    if (current > index) return 'min-w-0 break-words text-[var(--ib-ink-2)]';
+    return 'min-w-0 break-words font-medium text-[var(--ib-muted)]';
   }
 
   protected startOver(): void {

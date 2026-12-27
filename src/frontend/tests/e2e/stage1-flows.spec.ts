@@ -153,7 +153,7 @@ test('sign-out clears before logout, retries offline with only a revocation toke
     ...session, user: { ...session.user, id: 'u2', displayName: 'Ravi' }, activeWorkshop: { ...workshop, role: 'Mechanic' },
   } }), (body) => expect(body).toMatchObject({ forceFresh: !first }));
   await signIn(page);
-  await expect(page.getByText('Asha', { exact: false })).toBeVisible();
+  await expect(page.getByText('Asha', { exact: false }).locator('visible=true')).toBeVisible();
   let calls = 0;
   await page.route('**/api/auth/sign-out', async (route) => {
     expect(route.request().postDataJSON()).toEqual({ signOutToken: 'revoke-only' });
@@ -161,7 +161,8 @@ test('sign-out clears before logout, retries offline with only a revocation toke
     if (++calls === 1) return route.abort('internetdisconnected');
     return route.fulfill({ json: { centralSignOut: 'pending' } });
   });
-  await page.getByTestId('sign-out-button').click();
+  await page.getByRole('button', { name: 'Workshop menu' }).click();
+  await page.getByRole('banner').getByTestId('sign-out-button').click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByText(/Signing out of your Sankrav Account/)).toHaveCount(0);
   await expect.poll(() => calls).toBe(1);
@@ -169,11 +170,11 @@ test('sign-out clears before logout, retries offline with only a revocation toke
   await expect.poll(() => calls).toBe(2);
   first = false;
   await page.getByRole('button', { name: button }).click();
-  await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
+  await expect(page.getByText('Ravi', { exact: false }).locator('visible=true')).toBeVisible();
   await expect(page.getByText('Asha', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Staff' })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByText('Ravi', { exact: false })).toBeVisible();
+  await expect(page.getByText('Ravi', { exact: false }).locator('visible=true')).toBeVisible();
 });
 
 test('the sign-in page shows only the title and the button', async ({ page }) => {
@@ -328,7 +329,7 @@ test('cancelling sole Owner verification releases the tab for another user', asy
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Start again' })).toBeVisible({ timeout: 12_000 });
   await page.getByRole('button', { name: button }).click();
-  await expect(page.getByText(/Ravi/)).toBeVisible();
+  await expect(page.getByText(/Ravi/).locator('visible=true')).toBeVisible();
   expect(starts.map(body => !!body.requireMfa)).toEqual([false, true, false]);
 });
 

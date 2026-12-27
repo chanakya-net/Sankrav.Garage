@@ -1,6 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { LucideClipboardPlus, LucidePencil, LucideTrash2 } from '@lucide/angular';
 import { IbButtonDirective, IbConfirmService, IbErrorBannerComponent, IbTagComponent, type IbTagTone } from '@sankrav.garage/ui';
 import type { JobLineDto, JobWorkDto, LineApprovalStatus } from '../../../core/api/work.contracts';
 import { formatRupees, isValidCorrection, isValidQuantity } from '../../../core/money/money';
@@ -33,6 +46,9 @@ const STATUS_TONES: Record<LineApprovalStatus, IbTagTone> = {
     IbButtonDirective,
     IbErrorBannerComponent,
     IbTagComponent,
+    LucideClipboardPlus,
+    LucidePencil,
+    LucideTrash2,
     JobLineFormComponent,
     JobWorkApprovalsComponent,
     JobWorkHandoverComponent,
@@ -53,6 +69,7 @@ export class JobWorkComponent {
 
   /** 'new', a line id being edited, or null. */
   protected readonly editing = signal<string | null>(null);
+  private readonly editFormHost = viewChild<ElementRef<HTMLElement>>('editFormHost');
   /** The line whose "record used" box is open. */
   protected readonly usingLine = signal<string | null>(null);
   protected readonly usedQuantity = signal('');
@@ -126,6 +143,17 @@ export class JobWorkComponent {
 
   protected statusTone(status: LineApprovalStatus): IbTagTone {
     return STATUS_TONES[status];
+  }
+
+  protected startEditLine(lineId: string): void {
+    this.editing.set(lineId);
+    setTimeout(() => {
+      const host = this.editFormHost()?.nativeElement;
+      if (typeof host?.scrollIntoView === 'function') {
+        host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+      host?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+    }, 0);
   }
 
   protected async saveLine(draft: LineDraft): Promise<void> {

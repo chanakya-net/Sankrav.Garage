@@ -1,12 +1,15 @@
-<ib-card [title]="'work.settingsTitle' | transloco">
-  <ib-error-banner [message]="error()" />
+<section class="garage-setting-row">
+  <div class="grid gap-1">
+    <h2 class="text-sm font-bold text-[var(--ib-ink)]">{{ 'work.settingsTitle' | transloco }}</h2>
+  </div>
   <div class="grid gap-4" data-testid="work-settings">
-    <div class="grid gap-3">
+    <ib-error-banner [message]="error()" />
+    <div class="grid gap-3.5">
       <div class="grid gap-1">
-        <label class="text-sm font-semibold text-[var(--ib-ink-2)]" for="approval-link-days">{{ 'work.approvalLinkDays' | transloco }}</label>
+        <label class="text-xs font-semibold text-[var(--ib-ink-2)]" for="approval-link-days">{{ 'work.approvalLinkDays' | transloco }}</label>
         <input
           id="approval-link-days"
-          class="ib-input w-28 text-base"
+          class="ib-input garage-num-input text-base tabular-nums"
           type="number"
           inputmode="numeric"
           step="1"
@@ -17,8 +20,8 @@
           [ngModel]="linkDays()"
           (ngModelChange)="linkDays.set($event)" />
       </div>
-      <label class="flex min-h-[44px] cursor-pointer items-center gap-2.5 text-sm font-semibold text-[var(--ib-ink-2)]">
-        <input type="checkbox" class="h-5 w-5" data-testid="hide-prices" [ngModel]="hidePrices()" (ngModelChange)="hidePrices.set($event)" />
+      <label class="flex min-h-[44px] cursor-pointer items-center gap-3 text-[13px] font-medium text-[var(--ib-ink)]">
+        <input type="checkbox" class="garage-switch" data-testid="hide-prices" [ngModel]="hidePrices()" (ngModelChange)="hidePrices.set($event)" />
         <span>{{ 'work.hidePricesFromMechanics' | transloco }}</span>
       </label>
       <div>
@@ -28,9 +31,9 @@
       </div>
     </div>
 
-    <div class="grid gap-2 border-t border-[var(--ib-border)] pt-3">
+    <div class="grid gap-2.5 border-t border-[var(--ib-border)] pt-4">
       <div class="flex items-center justify-between gap-2">
-        <h3 class="text-sm font-bold">{{ 'work.favouritesTitle' | transloco }}</h3>
+        <h3 class="text-sm font-bold text-[var(--ib-ink)]">{{ 'work.favouritesTitle' | transloco }}</h3>
         @if (!draft()) {
           <button ibButton variant="secondary" size="sm" type="button" data-testid="add-favourite" (click)="newFavourite()">
             {{ 'work.addFavourite' | transloco }}
@@ -39,7 +42,7 @@
       </div>
 
       @if (draft(); as d) {
-        <div class="grid gap-2 rounded-[var(--ib-radius-sm)] bg-[var(--ib-surface-2)] p-2.5" data-testid="favourite-form">
+        <div class="grid gap-2 rounded-[var(--ib-radius-md)] bg-[var(--ib-surface-2)] p-3" data-testid="favourite-form">
           <select class="ib-input" data-testid="favourite-kind" [attr.aria-label]="'work.kindLabel' | transloco" [ngModel]="d.kind" (ngModelChange)="patchDraft({ kind: $event })">
             <option value="Part">{{ 'work.kind.Part' | transloco }}</option>
             <option value="Labour">{{ 'work.kind.Labour' | transloco }}</option>
@@ -82,8 +85,8 @@
       }
 
       @for (favourite of favourites(); track favourite.id) {
-        <div class="flex flex-wrap items-center justify-between gap-2 text-sm" data-testid="favourite-row">
-          <span>{{ favourite.description }} · {{ formatRupees(favourite.unitPricePaise) }} / {{ favourite.unit }}</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--ib-border)] pt-2 text-sm first:border-t-0 first:pt-0" data-testid="favourite-row">
+          <span class="font-medium text-[var(--ib-ink)]">{{ favourite.description }} <span class="font-normal text-[var(--ib-muted)]">· {{ formatRupees(favourite.unitPricePaise) }} / {{ favourite.unit }}</span></span>
           <span class="flex gap-1">
             <button ibButton variant="ghost" size="sm" type="button" (click)="editFavourite(favourite)">{{ 'work.editLine' | transloco }}</button>
             <button ibButton variant="ghost" size="sm" type="button" data-testid="remove-favourite" [disabled]="saving()" (click)="removeFavourite(favourite)">{{ 'work.removeFavourite' | transloco }}</button>
@@ -94,4 +97,4 @@
       }
     </div>
   </div>
-</ib-card>
+</section>

@@ -1,9 +1,11 @@
-<section class="grid min-w-0 gap-4">
-  <a ibButton variant="ghost" size="sm" class="justify-self-start" routerLink="/app/jobs">
-    <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
-    <span>{{ 'jobs.backToBook' | transloco }}</span>
-  </a>
-  <ib-page-header [title]="'intake.title' | transloco" [subtitle]="'intake.subtitle' | transloco" />
+<section class="grid min-w-0 gap-4 pb-24 lg:gap-5 lg:pb-0">
+  <div class="grid gap-1">
+    <a ibButton variant="ghost" size="sm" class="-ms-2 justify-self-start" routerLink="/app/jobs">
+      <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+      <span>{{ 'jobs.backToBook' | transloco }}</span>
+    </a>
+    <ib-page-header [title]="'intake.title' | transloco" [subtitle]="'intake.subtitle' | transloco" />
+  </div>
 
   @if (store.draftRestored() && !store.lostReply() && !store.submitting() && !store.preparing()) {
     <div
@@ -31,79 +33,157 @@
     </div>
   }
 
-  <ol class="grid grid-cols-2 gap-2 text-sm font-semibold sm:grid-cols-4" [attr.aria-label]="'intake.title' | transloco">
+  <!-- Mobile compact 4-segment progress bar matching OpenPencil m4_intake.png -->
+  <div class="grid grid-cols-4 gap-1 sm:hidden" aria-hidden="true">
     @for (label of steps; track label) {
-      <li [class]="stepClass(stepIndex() === $index)" [attr.aria-current]="stepIndex() === $index ? 'step' : null">
-        {{ $index + 1 }}. {{ label | transloco }}
+      <span [class]="stepBarClass($index)"></span>
+    }
+  </div>
+
+  <!-- Horizontal 4-step stepper matching OpenPencil 04 · Intake & Staff -->
+  <ol
+    class="hidden grid-cols-2 gap-3 rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] p-3.5 text-sm font-semibold sm:grid sm:grid-cols-4 lg:flex lg:items-center lg:gap-4 lg:px-6 lg:py-4"
+    [attr.aria-label]="'intake.title' | transloco">
+    @for (label of steps; track label) {
+      <li
+        class="flex min-w-0 items-center gap-2.5 lg:flex-1"
+        [attr.aria-current]="stepIndex() === $index ? 'step' : null">
+        <span [class]="stepBadgeClass($index)">
+          @if (stepIndex() > $index) {
+            <svg lucideCheck [size]="14" aria-hidden="true"></svg>
+          } @else {
+            {{ $index + 1 }}
+          }
+        </span>
+        <span [class]="stepLabelClass($index)">
+          {{ label | transloco }}
+        </span>
+        @if (!$last) {
+          <span
+            aria-hidden="true"
+            [class]="'hidden h-0.5 flex-1 rounded lg:block ' + (stepIndex() > $index ? 'bg-[var(--ib-success)]' : 'bg-[var(--ib-border)]')"></span>
+        }
       </li>
     }
   </ol>
 
   @if (store.customer() && store.vehicle()) {
-    <div class="garage-list flex min-w-0 flex-wrap items-start justify-between gap-3 p-4" data-testid="intake-selection">
-      <div class="grid min-w-0 gap-1.5">
-        <app-plate size="lg" [value]="store.vehicle()?.registrationNumber" />
-        <p class="break-words">
-          <span class="font-semibold">{{ store.customer()?.name }}</span>
-          <span class="text-[var(--ib-muted)]"> · {{ store.customer()?.phone }}</span>
-        </p>
-        @if (store.vehicle()?.makeModel) {
-          <p class="break-words text-sm text-[var(--ib-muted)]">{{ store.vehicle()?.makeModel }}</p>
+    <div class="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_328px] lg:items-start lg:gap-6">
+      <div class="grid min-w-0 gap-4">
+        @if (store.step() === 'details') {
+          <section class="garage-list grid min-w-0 gap-4 p-4 lg:p-6" aria-labelledby="intake-details-title">
+            <h2 id="intake-details-title" class="font-(family-name:--ib-font-display) text-lg font-bold">{{ 'intake.stepIntake' | transloco }}</h2>
+            <app-intake-fields idPrefix="new-intake" [form]="form" [lastOdometerKm]="store.vehicle()?.lastOdometerKm ?? null" />
+          </section>
+        } @else if (store.step() === 'photos') {
+          <div class="garage-list min-w-0 p-4 lg:p-6">
+            <app-job-photos [jobId]="store.target()" [timeZone]="store.timeZone()" [draft]="true" [guided]="true" (guidedDone)="store.next()" />
+          </div>
+        } @else {
+          <section class="garage-list grid gap-3 p-4 lg:p-6">
+            <label class="font-(family-name:--ib-font-display) text-lg font-bold" for="rough-estimate">{{ 'intake.roughEstimate' | transloco }} (₹)</label>
+            <input id="rough-estimate" data-testid="rough-estimate" class="ib-input text-lg tabular-nums lg:max-w-xs" type="text" required
+                   inputmode="decimal" autocomplete="off" maxlength="18" [value]="store.estimate()" #amount
+                   [disabled]="store.submitting() || store.lostReply() || store.keyReused()"
+                   (input)="store.setEstimate(amount.value)" aria-describedby="estimate-hint" />
+            <p id="estimate-hint" class="text-sm text-[var(--ib-muted)]">{{ 'intake.estimateHint' | transloco }}</p>
+            @if (store.estimate() && store.amount() === null) {
+              <p class="text-sm text-[var(--ib-danger-fg)]" role="alert">{{ 'errors.codes.Line_InvalidPrice' | transloco }}</p>
+            }
+          </section>
+          <ib-error-banner [message]="store.errorMessage()" />
         }
       </div>
-      @if (store.step() === 'details') {
-        <button ibButton variant="secondary" size="sm" type="button" data-testid="change-customer" (click)="store.changeCustomer()">
-          {{ 'intake.change' | transloco }}
-        </button>
-      } @else if (!store.lostReply() && !store.submitting() && !store.keyReused()) {
-        <button ibButton variant="secondary" size="sm" type="button" [disabled]="store.preparing()" (click)="store.back()">
-          <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
-          {{ 'intake.previous' | transloco }}
-        </button>
-      }
-    </div>
 
-    @if (store.step() === 'details') {
-      <section class="garage-list grid min-w-0 gap-4 p-4" aria-labelledby="intake-details-title">
-        <h2 id="intake-details-title" class="text-lg font-bold">{{ 'intake.stepIntake' | transloco }}</h2>
-        <app-intake-fields idPrefix="new-intake" [form]="form" [lastOdometerKm]="store.vehicle()?.lastOdometerKm ?? null" />
-      </section>
-    } @else if (store.step() === 'photos') {
-      <app-job-photos [jobId]="store.target()" [timeZone]="store.timeZone()" [draft]="true" [guided]="true" (guidedDone)="store.next()" />
-    }
-    @if (store.step() !== 'estimate') {
-      <button ibButton variant="primary" size="lg" type="button" data-testid="intake-next"
-              [disabled]="store.preparing() || form.invalid" (click)="store.next()">
-        {{ 'intake.next' | transloco }}
-      </button>
-    } @else {
-      <section class="garage-list grid gap-2 p-4">
-        <label class="text-lg font-bold" for="rough-estimate">{{ 'intake.roughEstimate' | transloco }} (₹)</label>
-        <input id="rough-estimate" data-testid="rough-estimate" class="ib-input text-lg" type="text" required
-               inputmode="decimal" autocomplete="off" maxlength="18" [value]="store.estimate()" #amount
-               [disabled]="store.submitting() || store.lostReply() || store.keyReused()"
-               (input)="store.setEstimate(amount.value)" aria-describedby="estimate-hint" />
-        <p id="estimate-hint" class="text-sm text-[var(--ib-muted)]">{{ 'intake.estimateHint' | transloco }}</p>
-        @if (store.estimate() && store.amount() === null) {
-          <p class="text-sm text-[var(--ib-danger-fg)]" role="alert">{{ 'errors.codes.Line_InvalidPrice' | transloco }}</p>
-        }
-      </section>
-      <ib-error-banner [message]="store.errorMessage()" />
-      <button
-        ibButton
-        variant="primary"
-        size="lg"
-        type="button"
-        class="w-full"
-        data-testid="open-job"
-        [disabled]="store.submitting() || store.amount() === null || store.keyReused()"
-        [loading]="store.submitting()"
-        (click)="store.openJob()">
-        <svg lucideCheck [size]="18" aria-hidden="true"></svg>
-        <span>{{ (store.lostReply() ? 'intake.retryOpen' : 'intake.openJob') | transloco }}</span>
-      </button>
-    }
+      <!-- Compact vehicle card at top on mobile matching m4_intake.png; sticky right summary rail on desktop -->
+      <aside
+        class="order-first grid min-w-0 gap-3 rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] p-3.5 lg:order-last lg:sticky lg:top-20 lg:gap-4 lg:p-5"
+        data-testid="intake-selection">
+        <div class="flex items-center justify-between gap-3 lg:items-start">
+          <div class="grid min-w-0 gap-1.5">
+            <app-plate [value]="store.vehicle()?.registrationNumber" />
+            <p class="truncate text-xs text-[var(--ib-muted)] lg:text-sm">
+              <span class="font-semibold text-[var(--ib-ink)]">{{ store.customer()?.name }}</span>
+              @if (store.vehicle()?.makeModel) {
+                <span> · {{ store.vehicle()?.makeModel }}</span>
+              }
+              <span class="hidden lg:inline"> · {{ store.customer()?.phone }}</span>
+            </p>
+          </div>
+          @if (store.step() === 'details') {
+            <span class="shrink-0 lg:hidden">
+              <button
+                ibButton
+                variant="ghost"
+                size="sm"
+                type="button"
+                class="text-[var(--ib-muted)]"
+                (click)="store.changeCustomer()">
+                {{ 'intake.change' | transloco }}
+              </button>
+            </span>
+          }
+        </div>
+
+        <div class="garage-mobile-dock flex items-center gap-2.5 lg:static lg:grid lg:gap-2 lg:border-t lg:border-[var(--ib-border)] lg:bg-transparent lg:p-0 lg:pt-3 lg:shadow-none">
+          @if (store.step() === 'details') {
+            <button
+              ibButton
+              variant="secondary"
+              size="lg"
+              type="button"
+              class="shrink-0 lg:order-2 lg:w-full"
+              data-testid="change-customer"
+              (click)="store.changeCustomer()">
+              {{ 'intake.change' | transloco }}
+            </button>
+          } @else if (!store.lostReply() && !store.submitting() && !store.keyReused()) {
+            <button
+              ibButton
+              variant="secondary"
+              size="lg"
+              type="button"
+              class="shrink-0 lg:order-2 lg:w-full"
+              [disabled]="store.preparing()"
+              (click)="store.back()">
+              <svg lucideArrowLeft [size]="16" aria-hidden="true"></svg>
+              <span>{{ 'intake.previous' | transloco }}</span>
+            </button>
+          }
+
+          @if (store.step() !== 'estimate') {
+            <button
+              ibButton
+              variant="primary"
+              size="lg"
+              type="button"
+              class="flex-1 lg:order-1 lg:w-full"
+              data-testid="intake-next"
+              [disabled]="store.preparing() || form.invalid"
+              (click)="store.next()">
+              {{ 'intake.next' | transloco }}
+            </button>
+          } @else {
+            <button
+              ibButton
+              variant="primary"
+              size="lg"
+              type="button"
+              class="flex-1 lg:order-1 lg:w-full"
+              data-testid="open-job"
+              [disabled]="store.submitting() || store.amount() === null || store.keyReused()"
+              [loading]="store.submitting()"
+              (click)="store.openJob()">
+              <svg lucideCheck [size]="18" aria-hidden="true"></svg>
+              <span>{{ (store.lostReply() ? 'intake.retryOpen' : 'intake.openJob') | transloco }}</span>
+            </button>
+          }
+        </div>
+      </aside>
+    </div>
   } @else {
-    <app-customer-picker (picked)="store.pick($event)" />
+    <div class="garage-list min-w-0 p-4 lg:p-6">
+      <app-customer-picker (picked)="store.pick($event)" />
+    </div>
   }
 </section>

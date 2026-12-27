@@ -15,9 +15,8 @@ import {
   IbButtonDirective,
   IbDialogComponent,
   IbErrorBannerComponent,
-  IbSegmentedControlComponent,
-  type IbSegmentedOption,
 } from '@sankrav.garage/ui';
+import type { IbSegmentedOption } from '@sankrav.garage/ui';
 import { extractProblemMessage } from '../../../core/api/problem-error';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerService } from '../../../core/customers/customer.service';
@@ -58,7 +57,6 @@ type JobTab = 'intake' | 'work' | 'photos' | 'documents' | 'notes' | 'history';
     IbDialogComponent,
     CustomerEditComponent,
     IbErrorBannerComponent,
-    IbSegmentedControlComponent,
     PlateComponent,
     IntakeFieldsComponent,
     JobActionsComponent,

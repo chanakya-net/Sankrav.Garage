@@ -20,11 +20,6 @@
   content: url('/brand/logo-on-dark.svg');
 }
 
-/* Long words in Indian languages wrap inside segmented tabs instead of widening the phone screen. */
-.garage-wrap-segments .ib-segmented__item {
-  overflow-wrap: anywhere;
-}
-
 /* Photo categories: labels stay whole ("Damage · 3"); the row scrolls sideways on a narrow phone. */
 .garage-scroll-segments .ib-segmented {
   display: flex;
@@ -146,34 +141,6 @@ a.garage-row:focus-visible {
   box-shadow: inset 4px 0 0 var(--ib-danger);
 }
 
-.garage-status {
-  font-weight: 700;
-}
-
-.garage-status--neutral {
-  color: var(--ib-ink-2);
-}
-
-.garage-status--info {
-  color: var(--ib-info-fg);
-}
-
-.garage-status--primary {
-  color: var(--ib-primary-ink);
-}
-
-.garage-status--success {
-  color: var(--ib-success-fg);
-}
-
-.garage-status--warn {
-  color: var(--ib-warn-fg);
-}
-
-.garage-status--danger {
-  color: var(--ib-danger-fg);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .garage-row {
     transition: none;
@@ -209,20 +176,101 @@ a.garage-row:focus-visible {
 }
 
 /*
- * On a phone the New job button floats above the bottom tabs, where the thumb already is.
- * From md up the tabs give way to the side rail and the button sits in the page header.
+ * On phone and tablet (below lg, where the bottom tabs are shown) the New job button floats above the
+ * bottom tabs, where the thumb already is. From lg up it sits in the page header.
  */
-@media (width < 48rem) {
+@media (width < 64rem) {
   .garage-fab {
     position: fixed;
     inset-inline-end: 1rem;
     bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
     z-index: 21;
-    min-height: 3.5rem;
-    padding-inline: 1.25rem;
-    border-radius: 999px;
+    min-height: 3rem;
+    padding-inline: 1.125rem;
+    border-radius: 9999px;
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.22);
-    font-size: 1rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+}
+
+/* Bordered square icon button matching mobile OpenPencil header chrome (m1_book, m2_detail_work). */
+.garage-icon-box.garage-icon-box {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-md);
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+}
+
+.garage-icon-box.garage-icon-box:hover:not(:disabled) {
+  background: var(--ib-surface-2);
+}
+
+/* Rounded segmented pill bar for mobile tabs (m2_detail_work, m5_staff). */
+@media (width < 64rem) {
+  .garage-mobile-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 0.125rem;
+    padding: 0.25rem;
+    border-radius: var(--ib-radius-lg);
+    background: var(--ib-surface-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .garage-mobile-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (width >= 64rem) {
+  .garage-mobile-tabs {
+    display: none;
+  }
+}
+
+.garage-mobile-tab {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--ib-radius-md);
+  background: transparent;
+  color: var(--ib-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-mobile-tab--active {
+  background: var(--ib-surface);
+  color: var(--ib-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(24 24 27 / 0.08);
+}
+
+/* Sticky one-handed bottom action dock on phone/tablet (m2_detail_work, m4_intake). */
+@media (width < 64rem) {
+  .garage-mobile-dock {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 25;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--ib-border);
+    background: var(--ib-surface);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 0.06);
   }
 }
 
@@ -236,25 +284,618 @@ a.garage-row:focus-visible {
   background: var(--ib-danger-bg);
 }
 
-/* Photo tiles: state badge in the corner (Preparing, Waiting, Uploading, Failed, no location). */
-.garage-photo-badge {
+/* Compact numeric input that beats @layer ib-kit's width: 100%. */
+.garage-num-input {
+  width: 7rem;
+  max-width: 100%;
+}
+
+/* Compact desktop table icon button (beats @layer ib-kit 44px touch min on mouse tables). */
+.garage-icon-sm.garage-icon-sm {
+  width: 2rem;
+  height: 2rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+}
+
+/* ===== Desktop-first Bazaar Ledger workbench styles ===== */
+
+/* Sidebar active nav item: subtle terracotta left bar matching OpenPencil spec. */
+.garage-rail-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: var(--ib-radius-md);
+  color: var(--ib-ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-rail-item:hover {
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+}
+
+.garage-rail-item--active {
+  background: var(--ib-primary-soft);
+  box-shadow: inset 3px 0 0 var(--ib-primary);
+  color: var(--ib-primary-ink);
+  font-weight: 600;
+}
+
+.garage-rail-item--active:hover {
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+/* Semantic status capsule with subtle dot used in desktop ledger rows, preview drawer and workbench rail. */
+.garage-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.5625rem;
+  border: 1px solid var(--ib-border);
+  border-radius: 9999px;
+  background: var(--ib-surface-2);
+  color: var(--ib-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.garage-status-pill::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--ib-muted);
+  flex-shrink: 0;
+}
+
+.garage-status-pill--nodot::before {
+  display: none;
+}
+
+.garage-status-pill--info {
+  border-color: var(--ib-info-border);
+  background: var(--ib-info-bg);
+  color: var(--ib-info-fg);
+}
+
+.garage-status-pill--info::before {
+  background: var(--ib-info);
+}
+
+.garage-status-pill--primary {
+  border-color: var(--ib-primary-border);
+  background: var(--ib-primary-soft);
+  color: var(--ib-primary-ink);
+}
+
+.garage-status-pill--primary::before {
+  background: var(--ib-primary);
+}
+
+.garage-status-pill--success {
+  border-color: var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
+}
+
+.garage-status-pill--success::before {
+  background: var(--ib-success);
+}
+
+.garage-status-pill--warn {
+  border-color: var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+}
+
+.garage-status-pill--warn::before {
+  background: var(--ib-warn);
+}
+
+.garage-status-pill--danger {
+  border-color: var(--ib-danger-border);
+  background: var(--ib-danger-bg);
+  color: var(--ib-danger-fg);
+}
+
+.garage-status-pill--danger::before {
+  background: var(--ib-danger);
+}
+
+/* Desktop Job Book ledger table */
+.garage-ledger {
+  overflow-x: auto;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.garage-ledger table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.garage-ledger thead th {
+  padding: 0.625rem 0.875rem;
+  border-bottom: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.garage-ledger tbody tr {
+  border-bottom: 1px solid var(--ib-border);
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-ledger tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.garage-ledger tbody tr:hover {
+  background: var(--ib-surface-2);
+}
+
+.garage-ledger tbody tr.garage-ledger-row--selected {
+  background: var(--ib-primary-soft);
+}
+
+.garage-ledger tbody tr.garage-ledger-row--held > td:first-child {
+  box-shadow: inset 4px 0 0 var(--ib-warn);
+}
+
+.garage-ledger tbody tr.garage-ledger-row--late > td:first-child {
+  box-shadow: inset 4px 0 0 var(--ib-danger);
+}
+
+.garage-ledger tbody td {
+  padding: 0.75rem 0.75rem;
+  vertical-align: middle;
+}
+
+.garage-ledger--compact thead th,
+.garage-ledger--compact tbody td {
+  padding-inline: 0.625rem;
+}
+
+.garage-ledger thead th:last-child:not([colspan]),
+.garage-ledger tbody td:last-child:not([colspan]) {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  box-shadow: -1px 0 0 var(--ib-border);
+}
+
+.garage-ledger thead th:last-child {
+  background: var(--ib-surface-2);
+}
+
+.garage-ledger tbody td:last-child {
+  background: var(--ib-surface);
+}
+
+.garage-ledger tbody tr:hover td:last-child {
+  background: var(--ib-surface-2);
+}
+
+.garage-ledger tbody tr.garage-ledger-row--selected td:last-child {
+  background: var(--ib-primary-soft);
+}
+
+/* Filter pills (Job Book): 44px touch target on phone/tablet, compact 32px on desktop. */
+.garage-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ib-border);
+  border-radius: 9999px;
+  background: var(--ib-surface);
+  color: var(--ib-ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1), color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (width >= 64rem) {
+  .garage-filter-pill {
+    min-height: 2rem;
+    padding: 0 0.75rem;
+  }
+}
+
+.garage-filter-pill:hover {
+  background: var(--ib-surface-2);
+  color: var(--ib-ink);
+}
+
+.garage-filter-pill--active {
+  border-color: var(--ib-ink);
+  background: var(--ib-ink);
+  color: var(--ib-surface);
+  font-weight: 600;
+}
+
+.garage-filter-pill--active:hover {
+  background: var(--ib-ink);
+  color: var(--ib-surface);
+}
+
+/* Desktop Job Detail underline tabs */
+.garage-detail-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.125rem;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ib-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-detail-tab:hover {
+  color: var(--ib-ink);
+}
+
+.garage-detail-tab--active {
+  border-bottom-color: var(--ib-primary);
+  color: var(--ib-primary-ink);
+  font-weight: 600;
+}
+
+/* Quick preview drawer subtle elevation */
+.garage-drawer-panel {
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+  box-shadow: var(--ib-shadow-sm);
+}
+
+/* Desktop auth split refinements matching OpenPencil 05 · Auth */
+.garage-auth-accent {
+  width: 3rem;
+  height: 3px;
+  border-radius: 2px;
+  background: #e57a54;
+}
+
+:root[data-palette='ib-default'] .ib-auth-visual {
+  background: #18181b;
+}
+
+:root[data-palette='ib-default'] .ib-auth-visual__title {
+  font-size: clamp(2rem, 3.2vw, 2.625rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+@media (width >= 64rem) {
+  .ib-auth-main {
+    position: relative;
+  }
+
+  .ib-auth-card {
+    box-shadow: var(--ib-shadow-sm);
+  }
+
+  .garage-auth-stage > .ib-auth-topbar {
+    position: fixed;
+    top: 1.25rem;
+    inset-inline-end: 1.5rem;
+    z-index: 30;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .garage-auth-stage > .ib-auth-topbar .ib-auth-topbar__brand {
+    display: none;
+  }
+}
+
+/* Mobile Sign In dark brand header strip matching OpenPencil m6_signin.png */
+@media (width < 64rem) {
+  :root[data-palette='ib-default'] .ib-auth-stage {
+    position: relative;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    min-height: 100dvh;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-visual {
+    display: flex;
+    gap: 1rem;
+    padding: 1.25rem 1.25rem 1.5rem;
+    border-right: 0;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-brand {
+    width: 9rem;
+    max-width: calc(100% - 10.5rem);
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-visual__title {
+    font-size: 1.625rem;
+    line-height: 1.15;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-main {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 1.25rem;
+    min-height: auto;
+    padding: 1.25rem 1rem 0.75rem;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-card {
+    max-width: 100%;
+    border-radius: var(--ib-radius-xl);
+    box-shadow: var(--ib-shadow-sm);
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-stage > .ib-auth-topbar {
+    position: absolute;
+    top: 1rem;
+    inset-inline-end: 0.75rem;
+    z-index: 30;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-stage > .ib-auth-topbar .ib-auth-topbar__brand {
+    display: none;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-stage > .ib-auth-topbar app-language-switcher svg.lucide-globe {
+    display: none;
+  }
+
+  :root[data-palette='ib-default'] .ib-auth-stage > .ib-auth-topbar button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-color: rgb(255 255 255 / 0.16);
+    background: rgb(255 255 255 / 0.08);
+    color: #f3f4f6;
+  }
+}
+
+/* Framed mobile photo evidence card matching OpenPencil m3_detail_photos.png */
+.garage-photo-card {
+  overflow: hidden;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.garage-photo-chip {
   position: absolute;
-  inset-inline-start: 0.25rem;
-  bottom: 0.25rem;
+  top: 0.375rem;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  max-width: calc(100% - 0.5rem);
-  padding: 0.125rem 0.375rem;
-  border-radius: var(--ib-radius-sm, 0.25rem);
-  background: color-mix(in srgb, var(--ib-surface) 88%, transparent);
+  padding: 0.125rem 0.4375rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ib-surface) 92%, transparent);
   color: var(--ib-ink-2);
   font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-weight: 600;
+  line-height: 1.25;
+  backdrop-filter: blur(4px);
 }
 
-.garage-photo-badge--danger {
+.garage-photo-chip--start {
+  inset-inline-start: 0.375rem;
+}
+
+.garage-photo-chip--end {
+  inset-inline-end: 0.375rem;
+}
+
+.garage-photo-chip--success {
+  border: 1px solid var(--ib-success-border);
+  background: var(--ib-success-bg);
+  color: var(--ib-success-fg);
+}
+
+.garage-photo-chip--warn {
+  border: 1px solid var(--ib-warn-border);
+  background: var(--ib-warn-bg);
+  color: var(--ib-warn-fg);
+}
+
+.garage-photo-chip--danger {
+  border: 1px solid var(--ib-danger-border);
   background: var(--ib-danger-bg);
   color: var(--ib-danger-fg);
+}
+
+/* Hide scrollbars cleanly on horizontal mobile filter chip strips */
+.garage-chip-scroll {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.garage-chip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Toggle switch matching OpenPencil p4_settings_fixed.png */
+.garage-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 2.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  appearance: none;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--ib-border-strong);
+  cursor: pointer;
+  transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-switch::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(24, 24, 27, 0.2);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-switch:checked {
+  background: var(--ib-primary);
+}
+
+.garage-switch:checked::before {
+  transform: translateX(1rem);
+}
+
+.garage-switch:focus-visible {
+  outline: 2px solid var(--ib-primary);
+  outline-offset: 2px;
+}
+
+/* Calm hairline-divided settings sheet row matching OpenPencil p4_settings_fixed.png */
+.garage-setting-row {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 1.375rem;
+}
+
+@media (width >= 48rem) {
+  .garage-setting-row {
+    grid-template-columns: minmax(0, 22.5rem) minmax(0, 1fr);
+    align-items: start;
+    gap: 3.5rem;
+  }
+}
+
+/* Members & work-lines crisp table wrapper */
+.garage-table-card {
+  overflow-x: auto;
+  border: 1px solid var(--ib-border);
+  border-radius: var(--ib-radius-lg);
+  background: var(--ib-surface);
+}
+
+.garage-table-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.garage-table-card thead th {
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--ib-border);
+  background: var(--ib-surface-2);
+  color: var(--ib-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.garage-table-card tbody tr {
+  border-bottom: 1px solid var(--ib-border);
+  transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.garage-table-card tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.garage-table-card tbody tr:hover {
+  background: var(--ib-surface-2);
+}
+
+.garage-table-card tbody tr.garage-conflict-row--diff,
+.garage-table-card tbody tr.garage-conflict-row--diff:hover {
+  background: var(--ib-warn-bg);
+}
+
+.garage-table-card tbody td {
+  padding: 0.75rem 0.75rem;
+  vertical-align: middle;
+}
+
+.garage-table-card tbody tr.garage-line-row--declined {
+  background: var(--ib-danger-bg);
+}
+
+.garage-table-card tbody tr.garage-line-row--declined:hover {
+  background: var(--ib-danger-bg);
+}
+
+.garage-table-card thead th:last-child:not([colspan]),
+.garage-table-card tbody td:last-child:not([colspan]) {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  box-shadow: -1px 0 0 var(--ib-border);
+}
+
+.garage-table-card thead th:last-child {
+  background: var(--ib-surface-2);
+}
+
+.garage-table-card tbody td:last-child:not([colspan]) {
+  background: var(--ib-surface);
+}
+
+.garage-table-card tbody tr:hover td:last-child:not([colspan]) {
+  background: var(--ib-surface-2);
+}
+
+.garage-table-card tbody tr.garage-conflict-row--diff td:last-child,
+.garage-table-card tbody tr.garage-conflict-row--diff:hover td:last-child {
+  background: var(--ib-warn-bg);
+}
+
+.garage-table-card tbody tr.garage-line-row--declined td:last-child,
+.garage-table-card tbody tr.garage-line-row--declined:hover td:last-child {
+  background: var(--ib-danger-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .garage-rail-item,
+  .garage-ledger tbody tr,
+  .garage-table-card tbody tr,
+  .garage-filter-pill,
+  .garage-detail-tab,
+  .garage-mobile-tab,
+  .garage-switch,
+  .garage-switch::before {
+    transition: none;
+  }
 }

@@ -8,33 +8,71 @@
   [subtitle]="'jobs.conflict.body' | transloco"
   [closeLabel]="'app.close' | transloco">
   <div class="grid min-w-0 gap-3" data-testid="conflict-dialog">
-    <div class="grid grid-cols-2 gap-2 text-xs font-bold uppercase text-[var(--ib-muted)]" aria-hidden="true">
-      <span class="min-w-0 break-words">{{ 'jobs.conflict.mine' | transloco }}</span>
-      <span class="min-w-0 break-words">{{ 'jobs.conflict.theirs' | transloco }}</span>
+    <!-- 3-column comparison table matching OpenPencil 05 · Conflict Resolution Modal -->
+    <div class="garage-table-card hidden sm:block">
+      <table>
+        <thead>
+          <tr>
+            <th class="w-40"></th>
+            <th>{{ 'jobs.conflict.mine' | transloco }}</th>
+            <th>{{ 'jobs.conflict.theirs' | transloco }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.field) {
+            <tr
+              [class]="row.differs ? 'garage-conflict-row--diff' : ''"
+              [attr.data-differs]="row.differs">
+              <td class="text-xs font-semibold text-[var(--ib-ink)]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span>{{ row.label }}</span>
+                  @if (row.differs) {
+                    <ib-tag tone="warn">{{ 'jobs.conflict.differs' | transloco }}</ib-tag>
+                  }
+                </div>
+              </td>
+              <td class="whitespace-pre-line text-sm [overflow-wrap:anywhere]" [class.font-semibold]="row.differs" [class.text-[var(--ib-primary-ink)]]="row.differs">
+                {{ row.mine }}
+              </td>
+              <td class="whitespace-pre-line text-sm [overflow-wrap:anywhere]" [class.font-semibold]="row.differs" [class.text-[var(--ib-warn-fg)]]="row.differs">
+                {{ row.theirs }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
-    <dl class="grid min-w-0 gap-2">
-      @for (row of rows(); track row.field) {
-        <div
-          [class]="rowClass(row.differs)"
-          [attr.data-testid]="'conflict-row-' + row.field"
-          [attr.data-differs]="row.differs">
-          <dt class="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ib-ink-2)]">
-            <span class="min-w-0 break-words">{{ row.label }}</span>
-            @if (row.differs) {
-              <ib-tag tone="warn" class="whitespace-normal">{{ 'jobs.conflict.differs' | transloco }}</ib-tag>
-            }
-          </dt>
-          <dd class="grid min-w-0 grid-cols-2 gap-2 text-sm">
-            <span class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]" data-testid="conflict-mine">
-              <span class="sr-only">{{ 'jobs.conflict.mine' | transloco }}: </span>{{ row.mine }}
-            </span>
-            <span class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]" data-testid="conflict-theirs">
-              <span class="sr-only">{{ 'jobs.conflict.theirs' | transloco }}: </span>{{ row.theirs }}
-            </span>
-          </dd>
-        </div>
-      }
-    </dl>
+
+    <!-- Mobile stacked diff (< sm) -->
+    <div class="grid min-w-0 gap-2 sm:hidden">
+      <div class="grid grid-cols-2 gap-2 text-xs font-bold uppercase text-[var(--ib-muted)]" aria-hidden="true">
+        <span class="min-w-0 break-words">{{ 'jobs.conflict.mine' | transloco }}</span>
+        <span class="min-w-0 break-words">{{ 'jobs.conflict.theirs' | transloco }}</span>
+      </div>
+      <dl class="grid min-w-0 gap-2">
+        @for (row of rows(); track row.field) {
+          <div
+            [class]="rowClass(row.differs)"
+            [attr.data-testid]="'conflict-row-' + row.field"
+            [attr.data-differs]="row.differs">
+            <dt class="flex min-w-0 flex-wrap items-center gap-2 text-xs font-semibold text-[var(--ib-ink-2)]">
+              <span class="min-w-0 break-words">{{ row.label }}</span>
+              @if (row.differs) {
+                <ib-tag tone="warn" class="whitespace-normal">{{ 'jobs.conflict.differs' | transloco }}</ib-tag>
+              }
+            </dt>
+            <dd class="grid min-w-0 grid-cols-2 gap-2 text-sm">
+              <span class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]" data-testid="conflict-mine">
+                <span class="sr-only">{{ 'jobs.conflict.mine' | transloco }}: </span>{{ row.mine }}
+              </span>
+              <span class="min-w-0 whitespace-pre-line [overflow-wrap:anywhere]" data-testid="conflict-theirs">
+                <span class="sr-only">{{ 'jobs.conflict.theirs' | transloco }}: </span>{{ row.theirs }}
+              </span>
+            </dd>
+          </div>
+        }
+      </dl>
+    </div>
   </div>
   <button ibDialogFooter ibButton variant="secondary" type="button" data-testid="conflict-keep-theirs" (click)="keepTheirs.emit()">
     {{ 'jobs.conflict.keepTheirs' | transloco }}

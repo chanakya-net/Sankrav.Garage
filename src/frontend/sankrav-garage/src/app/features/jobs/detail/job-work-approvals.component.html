@@ -1,5 +1,5 @@
 @if (store.work(); as work) {
-  <section class="grid gap-3 rounded-[var(--ib-radius-md)] border border-[var(--ib-border)] p-3.5" data-testid="work-approvals">
+  <section class="grid gap-3 rounded-[var(--ib-radius-lg)] border border-[var(--ib-border)] bg-[var(--ib-surface)] p-4 lg:p-5" data-testid="work-approvals">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="text-base font-bold">{{ 'work.estimatesTitle' | transloco }}</h2>
       @if (!store.workComplete() && work.permissions.canSendForApproval && store.estimateOutOfDate()) {
