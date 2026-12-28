@@ -49,8 +49,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.features.jobs.JobsRoute
 import com.sankrav.garage.theme.Appearance
@@ -270,30 +268,19 @@ internal class JobsScreenTest {
 
     @Test
     fun keyboardNeverHidesTheSaveRow() {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val setting = "settings put secure show_ime_with_hard_keyboard"
-        // Devices and emulators with a hardware keyboard otherwise never show the soft keyboard at all.
-        automation.executeShellCommand("$setting 1").close()
-        try {
+        val keyboard = SoftKeyboard(compose) { view }
+        keyboard.allowed {
             open()
             openShownJob()
             compose.onNodeWithTag("edit-intake").performScrollTo().performClick()
             waitFor("save-intake")
-            compose.onNodeWithTag("odometer").performClick()
-            compose.waitUntil(KEYBOARD_MS) { imeHeight() > 0 }
-            compose.waitForIdle()
-            val window = checkNotNull(view).rootView.height
-            val save = compose.onNodeWithTag("save-intake").fetchSemanticsNode().boundsInWindow
-            assertTrue("save row bottom ${save.bottom} under keyboard ${window - imeHeight()}", save.bottom <= window - imeHeight() + 1)
+            keyboard.open("odometer")
+            keyboard.waitUntilItClears("save-intake")
             compose.onNodeWithTag("save-intake").assertIsDisplayed()
             // The keyboard must not collapse the layout: the job stays open in the same pane.
             compose.onNodeWithTag("job-detail").assertExists()
-        } finally {
-            automation.executeShellCommand("$setting 0").close()
         }
     }
-
-    private fun imeHeight(): Int = view?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom } ?: 0
 
     @Test
     fun overviewStaysVisibleAcrossFiltersAndSearch() {
@@ -484,7 +471,6 @@ internal class JobsScreenTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
-        const val KEYBOARD_MS = 15_000L
         const val CAP = 200
         const val SHOTS = "jobs-shots"
         const val SHOT_COUNT = 14
