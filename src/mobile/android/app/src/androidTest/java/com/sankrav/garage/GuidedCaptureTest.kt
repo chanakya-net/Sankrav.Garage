@@ -9,11 +9,13 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
@@ -64,6 +66,8 @@ internal class GuidedCaptureTest {
                 IntakePhotos(model, workspace, "intake:request:vehicle") { next++ }
             }
         }
+        // The gallery appears only after its first database read, which Compose does not wait for by itself.
+        compose.waitUntilAtLeastOneExists(hasTestTag("photo-camera"), 10_000)
         compose.onNodeWithTag("photo-camera").assertIsDisplayed()
         compose.onNodeWithTag("photo-picker").assertIsDisplayed()
         compose.onNodeWithTag("photos-next").performClick()
