@@ -1,13 +1,18 @@
 package com.sankrav.garage.features.work
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,14 +25,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import com.sankrav.garage.R
 import com.sankrav.garage.core.favourites.kindLabel
 import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.NoticeBanner
-import com.sankrav.garage.core.ui.StatusLabel
 import com.sankrav.garage.core.work.EntryDraft
 import com.sankrav.garage.core.work.ItemDraft
 import com.sankrav.garage.core.work.ItemEditor
@@ -37,6 +45,7 @@ import com.sankrav.garage.core.work.WorkRules
 import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 
 @Composable
 internal fun WorkLine(
@@ -49,7 +58,7 @@ internal fun WorkLine(
     WorkCard(danger = declined) {
         LineHeader(line, rules, declined)
         if (declined) NoticeBanner(stringResource(R.string.work_declined_warning), Tone.Danger)
-        LineMeta(line, rules)
+        LineMeta(line)
         LineDetailsWell(line)
         LineWarnings(line, rules, state)
         WorkEntries(line, rules)
@@ -105,28 +114,39 @@ private fun LineHeader(
 }
 
 @Composable
-private fun LineMeta(
-    line: JobLineDto,
-    rules: WorkRules,
-) {
+private fun LineMeta(line: JobLineDto) {
     val scheme = MaterialTheme.colorScheme
+    val colors = toneColors(statusTone(line.status))
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
         verticalArrangement = Arrangement.spacedBy(Scale.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        StatusLabel(stringResource(statusLabel(line.status)), statusTone(line.status))
+        Surface(
+            shape = Scale.pill,
+            color = colors.container,
+            contentColor = colors.content,
+        ) {
+            Row(
+                Modifier.padding(horizontal = Scale.sm, vertical = Scale.xs),
+                horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(Modifier.size(Scale.dot), shape = Scale.pill, color = colors.accent) {}
+                Text(stringResource(statusLabel(line.status)), style = MaterialTheme.typography.labelMedium)
+            }
+        }
         Text(
             stringResource(R.string.work_used_so_far, line.usedQuantity, line.unit),
             style = NumberType.small,
-            color = scheme.onSurface,
-        )
-        Text(
-            stringResource(R.string.work_proposed_by) + " · " + line.proposedByName,
-            style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
         )
     }
+    Text(
+        stringResource(R.string.work_proposed_by) + " · " + line.proposedByName,
+        style = MaterialTheme.typography.bodyMedium,
+        color = scheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -137,21 +157,9 @@ private fun LineDetailsWell(line: JobLineDto) {
     if (!hasWell) return
     val scheme = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = Scale.corner, color = scheme.surfaceContainerLow) {
-        Column(Modifier.padding(Scale.field), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-            line.reasonNeeded?.let {
-                Text(
-                    stringResource(R.string.work_reason_needed) + ": " + it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurface,
-                )
-            }
-            line.impactIfNotDone?.let {
-                Text(
-                    stringResource(R.string.work_impact_if_not_done) + ": " + it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
+        Column(Modifier.padding(Scale.field), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            line.reasonNeeded?.let { LineDetail(stringResource(R.string.work_reason_needed), it) }
+            line.impactIfNotDone?.let { LineDetail(stringResource(R.string.work_impact_if_not_done), it) }
             line.decision?.customerNote?.let {
                 Text(
                     stringResource(R.string.work_customer_note) + ": " + it,
@@ -171,6 +179,23 @@ private fun LineDetailsWell(line: JobLineDto) {
 }
 
 @Composable
+private fun LineDetail(
+    label: String,
+    value: String,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = scheme.onSurface, fontWeight = MaterialTheme.typography.labelLarge.fontWeight)) { append(label) }
+            append(": ")
+            append(value)
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = scheme.onSurfaceVariant,
+    )
+}
+
+@Composable
 private fun LineActions(
     line: JobLineDto,
     rules: WorkRules,
@@ -178,7 +203,9 @@ private fun LineActions(
     state: WorkState,
     declined: Boolean,
 ) {
+    val enabled = state.writeable && !LocalBusy.current
     FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
         verticalArrangement = Arrangement.spacedBy(Scale.xs),
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -186,20 +213,45 @@ private fun LineActions(
         if (!declined) {
             FilledTonalButton(
                 onClick = { model.edit(EntryDraft(line.id, false)) },
-                enabled = state.writeable && !LocalBusy.current,
+                enabled = enabled,
                 shape = Scale.corner,
-            ) { Text(stringResource(R.string.work_record_used)) }
+                contentPadding = PaddingValues(horizontal = Scale.field, vertical = Scale.sm),
+            ) { ActionLabel(R.string.work_record_used) }
         } else {
-            WorkLink(R.string.work_record_used, state.writeable) { model.edit(EntryDraft(line.id, false)) }
+            LineAction(R.string.work_record_used, enabled) { model.edit(EntryDraft(line.id, false)) }
         }
-        WorkLink(R.string.work_edit_line, state.writeable) {
+        LineAction(R.string.work_edit_line, enabled, R.drawable.ic_work_edit) {
             model.edit(ItemEditor(original = ItemDraft.line(line, rules.setPrices), lineId = line.id))
         }
-        WorkLink(R.string.work_correction, state.writeable) { model.edit(EntryDraft(line.id, true)) }
+        LineAction(R.string.work_correction, enabled, R.drawable.ic_work_correct) { model.edit(EntryDraft(line.id, true)) }
         if (line.entries.isEmpty()) {
-            WorkLink(R.string.work_remove_line, state.writeable) { model.edit(RemoveItem(line.id)) }
+            LineAction(R.string.work_remove_line, enabled) { model.edit(RemoveItem(line.id)) }
         }
     }
+}
+
+@Composable
+private fun LineAction(
+    @StringRes label: Int,
+    enabled: Boolean,
+    @DrawableRes icon: Int? = null,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = Scale.xs, vertical = Scale.sm),
+    ) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = Scale.xs).size(Scale.iconSm))
+        ActionLabel(label)
+    }
+}
+
+@Composable
+private fun ActionLabel(
+    @StringRes label: Int,
+) {
+    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontWeight = MaterialTheme.typography.labelLarge.fontWeight)
 }
 
 @Composable
@@ -217,7 +269,13 @@ private fun LineWarnings(
             "UsedMoreThanApproved" -> R.string.work_need_used_more_than_approved
             else -> null
         }
-    if (need != null) Text(stringResource(need), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+    if (need != null) {
+        val accent = MaterialTheme.colorScheme.primary
+        Row(horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+            Icon(painterResource(R.drawable.ic_work_info), null, Modifier.padding(top = Scale.pillPad).size(Scale.iconSm), tint = accent)
+            Text(stringResource(need), style = MaterialTheme.typography.bodySmall, color = accent)
+        }
+    }
     val attention =
         when (line.attention) {
             "UsedOnDeclined" -> R.string.work_attention_used_on_declined
