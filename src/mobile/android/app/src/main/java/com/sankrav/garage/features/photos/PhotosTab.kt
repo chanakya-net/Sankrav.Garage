@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,7 +63,6 @@ import com.sankrav.garage.core.ui.Action
 import com.sankrav.garage.core.ui.ConfirmDialog
 import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.GarageSheet
-import com.sankrav.garage.core.ui.PrimaryButton
 import com.sankrav.garage.core.ui.Style
 import com.sankrav.garage.core.ui.retryCountdown
 import com.sankrav.garage.theme.Scale
@@ -110,33 +109,38 @@ internal fun IntakePhotos(
     key(task) {
         val capture = task.capture
         val pick = { model.picker.open(task) }
-        val location = locationControls(task)
+        val location = locationControls(task, onEntry = true)
         val local by task.local.collectAsStateWithLifecycle(emptyList())
-        Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) { Gallery(task, local, pick, location, workspace.workshop.timeZone ?: "UTC") }
-            PrimaryButton(
-                text = stringResource(R.string.intake_next),
-                onClick = next,
-                enabled = !capture.busy && !capture.pickerOpen && !capture.choosing && !task.deleting,
-                modifier = Modifier.fillMaxWidth().padding(Scale.gap).testTag("photos-next"),
-            )
-        }
+        IntakeGallery(task, local, pick, location, next)
         if (capture.camera) PhotoCamera(capture, pick, location)
         if (capture.choosing) KindSheet(capture)
-        task.discarding?.let { DiscardConfirmation(task) }
     }
 }
 
 @Composable
-private fun locationControls(task: PhotoTask): @Composable () -> Unit {
+private fun locationControls(
+    task: PhotoTask,
+    onEntry: Boolean = false,
+): @Composable () -> Unit {
     val context = LocalContext.current
     var allowed by remember(context) {
         mutableStateOf(context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
     val request =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            allowed = it[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+            allowed = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         }
+    if (onEntry) {
+        var asked by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(task) {
+            if (!asked && !task.capture.camera && !task.capture.pickerOpen && !task.capture.choosing) {
+                asked = true
+                val camera = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                val missing = missingPhotoPermissions(camera, allowed)
+                if (missing.isNotEmpty()) request.launch(missing)
+            }
+        }
+    }
     val location = task.processor.location
     var enabled by remember(location) { mutableStateOf(location.enabled()) }
     LifecycleStartEffect(location, allowed) {
@@ -150,6 +154,7 @@ private fun locationControls(task: PhotoTask): @Composable () -> Unit {
         onStopOrDispose { location.stop() }
     }
     LifecycleResumeEffect(location, allowed) {
+        allowed = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val on = location.enabled()
         if (on && !enabled && allowed) location.start()
         enabled = on
@@ -170,6 +175,19 @@ private fun locationControls(task: PhotoTask): @Composable () -> Unit {
         }
     }
 }
+
+/** Android requires coarse and fine together. An existing approximate grant is sufficient. */
+internal fun missingPhotoPermissions(
+    camera: Boolean,
+    location: Boolean,
+): Array<String> =
+    buildList {
+        if (!camera) add(Manifest.permission.CAMERA)
+        if (!location) {
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }.toTypedArray()
 
 /** Blocked outbox items belong only to All. A failed upload stays actionable even when the server has a copy. */
 internal class GalleryContent(
@@ -263,7 +281,7 @@ private fun EmptyGallery(
 }
 
 @Composable
-private fun GalleryStatus(task: PhotoTask) {
+internal fun GalleryStatus(task: PhotoTask) {
     val capture = task.capture
     if (task.loading || capture.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     task.removalMessage?.let {
@@ -322,16 +340,7 @@ private fun SavedTile(
                         },
                     )
                 }
-                if (photo.locationSource != "None" && photo.latitude != null && photo.longitude != null) {
-                    val context = LocalContext.current
-                    LocationBadge(Modifier.align(Alignment.BottomEnd).padding(Scale.sm)) {
-                        if (!openPhotoMap(context, photo, kind)) {
-                            android.widget.Toast
-                                .makeText(context, R.string.error_generic, android.widget.Toast.LENGTH_SHORT)
-                                .show()
-                        }
-                    }
-                }
+                PhotoLocation(photo.locationSource, photo.latitude, photo.longitude, kind, Modifier.align(Alignment.BottomEnd))
             }
             Column(
                 Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
@@ -367,27 +376,35 @@ private fun galleryColumns(
     }
 
 @Composable
-private fun LocationBadge(
+internal fun PhotoLocation(
+    source: String?,
+    latitude: Double?,
+    longitude: Double?,
+    kind: String,
     modifier: Modifier,
-    onClick: () -> Unit,
 ) {
+    if (source == null || source == "None" || latitude == null || longitude == null) return
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
+    val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
-    val openMap = stringResource(R.string.photos_details_open_map)
     Surface(
-        onClick = onClick,
-        modifier = modifier.semantics { contentDescription = openMap },
-        shape = Scale.chip,
+        onClick = {
+            if (!openPhotoMap(context, latitude, longitude, kind)) {
+                android.widget.Toast
+                    .makeText(context, R.string.error_generic, android.widget.Toast.LENGTH_SHORT)
+                    .show()
+            }
+        },
+        modifier = modifier.padding(Scale.xs).testTag("photo-map"),
+        shape = Scale.pill,
         color = scheme.inverseSurface,
         contentColor = scheme.inverseOnSurface,
     ) {
-        Row(
-            Modifier.padding(horizontal = Scale.sm, vertical = Scale.pillPad),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Scale.xs),
-        ) {
-            Icon(painterResource(R.drawable.ic_location), contentDescription = null, modifier = Modifier.size(Scale.swatch))
-            Text(stringResource(R.string.photos_details_location), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
+        Icon(
+            painterResource(R.drawable.ic_location),
+            stringResource(R.string.photos_details_open_map),
+            Modifier.padding(Scale.sm).size(Scale.icon),
+        )
     }
 }
 
@@ -404,7 +421,18 @@ private fun pendingLabel(item: OutboxItem) =
     }
 
 @Composable
-private fun PendingTile(
+internal fun ImportTime(
+    item: OutboxItem,
+    zone: String,
+) {
+    if (item.gallery && item.takenAtSource == "Device") {
+        val value = WorkshopDates.formatInstant(item.takenAtIso, zone, LocalConfiguration.current.locales[0])
+        Text(stringResource(R.string.photos_import_time) + " · " + value, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+internal fun PendingTile(
     task: PhotoTask,
     item: OutboxItem,
     zone: String,
@@ -413,23 +441,23 @@ private fun PendingTile(
     val blocked = item.state == OutboxState.BLOCKED
     Card {
         if (item.sha256Hex != null && !blocked) {
-            AsyncImage(
-                model = task.preview(item),
-                imageLoader = task.processor.images,
-                contentDescription = kind,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxWidth().aspectRatio(PHOTO_RATIO),
-            )
+            Box {
+                AsyncImage(
+                    model = task.preview(item),
+                    imageLoader = task.processor.images,
+                    contentDescription = kind,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(PHOTO_RATIO),
+                )
+                PhotoLocation(item.locationSource, item.latitude, item.longitude, kind, Modifier.align(Alignment.BottomEnd))
+            }
         }
         Column(Modifier.padding(Scale.sm)) {
             val failed = item.state == OutboxState.FAILED || blocked
             if (item.state == OutboxState.PREPARING || item.state == OutboxState.UPLOADING) CircularProgressIndicator()
             if (!blocked) {
                 Text(kind, style = MaterialTheme.typography.labelLarge)
-                if (item.gallery && item.takenAtSource == "Device") {
-                    val value = WorkshopDates.formatInstant(item.takenAtIso, zone, LocalConfiguration.current.locales[0])
-                    Text(stringResource(R.string.photos_import_time) + " · " + value, style = MaterialTheme.typography.bodySmall)
-                }
+                ImportTime(item, zone)
             }
             PendingStatus(task, item, failed)
         }
@@ -467,7 +495,7 @@ private fun PendingActions(
 }
 
 @Composable
-private fun DiscardConfirmation(task: PhotoTask) {
+internal fun DiscardConfirmation(task: PhotoTask) {
     ConfirmDialog(
         ConfirmText(
             stringResource(R.string.photos_discard),

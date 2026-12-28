@@ -498,6 +498,7 @@
     "kind": {
       "FuelGauge": "ఇంధన గేజ్",
       "Outside": "బయటి భాగం",
+      "Inside": "లోపల",
       "Damage": "నష్టం",
       "Other": "ఇతర",
       "All": "అన్నీ"

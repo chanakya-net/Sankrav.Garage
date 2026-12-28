@@ -442,6 +442,7 @@
     <string name="photos_gallery">ഗാലറിയിൽ നിന്ന്</string>
     <string name="photos_kind_fuel_gauge">ഇന്ധന ഗേജ്</string>
     <string name="photos_kind_outside">പുറംഭാഗം</string>
+    <string name="photos_kind_inside">അകം</string>
     <string name="photos_kind_damage">കേടുപാട്</string>
     <string name="photos_kind_other">മറ്റുള്ളവ</string>
     <string name="photos_kind_all">എല്ലാം</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">ഉപഭോക്താവിന്റെ പ്രശ്നങ്ങൾ വിവരിക്കുക…</string>
     <string name="intake_belongings_hint">വാഹനത്തിൽ വച്ചിരിക്കുന്ന സാധനങ്ങൾ എഴുതുക…</string>
     <string name="intake_damage_hint">നിലവിലുള്ള പോറലുകളും ചതവുകളും വിവരിക്കുക…</string>
+    <string name="photos_add">ഫോട്ടോ ചേർക്കുക</string>
+    <string name="photos_progress">%1$s പൂർത്തിയായി</string>
+    <string name="photos_saved_short">ഫോണിൽ സൂക്ഷിച്ചു</string>
+    <string name="photos_single">1 ഫോട്ടോ</string>
 </resources>

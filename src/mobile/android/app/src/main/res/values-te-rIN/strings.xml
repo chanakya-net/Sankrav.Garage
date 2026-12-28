@@ -442,6 +442,7 @@
     <string name="photos_gallery">గ్యాలరీ నుండి</string>
     <string name="photos_kind_fuel_gauge">ఇంధన గేజ్</string>
     <string name="photos_kind_outside">బయటి భాగం</string>
+    <string name="photos_kind_inside">లోపల</string>
     <string name="photos_kind_damage">నష్టం</string>
     <string name="photos_kind_other">ఇతర</string>
     <string name="photos_kind_all">అన్నీ</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">కస్టమర్ సమస్యలను వివరించండి…</string>
     <string name="intake_belongings_hint">వాహనంలో ఉంచిన వస్తువులను రాయండి…</string>
     <string name="intake_damage_hint">ఇప్పటికే ఉన్న గీతలు, సొట్టలను వివరించండి…</string>
+    <string name="photos_add">ఫోటో జోడించండి</string>
+    <string name="photos_progress">%1$s పూర్తయ్యాయి</string>
+    <string name="photos_saved_short">ఫోన్‌లో సేవ్ అయింది</string>
+    <string name="photos_single">1 ఫోటో</string>
 </resources>

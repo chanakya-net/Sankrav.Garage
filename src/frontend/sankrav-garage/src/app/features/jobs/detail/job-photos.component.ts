@@ -44,7 +44,7 @@ export const INTAKE_STEPS: readonly { readonly key: string; readonly kind: Photo
   { key: 'Damage', kind: 'Damage' },
 ];
 
-export const KINDS: readonly PhotoKind[] = ['Outside', 'Damage', 'FuelGauge', 'Other'];
+export const KINDS: readonly PhotoKind[] = ['Outside', 'Inside', 'Damage', 'FuelGauge', 'Other'];
 
 /** The category row: All, or one kind. A kind filters the grid and is the kind new photos are saved as. */
 export type PhotoFolder = 'All' | PhotoKind;

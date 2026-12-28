@@ -442,6 +442,7 @@
     <string name="photos_gallery">கேலரியிலிருந்து</string>
     <string name="photos_kind_fuel_gauge">எரிபொருள் அளவி</string>
     <string name="photos_kind_outside">வெளிப்புறம்</string>
+    <string name="photos_kind_inside">உட்புறம்</string>
     <string name="photos_kind_damage">சேதம்</string>
     <string name="photos_kind_other">மற்றவை</string>
     <string name="photos_kind_all">அனைத்தும்</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">வாடிக்கையாளரின் புகார்களை விவரிக்கவும்…</string>
     <string name="intake_belongings_hint">வாகனத்தில் உள்ள பொருட்களைப் பட்டியலிடவும்…</string>
     <string name="intake_damage_hint">ஏற்கெனவே உள்ள கீறல்கள், பள்ளங்களை விவரிக்கவும்…</string>
+    <string name="photos_add">படம் சேர்க்கவும்</string>
+    <string name="photos_progress">%1$s முடிந்தது</string>
+    <string name="photos_saved_short">சாதனத்தில் சேமித்தது</string>
+    <string name="photos_single">1 படம்</string>
 </resources>

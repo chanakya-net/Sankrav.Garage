@@ -1,20 +1,26 @@
 package com.sankrav.garage
 
+import android.content.ContextWrapper
+import android.content.Intent
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -29,6 +35,7 @@ import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.features.photos.Gallery
+import com.sankrav.garage.features.photos.IntakeGallery
 import com.sankrav.garage.features.photos.Kind
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Brightness
@@ -79,6 +86,26 @@ internal class PhotoCategoriesTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun importErrorSitsAboveGuidedCard() {
+        photos.bind(ws, "intake:request:vehicle")
+        val task = requireNotNull(photos.task)
+        task.capture.pickerUnavailable()
+        compose.setGarageContent { GarageTheme { IntakeGallery(task, emptyList(), {}, {}, {}) } }
+        val error =
+            compose
+                .onNodeWithText("A photo could not be read. Take it again.")
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val card =
+            compose
+                .onNodeWithTag("guided-card")
+                .fetchSemanticsNode()
+                .boundsInRoot
+        assertTrue(error.bottom <= card.top)
+        compose.runOnIdle { photos.reset() }
     }
 
     @Test
@@ -144,6 +171,72 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithTag("photo-camera").assertDoesNotExist()
         compose.onNodeWithTag("photo-picker").assertDoesNotExist()
         compose.onNodeWithText("Guided intake photos").assertDoesNotExist()
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun localPhotoPinOpensStoredCoordinatesAndNeverStartsCapture() {
+        val target = "intake:request:vehicle"
+        photos.bind(ws, target)
+        val task = requireNotNull(photos.task)
+        var map: Intent? = null
+        val context =
+            object : ContextWrapper(compose.activity) {
+                override fun startActivity(intent: Intent) {
+                    map = intent
+                }
+            }
+        val photo =
+            pending.copy(
+                jobId = target,
+                photoKind = "FuelGauge",
+                previewFilePath = "test-preview.jpg",
+                sha256Hex = "test",
+                latitude = 12.5,
+                longitude = 77.25,
+                locationSource = "Device",
+            )
+        var items by mutableStateOf(listOf(photo))
+        compose.setGarageContent {
+            CompositionLocalProvider(LocalContext provides context) {
+                GarageTheme { IntakeGallery(task, items, {}, {}, {}) }
+            }
+        }
+        compose.onNodeWithText("1/6 completed").assertIsDisplayed()
+        compose.onNodeWithTag("photo-map").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(Intent.ACTION_VIEW, map?.action)
+            assertEquals("geo:12.5,77.25?q=12.5,77.25(Fuel%20gauge)", map?.dataString)
+            assertTrue(!task.capture.camera && task.discarding == null)
+            items = listOf(photo.copy(locationSource = "None", latitude = null, longitude = null))
+        }
+        compose.onNodeWithTag("photo-map").assertDoesNotExist()
+        compose.onNodeWithTag("photo-add-Inside").performScrollTo().performClick()
+        compose.onAllNodesWithText("Inside").assertCountEquals(2)
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun deleteTargetsTheDisplayedPhotoAndKeepCancels() {
+        val target = "intake:request:vehicle"
+        photos.bind(ws, target)
+        val task = requireNotNull(photos.task)
+        val photo = pending.copy(jobId = target, previewFilePath = "test-preview.jpg", sha256Hex = "test")
+        val second = photo.copy(id = "b", photoKind = "FuelGauge")
+        compose.setGarageContent {
+            GarageTheme {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    IntakeGallery(task, listOf(photo, second), {}, {}, {})
+                }
+            }
+        }
+        shot("intake")
+        compose.onNodeWithTag("delete-photo-b").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(second, task.discarding) }
+        compose.onNodeWithText("Keep photo").performClick()
+        compose.runOnIdle { assertEquals(null, task.discarding) }
+        compose.onNodeWithTag("delete-photo-b").assertExists()
+        compose.onNodeWithTag("delete-photo-a").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { photos.reset() }
     }
 

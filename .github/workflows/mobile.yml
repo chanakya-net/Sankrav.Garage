@@ -35,7 +35,8 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Let in-flight device tests finish. The newest pending revision runs next.
+  cancel-in-progress: false
 
 jobs:
   changes:

@@ -442,6 +442,7 @@
     <string name="photos_gallery">গ্যালারি থেকে</string>
     <string name="photos_kind_fuel_gauge">জ্বালানি গেজ</string>
     <string name="photos_kind_outside">বাইরের দিক</string>
+    <string name="photos_kind_inside">ভিতর</string>
     <string name="photos_kind_damage">ক্ষতি</string>
     <string name="photos_kind_other">অন্যান্য</string>
     <string name="photos_kind_all">সব</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">গ্রাহকের সমস্যাগুলি লিখুন…</string>
     <string name="intake_belongings_hint">গাড়িতে রেখে যাওয়া জিনিসগুলি লিখুন…</string>
     <string name="intake_damage_hint">আগের আঁচড় বা দাগের বিবরণ দিন…</string>
+    <string name="photos_add">ছবি যোগ করুন</string>
+    <string name="photos_progress">%1$s সম্পন্ন</string>
+    <string name="photos_saved_short">ডিভাইসে সংরক্ষিত</string>
+    <string name="photos_single">১টি ছবি</string>
 </resources>

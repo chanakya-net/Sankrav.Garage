@@ -1,5 +1,6 @@
 package com.sankrav.garage
 
+import android.Manifest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,11 +18,13 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.features.photos.CameraActions
 import com.sankrav.garage.features.photos.IntakePhotos
 import com.sankrav.garage.features.photos.Kind
 import com.sankrav.garage.features.photos.PhotoPanes
 import com.sankrav.garage.features.photos.Prompt
+import com.sankrav.garage.features.photos.missingPhotoPermissions
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Fold
 import com.sankrav.garage.theme.GarageTheme
@@ -38,7 +41,21 @@ internal class GuidedCaptureTest {
     val compose = createGarageComposeRule()
 
     @Test
+    fun intakeRequestsOnlyMissingPermissionsAndRespectsApproximateLocation() {
+        val camera = Manifest.permission.CAMERA
+        val location = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        assertEquals(listOf(camera) + location, missingPhotoPermissions(false, false).toList())
+        assertEquals(location, missingPhotoPermissions(true, false).toList())
+        assertEquals(listOf(camera), missingPhotoPermissions(false, true).toList())
+        assertTrue(missingPhotoPermissions(true, true).isEmpty())
+    }
+
+    @Test
     fun optionalIntakeOffersGalleryCameraAndNextWithoutOpeningTheJob() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.packageName
+        instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.CAMERA)
+        instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.ACCESS_COARSE_LOCATION)
         val model = testFeatures().tabs.photos
         val workspace = testWorkspace()
         var next = 0

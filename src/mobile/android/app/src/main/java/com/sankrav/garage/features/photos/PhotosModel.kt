@@ -306,6 +306,7 @@ internal enum class Kind(
 ) {
     All(R.string.photos_kind_all),
     Outside(R.string.photos_kind_outside),
+    Inside(R.string.photos_kind_inside),
     Damage(R.string.photos_kind_damage),
     FuelGauge(R.string.photos_kind_fuel_gauge),
     Other(R.string.photos_kind_other),

@@ -6,6 +6,7 @@ public enum PhotoKind
     Outside = 2,
     Damage = 3,
     Other = 4,
+    Inside = 5,
 }
 
 /// <summary>Where the time a photo was taken came from.</summary>

@@ -442,6 +442,7 @@
     <string name="photos_gallery">गॅलरीतून</string>
     <string name="photos_kind_fuel_gauge">इंधन गेज</string>
     <string name="photos_kind_outside">बाहेरील बाजू</string>
+    <string name="photos_kind_inside">आतील भाग</string>
     <string name="photos_kind_damage">नुकसान</string>
     <string name="photos_kind_other">इतर</string>
     <string name="photos_kind_all">सर्व</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">ग्राहकाच्या समस्या लिहा…</string>
     <string name="intake_belongings_hint">वाहनात ठेवलेल्या वस्तू लिहा…</string>
     <string name="intake_damage_hint">आधीचे ओरखडे आणि पोचे लिहा…</string>
+    <string name="photos_add">फोटो जोडा</string>
+    <string name="photos_progress">%1$s पूर्ण</string>
+    <string name="photos_saved_short">फोनवर जतन केले</string>
+    <string name="photos_single">१ फोटो</string>
 </resources>

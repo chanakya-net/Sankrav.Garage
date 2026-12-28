@@ -442,6 +442,7 @@
     <string name="photos_gallery">ಗ್ಯಾಲರಿಯಿಂದ</string>
     <string name="photos_kind_fuel_gauge">ಇಂಧನ ಗೇಜ್</string>
     <string name="photos_kind_outside">ಹೊರಭಾಗ</string>
+    <string name="photos_kind_inside">ಒಳಭಾಗ</string>
     <string name="photos_kind_damage">ಹಾನಿ</string>
     <string name="photos_kind_other">ಇತರೆ</string>
     <string name="photos_kind_all">ಎಲ್ಲಾ</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">ಗ್ರಾಹಕರ ಸಮಸ್ಯೆಗಳನ್ನು ವಿವರಿಸಿ…</string>
     <string name="intake_belongings_hint">ವಾಹನದಲ್ಲಿ ಬಿಟ್ಟ ವಸ್ತುಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ…</string>
     <string name="intake_damage_hint">ಈಗಾಗಲೇ ಇರುವ ಗೀರುಗಳು ಮತ್ತು ಸೊಟ್ಟನ್ನು ವಿವರಿಸಿ…</string>
+    <string name="photos_add">ಫೋಟೋ ಸೇರಿಸಿ</string>
+    <string name="photos_progress">%1$s ಪೂರ್ಣ</string>
+    <string name="photos_saved_short">ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ</string>
+    <string name="photos_single">1 ಫೋಟೋ</string>
 </resources>

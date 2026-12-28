@@ -442,6 +442,7 @@
     <string name="photos_gallery">From gallery</string>
     <string name="photos_kind_fuel_gauge">Fuel gauge</string>
     <string name="photos_kind_outside">Outside</string>
+    <string name="photos_kind_inside">Inside</string>
     <string name="photos_kind_damage">Damage</string>
     <string name="photos_kind_other">Other</string>
     <string name="photos_kind_all">All</string>
@@ -803,4 +804,8 @@
     <string name="intake_complaint_hint">Describe the customer’s concerns…</string>
     <string name="intake_belongings_hint">List items left in the vehicle…</string>
     <string name="intake_damage_hint">Describe existing scratches, dents, etc.…</string>
+    <string name="photos_add">Add photo</string>
+    <string name="photos_progress">%1$s completed</string>
+    <string name="photos_saved_short">Saved to device</string>
+    <string name="photos_single">1 photo</string>
 </resources>

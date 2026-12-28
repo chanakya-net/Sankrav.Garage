@@ -56,6 +56,7 @@ internal static class DocumentStringsNorth
         {
             [PhotoKind.FuelGauge] = "Fuel gauge",
             [PhotoKind.Outside] = "Outside",
+            [PhotoKind.Inside] = "Inside",
             [PhotoKind.Damage] = "Existing damage",
             [PhotoKind.Other] = "Other",
         },
@@ -111,6 +112,7 @@ internal static class DocumentStringsNorth
         {
             [PhotoKind.FuelGauge] = "ईंधन मीटर",
             [PhotoKind.Outside] = "बाहरी भाग",
+            [PhotoKind.Inside] = "अंदर",
             [PhotoKind.Damage] = "मौजूदा क्षति",
             [PhotoKind.Other] = "अन्य",
         },
@@ -166,6 +168,7 @@ internal static class DocumentStringsNorth
         {
             [PhotoKind.FuelGauge] = "इंधन गेज",
             [PhotoKind.Outside] = "बाह्य भाग",
+            [PhotoKind.Inside] = "आतील भाग",
             [PhotoKind.Damage] = "आधीचे नुकसान",
             [PhotoKind.Other] = "इतर",
         },
@@ -221,6 +224,7 @@ internal static class DocumentStringsNorth
         {
             [PhotoKind.FuelGauge] = "ઇંધણ ગેજ",
             [PhotoKind.Outside] = "બહારનો ભાગ",
+            [PhotoKind.Inside] = "અંદર",
             [PhotoKind.Damage] = "હાલનું નુકસાન",
             [PhotoKind.Other] = "અન્ય",
         },
@@ -276,6 +280,7 @@ internal static class DocumentStringsNorth
         {
             [PhotoKind.FuelGauge] = "ফুয়েল গেজ",
             [PhotoKind.Outside] = "বাহ্যিক অংশ",
+            [PhotoKind.Inside] = "ভিতর",
             [PhotoKind.Damage] = "বিদ্যমান ক্ষতি",
             [PhotoKind.Other] = "অন্যান্য",
         },

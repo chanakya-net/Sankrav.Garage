@@ -498,6 +498,7 @@
     "kind": {
       "FuelGauge": "ಇಂಧನ ಗೇಜ್",
       "Outside": "ಹೊರಭಾಗ",
+      "Inside": "ಒಳಭಾಗ",
       "Damage": "ಹಾನಿ",
       "Other": "ಇತರೆ",
       "All": "ಎಲ್ಲಾ"

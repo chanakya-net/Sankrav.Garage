@@ -176,32 +176,36 @@ private fun PhotoMap(photo: JobPhotoDto) {
         } else {
             R.string.photos_details_location_source_file
         }
-    val coordinates = mapCoordinates(photo.latitude ?: return, photo.longitude ?: return)
+    val latitude = photo.latitude ?: return
+    val longitude = photo.longitude ?: return
+    val coordinates = mapCoordinates(latitude, longitude)
     val label = kindLabel(photo.kind)
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     Text(stringResource(R.string.photos_details_location) + " · " + coordinates + " (" + stringResource(source) + ")")
     photo.locationAccuracyM?.let { Text(stringResource(R.string.photos_details_accuracy, it.toBigDecimal().toPlainString())) }
     Action(R.string.photos_details_open_map, Style.Secondary) {
-        failed = !openPhotoMap(context, photo, label)
+        failed = !openPhotoMap(context, latitude, longitude, label)
     }
     if (failed) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
 }
 
 internal fun openPhotoMap(
     context: Context,
-    photo: JobPhotoDto,
+    latitude: Double,
+    longitude: Double,
     label: String,
 ): Boolean {
-    val lat = photo.latitude ?: return false
-    val lon = photo.longitude ?: return false
-    val coordinates = mapCoordinates(lat, lon)
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return false
+    val coordinates = mapCoordinates(latitude, longitude)
     val encoded = Uri.encode(label)
     val target = "geo:$coordinates?q=$coordinates($encoded)".toUri()
     return try {
         context.startActivity(Intent(Intent.ACTION_VIEW, target))
         true
     } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
         false
     }
 }

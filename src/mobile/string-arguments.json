@@ -227,5 +227,8 @@
   ],
   "customer_vehicle_updates": [
     "workshop"
+  ],
+  "photos_progress": [
+    "count"
   ]
 }

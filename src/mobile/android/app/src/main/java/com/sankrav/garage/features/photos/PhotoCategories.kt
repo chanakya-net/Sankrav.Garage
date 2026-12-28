@@ -39,17 +39,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import com.sankrav.garage.R
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.localizedCount
-import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
 import com.sankrav.garage.theme.toneColors
 
-private val FILTER_ORDER = listOf(Kind.All, Kind.FuelGauge, Kind.Outside, Kind.Damage, Kind.Other)
+internal val intakeKinds = listOf(Kind.FuelGauge, Kind.Outside, Kind.Inside, Kind.Damage, Kind.Other)
+private val FILTER_ORDER = listOf(Kind.All) + intakeKinds
 
 /** The same selection filters the gallery and sets the destination for free capture and import. */
 @Composable
@@ -111,36 +110,37 @@ internal fun GuidedInspectionCard(
         border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-            Row(
+            FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(Scale.xs),
+                itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.photos_guide_start),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = scheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    localizedCount(totalDone.toLong()) + "/" + localizedCount(Prompt.entries.size.toLong()),
-                    style = NumberType.small,
-                    color = scheme.onSurfaceVariant,
-                )
+                Text(stringResource(R.string.photos_guide_start), style = MaterialTheme.typography.titleSmall)
+                val progress = localizedCount(totalDone.toLong()) + "/" + localizedCount(Prompt.entries.size.toLong())
+                Surface(shape = Scale.pill, color = scheme.surfaceContainerLow) {
+                    Text(
+                        stringResource(R.string.photos_progress, progress),
+                        Modifier.padding(horizontal = Scale.sm, vertical = Scale.pillPad),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+                verticalArrangement = Arrangement.spacedBy(Scale.xs),
             ) {
                 GuidedStatusPill(stringResource(R.string.photos_kind_fuel_gauge), fuelDone)
                 val outsideProgress = localizedCount(outsideCount.toLong()) + "/" + localizedCount(OUTSIDE_TARGET.toLong())
                 GuidedStatusPill(
-                    stringResource(R.string.ui_count, stringResource(R.string.photos_kind_outside), outsideProgress),
+                    stringResource(R.string.photos_kind_outside) + " ($outsideProgress)",
                     outsideCount >= OUTSIDE_TARGET,
                 )
+                GuidedStatusPill(stringResource(R.string.photos_kind_inside), Kind.Inside.name in kinds)
                 GuidedStatusPill(stringResource(R.string.photos_kind_damage), damageDone)
+                GuidedStatusPill(stringResource(R.string.photos_kind_other), Kind.Other.name in kinds)
             }
         }
     }
@@ -155,12 +155,11 @@ private fun GuidedStatusPill(
     val success = toneColors(Tone.Success)
     Surface(
         shape = Scale.pill,
-        color = if (done) success.container else scheme.surfaceContainerLowest,
+        color = if (done) success.container else scheme.surfaceContainerLow,
         contentColor = if (done) success.content else scheme.onSurfaceVariant,
-        border = BorderStroke(Scale.stroke, if (done) success.accent else scheme.outlineVariant),
     ) {
         Row(
-            Modifier.padding(horizontal = Scale.field, vertical = Scale.xs),
+            Modifier.padding(horizontal = Scale.xs, vertical = Scale.xs),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Scale.xs),
         ) {
@@ -172,12 +171,12 @@ private fun GuidedStatusPill(
                     tint = success.accent,
                 )
             }
-            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
 
-private const val OUTSIDE_TARGET = 4
+internal const val OUTSIDE_TARGET = 4
 
 /** Direct horizontal pill filter bar for photo categories. */
 @Composable
@@ -261,7 +260,7 @@ internal fun CaptureOptions(
 }
 
 @Composable
-private fun LocationButton(onClick: () -> Unit) {
+internal fun LocationButton(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -282,7 +281,7 @@ private fun LocationButton(onClick: () -> Unit) {
 }
 
 @Composable
-private fun CaptureButton(
+internal fun CaptureButton(
     modifier: Modifier,
     enabled: Boolean,
     take: () -> Unit,
@@ -300,7 +299,7 @@ private fun CaptureButton(
 }
 
 @Composable
-private fun GalleryButton(
+internal fun GalleryButton(
     modifier: Modifier,
     enabled: Boolean,
     pick: () -> Unit,
