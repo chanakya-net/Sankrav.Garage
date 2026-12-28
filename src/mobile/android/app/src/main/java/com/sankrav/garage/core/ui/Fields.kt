@@ -2,6 +2,8 @@ package com.sankrav.garage.core.ui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -15,8 +17,10 @@ import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,11 +39,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import com.sankrav.garage.R
+import com.sankrav.garage.theme.Scale
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -101,6 +109,60 @@ internal fun GarageTextField(
         singleLine = spec.lines == 1,
         minLines = spec.lines,
     )
+}
+
+/** Single-line input with a persistent label and an optional hint inside the outline. */
+@Composable
+internal fun LabelledTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    spec: FieldSpec,
+    modifier: Modifier = Modifier,
+    showHint: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)?,
+) {
+    val colors = MaterialTheme.colorScheme
+    val action = spec.onImeAction
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+        Text(
+            spec.label,
+            Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier =
+                modifier.fillMaxWidth().semantics {
+                    // Keep the label on the input alongside its editable value.
+                    hintText = spec.label
+                    spec.error?.let { error(it) }
+                },
+            enabled = spec.enabled && !LocalBusy.current,
+            leadingIcon = leadingIcon,
+            placeholder =
+                if (showHint) {
+                    {
+                        Text(
+                            spec.label,
+                            Modifier.clearAndSetSemantics {},
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    null
+                },
+            supportingText = support(spec, value),
+            isError = isError(spec, value),
+            keyboardOptions = spec.keyboard,
+            keyboardActions = if (action != null) KeyboardActions(onAny = { action() }) else KeyboardActions.Default,
+            singleLine = true,
+            shape = Scale.corner,
+            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.outline),
+        )
+    }
 }
 
 @Composable

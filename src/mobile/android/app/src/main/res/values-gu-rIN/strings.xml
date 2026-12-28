@@ -792,4 +792,6 @@
     <string name="dashboard_overview">વર્કશોપનો સારાંશ</string>
     <string name="dashboard_search">શોધો</string>
     <string name="dashboard_your_jobs">તમારા કામ</string>
+    <string name="customer_vehicle_updates">%1$s તરફથી WhatsApp પર વાહનની માહિતી</string>
+    <string name="customer_ask_first">પહેલાં પૂછો. ના કહે તો બંધ કરો.</string>
 </resources>

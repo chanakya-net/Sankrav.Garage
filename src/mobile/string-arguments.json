@@ -224,5 +224,8 @@
   "alerts_kind_approval_answered_unversioned": [
     "approved",
     "declined"
+  ],
+  "customer_vehicle_updates": [
+    "workshop"
   ]
 }

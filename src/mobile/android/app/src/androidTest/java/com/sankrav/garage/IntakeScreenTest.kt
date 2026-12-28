@@ -1,16 +1,20 @@
 package com.sankrav.garage
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
@@ -34,8 +38,12 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.sankrav.garage.core.auth.PendingWork
+import com.sankrav.garage.core.customers.CustomerErrors
+import com.sankrav.garage.core.customers.CustomerForm
 import com.sankrav.garage.core.customers.CustomerSheet
 import com.sankrav.garage.core.customers.CustomerSheetHost
+import com.sankrav.garage.core.customers.NewCustomerContent
+import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.features.intake.IntakeNavigation
 import com.sankrav.garage.features.intake.IntakeScreen
 import com.sankrav.garage.features.intake.IntakeState
@@ -204,11 +212,74 @@ internal class IntakeScreenTest {
     }
 
     @Test
+    fun newCustomerStartsWithIndiaPrefixAndClosesWithoutSaving() {
+        show(IntakeSamples.picking(), sheet = CustomerSheet.NewCustomer())
+        compose.onNodeWithTag("india-prefix", useUnmergedTree = true).assertIsDisplayed()
+        val phone = compose.onNodeWithTag("customer-phone").fetchSemanticsNode().config
+        assertEquals("Customer phone", phone[SemanticsProperties.HintText])
+        assertEquals("", phone[SemanticsProperties.EditableText].text)
+        compose.onNodeWithTag("close-new-customer").performClick()
+        compose.runOnIdle { assertEquals(listOf("dismiss"), sheets.calls) }
+    }
+
+    @Test
+    fun newCustomerPhoneExposesLabelValueAndErrorTogether() {
+        val sheet =
+            CustomerSheet.NewCustomer(
+                form = CustomerForm(phone = "987"),
+                errors = CustomerErrors(phone = TextValue.Literal("Incomplete number")),
+            )
+        show(IntakeSamples.picking(), sheet = sheet)
+        val phone = compose.onNodeWithTag("customer-phone")
+        phone.assertTextContains("Incomplete number")
+        val config = phone.fetchSemanticsNode().config
+        assertEquals("Customer phone", config[SemanticsProperties.HintText])
+        assertEquals("987", config[SemanticsProperties.EditableText].text)
+        assertEquals("Incomplete number", config[SemanticsProperties.Error])
+        assertTrue(SemanticsProperties.ContentDescription !in config)
+    }
+
+    @Test
+    fun newCustomerPhoneAndSaveStayReachableAtDoubleText() {
+        // Modal windows use the device density. Exercise the full sheet content under the override.
+        fontScale = 2f
+        val form = CustomerForm(phone = "9876543210")
+        compose.setGarageContent {
+            Sized {
+                GarageTheme {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        NewCustomerContent(CustomerSheet.NewCustomer(form = form), sheets, "Pai Motors")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("customer-phone").performScrollTo().assertIsDisplayed().assertTextContains(form.phone)
+        compose.onNodeWithTag("india-prefix", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("save-customer").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listOf("saveCustomer"), sheets.calls) }
+    }
+
+    @Test
+    fun newCustomerSaveStaysReachableInModal() {
+        val sheet = CustomerSheet.NewCustomer(form = CustomerForm(phone = "9876543210"))
+        show(IntakeSamples.picking(), sheet = sheet)
+        compose.onNodeWithTag("customer-phone").performScrollTo().assertTextContains("9876543210")
+        compose.onNodeWithTag("customer-email").performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithTag("save-customer")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        compose.runOnIdle { assertEquals(listOf("saveCustomer"), sheets.calls) }
+    }
+
+    @Test
     fun newCustomerAgreesToMessagesUntilStaffTurnItOff() {
         show(IntakeSamples.picking(), sheet = CustomerSheet.NewCustomer())
         val switch = compose.onNodeWithTag("customer-messages")
         switch.performScrollTo().assertIsOn()
-        switch.assertTextContains("Customer agrees to receive WhatsApp messages about their vehicle from Pai Motors")
+        switch.assertTextContains("WhatsApp vehicle updates from Pai Motors")
+        switch.assertTextContains("Ask first. Turn off if declined.")
         switch.performClick()
         compose.runOnIdle { assertEquals(listOf("changeCustomer"), sheets.calls) }
     }

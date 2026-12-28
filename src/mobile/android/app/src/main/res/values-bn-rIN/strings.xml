@@ -792,4 +792,6 @@
     <string name="dashboard_overview">ওয়ার্কশপের সারাংশ</string>
     <string name="dashboard_search">খুঁজুন</string>
     <string name="dashboard_your_jobs">আপনার কাজ</string>
+    <string name="customer_vehicle_updates">%1$s থেকে গাড়ির আপডেট WhatsApp-এ</string>
+    <string name="customer_ask_first">আগে জিজ্ঞেস করুন। না বললে বন্ধ করুন।</string>
 </resources>

@@ -792,4 +792,6 @@
     <string name="dashboard_overview">वर्कशॉप का सारांश</string>
     <string name="dashboard_search">खोजें</string>
     <string name="dashboard_your_jobs">आपके काम</string>
+    <string name="customer_vehicle_updates">%1$s से WhatsApp पर गाड़ी के अपडेट</string>
+    <string name="customer_ask_first">पहले पूछें। मना करें तो बंद करें।</string>
 </resources>

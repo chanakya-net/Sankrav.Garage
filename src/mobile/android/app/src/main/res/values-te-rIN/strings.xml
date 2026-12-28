@@ -792,4 +792,6 @@
     <string name="dashboard_overview">వర్క్‌షాప్ సారాంశం</string>
     <string name="dashboard_search">వెతకండి</string>
     <string name="dashboard_your_jobs">మీ పనులు</string>
+    <string name="customer_vehicle_updates">%1$s నుంచి WhatsAppలో వాహన సమాచారం</string>
+    <string name="customer_ask_first">ముందుగా అడగండి. వద్దంటే ఆఫ్ చేయండి.</string>
 </resources>

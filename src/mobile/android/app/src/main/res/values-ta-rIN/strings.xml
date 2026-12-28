@@ -792,4 +792,6 @@
     <string name="dashboard_overview">பணிமனை கண்ணோட்டம்</string>
     <string name="dashboard_search">தேடுக</string>
     <string name="dashboard_your_jobs">உங்கள் வேலைகள்</string>
+    <string name="customer_vehicle_updates">%1$s வழங்கும் வாகனத் தகவல்கள் WhatsApp வழியாக</string>
+    <string name="customer_ask_first">முதலில் கேளுங்கள். மறுத்தால் அணைக்கவும்.</string>
 </resources>

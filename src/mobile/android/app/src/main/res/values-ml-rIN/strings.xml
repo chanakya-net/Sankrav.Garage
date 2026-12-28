@@ -792,4 +792,6 @@
     <string name="dashboard_overview">വർക്ക്‌ഷോപ്പ് അവലോകനം</string>
     <string name="dashboard_search">തിരയുക</string>
     <string name="dashboard_your_jobs">നിങ്ങളുടെ ജോലികൾ</string>
+    <string name="customer_vehicle_updates">%1$s നൽകുന്ന വാഹന വിവരങ്ങൾ WhatsApp വഴി</string>
+    <string name="customer_ask_first">ആദ്യം ചോദിക്കുക. വേണ്ടെങ്കിൽ ഓഫ് ചെയ്യുക.</string>
 </resources>

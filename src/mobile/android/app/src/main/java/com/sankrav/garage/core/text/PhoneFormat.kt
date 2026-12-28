@@ -9,6 +9,13 @@ internal object PhoneFormat {
 
     fun digits(raw: String?): String = raw.orEmpty().filter { it in '0'..'9' }
 
+    /** A visual cue only. A pasted international number must never appear to have two prefixes. */
+    fun showIndiaPrefix(raw: String): Boolean {
+        val digits = digits(raw)
+        return digits.length <= NATIONAL_LENGTH && (digits.isEmpty() || digits.first() in '6'..'9') &&
+            raw.all { it in '0'..'9' || it in " -()" }
+    }
+
     /** The form the server saves: ten digits of an Indian mobile get +91, anything else is kept as typed. */
     fun saved(raw: String): String {
         val typed = raw.trim()

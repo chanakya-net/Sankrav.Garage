@@ -792,4 +792,6 @@
     <string name="dashboard_overview">Workshop overview</string>
     <string name="dashboard_search">Search</string>
     <string name="dashboard_your_jobs">Your jobs</string>
+    <string name="customer_vehicle_updates">WhatsApp vehicle updates from %1$s</string>
+    <string name="customer_ask_first">Ask first. Turn off if declined.</string>
 </resources>
