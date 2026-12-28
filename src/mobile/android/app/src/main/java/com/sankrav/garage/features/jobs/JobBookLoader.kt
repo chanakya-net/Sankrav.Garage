@@ -2,6 +2,7 @@ package com.sankrav.garage.features.jobs
 
 import com.sankrav.garage.core.api.GarageFailure
 import com.sankrav.garage.core.api.JobBookDto
+import com.sankrav.garage.core.api.JobFilter
 import com.sankrav.garage.core.api.JobRepository
 import com.sankrav.garage.core.api.retryAtOf
 import com.sankrav.garage.core.api.waitFor
@@ -39,6 +40,7 @@ internal class JobBookLoader(
 
     /** Lists requested so far; a reply is only as fresh as the request that asked for it. */
     private var lists = 0L
+    private var totalsDue = false
 
     /** Jobs this member lost, with the last list request made before the loss: older replies must not bring them back. */
     private val revoked = mutableMapOf<String, Long>()
@@ -46,50 +48,60 @@ internal class JobBookLoader(
     fun search(text: String) {
         val value = text.take(JobRepository.SEARCH_LIMIT)
         if (value == state.value.book.search) return
-        state.update { it.copy(book = it.book.copy(search = value)) }
+        state.update { it.copy(book = it.book.copy(search = value, loading = true, problem = null)) }
         searchWork?.cancel()
         searchWork =
             host.launch {
                 if (value.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
-                load()
+                load(refreshTotals = false)
             }
     }
 
     fun setFilter(filter: StatusFilter) {
         state.update { it.copy(book = it.book.copy(filter = filter), sheet = null) }
-        load()
+        load(refreshTotals = false)
     }
 
     /** My jobs only. Mechanics already see only their own jobs, so the filter does not exist for them. */
     fun toggleMine() {
         if (state.value.mechanic) return
         state.update { it.copy(book = it.book.copy(mine = !it.book.mine)) }
-        load()
+        load(refreshTotals = false)
     }
 
     fun clearFilters() {
         searchWork?.cancel()
         state.update { it.copy(book = it.book.copy(filter = StatusFilter.Active, mine = false, search = "")) }
-        load()
+        load(refreshTotals = false)
     }
 
     /** Loads the active query, keeping the rows on screen. A server cooldown is waited out before anything is sent. */
-    fun load(user: Boolean = false) {
+    fun load(
+        user: Boolean = false,
+        refreshTotals: Boolean = true,
+    ) {
+        totalsDue = totalsDue || refreshTotals
         listWork?.cancel()
         val query = state.value.book.query
         val request = ++lists
-        state.update { it.copy(book = it.book.copy(loading = true, refreshing = user)) }
+        state.update { it.copy(book = it.book.copy(loading = true, refreshing = user, problem = null)) }
         listWork =
             host.launch { ws ->
                 waitFor(state.value.book.retryAt)
                 val outcome = attempt { jobs.list(ws, query) }
-                if (!host.current(ws) || state.value.book.query != query) return@launch
+                if (!currentRequest(ws, query, request)) return@launch
                 when (outcome) {
-                    is Outcome.Done -> listed(outcome.value, request)
+                    is Outcome.Done -> acceptList(ws, outcome.value, request)
                     is Outcome.Failed -> failed(outcome.failure)
                 }
             }
     }
+
+    private fun currentRequest(
+        ws: Workspace,
+        query: JobFilter,
+        request: Long,
+    ) = host.current(ws) && request == lists && state.value.book.query == query
 
     /** [jobId] was lost now: no reply to a list requested up to this moment may show it again. */
     fun revoke(jobId: String) {
@@ -101,19 +113,52 @@ internal class JobBookLoader(
         listWork?.cancel()
         searchWork?.cancel()
         revoked.clear()
+        totalsDue = false
     }
 
-    /** Applies a list reply, keeping out every job revoked after the request was made. */
-    private fun listed(
+    /** Reuse complete replies. A filtered refresh or mutation also needs fresh active counts.
+     * Keep the pending refresh across cancelled loads without doubling every search request.
+     */
+    private suspend fun acceptList(
+        ws: Workspace,
         reply: JobBookDto,
         request: Long,
     ) {
+        val current = state.value.book
+        val covered = current.coversOverview(reply)
         val hidden = revoked.filterValues { it >= request }.keys
         revoked.values.removeAll { it < request }
         val book = reply.copy(jobs = reply.jobs.filterNot { it.id in hidden })
-        state.update {
-            it.copy(book = it.book.copy(book = book, loading = false, refreshing = false, problem = null, retryAt = null))
+        val counts = if (covered) book.takeUnless { reply.atCap }?.counts() else current.overview
+        if (covered) totalsDue = false
+        val next = current.copy(book = book, loadedQuery = current.query, overview = counts, loading = false, refreshing = false)
+        state.update { it.copy(book = next.copy(problem = null, retryAt = null)) }
+        recheckOpenJob(book)
+        // A capped active list also satisfies the refresh. Ordinary filter changes never refetch it.
+        if (totalsDue && currentRequest(ws, current.query, request)) refreshOverview(ws, current.query, request)
+    }
+
+    private suspend fun refreshOverview(
+        ws: Workspace,
+        query: JobFilter,
+        request: Long,
+    ) {
+        val totals = attempt { jobs.list(ws, JobFilter()) }
+        if (!currentRequest(ws, query, request)) return
+        when (totals) {
+            is Outcome.Done -> {
+                totalsDue = false
+                val overview = totals.value.takeUnless { it.atCap }?.counts()
+                state.update { it.copy(book = it.book.copy(overview = overview)) }
+            }
+
+            is Outcome.Failed -> {
+                failed(totals.failure)
+            }
         }
+    }
+
+    private fun recheckOpenJob(book: JobBookDto) {
         // A fresh list without the open job may mean access was withdrawn: ask the server rather than keep showing it.
         val open = state.value.detail
         if (open?.job != null && !open.loading && book.jobs.none { it.id == open.jobId }) host.recheck(open.jobId)
@@ -121,8 +166,13 @@ internal class JobBookLoader(
 
     private fun failed(failure: GarageFailure) {
         if (listForbidden(failure)) {
+            totalsDue = true
             host.dropOpenJob()
-            state.update { it.copy(book = it.book.copy(book = null, loading = false, refreshing = false, problem = problemOf(failure))) }
+            state.update {
+                it.copy(
+                    book = it.book.copy(book = null, overview = null, loading = false, refreshing = false, problem = problemOf(failure)),
+                )
+            }
             return
         }
         // Offline, failing or rate limited: the last list stays with a notice; revoked rows were already removed.

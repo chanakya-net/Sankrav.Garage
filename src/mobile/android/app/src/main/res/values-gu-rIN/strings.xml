@@ -789,4 +789,7 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">મિકેનિકે એસ્ટિમેટ મંજૂરી માટે મોકલ્યો</string>
     <string name="alerts_kind_approval_request_expired_unversioned">એસ્ટિમેટની મંજૂરી લિંક જવાબ વગર સમાપ્ત થઈ</string>
     <string name="alerts_kind_answer_flagged_unversioned">આ જવાબ તપાસો: એસ્ટિમેટનો જવાબ આવ્યો, પણ કંઈક અસામાન્ય લાગે છે</string>
+    <string name="dashboard_overview">વર્કશોપનો સારાંશ</string>
+    <string name="dashboard_search">શોધો</string>
+    <string name="dashboard_your_jobs">તમારા કામ</string>
 </resources>

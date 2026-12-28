@@ -9,16 +9,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -166,15 +163,17 @@ internal fun JobRow(
     val accent = facts.accent?.let { toneColors(it).accent }
     Surface(
         modifier = modifier.fillMaxWidth().selectable(selected = selected, role = Role.Button, onClick = onClick),
-        shape = Scale.card,
+        shape = Scale.corner,
         color = if (selected) scheme.primaryContainer else scheme.surfaceContainerLowest,
         border = BorderStroke(Scale.stroke, if (selected) scheme.primary else scheme.outlineVariant),
     ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            if (accent != null) Box(Modifier.width(Scale.accentBar).fillMaxHeight().background(accent))
+        Box(Modifier.fillMaxWidth()) {
+            if (accent != null) {
+                Box(Modifier.matchParentSize()) { Box(Modifier.width(Scale.accentBar).fillMaxHeight().background(accent)) }
+            }
             Column(
-                Modifier.weight(1f).padding(Scale.cardPad),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
+                Modifier.fillMaxWidth().padding(Scale.field),
+                verticalArrangement = Arrangement.spacedBy(Scale.xs),
             ) {
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -182,12 +181,14 @@ internal fun JobRow(
                     verticalArrangement = Arrangement.spacedBy(Scale.xs),
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlateBadge(job.registrationNumber)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                        Icon(painterResource(R.drawable.ic_car), null, Modifier.size(Scale.icon))
+                        Text(stringResource(R.string.jobs_job_number, jobNumberText(job.jobNumber)), style = NumberType.title)
+                    }
                     StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus))
                 }
                 VehicleAndCustomer(job)
-                HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
-                CardFooter(job, facts)
+                if (facts.due != null || facts.delayed || facts.ageing) CardFooter(job, facts)
             }
         }
     }
@@ -201,35 +202,37 @@ private fun VehicleAndCustomer(job: JobSummaryDto) {
     val number = PhoneFormat.dialNumber(job.customerPhone)
     val context = LocalContext.current
     val callLabel = stringResource(R.string.ui_count, stringResource(R.string.jobs_call_customer), job.customerName)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlateBadge(job.registrationNumber)
+        if (make != null) Text(make, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface)
+    }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
-            if (make != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                Icon(painterResource(R.drawable.ic_person), null, Modifier.size(Scale.iconSm), tint = scheme.onSurfaceVariant)
                 Text(
-                    make,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
+                    job.customerName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                job.customerName,
-                style = if (make == null) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                color = if (make == null) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
             if (assignee != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Scale.xs),
                 ) {
                     Icon(
-                        painterResource(R.drawable.ic_person),
+                        painterResource(R.drawable.ic_tools),
                         contentDescription = stringResource(R.string.jobs_detail_assignee),
                         modifier = Modifier.size(Scale.iconSm),
                         tint = scheme.onSurfaceVariant,
@@ -277,31 +280,24 @@ private fun CardFooter(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dueColor = if (facts.overdue) toneColors(Tone.Danger).content else scheme.onSurfaceVariant
-    Row(
+    FlowRow(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        FlowRow(
-            Modifier.weight(1f).padding(end = Scale.sm),
-            horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-            verticalArrangement = Arrangement.spacedBy(Scale.xs),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            facts.due?.let { due ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
-                    Icon(
-                        painterResource(if (facts.overdue) R.drawable.ic_warning else R.drawable.ic_calendar),
-                        contentDescription = null,
-                        modifier = Modifier.size(Scale.iconSm),
-                        tint = dueColor,
-                    )
-                    Text(due.resolve(), style = MaterialTheme.typography.labelMedium, color = dueColor)
-                }
+        facts.due?.let { due ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                Icon(
+                    painterResource(if (facts.overdue) R.drawable.ic_warning else R.drawable.ic_calendar),
+                    contentDescription = null,
+                    modifier = Modifier.size(Scale.iconSm),
+                    tint = dueColor,
+                )
+                Text(due.resolve(), style = MaterialTheme.typography.labelMedium, color = dueColor)
             }
-            if (facts.delayed) StatusLabel(delay(job.delayReason).resolve(), Tone.Delay)
-            facts.ageingText?.let { StatusLabel(it.resolve(), Tone.Overdue) }
         }
-        JobNumber(job.jobNumber, NumberType.small, scheme.onSurfaceVariant)
+        if (facts.delayed) StatusLabel(delay(job.delayReason).resolve(), Tone.Delay)
+        facts.ageingText?.let { StatusLabel(it.resolve(), Tone.Overdue) }
     }
 }

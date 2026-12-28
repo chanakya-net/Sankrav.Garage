@@ -1,5 +1,6 @@
 package com.sankrav.garage
 
+import androidx.core.net.toUri
 import com.sankrav.garage.core.api.AuthSessionResponse
 import com.sankrav.garage.core.api.CustomerRepository
 import com.sankrav.garage.core.api.GarageApi
@@ -30,6 +31,9 @@ internal const val SHOWN_JOB = "c0000000-0000-0000-0000-00000000000c"
 internal class FakeGarage(
     private val route: (method: String, path: String) -> Pair<Int, String>?,
 ) : AutoCloseable {
+    @Volatile
+    var limitJobs = false
+    var includeQuery = false
     private val socket = ServerSocket(0, BACKLOG, InetAddress.getByName(LOOPBACK))
     val requests = CopyOnWriteArrayList<String>()
     val baseUrl: String = "http://" + LOOPBACK + ":" + socket.localPort + "/api/"
@@ -48,6 +52,18 @@ internal class FakeGarage(
         }
     }
 
+    private fun routeTarget(target: String) = if (includeQuery) target else target.substringBefore('?')
+
+    private fun reply(
+        method: String,
+        target: String,
+    ): Pair<Int, String> =
+        if (limitJobs && target.substringBefore('?') == "/api/jobs") {
+            TOO_MANY to """{"code":"RateLimit.Exceeded"}"""
+        } else {
+            route(method, routeTarget(target)) ?: (NOT_FOUND to UNROUTED)
+        }
+
     private fun serve(client: Socket): Unit =
         client.use {
             val input = it.getInputStream().bufferedReader()
@@ -61,10 +77,12 @@ internal class FakeGarage(
             }
             if (length > 0) input.read(CharArray(length))
             requests += "$method $target"
-            val (status, json) = route(method, target.substringBefore('?')) ?: (NOT_FOUND to UNROUTED)
+            val (status, json) = reply(method, target)
+            val retry = if (status == TOO_MANY) "Retry-After: 120\r\n" else ""
             val bytes = json.toByteArray()
             val head =
-                "HTTP/1.1 $status X\r\nContent-Type: application/json\r\nContent-Length: " + bytes.size + "\r\nConnection: close\r\n\r\n"
+                "HTTP/1.1 $status X\r\nContent-Type: application/json\r\n${retry}Content-Length: " + bytes.size +
+                    "\r\nConnection: close\r\n\r\n"
             try {
                 it.getOutputStream().apply {
                     write(head.toByteArray())
@@ -82,6 +100,7 @@ internal class FakeGarage(
     private companion object {
         const val BACKLOG = 50
         const val LOOPBACK = "127.0.0.1"
+        const val TOO_MANY = 429
         const val NOT_FOUND = 404
         const val UNROUTED = """{"code":"Test.Unrouted"}"""
     }
@@ -221,3 +240,52 @@ internal fun assigneesJson(): String =
 private const val MECHANIC = "e0000000-0000-0000-0000-00000000000e"
 internal const val SHOWN_NUMBER = "1042"
 private const val NUMBER_BASE = 1042
+
+internal fun dashboardServer(
+    rows: List<String>,
+    detailJson: String,
+): FakeGarage {
+    val job = "/api/jobs/" + SHOWN_JOB
+    val id = "f0000000-0000-0000-0000-00000000000f"
+    val contact =
+        """
+        {"id":"$id","name":"Current contact","phone":"9123456789","createdAt":"2026-12-01T00:00:00Z","vehicles":[]}
+        """.trimIndent()
+    val server =
+        FakeGarage { method, target ->
+            val path = target.substringBefore('?')
+            when ("$method $path") {
+                "GET /api/jobs" -> {
+                    val statuses = target.toUri().getQueryParameter("status")?.split(",")
+                    200 to
+                        bookOf(rows.filter { row -> statuses == null || org.json.JSONObject(row).getString("workStatus") in statuses })
+                }
+
+                "GET /api/jobs/assignees" -> {
+                    200 to assigneesJson()
+                }
+
+                "GET $job" -> {
+                    200 to detailJson
+                }
+
+                "GET /api/customers/$id" -> {
+                    200 to contact
+                }
+
+                "PATCH /api/customers/$id" -> {
+                    200 to contact.replace("}", ""","email":"owner@example.test"}""")
+                }
+
+                "GET $job/history" -> {
+                    200 to shownHistory()
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+    server.includeQuery = true
+    return server
+}

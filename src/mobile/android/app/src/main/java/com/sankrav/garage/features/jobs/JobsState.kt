@@ -38,6 +38,10 @@ internal sealed interface StatusFilter {
         override val statuses = JobWorkStatus.ACTIVE
     }
 
+    data object WaitingParts : StatusFilter {
+        override val statuses = JobWorkStatus.ACTIVE
+    }
+
     data object All : StatusFilter {
         override val statuses: Set<JobWorkStatus>? = null
     }
@@ -49,9 +53,10 @@ internal sealed interface StatusFilter {
     }
 
     companion object {
-        /** Active first, then each status the server knows, then all. */
+        /** Keep the most common choices at the start of the horizontal strip. */
         val choices: List<StatusFilter> =
-            listOf(Active) + JobWorkStatus.entries.filter { it != JobWorkStatus.Unknown }.map(::Only) + All
+            listOf(Active, All) + JobWorkStatus.ACTIVE.map(::Only) + WaitingParts +
+                JobWorkStatus.entries.filter { it !in JobWorkStatus.ACTIVE && it != JobWorkStatus.Unknown }.map(::Only)
     }
 }
 
@@ -60,6 +65,8 @@ internal data class BookState(
     val mine: Boolean = false,
     val search: String = "",
     val book: JobBookDto? = null,
+    val overview: JobCounts? = null,
+    val loadedQuery: JobFilter? = null,
     val loading: Boolean = false,
     /** A pull to refresh is running; the indicator shows only for the person's own pull. */
     val refreshing: Boolean = false,
@@ -67,6 +74,21 @@ internal data class BookState(
     /** The server's Retry-After for the list: searches and refreshes wait until it passes. */
     val retryAt: Instant? = null,
 ) {
+    /** Keep the old book for the header, but never present it as a reply to a different query. */
+    val matchingBook: JobBookDto?
+        get() = book.takeIf { loadedQuery == query }
+
+    fun coversOverview(reply: JobBookDto): Boolean =
+        !mine && search.isBlank() && filter !is StatusFilter.Only && (filter != StatusFilter.All || !reply.atCap)
+
+    /** The server filters statuses. A delay is a subset of the active result, including during refresh. */
+    fun visibleJobs(source: JobBookDto): JobBookDto =
+        when (filter) {
+            StatusFilter.WaitingParts -> source.copy(jobs = source.jobs.filter { it.waitingForParts })
+            is StatusFilter.Only -> source.copy(jobs = source.jobs.filter { it.workStatus == filter.status })
+            else -> source
+        }
+
     val filtered: Boolean
         get() = filter != StatusFilter.Active || mine || search.isNotBlank()
 
@@ -99,7 +121,6 @@ internal data class DetailState(
 )
 
 internal enum class Sheet {
-    StatusFilter,
     Delay,
     Assign,
     ConfirmCancel,

@@ -789,4 +789,7 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">மெக்கானிக் எஸ்டிமேட்டை ஒப்புதலுக்கு அனுப்பினார்</string>
     <string name="alerts_kind_approval_request_expired_unversioned">எஸ்டிமேட் ஒப்புதல் லிங்க் பதில் இல்லாமல் காலாவதியானது</string>
     <string name="alerts_kind_answer_flagged_unversioned">இந்த பதிலைச் சரிபாருங்கள்: எஸ்டிமேட்டுக்கு பதில் வந்தது, ஆனால் ஏதோ வழக்கத்துக்கு மாறாக உள்ளது</string>
+    <string name="dashboard_overview">பணிமனை கண்ணோட்டம்</string>
+    <string name="dashboard_search">தேடுக</string>
+    <string name="dashboard_your_jobs">உங்கள் வேலைகள்</string>
 </resources>

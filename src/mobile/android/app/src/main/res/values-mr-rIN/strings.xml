@@ -789,4 +789,7 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मेकॅनिकने अंदाजपत्रक मंजुरीसाठी पाठवले</string>
     <string name="alerts_kind_approval_request_expired_unversioned">अंदाजपत्रकाचा मंजुरी लिंक उत्तराशिवाय संपला</string>
     <string name="alerts_kind_answer_flagged_unversioned">हे उत्तर तपासा: अंदाजपत्रकाचे उत्तर आले, पण काहीतरी संशयास्पद वाटते</string>
+    <string name="dashboard_overview">वर्कशॉपचा आढावा</string>
+    <string name="dashboard_search">शोधा</string>
+    <string name="dashboard_your_jobs">तुमची कामे</string>
 </resources>

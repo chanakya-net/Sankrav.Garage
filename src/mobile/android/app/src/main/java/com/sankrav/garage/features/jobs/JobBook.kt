@@ -1,7 +1,6 @@
 package com.sankrav.garage.features.jobs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,20 +8,21 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,9 +32,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -63,7 +65,7 @@ import java.time.Instant
 internal interface BookActions {
     fun search(text: String)
 
-    fun openFilter()
+    fun setFilter(filter: StatusFilter)
 
     fun toggleMine()
 
@@ -77,7 +79,7 @@ internal interface BookActions {
 }
 
 /**
- * Screen 7. Dedicated pill search, horizontal floor filter strip, HSRP job cards, and thumb-zone Extended FAB.
+ * The overview scrolls away so the job list remains usable on short screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,34 +92,40 @@ internal fun JobBookPane(
     val title = stringResource(R.string.jobs_title)
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(scheme.background).semantics { paneTitle = title }) {
-        Column(Modifier.fillMaxSize()) {
-            BookControls(state, actions)
-            PullToRefreshBox(
-                isRefreshing = state.book.refreshing,
-                onRefresh = actions::refresh,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+        PullToRefreshBox(
+            isRefreshing = state.book.refreshing,
+            onRefresh = actions::refresh,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize().testTag("job-list"),
+                contentPadding =
+                    PaddingValues(
+                        start = Scale.gap,
+                        end = Scale.gap,
+                        top = Scale.field,
+                        bottom = if (state.desk) Scale.fabPadding else Scale.section,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(Scale.field),
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize().testTag("job-list"),
-                    contentPadding =
-                        PaddingValues(
-                            start = Scale.gap,
-                            end = Scale.gap,
-                            top = Scale.field,
-                            bottom = if (state.desk) Scale.fabPadding else Scale.section,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(Scale.field),
-                ) {
-                    bookContent(state, actions)
+                item(key = "overview") {
+                    val book = state.book.book
+                    val overview = state.book.overview
+                    if (book != null && overview != null) {
+                        WorkshopOverview(book.timeZone, overview, state.mechanic, state.book.filter, actions::setFilter)
+                    }
                 }
+                stickyHeader(key = "search") { SearchControls(state, actions) }
+                item(key = "filters") { BookControls(state, actions) }
+                bookContent(state, actions)
             }
         }
         if (state.desk) {
             ExtendedFloatingActionButton(
                 onClick = actions::newJob,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(Scale.gap).testTag("new-job"),
-                shape = Scale.tile,
+                shape = Scale.pill,
                 containerColor = scheme.primary,
                 contentColor = scheme.onPrimary,
             ) {
@@ -133,51 +141,80 @@ internal fun JobBookPane(
 }
 
 @Composable
+private fun SearchControls(
+    state: JobsState,
+    actions: BookActions,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val line = MaterialTheme.typography.bodySmall.lineHeight
+    val height = with(LocalDensity.current) { (line.toDp() + Scale.gap * 2).coerceAtLeast(Scale.target) }
+    SearchField(state.book.search, actions::search, Modifier.fillMaxWidth().height(height).background(scheme.background))
+}
+
+@Composable
 private fun BookControls(
     state: JobsState,
     actions: BookActions,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), color = scheme.surfaceContainerLowest) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field),
-            verticalArrangement = Arrangement.spacedBy(Scale.sm),
-        ) {
-            SearchField(state.book.search, actions::search)
-            FilterStrip(state, actions)
-            if (state.mechanic) {
-                Surface(Modifier.fillMaxWidth(), shape = Scale.corner, color = scheme.primaryContainer) {
-                    Text(
-                        stringResource(R.string.jobs_mine_only_notice),
-                        Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onPrimaryContainer,
-                    )
-                }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.jobs_title),
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (!state.mechanic) {
+                FilterChip(
+                    selected = state.book.mine,
+                    onClick = actions::toggleMine,
+                    label = { Text(stringResource(R.string.jobs_assigned_to_me), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = {
+                        Icon(
+                            painterResource(if (state.book.mine) R.drawable.ic_check else R.drawable.ic_person),
+                            contentDescription = null,
+                            modifier = Modifier.size(Scale.iconSm),
+                        )
+                    },
+                    modifier = Modifier.weight(1f, fill = false).testTag("mine-filter"),
+                    shape = Scale.pill,
+                )
+            }
+        }
+        FilterStrip(state, actions)
+        if (state.mechanic) {
+            Surface(Modifier.fillMaxWidth(), shape = Scale.corner, color = scheme.primaryContainer) {
+                Text(
+                    stringResource(R.string.jobs_mine_only_notice),
+                    Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onPrimaryContainer,
+                )
             }
         }
     }
-    HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
 }
 
 @Composable
 private fun SearchField(
     value: String,
     onChange: (String) -> Unit,
+    modifier: Modifier,
 ) {
-    val fill = MaterialTheme.colorScheme.surfaceContainerLow
+    val fill = MaterialTheme.colorScheme.surfaceContainerLowest
     val hint = stringResource(R.string.jobs_search_placeholder)
     val focus = LocalFocusManager.current
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint }.testTag("job-search"),
-        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        modifier = modifier.semantics { contentDescription = hint }.testTag("job-search"),
+        textStyle = MaterialTheme.typography.bodySmall,
+        placeholder = { Text(stringResource(R.string.dashboard_search), style = MaterialTheme.typography.bodySmall, maxLines = 1) },
         colors =
             OutlinedTextFieldDefaults.colors(
                 unfocusedContainerColor = fill,
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                unfocusedBorderColor = fill,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
             ),
         leadingIcon = {
             Icon(painterResource(R.drawable.ic_search), contentDescription = stringResource(R.string.jobs_search_label))
@@ -192,7 +229,7 @@ private fun SearchField(
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        shape = Scale.pill,
+        shape = Scale.corner,
     )
 }
 
@@ -209,34 +246,35 @@ private fun FilterStrip(
             selectedLeadingIconColor = scheme.onPrimary,
             selectedTrailingIconColor = scheme.onPrimary,
         )
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    val selected = state.book.filter
+    val options = StatusFilter.choices
+    val label = stringResource(R.string.jobs_status_filter_label)
+    val scroll = rememberLazyListState()
+    LaunchedEffect(selected) {
+        val index = options.indexOf(selected)
+        val layout = scroll.layoutInfo
+        val visible = layout.visibleItemsInfo.any { it.index == index && it.offset >= 0 && it.offset + it.size <= layout.viewportEndOffset }
+        if (!visible) scroll.scrollToItem(index)
+    }
+    LazyRow(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(scheme.surfaceContainerLow, Scale.corner)
+                .testTag("status-filter")
+                .semantics { contentDescription = label },
+        state = scroll,
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterChip(
-            selected = state.book.filter != StatusFilter.All,
-            onClick = actions::openFilter,
-            label = { Text(filterLabel(state.book.filter), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = { Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.size(Scale.icon)) },
-            modifier = Modifier.testTag("status-filter"),
-            shape = Scale.pill,
-            colors = activeChipColors,
-        )
-        if (!state.mechanic) {
+        items(options) { filter ->
             FilterChip(
-                selected = state.book.mine,
-                onClick = actions::toggleMine,
-                label = { Text(stringResource(R.string.jobs_assigned_to_me), maxLines = 1) },
-                leadingIcon = {
-                    Icon(
-                        painterResource(if (state.book.mine) R.drawable.ic_check else R.drawable.ic_person),
-                        contentDescription = null,
-                        modifier = Modifier.size(Scale.iconSm),
-                    )
-                },
-                modifier = Modifier.testTag("mine-filter"),
+                selected = state.book.filter == filter,
+                onClick = { if (filter != state.book.filter) actions.setFilter(filter) },
+                label = { Text(filterLabel(filter), maxLines = 1) },
                 shape = Scale.pill,
+                colors = activeChipColors,
+                border = null,
             )
         }
     }
@@ -245,6 +283,7 @@ private fun FilterStrip(
 @Composable
 internal fun filterLabel(filter: StatusFilter): String =
     when (filter) {
+        StatusFilter.WaitingParts -> stringResource(R.string.jobs_delay_waiting_for_parts)
         StatusFilter.Active -> stringResource(R.string.jobs_filter_active)
         StatusFilter.All -> stringResource(R.string.jobs_filter_all)
         is StatusFilter.Only -> stringResource(statusLabel(filter.status))
@@ -254,26 +293,45 @@ private fun LazyListScope.bookContent(
     state: JobsState,
     actions: BookActions,
 ) {
-    val book = state.book.book
-    val problem = state.book.problem
+    val book = state.book.matchingBook
     when {
-        book == null && problem != null -> {
-            item(key = "error") {
-                ErrorState(
-                    title = stringResource(problem.message),
-                    retryLabel = stringResource(R.string.app_retry),
-                    onRetry = actions::refresh,
-                )
-            }
-        }
-
         book == null -> {
-            item(key = "loading") { ListSkeleton(stringResource(R.string.app_loading)) }
+            item(key = "pending") { PendingBook(state.book, actions) }
         }
 
         else -> {
             notices(state, book, actions)
-            if (book.jobs.isEmpty()) item(key = "empty") { EmptyBook(state, actions) } else rows(state, book, actions)
+            val visible = state.book.visibleJobs(book)
+            if (visible.jobs.isEmpty()) item(key = "empty") { EmptyBook(state, actions) } else rows(state, visible, actions)
+        }
+    }
+}
+
+@Composable
+private fun PendingBook(
+    state: BookState,
+    actions: BookActions,
+) {
+    val wait = secondsUntil(state.retryAt)
+    val problem = state.problem
+    when {
+        wait > 0L -> {
+            NoticeBanner(
+                message = stringResource(R.string.error_retry_after_seconds, wait.toString()),
+                tone = Tone.Warning,
+            )
+        }
+
+        state.loading || problem == null -> {
+            ListSkeleton(stringResource(R.string.app_loading))
+        }
+
+        else -> {
+            ErrorState(
+                title = stringResource(problem.message),
+                retryLabel = stringResource(R.string.app_retry),
+                onRetry = actions::refresh,
+            )
         }
     }
 }
@@ -283,9 +341,10 @@ private fun LazyListScope.notices(
     book: JobBookDto,
     actions: BookActions,
 ) {
-    if (state.book.problem != null) {
+    if (state.book.problem != null || state.book.retryAt != null) {
         item(key = "stale") {
             val wait = secondsUntil(state.book.retryAt)
+            if (wait == 0L && state.book.problem == null) return@item
             NoticeBanner(
                 message =
                     if (wait > 0L) {

@@ -19,6 +19,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -98,7 +99,7 @@ internal fun AppShell(
     var barHeight by remember { mutableStateOf(Scale.none) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.onSizeChanged { barHeight = with(density) { it.height.toDp() } }) {
-            if (!focused) ShellTopBar(workspace, onAction) { accountOpen = true }
+            if (!focused) ShellTopBar(workspace, features.shell.alerts.state.unread, onAction) { accountOpen = true }
             if (state.offline) OfflineStrip()
             QueueStrip(features.tabs.notes, workspace, queue.orEmpty(), state.offline) { item ->
                 onAction(ShellAction.Navigate(Destination.Jobs))
@@ -185,6 +186,7 @@ private fun jobFrame(
 @Composable
 private fun ShellTopBar(
     workspace: Workspace,
+    unread: Int,
     onAction: (ShellAction) -> Unit,
     onAccount: () -> Unit,
 ) {
@@ -201,6 +203,13 @@ private fun ShellTopBar(
             ) {
                 WorkshopIdentityRow(workspace, role, canSwitch, switchLabel, Modifier.weight(1f)) {
                     onAction(ShellAction.OpenSwitcher)
+                }
+                if (Destination.Alerts.visibleTo(workspace.role)) {
+                    val alerts = stringResource(R.string.nav_alerts)
+                    IconButton(
+                        onClick = { onAction(ShellAction.Navigate(Destination.Alerts)) },
+                        modifier = Modifier.semantics { contentDescription = alerts },
+                    ) { DestinationIcon(Destination.Alerts, unread) }
                 }
                 AccountAvatar(workspace.user.displayName, onAccount)
             }

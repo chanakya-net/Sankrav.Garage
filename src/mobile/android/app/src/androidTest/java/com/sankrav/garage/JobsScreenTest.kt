@@ -28,8 +28,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +39,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -85,24 +88,7 @@ internal class JobsScreenTest {
         rows: List<String> = sampleBook(),
         detailJson: String = shownDetail(),
     ): JobsFixture {
-        val job = "/api/jobs/" + SHOWN_JOB
-        val id = "f0000000-0000-0000-0000-00000000000f"
-        val contact =
-            """
-            {"id":"$id","name":"Current contact","phone":"9123456789","createdAt":"2026-12-01T00:00:00Z","vehicles":[]}
-            """.trimIndent()
-        val server =
-            FakeGarage { method, path ->
-                when ("$method $path") {
-                    "GET /api/jobs" -> 200 to bookOf(rows)
-                    "GET /api/jobs/assignees" -> 200 to assigneesJson()
-                    "GET $job" -> 200 to detailJson
-                    "GET /api/customers/$id" -> 200 to contact
-                    "PATCH /api/customers/$id" -> 200 to contact.replace("}", ""","email":"owner@example.test"}""")
-                    "GET $job/history" -> 200 to shownHistory()
-                    else -> null
-                }
-            }
+        val server = dashboardServer(rows, detailJson)
         val fixture = JobsFixture(server, role).also(fixtures::add)
         compose.setGarageContent {
             val config = DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale)
@@ -310,15 +296,79 @@ internal class JobsScreenTest {
     private fun imeHeight(): Int = view?.let { ViewCompat.getRootWindowInsets(it)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom } ?: 0
 
     @Test
+    fun overviewStaysVisibleAcrossFiltersAndSearch() {
+        open()
+        waitFor("workshop-overview")
+        compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.jobs_filter_all)).performClick()
+        compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
+        compose.onNodeWithTag("mine-filter").performClick()
+        compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
+        compose.onNodeWithTag("job-search").performTextReplacement("MH12")
+        compose.onNodeWithTag("job-search").assertTextContains("MH12")
+        compose.onNodeWithTag("workshop-overview").assertExists()
+        compose.onNodeWithTag("job-search").performTextReplacement("")
+    }
+
+    @Test
+    fun statusStripReachesTheFormerSheetOptions() {
+        open()
+        waitFor("workshop-overview")
+        val strip = compose.onNodeWithTag("status-filter")
+        listOf(R.string.jobs_status_draft, R.string.jobs_status_delivered, R.string.jobs_status_cancelled).forEach { label ->
+            val text = hasText(context.getString(label))
+            strip.performScrollToNode(text)
+            compose.onNode(hasAnyAncestor(hasTestTag("status-filter")) and text).performClick().assertIsSelected()
+            compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun overviewTilesFilterTheJobBook() {
+        open()
+        waitFor("workshop-overview")
+        val overview = hasAnyAncestor(hasTestTag("workshop-overview"))
+        listOf(
+            R.string.jobs_status_in_progress,
+            R.string.jobs_delay_waiting_for_parts,
+            R.string.jobs_status_work_complete,
+            R.string.jobs_filter_active,
+        ).forEach { label ->
+            val tile = compose.onNode(overview and hasText(context.getString(label)))
+            tile.performClick().assertIsSelected()
+            val expected = if (label == R.string.jobs_status_work_complete) id(3) else SHOWN_JOB
+            waitFor("job-" + expected)
+            compose.onNodeWithTag("job-" + expected).assertIsDisplayed()
+            if (label == R.string.jobs_status_work_complete) compose.onNodeWithTag("job-" + SHOWN_JOB).assertDoesNotExist()
+            compose.onNodeWithTag("job-search").assertIsDisplayed()
+            compose.onNodeWithTag("mine-filter").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun refreshKeepsCountdownAndRowsDuringCooldown() {
+        val fixture = open()
+        fixture.server.limitJobs = true
+        compose.runOnIdle { fixture.model.refresh() }
+        waitFor("book-stale")
+        compose.runOnIdle { fixture.model.refresh() }
+        compose.onNodeWithTag("book-stale").assertIsDisplayed()
+        compose.onNodeWithTag("job-" + SHOWN_JOB).assertIsDisplayed()
+        assertTrue(fixture.model.state.value.book.refreshing)
+    }
+
+    @Test
     fun capHintShownAtTwoHundred() {
         open(rows = List(CAP) { summary(id(it + 10), "KA01AB" + (1000 + it), "Customer " + it, "Maruti Alto") })
         waitFor("cap-hint")
+        compose.onNodeWithTag("workshop-overview").assertDoesNotExist()
         compose.onNodeWithTag("cap-hint").assertIsDisplayed()
     }
 
     @Test
     fun mechanicHasNoNewJobOrMyJobs() {
         open(role = "Mechanic")
+        compose.onNodeWithText(context.getString(R.string.dashboard_your_jobs)).assertIsDisplayed()
         compose.onNodeWithTag("status-filter").assertIsDisplayed()
         compose.onNodeWithTag("new-job").assertDoesNotExist()
         compose.onNodeWithTag("mine-filter").assertDoesNotExist()
