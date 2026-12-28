@@ -253,9 +253,17 @@ internal class IntakeScreenTest {
                 }
             }
         }
-        compose.onNodeWithTag("customer-phone").performScrollTo().assertIsDisplayed().assertTextContains(form.phone)
+        compose
+            .onNodeWithTag("customer-phone")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains(form.phone)
         compose.onNodeWithTag("india-prefix", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("save-customer").performScrollTo().assertIsDisplayed().performClick()
+        compose
+            .onNodeWithTag("save-customer")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         compose.runOnIdle { assertEquals(listOf("saveCustomer"), sheets.calls) }
     }
 
