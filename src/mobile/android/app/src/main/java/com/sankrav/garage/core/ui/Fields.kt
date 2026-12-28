@@ -4,6 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
@@ -111,24 +112,25 @@ internal fun GarageTextField(
     )
 }
 
-/** Single-line input with a persistent label and an optional hint inside the outline. */
+/** Persistent label with a separate hint. Multiline notes grow with their content. */
 @Composable
 internal fun LabelledTextField(
     value: String,
     onValueChange: (String) -> Unit,
     spec: FieldSpec,
     modifier: Modifier = Modifier,
-    showHint: Boolean = true,
-    leadingIcon: (@Composable () -> Unit)?,
+    hint: String? = spec.label,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val action = spec.onImeAction
+    val multiline = spec.lines > 1
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
         Text(
             spec.label,
             Modifier.clearAndSetSemantics {},
             style = MaterialTheme.typography.labelMedium,
-            color = colors.onSurfaceVariant,
+            color = colors.onSurface,
         )
         OutlinedTextField(
             value = value,
@@ -142,25 +144,30 @@ internal fun LabelledTextField(
             enabled = spec.enabled && !LocalBusy.current,
             leadingIcon = leadingIcon,
             placeholder =
-                if (showHint) {
+                hint?.let { placeholder ->
                     {
                         Text(
-                            spec.label,
+                            placeholder,
                             Modifier.clearAndSetSemantics {},
-                            maxLines = 1,
+                            maxLines = spec.lines,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                     }
-                } else {
-                    null
                 },
-            supportingText = support(spec, value),
+            supportingText = support(spec, value, reserveCounter = !multiline),
             isError = isError(spec, value),
             keyboardOptions = spec.keyboard,
             keyboardActions = if (action != null) KeyboardActions(onAny = { action() }) else KeyboardActions.Default,
-            singleLine = true,
+            singleLine = !multiline,
+            minLines = spec.lines,
+            textStyle = MaterialTheme.typography.bodyMedium,
             shape = Scale.corner,
-            colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = colors.outline),
+            colors =
+                OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = colors.outline,
+                    focusedContainerColor = colors.surfaceContainerLowest,
+                    unfocusedContainerColor = colors.surfaceContainerLowest,
+                ),
         )
     }
 }
@@ -210,11 +217,12 @@ private fun isError(
 private fun support(
     spec: FieldSpec,
     value: String,
+    reserveCounter: Boolean = true,
 ): (@Composable () -> Unit)? {
     val max = spec.maxLength
     val counter = max?.takeIf { showsCounter(value.length, it) }?.let { counterText(value.length, it) }
     val message = spec.error ?: spec.supporting
-    if (message == null && max == null) return null
+    if (message == null && counter == null && (!reserveCounter || max == null)) return null
     return { FieldSupport(message, counter, max) }
 }
 
@@ -301,29 +309,36 @@ internal fun DateField(
     }
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-    OutlinedTextField(
-        value = date?.format(formatter).orEmpty(),
-        onValueChange = {},
-        modifier =
-            modifier.fillMaxWidth().semantics {
-                onClick(text.label) {
-                    open = enabled
-                    enabled
+    val surface = MaterialTheme.colorScheme.surfaceContainerLowest
+    Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+        Text(text.label, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium)
+        OutlinedTextField(
+            value = date?.format(formatter).orEmpty(),
+            onValueChange = {},
+            modifier =
+                modifier.fillMaxWidth().semantics {
+                    hintText = text.label
+                    onClick(text.label) {
+                        open = enabled
+                        enabled
+                    }
+                },
+            enabled = enabled,
+            readOnly = true,
+            placeholder = { Text(text.label, Modifier.clearAndSetSemantics {}) },
+            shape = Scale.corner,
+            colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = surface, unfocusedContainerColor = surface),
+            supportingText = error?.let { { Text(it) } },
+            isError = error != null,
+            singleLine = true,
+            interactionSource = source,
+            trailingIcon = {
+                IconButton(onClick = { open = true }, enabled = enabled) {
+                    Icon(painterResource(R.drawable.ic_calendar), contentDescription = text.label)
                 }
             },
-        enabled = enabled,
-        readOnly = true,
-        label = { Text(text.label) },
-        supportingText = error?.let { { Text(it) } },
-        isError = error != null,
-        singleLine = true,
-        interactionSource = source,
-        trailingIcon = {
-            IconButton(onClick = { open = true }, enabled = enabled) {
-                Icon(painterResource(R.drawable.ic_calendar), contentDescription = text.label)
-            }
-        },
-    )
+        )
+    }
     if (open) {
         DatePickerSheet(date, text, selectableDates, { open = false }) { onDateChange(it) }
     }
@@ -345,21 +360,34 @@ private fun DatePickerSheet(
     DatePickerDialog(
         onDismissRequest = close,
         confirmButton = {
-            TextButton(onClick = {
-                state.selectedDateMillis?.let { pick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
-                close()
-            }) { Text(text.confirm) }
-        },
-        dismissButton = {
-            if (text.clear != null) {
-                TextButton(onClick = {
+            // Material measures each action slot as one child. Give all three buttons one wrapping layout.
+            DateActions(
+                text,
+                close,
+                clear = {
                     pick(null)
                     close()
-                }) { Text(text.clear) }
+                },
+            ) {
+                state.selectedDateMillis?.let { pick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                close()
             }
-            TextButton(onClick = close) { Text(text.dismiss) }
         },
     ) {
         DatePicker(state = state)
+    }
+}
+
+@Composable
+internal fun DateActions(
+    text: DateFieldText,
+    close: () -> Unit,
+    clear: () -> Unit,
+    confirm: () -> Unit,
+) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        text.clear?.let { TextButton(onClick = clear) { Text(it) } }
+        TextButton(onClick = close) { Text(text.dismiss) }
+        TextButton(onClick = confirm) { Text(text.confirm) }
     }
 }

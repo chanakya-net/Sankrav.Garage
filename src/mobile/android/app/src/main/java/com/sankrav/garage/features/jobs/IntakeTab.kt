@@ -100,7 +100,7 @@ private fun IntakeSummary(
     val showTelemetry = job.intake.odometerKm != null || job.intake.fuelLevel != null
     val (recorded, allBlank) = IntakeField.entries.partition { values.get(it) != null }
     val details = recorded.filterNot { it in readings || it == IntakeField.Handover }
-    val blank = if (showTelemetry) allBlank.filterNot { it in readings } else allBlank
+    val blank = allBlank.filterNot { it == IntakeField.RequestedWork || (showTelemetry && it in readings) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Scale.gap),
         verticalArrangement = Arrangement.spacedBy(Scale.field),
@@ -341,7 +341,11 @@ private fun IntakeEditor(
             OdometerField(form, previousKm, actions.edit)
             FuelGauge(form.fuel, { actions.edit(form.copy(fuel = it)) }, fuelText(), enabled = !sending)
             NoteField(form.complaint, R.string.intake_complaint, form, sending) { actions.edit(form.copy(complaint = it)) }
-            NoteField(form.requestedWork, R.string.intake_requested_work, form, sending) { actions.edit(form.copy(requestedWork = it)) }
+            if (form.original.requestedWork != null || form.requestedWork.isNotEmpty()) {
+                NoteField(form.requestedWork, R.string.intake_requested_work, form, sending) {
+                    actions.edit(form.copy(requestedWork = it))
+                }
+            }
             NoteField(form.belongings, R.string.intake_belongings, form, sending) { actions.edit(form.copy(belongings = it)) }
             NoteField(form.existingDamage, R.string.intake_existing_damage, form, sending) { actions.edit(form.copy(existingDamage = it)) }
             DateField(

@@ -54,7 +54,7 @@ internal object Scale {
     val accentBar = 4.dp
 
     /** Fuel gauge: segment height inside a 48 dp target and the gap between segments. */
-    val fuelSegment = 28.dp
+    val fuelSegment = 16.dp
     val fuelSegmentReadOnly = 10.dp
     val fuelGap = 4.dp
 

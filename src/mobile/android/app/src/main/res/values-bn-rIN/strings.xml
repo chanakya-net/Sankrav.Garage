@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">ডিজেল</string>
     <string name="vehicle_fuel_electric">ইলেকট্রিক</string>
     <string name="vehicle_fuel_hybrid">হাইব্রিড</string>
+    <string name="intake_odometer_hint">ওডোমিটারের রিডিং লিখুন (কিমি)</string>
+    <string name="intake_complaint_hint">গ্রাহকের সমস্যাগুলি লিখুন…</string>
+    <string name="intake_belongings_hint">গাড়িতে রেখে যাওয়া জিনিসগুলি লিখুন…</string>
+    <string name="intake_damage_hint">আগের আঁচড় বা দাগের বিবরণ দিন…</string>
 </resources>

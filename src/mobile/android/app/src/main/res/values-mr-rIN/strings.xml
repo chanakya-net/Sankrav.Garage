@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">डिझेल</string>
     <string name="vehicle_fuel_electric">इलेक्ट्रिक</string>
     <string name="vehicle_fuel_hybrid">हायब्रिड</string>
+    <string name="intake_odometer_hint">ओडोमीटर रीडिंग लिहा (किमी)</string>
+    <string name="intake_complaint_hint">ग्राहकाच्या समस्या लिहा…</string>
+    <string name="intake_belongings_hint">वाहनात ठेवलेल्या वस्तू लिहा…</string>
+    <string name="intake_damage_hint">आधीचे ओरखडे आणि पोचे लिहा…</string>
 </resources>

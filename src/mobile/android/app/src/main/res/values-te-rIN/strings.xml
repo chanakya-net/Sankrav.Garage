@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">డీజిల్</string>
     <string name="vehicle_fuel_electric">ఎలక్ట్రిక్</string>
     <string name="vehicle_fuel_hybrid">హైబ్రిడ్</string>
+    <string name="intake_odometer_hint">ఓడోమీటర్ రీడింగ్ నమోదు చేయండి (కి.మీ.)</string>
+    <string name="intake_complaint_hint">కస్టమర్ సమస్యలను వివరించండి…</string>
+    <string name="intake_belongings_hint">వాహనంలో ఉంచిన వస్తువులను రాయండి…</string>
+    <string name="intake_damage_hint">ఇప్పటికే ఉన్న గీతలు, సొట్టలను వివరించండి…</string>
 </resources>

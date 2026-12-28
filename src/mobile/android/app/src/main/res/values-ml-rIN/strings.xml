@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">ഡീസൽ</string>
     <string name="vehicle_fuel_electric">ഇലക്ട്രിക്</string>
     <string name="vehicle_fuel_hybrid">ഹൈബ്രിഡ്</string>
+    <string name="intake_odometer_hint">ഓഡോമീറ്റർ റീഡിങ് നൽകുക (കി.മീ.)</string>
+    <string name="intake_complaint_hint">ഉപഭോക്താവിന്റെ പ്രശ്നങ്ങൾ വിവരിക്കുക…</string>
+    <string name="intake_belongings_hint">വാഹനത്തിൽ വച്ചിരിക്കുന്ന സാധനങ്ങൾ എഴുതുക…</string>
+    <string name="intake_damage_hint">നിലവിലുള്ള പോറലുകളും ചതവുകളും വിവരിക്കുക…</string>
 </resources>

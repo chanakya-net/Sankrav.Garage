@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">டீசல்</string>
     <string name="vehicle_fuel_electric">மின்சாரம்</string>
     <string name="vehicle_fuel_hybrid">ஹைபிரிட்</string>
+    <string name="intake_odometer_hint">ஓடோமீட்டர் அளவை உள்ளிடவும் (கி.மீ.)</string>
+    <string name="intake_complaint_hint">வாடிக்கையாளரின் புகார்களை விவரிக்கவும்…</string>
+    <string name="intake_belongings_hint">வாகனத்தில் உள்ள பொருட்களைப் பட்டியலிடவும்…</string>
+    <string name="intake_damage_hint">ஏற்கெனவே உள்ள கீறல்கள், பள்ளங்களை விவரிக்கவும்…</string>
 </resources>

@@ -75,10 +75,10 @@ internal fun CustomerField(
     val phone = spec.keyboard.keyboardType == androidx.compose.ui.text.input.KeyboardType.Phone
     // The supporting text still explains +91 when space is needed for the full number.
     if (phone && LocalDensity.current.fontScale >= 1.5f) {
-        LabelledTextField(value, onValueChange, spec, modifier, showHint = false, leadingIcon = null)
+        LabelledTextField(value, onValueChange, spec, modifier, hint = null)
         return
     }
-    LabelledTextField(value, onValueChange, spec, modifier, showHint = !phone) {
+    LabelledTextField(value, onValueChange, spec, modifier, hint = spec.label.takeUnless { phone }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
             val prefix = phone && PhoneFormat.showIndiaPrefix(value)
             if (prefix) IndiaPrefix()

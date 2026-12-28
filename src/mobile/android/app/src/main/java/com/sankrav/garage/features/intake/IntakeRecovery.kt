@@ -27,7 +27,7 @@ internal suspend fun recoverIntake(
                 loading = false,
                 step = if (draft?.vehicleId != null) IntakeStep.Details else IntakeStep.Pick,
                 draft = draft,
-                form = draft?.let(IntakeForm::from) ?: IntakeForm(),
+                form = draft?.let(IntakeForm::from)?.combineNotes() ?: IntakeForm(),
                 restored = draft?.hasContent() == true,
             )
     val base = draft?.takeIf { it.requestKey == head.requestKey } ?: IntakeDraft(target.scope, head.requestKey)
@@ -72,4 +72,12 @@ private fun IntakeDraft.named(summary: OperationSummary?): IntakeDraft {
         customerName = customerName ?: summary.customerName,
         customerPhone = customerPhone ?: summary.customerPhone,
     )
+}
+
+/** Only editable drafts may combine notes. Frozen submissions must always retain the exact request. */
+internal fun IntakeForm.combineNotes(): IntakeForm {
+    if (requestedWork.isBlank()) return this
+    val notes = listOf(complaint, requestedWork).filterNot { it.isBlank() }.distinct().joinToString("\n")
+    // Keep both fields editable when combining would put a valid draft over the server limit.
+    return if (notes.trim().length <= IntakeForm.MAX_TEXT) copy(complaint = notes, requestedWork = "") else this
 }

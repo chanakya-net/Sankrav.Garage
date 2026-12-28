@@ -47,6 +47,9 @@ import com.sankrav.garage.core.customers.FuelType
 import com.sankrav.garage.core.customers.NewCustomerContent
 import com.sankrav.garage.core.customers.VehicleForm
 import com.sankrav.garage.core.text.TextValue
+import com.sankrav.garage.core.ui.DateActions
+import com.sankrav.garage.core.ui.DateFieldText
+import com.sankrav.garage.features.intake.IntakeForm
 import com.sankrav.garage.features.intake.IntakeNavigation
 import com.sankrav.garage.features.intake.IntakeScreen
 import com.sankrav.garage.features.intake.IntakeState
@@ -58,6 +61,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 internal class IntakeScreenTest {
     @get:Rule
@@ -196,6 +200,79 @@ internal class IntakeScreenTest {
         compose.waitForIdle()
         compose.onNodeWithTag("intake-details-pane").assertIsDisplayed()
         compose.onNode(hasTestTag("customer-search") and hasSetTextAction()).assertIsFocused()
+    }
+
+    @Test
+    fun newIntakeHasOneComplaintFieldAndPinnedNext() {
+        show(IntakeSamples.details(SubmitState.Idle).copy(form = IntakeForm()))
+        compose.onNodeWithTag("intake-RequestedWork").assertDoesNotExist()
+        compose.onNodeWithTag("intake-Complaint").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("intake-Belongings").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("intake-ExistingDamage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("handover").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("intake-next").assertIsDisplayed()
+    }
+
+    private fun openHandover(): LocalDate {
+        val date = LocalDate.now().plusDays(3)
+        show(IntakeSamples.details(SubmitState.Idle).copy(form = IntakeForm(handover = date)))
+        compose.onNodeWithTag("handover").performScrollTo().performClick()
+        return date
+    }
+
+    @Test
+    fun handoverActionsAreSeparateAndCancelPreservesDate() {
+        openHandover()
+        assertSeparateActions(listOf("Clear", "Cancel", "Done"))
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle { assertTrue(actions.calls.isEmpty()) }
+    }
+
+    @Test
+    fun doneConfirmsSelectedHandover() {
+        val date = openHandover()
+        compose.onNodeWithText("Done").performClick()
+        compose.runOnIdle { assertEquals(listOf("handover:$date"), actions.calls) }
+    }
+
+    @Test
+    fun clearRemovesSelectedHandover() {
+        openHandover()
+        compose.onNodeWithText("Clear").performClick()
+        compose.runOnIdle { assertEquals(listOf("handover:null"), actions.calls) }
+    }
+
+    @Test
+    fun longDateActionsWrapAtDoubleText() {
+        fontScale = 2f
+        size = DpSize(320.dp, 640.dp)
+        val labels = listOf("മായ്ക്കുക", "റദ്ദാക്കുക", "പൂർത്തിയായി")
+        val text = DateFieldText("Date", labels[2], labels[1], labels[0])
+        compose.setGarageContent {
+            Sized { GarageTheme { DateActions(text, {}, {}, {}) } }
+        }
+        assertSeparateActions(labels)
+    }
+
+    private fun assertSeparateActions(labels: List<String>) {
+        val bounds =
+            labels.map {
+                compose
+                    .onNodeWithText(it)
+                    .assertIsDisplayed()
+                    .fetchSemanticsNode()
+                    .boundsInRoot
+            }
+        bounds.forEachIndexed { index, rect ->
+            assertTrue(bounds.drop(index + 1).none { it.overlaps(rect) })
+        }
+    }
+
+    @Test
+    fun restoredIntakePreservesTheSeparateWorkNote() {
+        show(IntakeSamples.details(SubmitState.Idle))
+        compose.onNodeWithTag("intake-Complaint").assertTextContains("Brakes squeal at low speed")
+        compose.onNodeWithTag("intake-RequestedWork").performScrollTo().assertTextContains("General service")
     }
 
     @Test

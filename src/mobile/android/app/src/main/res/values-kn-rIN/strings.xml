@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">ಡೀಸೆಲ್</string>
     <string name="vehicle_fuel_electric">ವಿದ್ಯುತ್</string>
     <string name="vehicle_fuel_hybrid">ಹೈಬ್ರಿಡ್</string>
+    <string name="intake_odometer_hint">ಓಡೋಮೀಟರ್ ರೀಡಿಂಗ್ ನಮೂದಿಸಿ (ಕಿಮೀ)</string>
+    <string name="intake_complaint_hint">ಗ್ರಾಹಕರ ಸಮಸ್ಯೆಗಳನ್ನು ವಿವರಿಸಿ…</string>
+    <string name="intake_belongings_hint">ವಾಹನದಲ್ಲಿ ಬಿಟ್ಟ ವಸ್ತುಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ…</string>
+    <string name="intake_damage_hint">ಈಗಾಗಲೇ ಇರುವ ಗೀರುಗಳು ಮತ್ತು ಸೊಟ್ಟನ್ನು ವಿವರಿಸಿ…</string>
 </resources>

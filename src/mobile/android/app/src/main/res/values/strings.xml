@@ -799,4 +799,8 @@
     <string name="vehicle_fuel_diesel">Diesel</string>
     <string name="vehicle_fuel_electric">Electric</string>
     <string name="vehicle_fuel_hybrid">Hybrid</string>
+    <string name="intake_odometer_hint">Enter odometer reading (km)</string>
+    <string name="intake_complaint_hint">Describe the customer’s concerns…</string>
+    <string name="intake_belongings_hint">List items left in the vehicle…</string>
+    <string name="intake_damage_hint">Describe existing scratches, dents, etc.…</string>
 </resources>

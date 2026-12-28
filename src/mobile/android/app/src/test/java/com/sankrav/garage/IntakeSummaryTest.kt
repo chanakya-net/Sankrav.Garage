@@ -12,6 +12,7 @@ import com.sankrav.garage.features.intake.IntakeForm
 import com.sankrav.garage.features.intake.IntakeModel
 import com.sankrav.garage.features.intake.IntakeText
 import com.sankrav.garage.features.intake.SubmitState
+import com.sankrav.garage.features.intake.combineNotes
 import com.sankrav.garage.features.intake.recordedReadings
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -94,7 +95,11 @@ internal class IntakeSummaryTest {
     fun recordWrittenBeforeSummariesStillReadsAndSaysSoHonestly() =
         IntakeFixture().use { fixture ->
             val scope = fixture.workspace.scope
-            val body = """{"requestKey":"old-key","customerId":"c1","vehicleId":"v1","intake":{"odometerKm":42100}}"""
+            val body =
+                """
+                {"requestKey":"old-key","customerId":"c1","vehicleId":"v1",
+                 "intake":{"odometerKm":42100,"complaint":"Noise","requestedWork":"Inspect brakes"}}
+                """.trimIndent()
             fixture.operations.rows[Triple(scope.ownerKey, scope.memberId, "old-key")] =
                 PendingOperationEntity(
                     scope.ownerKey,
@@ -109,8 +114,20 @@ internal class IntakeSummaryTest {
             val state = fixture.started().state.value
             assertEquals(SubmitState.Uncertain, state.submit)
             assertEquals("42100", state.form.odometer)
+            assertEquals("Noise", state.form.complaint)
+            assertEquals("Inspect brakes", state.form.requestedWork)
             assertTrue(state.unnamed)
         }
+
+    @Test
+    fun editableNotesCombineWithoutDuplicatingOrTruncatingOldDrafts() {
+        val old = IntakeForm(complaint = "Noise", requestedWork = "Check brakes")
+        assertEquals(IntakeForm(complaint = "Noise\nCheck brakes"), old.combineNotes())
+        assertEquals(IntakeForm(complaint = "Noise"), old.copy(requestedWork = "Noise").combineNotes())
+        assertEquals(IntakeForm(complaint = "Check brakes"), old.copy(complaint = "").combineNotes())
+        val full = old.copy(complaint = "a".repeat(IntakeForm.MAX_TEXT))
+        assertEquals(full, full.combineNotes())
+    }
 
     @Test
     fun frozenReadingsShowRecordedValuesAndSummariseBlanks() {
@@ -121,8 +138,10 @@ internal class IntakeSummaryTest {
             readings.recorded.map { it.first },
         )
         assertEquals(TextValue.Literal("Brakes squeal"), readings.recorded[2].second)
-        assertEquals(listOf(R.string.intake_requested_work, R.string.intake_belongings, R.string.intake_existing_damage), readings.blank)
+        assertEquals(listOf(R.string.intake_belongings, R.string.intake_existing_damage), readings.blank)
         assertTrue(recordedReadings(IntakeForm(), Locale.ROOT).recorded.isEmpty())
+        val legacy = recordedReadings(form.copy(requestedWork = "Check brakes"), Locale.ROOT)
+        assertTrue(R.string.intake_requested_work to TextValue.Literal("Check brakes") in legacy.recorded)
     }
 
     @Test
