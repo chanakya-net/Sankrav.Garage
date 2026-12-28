@@ -20,6 +20,9 @@ import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -274,6 +277,37 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithTag("close-thumbnails").performClick()
         compose.onNodeWithTag("photo-more-FuelGauge").performScrollTo().performClick()
         compose.onAllNodesWithText("Take photo").assertCountEquals(2)
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun expandedAndFullScreenControlsTargetOnlyTheSelectedPhoto() {
+        val target = "intake:request:vehicle"
+        photos.bind(ws, target)
+        val task = requireNotNull(photos.task)
+        val first = pending.copy(jobId = target, previewFilePath = "test-preview.jpg", sha256Hex = "test")
+        val second = first.copy(id = "gps", locationSource = "Device", latitude = 12.5, longitude = 77.25)
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(DpSize(320.dp, 800.dp))) {
+                GarageTheme { IntakeGallery(task, listOf(first, second), {}, {}, {}) }
+            }
+        }
+        compose.onNodeWithTag("photo-add-Damage").performScrollTo().performClick()
+        val pin = hasTestTag("photo-map")
+        compose.onNode(pin and hasAnyAncestor(hasTestTag("thumbnail-" + first.id))).assertDoesNotExist()
+        compose.onNode(pin and hasAnyAncestor(hasTestTag("thumbnail-gps"))).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("grid-delete-photo-gps").performClick()
+        compose.runOnIdle {
+            assertEquals(second, task.discarding)
+            assertEquals(null, task.gallery.viewing)
+        }
+        compose.onNodeWithText("Keep photo").performClick()
+        compose.onNodeWithTag("thumbnail-gps").performTouchInput { click() }
+        compose.onNode(pin and hasAnyAncestor(hasTestTag("intake-image-gps"))).assertIsDisplayed()
+        compose.onNodeWithTag("viewer-delete-photo-gps").performClick()
+        compose.runOnIdle { assertEquals(second, task.discarding) }
+        compose.onNodeWithText("Keep photo").performClick()
+        compose.onNodeWithTag("intake-image-gps").assertIsDisplayed()
         compose.runOnIdle { photos.reset() }
     }
 

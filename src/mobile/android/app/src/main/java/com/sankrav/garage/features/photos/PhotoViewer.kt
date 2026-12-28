@@ -324,6 +324,6 @@ private fun IntakeImage(
                 onError = { failed = true },
             )
         }
-        PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
+        LocalPhotoActions(task, item, label, "viewer-")
     }
 }

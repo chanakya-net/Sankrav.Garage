@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -84,7 +85,10 @@ internal fun IntakeGallery(
             }
         Column {
             val footer: (@Composable () -> Unit)? = if (compact) ({ IntakeSources(capture, enabled, pick, location) }) else null
-            IntakeGrid(task, local, selection, columns, enabled, footer)
+            val minimum = Scale.target * 2 + Scale.gap
+            val available = this@BoxWithConstraints.maxWidth - Scale.gap * 2 + Scale.sm
+            val across = (available / (minimum + Scale.sm)).toInt().coerceIn(1, 4)
+            IntakeGrid(task, local, columns, across, enabled, footer)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (!compact) IntakeSources(capture, enabled, pick, location)
             Button(
@@ -284,20 +288,32 @@ private fun LocalPreview(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        Surface(
-            onClick = { task.discarding = item },
-            modifier = Modifier.align(Alignment.TopEnd).padding(Scale.xs).testTag("delete-photo-" + item.id),
-            shape = Scale.pill,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_remove_photo),
-                stringResource(R.string.photos_discard),
-                Modifier.padding(Scale.sm).size(Scale.icon),
-            )
-        }
-        PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
+        LocalPhotoActions(task, item, label, corner = Alignment.BottomEnd)
     }
+}
+
+@Composable
+internal fun BoxScope.LocalPhotoActions(
+    task: PhotoTask,
+    item: OutboxItem,
+    label: String,
+    prefix: String = "",
+    corner: Alignment = Alignment.BottomStart,
+) {
+    Surface(
+        onClick = { task.discarding = item },
+        enabled = !task.deleting && !task.lost,
+        modifier = Modifier.align(Alignment.TopEnd).padding(Scale.xs).testTag(prefix + "delete-photo-" + item.id),
+        shape = Scale.pill,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_remove_photo),
+            stringResource(R.string.photos_discard),
+            Modifier.padding(Scale.sm).size(Scale.icon),
+        )
+    }
+    PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(corner))
 }
 
 @Composable
@@ -327,15 +343,23 @@ private fun ThumbnailRow(
             Surface(
                 onClick = { view(item) },
                 shape = Scale.corner,
-                modifier = Modifier.weight(1f).aspectRatio(1f).testTag("thumbnail-" + item.id),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                        .testTag("thumbnail-" + item.id),
             ) {
-                AsyncImage(
-                    model = task.preview(item),
-                    imageLoader = task.processor.images,
-                    contentDescription = kindLabel(item.photoKind),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                val label = kindLabel(item.photoKind)
+                Box(Modifier.fillMaxSize()) {
+                    AsyncImage(
+                        model = task.preview(item),
+                        imageLoader = task.processor.images,
+                        contentDescription = label,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    LocalPhotoActions(task, item, label, "grid-")
+                }
             }
         }
         repeat(across - items.size) { Spacer(Modifier.weight(1f)) }
@@ -346,11 +370,12 @@ private fun ThumbnailRow(
 private fun ColumnScope.IntakeGrid(
     task: PhotoTask,
     local: List<OutboxItem>,
-    selection: GallerySelection,
     columns: Int,
+    across: Int,
     enabled: Boolean,
     footer: (@Composable () -> Unit)?,
 ) {
+    val selection = task.gallery
     val grid = rememberLazyGridState()
     val (ready, pending) = local.partition { it.readyForIntake() }
     BackHandler(selection.expanded != null) { selection.expanded = null }
@@ -386,7 +411,6 @@ private fun ColumnScope.IntakeGrid(
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     ExpandedTitle(open, group.size) { selection.expanded = null }
                 }
-                val across = if (columns == 1) 2 else columns + 1
                 items(group.chunked(across), span = { GridItemSpan(maxLineSpan) }) { batch ->
                     ThumbnailRow(task, batch, across) { selection.viewing = it.id }
                 }
