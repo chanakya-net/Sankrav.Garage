@@ -17,6 +17,7 @@ import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -266,7 +267,10 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithTag("thumbnail-second").performScrollTo().performClick()
         compose.onNodeWithTag("intake-image-second").assertIsDisplayed()
         compose.onNodeWithText("2/2").assertIsDisplayed()
-        compose.onNodeWithText("No location").assertIsNotEnabled()
+        compose
+            .onNodeWithTag("viewer-location")
+            .assertContentDescriptionEquals("No location")
+            .assertIsNotEnabled()
         compose.onNodeWithTag("intake-viewer").performTouchInput { swipeRight() }
         compose.onNodeWithTag("intake-image-" + first.id).assertIsDisplayed()
         compose.runOnIdle { mounted = false }
@@ -305,11 +309,17 @@ internal class PhotoCategoriesTest {
         }
         compose.onNodeWithText("Keep photo").performClick()
         compose.onNodeWithTag("thumbnail-gps").performTouchInput { click() }
-        compose.onNodeWithText("Open in map").assertIsDisplayed()
+        compose.onNodeWithText("Open in map").assertDoesNotExist()
+        compose.onNodeWithText("Delete from phone").assertDoesNotExist()
         val delete = compose.onNodeWithTag("viewer-delete-photo-gps")
         val map = compose.onNodeWithTag("viewer-location")
+        delete.assertContentDescriptionEquals("Delete from phone")
+        map.assertContentDescriptionEquals("Open in map").assertIsDisplayed()
         val bounds = delete.fetchSemanticsNode().boundsInRoot
         val mapBounds = map.fetchSemanticsNode().boundsInRoot
+        val image = compose.onNodeWithTag("intake-image-gps").fetchSemanticsNode()
+        assertTrue(bounds.top >= image.boundsInRoot.bottom)
+        assertTrue(bounds.width < image.size.width / 4)
         assertTrue(bounds.right < mapBounds.left)
         assertTrue(mapBounds.center.y in bounds.top..bounds.bottom)
         delete.assertIsDisplayed().performClick()

@@ -9,21 +9,18 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -289,12 +286,15 @@ internal fun IntakePhotoViewer(
     PhotoStage(
         close = close,
         media = {
-            HorizontalPager(
-                state = pager,
-                key = { photos[it].id },
-                modifier = Modifier.fillMaxSize().testTag("intake-viewer"),
-            ) { page ->
-                IntakeImage(task, photos[page])
+            Column(Modifier.fillMaxSize()) {
+                HorizontalPager(
+                    state = pager,
+                    key = { photos[it].id },
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("intake-viewer"),
+                ) { page ->
+                    IntakeImage(task, photos[page])
+                }
+                ViewerActions(task, photos[index], pager.isScrollInProgress)
             }
         },
         actions = {
@@ -313,7 +313,7 @@ internal fun IntakePhotoViewer(
                         Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
                     }
                 }
-                ViewerActions(task, photos[index], pager.isScrollInProgress, close)
+                Action(R.string.photos_guide_done, Style.Link, onClick = close)
             }
         },
     )
@@ -346,37 +346,30 @@ private fun ViewerActions(
     task: PhotoTask,
     item: OutboxItem,
     scrolling: Boolean,
-    close: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val open = photoMapAction(item.locationSource, item.latitude, item.longitude, kindLabel(item.photoKind))
+    val enabled = !scrolling && !task.deleting && !task.lost
     Row(
-        Modifier.fillMaxWidth().padding(top = Scale.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Scale.gap),
+        Modifier.fillMaxWidth().padding(horizontal = Scale.xs),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Button(
+        IconButton(
             onClick = { task.discarding = item },
-            enabled = !scrolling && !task.deleting && !task.lost,
-            modifier = Modifier.weight(1f).heightIn(min = Scale.target).testTag("viewer-delete-photo-" + item.id),
-            shape = Scale.corner,
-            colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
-            contentPadding = PaddingValues(Scale.sm),
+            enabled = enabled,
+            modifier = Modifier.size(Scale.target).testTag("viewer-delete-photo-" + item.id),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.error),
         ) {
-            Icon(painterResource(R.drawable.ic_remove_photo), null, Modifier.size(Scale.icon))
-            Text(stringResource(R.string.photos_discard), Modifier.padding(start = Scale.sm))
+            Icon(painterResource(R.drawable.ic_remove_photo), stringResource(R.string.photos_discard), Modifier.size(Scale.iconLg))
         }
-        Button(
+        IconButton(
             onClick = { open?.invoke() },
-            enabled = open != null && !scrolling && !task.deleting && !task.lost,
-            modifier = Modifier.weight(1f).heightIn(min = Scale.target).testTag("viewer-location"),
-            shape = Scale.corner,
-            contentPadding = PaddingValues(Scale.sm),
+            enabled = enabled && open != null,
+            modifier = Modifier.size(Scale.target).testTag("viewer-location"),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.primary),
         ) {
-            Icon(painterResource(R.drawable.ic_location), null, Modifier.size(Scale.icon))
             val label = if (open == null) R.string.photos_no_location_short else R.string.photos_details_open_map
-            Text(stringResource(label), Modifier.padding(start = Scale.sm))
+            Icon(painterResource(R.drawable.ic_location), stringResource(label), Modifier.size(Scale.iconLg))
         }
     }
-    Action(R.string.photos_guide_done, Style.Link, onClick = close)
 }
