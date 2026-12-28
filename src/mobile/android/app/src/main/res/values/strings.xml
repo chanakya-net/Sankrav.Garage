@@ -794,4 +794,9 @@
     <string name="dashboard_your_jobs">Your jobs</string>
     <string name="customer_vehicle_updates">WhatsApp vehicle updates from %1$s</string>
     <string name="customer_ask_first">Ask first. Turn off if declined.</string>
+    <string name="vehicle_fuel_type">Fuel type</string>
+    <string name="vehicle_fuel_petrol">Petrol</string>
+    <string name="vehicle_fuel_diesel">Diesel</string>
+    <string name="vehicle_fuel_electric">Electric</string>
+    <string name="vehicle_fuel_hybrid">Hybrid</string>
 </resources>

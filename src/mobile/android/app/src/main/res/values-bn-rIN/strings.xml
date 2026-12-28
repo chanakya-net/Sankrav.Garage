@@ -794,4 +794,9 @@
     <string name="dashboard_your_jobs">আপনার কাজ</string>
     <string name="customer_vehicle_updates">%1$s থেকে গাড়ির আপডেট WhatsApp-এ</string>
     <string name="customer_ask_first">আগে জিজ্ঞেস করুন। না বললে বন্ধ করুন।</string>
+    <string name="vehicle_fuel_type">জ্বালানির ধরন</string>
+    <string name="vehicle_fuel_petrol">পেট্রোল</string>
+    <string name="vehicle_fuel_diesel">ডিজেল</string>
+    <string name="vehicle_fuel_electric">ইলেকট্রিক</string>
+    <string name="vehicle_fuel_hybrid">হাইব্রিড</string>
 </resources>

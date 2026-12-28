@@ -87,7 +87,7 @@ internal fun NewCustomerContent(
     handler: CustomerSheetHandler,
     workshop: String,
 ) {
-    NewCustomerHeader(handler::dismiss)
+    EntrySheetHeader(stringResource(R.string.intake_new_customer), "close-new-customer", handler::dismiss)
     CustomerFields(sheet.form, sheet.errors, !sheet.busy, handler::changeCustomer, handler::saveCustomer, creating = true)
     CustomerConsentCard(sheet.form, workshop, !sheet.busy, handler::changeCustomer)
     SheetNotice(sheet.notice)

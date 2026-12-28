@@ -70,7 +70,7 @@ public sealed class VehiclesController(IMessageBus bus) : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<VehicleDto>>(
-            new CreateVehicleCommand(request.CustomerId, request.RegistrationNumber, request.MakeModel),
+            new CreateVehicleCommand(request.CustomerId, request.RegistrationNumber, request.MakeModel, request.FuelType),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status201Created);
     }
@@ -85,7 +85,7 @@ public sealed class VehiclesController(IMessageBus bus) : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
         var result = await bus.InvokeAsync<ErrorOr<VehicleDto>>(
-            new UpdateVehicleCommand(vehicleId, request.CustomerId, request.RegistrationNumber, request.MakeModel),
+            new UpdateVehicleCommand(vehicleId, request.CustomerId, request.RegistrationNumber, request.MakeModel, request.FuelType),
             cancellationToken);
         return result.ToActionResult(this, StatusCodes.Status200OK);
     }
@@ -120,4 +120,4 @@ public sealed class UpdateCustomerRequest
     public bool HasEmail { get; private set; }
 }
 
-public sealed record VehicleRequest(Guid CustomerId, string RegistrationNumber, string? MakeModel = null);
+public sealed record VehicleRequest(Guid CustomerId, string RegistrationNumber, string? MakeModel = null, string? FuelType = null);

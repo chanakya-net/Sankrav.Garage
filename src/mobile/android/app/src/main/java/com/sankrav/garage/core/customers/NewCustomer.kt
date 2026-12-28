@@ -38,15 +38,19 @@ import com.sankrav.garage.theme.Tone
 import com.sankrav.garage.theme.toneColors
 
 @Composable
-internal fun NewCustomerHeader(onClose: () -> Unit) {
+internal fun EntrySheetHeader(
+    title: String,
+    closeTag: String,
+    onClose: () -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            stringResource(R.string.intake_new_customer),
+            title,
             Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        IconButton(onClick = onClose, modifier = Modifier.testTag("close-new-customer")) {
+        IconButton(onClick = onClose, modifier = Modifier.testTag(closeTag)) {
             Icon(
                 painterResource(R.drawable.ic_close),
                 stringResource(R.string.app_close),

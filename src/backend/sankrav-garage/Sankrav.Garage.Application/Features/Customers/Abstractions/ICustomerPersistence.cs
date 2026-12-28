@@ -23,7 +23,7 @@ public sealed record CustomerUpdateInput(
     public string? MessagesNotice { get; init; }
 }
 
-public sealed record VehicleInput(Guid CustomerId, string RegistrationNumber, string? MakeModel);
+public sealed record VehicleInput(Guid CustomerId, string RegistrationNumber, string? MakeModel, string? FuelType = null);
 
 public sealed record VehicleUpdateInput(
     Guid WorkshopId,

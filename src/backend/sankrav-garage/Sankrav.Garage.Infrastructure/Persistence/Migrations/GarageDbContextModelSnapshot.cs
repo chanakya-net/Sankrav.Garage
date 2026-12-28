@@ -16,7 +16,7 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227110442_CustomerMessageKinds";
+    public override string LastMigrationId => "20261228083258_VehicleFuelType";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2100,6 +2100,11 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("customer_id");
 
+                b.Property<string>("FuelType")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("fuel_type");
+
                 b.Property<string>("MakeModel")
                     .HasMaxLength(120)
                     .HasColumnType("character varying(120)")
@@ -2137,7 +2142,10 @@ partial class GarageDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("WorkshopId", "RegistrationNormalized")
                     .HasDatabaseName("ix_vehicles_workshop_registration");
 
-                b.ToTable("vehicles");
+                b.ToTable("vehicles", t =>
+                    {
+                        t.HasCheckConstraint("ck_vehicles_fuel_type", "fuel_type IN ('petrol', 'diesel', 'electric', 'hybrid')");
+                    });
             });
 
         modelBuilder.Entity("Sankrav.Garage.Domain.Entities.WorkEntry", b =>

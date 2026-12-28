@@ -794,4 +794,9 @@
     <string name="dashboard_your_jobs">మీ పనులు</string>
     <string name="customer_vehicle_updates">%1$s నుంచి WhatsAppలో వాహన సమాచారం</string>
     <string name="customer_ask_first">ముందుగా అడగండి. వద్దంటే ఆఫ్ చేయండి.</string>
+    <string name="vehicle_fuel_type">ఇంధన రకం</string>
+    <string name="vehicle_fuel_petrol">పెట్రోల్</string>
+    <string name="vehicle_fuel_diesel">డీజిల్</string>
+    <string name="vehicle_fuel_electric">ఎలక్ట్రిక్</string>
+    <string name="vehicle_fuel_hybrid">హైబ్రిడ్</string>
 </resources>

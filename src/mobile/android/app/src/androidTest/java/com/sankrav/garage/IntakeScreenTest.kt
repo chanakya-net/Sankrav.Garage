@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -42,7 +43,9 @@ import com.sankrav.garage.core.customers.CustomerErrors
 import com.sankrav.garage.core.customers.CustomerForm
 import com.sankrav.garage.core.customers.CustomerSheet
 import com.sankrav.garage.core.customers.CustomerSheetHost
+import com.sankrav.garage.core.customers.FuelType
 import com.sankrav.garage.core.customers.NewCustomerContent
+import com.sankrav.garage.core.customers.VehicleForm
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.features.intake.IntakeNavigation
 import com.sankrav.garage.features.intake.IntakeScreen
@@ -209,6 +212,25 @@ internal class IntakeScreenTest {
         compose.onAllNodesWithTag("use-customer").assertCountEquals(2)
         compose.onNodeWithTag("create-anyway").performClick()
         compose.runOnIdle { assertTrue("createAnyway" in sheets.calls) }
+    }
+
+    @Test
+    fun newVehicleFuelChoicePreservesDetailsAndCloseDoesNotSave() {
+        val form = VehicleForm("KA01AB1234", "Swift")
+        show(IntakeSamples.picking(), sheet = CustomerSheet.NewVehicle(IntakeSamples.ravi, form))
+        compose.onNodeWithText("Petrol").assertIsSelected()
+        compose.onNodeWithText("Electric").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(form.copy(fuelType = FuelType.Electric), sheets.lastVehicle) }
+        compose.onNodeWithTag("close-new-vehicle").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("changeVehicle", "dismiss"), sheets.calls) }
+    }
+
+    @Test
+    fun newVehicleDisablesFuelSelectionDuringSave() {
+        val form = VehicleForm(fuelType = FuelType.Hybrid)
+        show(IntakeSamples.picking(), sheet = CustomerSheet.NewVehicle(IntakeSamples.ravi, form, busy = true))
+        compose.onNodeWithText("Hybrid").assertIsSelected().assertIsNotEnabled()
+        compose.onNodeWithText("Diesel").assertIsNotEnabled()
     }
 
     @Test

@@ -794,4 +794,9 @@
     <string name="dashboard_your_jobs">உங்கள் வேலைகள்</string>
     <string name="customer_vehicle_updates">%1$s வழங்கும் வாகனத் தகவல்கள் WhatsApp வழியாக</string>
     <string name="customer_ask_first">முதலில் கேளுங்கள். மறுத்தால் அணைக்கவும்.</string>
+    <string name="vehicle_fuel_type">எரிபொருள் வகை</string>
+    <string name="vehicle_fuel_petrol">பெட்ரோல்</string>
+    <string name="vehicle_fuel_diesel">டீசல்</string>
+    <string name="vehicle_fuel_electric">மின்சாரம்</string>
+    <string name="vehicle_fuel_hybrid">ஹைபிரிட்</string>
 </resources>

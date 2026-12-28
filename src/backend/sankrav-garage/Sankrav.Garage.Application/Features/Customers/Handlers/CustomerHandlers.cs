@@ -156,7 +156,7 @@ public sealed class UpdateCustomerCommandHandler(
     }
 }
 
-public sealed record CreateVehicleCommand(Guid CustomerId, string RegistrationNumber, string? MakeModel);
+public sealed record CreateVehicleCommand(Guid CustomerId, string RegistrationNumber, string? MakeModel, string? FuelType = null);
 
 public sealed class CreateVehicleCommandValidator : AbstractValidator<CreateVehicleCommand>
 {
@@ -165,6 +165,7 @@ public sealed class CreateVehicleCommandValidator : AbstractValidator<CreateVehi
         RuleFor(x => x.CustomerId).NotEmpty();
         RuleFor(x => x.RegistrationNumber).NotEmpty().MaximumLength(Vehicle.RegistrationMaxLength);
         RuleFor(x => x.MakeModel).MaximumLength(Vehicle.MakeModelMaxLength);
+        RuleFor(x => x.FuelType).Must(Vehicle.IsValidFuelType);
     }
 }
 
@@ -184,13 +185,18 @@ public sealed class CreateVehicleCommandHandler(
 
         return await persistence.CreateVehicleAsync(
             scope.Value.WorkshopId,
-            new VehicleInput(command.CustomerId, command.RegistrationNumber, command.MakeModel),
+            new VehicleInput(command.CustomerId, command.RegistrationNumber, command.MakeModel, command.FuelType),
             timeProvider.GetUtcNow(),
             cancellationToken);
     }
 }
 
-public sealed record UpdateVehicleCommand(Guid VehicleId, Guid CustomerId, string RegistrationNumber, string? MakeModel);
+public sealed record UpdateVehicleCommand(
+    Guid VehicleId,
+    Guid CustomerId,
+    string RegistrationNumber,
+    string? MakeModel,
+    string? FuelType = null);
 
 public sealed class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehicleCommand>
 {
@@ -200,6 +206,7 @@ public sealed class UpdateVehicleCommandValidator : AbstractValidator<UpdateVehi
         RuleFor(x => x.CustomerId).NotEmpty();
         RuleFor(x => x.RegistrationNumber).NotEmpty().MaximumLength(Vehicle.RegistrationMaxLength);
         RuleFor(x => x.MakeModel).MaximumLength(Vehicle.MakeModelMaxLength);
+        RuleFor(x => x.FuelType).Must(Vehicle.IsValidFuelType);
     }
 }
 
@@ -221,7 +228,7 @@ public sealed class UpdateVehicleCommandHandler(
             new VehicleUpdateInput(
                 scope.Value.WorkshopId,
                 command.VehicleId,
-                new VehicleInput(command.CustomerId, command.RegistrationNumber, command.MakeModel),
+                new VehicleInput(command.CustomerId, command.RegistrationNumber, command.MakeModel, command.FuelType),
                 timeProvider.GetUtcNow(),
                 scope.Value.MemberId),
             cancellationToken);

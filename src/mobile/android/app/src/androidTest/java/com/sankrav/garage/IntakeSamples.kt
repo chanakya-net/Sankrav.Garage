@@ -143,6 +143,7 @@ internal class RecordingIntakeActions : IntakeActions {
 }
 
 internal class RecordingSheetHandler : CustomerSheetHandler {
+    var lastVehicle: VehicleForm? = null
     val calls = mutableListOf<String>()
 
     override fun dismiss() {
@@ -154,6 +155,7 @@ internal class RecordingSheetHandler : CustomerSheetHandler {
     }
 
     override fun changeVehicle(form: VehicleForm) {
+        lastVehicle = form
         calls += "changeVehicle"
     }
 
