@@ -293,7 +293,7 @@ private fun LocalPreview(
 }
 
 @Composable
-internal fun BoxScope.LocalPhotoActions(
+private fun BoxScope.LocalPhotoActions(
     task: PhotoTask,
     item: OutboxItem,
     label: String,
@@ -305,7 +305,8 @@ internal fun BoxScope.LocalPhotoActions(
         enabled = !task.deleting && !task.lost,
         modifier = Modifier.align(Alignment.TopEnd).padding(Scale.xs).testTag(prefix + "delete-photo-" + item.id),
         shape = Scale.pill,
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Icon(
             painterResource(R.drawable.ic_remove_photo),

@@ -9,18 +9,24 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -299,7 +305,7 @@ internal fun IntakePhotoViewer(
                         Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
                     }
                 }
-                Action(R.string.photos_guide_done, Style.Link, onClick = close)
+                ViewerActions(task, photos[index], pager.isScrollInProgress, close)
             }
         },
     )
@@ -324,6 +330,40 @@ private fun IntakeImage(
                 onError = { failed = true },
             )
         }
-        LocalPhotoActions(task, item, label, "viewer-")
+        PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomStart))
+    }
+}
+
+@Composable
+private fun ViewerActions(
+    task: PhotoTask,
+    item: OutboxItem,
+    scrolling: Boolean,
+    close: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(top = Scale.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Scale.gap),
+    ) {
+        Button(
+            onClick = { task.discarding = item },
+            enabled = !scrolling && !task.deleting && !task.lost,
+            modifier = Modifier.weight(2f).heightIn(min = Scale.target).testTag("viewer-delete-photo-" + item.id),
+            shape = Scale.corner,
+            colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
+            contentPadding = PaddingValues(Scale.sm),
+        ) {
+            Icon(painterResource(R.drawable.ic_remove_photo), null, Modifier.size(Scale.icon))
+            Text(stringResource(R.string.photos_discard), Modifier.padding(start = Scale.sm))
+        }
+        TextButton(
+            onClick = close,
+            modifier = Modifier.weight(1f).heightIn(min = Scale.target),
+            shape = Scale.corner,
+        ) {
+            Text(stringResource(R.string.photos_guide_done))
+        }
     }
 }

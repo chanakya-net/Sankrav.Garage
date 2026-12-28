@@ -319,8 +319,8 @@ internal fun PhotoLocation(
         },
         modifier = modifier.padding(Scale.xs).testTag("photo-map"),
         shape = Scale.pill,
-        color = scheme.inverseSurface,
-        contentColor = scheme.inverseOnSurface,
+        color = scheme.primary,
+        contentColor = scheme.onPrimary,
     ) {
         Icon(
             painterResource(R.drawable.ic_location),

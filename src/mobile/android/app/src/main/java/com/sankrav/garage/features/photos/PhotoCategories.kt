@@ -272,8 +272,8 @@ internal fun LocationButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.size(Scale.control),
         shape = Scale.tile,
-        color = scheme.surfaceContainerLow,
-        contentColor = scheme.onSurfaceVariant,
+        color = scheme.primaryContainer,
+        contentColor = scheme.onPrimaryContainer,
         border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

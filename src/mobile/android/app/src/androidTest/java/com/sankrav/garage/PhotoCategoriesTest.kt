@@ -304,7 +304,12 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithText("Keep photo").performClick()
         compose.onNodeWithTag("thumbnail-gps").performTouchInput { click() }
         compose.onNode(pin and hasAnyAncestor(hasTestTag("intake-image-gps"))).assertIsDisplayed()
-        compose.onNodeWithTag("viewer-delete-photo-gps").performClick()
+        val delete = compose.onNodeWithTag("viewer-delete-photo-gps")
+        val done = compose.onNodeWithText("Done")
+        val bounds = delete.fetchSemanticsNode().boundsInRoot
+        val doneBounds = done.fetchSemanticsNode().boundsInRoot
+        assertTrue(doneBounds.center.y in bounds.top..bounds.bottom)
+        delete.assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(second, task.discarding) }
         compose.onNodeWithText("Keep photo").performClick()
         compose.onNodeWithTag("intake-image-gps").assertIsDisplayed()
