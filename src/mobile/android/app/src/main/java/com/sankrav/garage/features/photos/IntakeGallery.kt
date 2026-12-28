@@ -1,12 +1,15 @@
 package com.sankrav.garage.features.photos
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,15 +20,18 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,8 +72,7 @@ internal fun IntakeGallery(
 ) {
     val capture = task.capture
     val enabled = !capture.busy && !capture.pickerOpen && !capture.choosing && !task.deleting && !LocalBusy.current
-    val (ready, pending) = local.partition { it.readyForIntake() }
-    var adding by remember { mutableStateOf<Kind?>(null) }
+    val selection = task.gallery
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < Scale.short || density.fontScale > 1.5f
@@ -78,28 +83,8 @@ internal fun IntakeGallery(
                 else -> 2
             }
         Column {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.weight(1f).fillMaxWidth().testTag("intake-photo-grid"),
-                contentPadding = PaddingValues(horizontal = Scale.gap, vertical = Scale.field),
-                verticalArrangement = Arrangement.spacedBy(Scale.field),
-                horizontalArrangement = Arrangement.spacedBy(Scale.field),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-                        GalleryStatus(task)
-                        GuidedInspectionCard(task, ready.map { it.photoKind })
-                    }
-                }
-                items(pending, key = { it.id }) { PendingTile(task, it, task.workspace.workshop.timeZone ?: "UTC") }
-                items(intakeKinds, key = { it.name }) { kind ->
-                    val photos = ready.filter { it.photoKind == kind.name }
-                    CategoryCard(task, kind, photos, enabled) { adding = kind }
-                }
-                if (compact) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { IntakeSources(capture, enabled, pick, location) }
-                }
-            }
+            val footer: (@Composable () -> Unit)? = if (compact) ({ IntakeSources(capture, enabled, pick, location) }) else null
+            IntakeGrid(task, local, selection, columns, enabled, footer)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (!compact) IntakeSources(capture, enabled, pick, location)
             Button(
@@ -118,16 +103,37 @@ internal fun IntakeGallery(
             }
         }
     }
+    GalleryDialogs(selection, task, local, pick, enabled)
+}
+
+@Composable
+private fun GalleryDialogs(
+    selection: GallerySelection,
+    task: PhotoTask,
+    local: List<OutboxItem>,
+    pick: () -> Unit,
+    enabled: Boolean,
+) {
+    val capture = task.capture
+    selection.viewing?.let { selected ->
+        val photos = local.filter { it.readyForIntake() && it.photoKind == selection.expanded?.name }
+        val index = photos.indexOfFirst { it.id == selected }
+        if (index >= 0) {
+            IntakePhotoViewer(task, photos, index) { selection.viewing = null }
+        } else {
+            LaunchedEffect(selected) { selection.viewing = null }
+        }
+    }
     task.discarding?.let { DiscardConfirmation(task) }
-    adding?.let { kind ->
-        GarageSheet({ adding = null }, title = stringResource(kind.label)) {
+    selection.adding?.let { kind ->
+        GarageSheet({ selection.adding = null }, title = stringResource(kind.label)) {
             GalleryButton(Modifier.fillMaxWidth(), enabled) {
-                adding = null
+                selection.adding = null
                 capture.filter = kind
                 pick()
             }
             CaptureButton(Modifier.fillMaxWidth(), enabled) {
-                adding = null
+                selection.adding = null
                 capture.filter = kind
                 capture.start(false)
             }
@@ -167,13 +173,15 @@ private fun CategoryCard(
     kind: Kind,
     photos: List<OutboxItem>,
     enabled: Boolean,
+    toggle: () -> Unit,
     add: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(kind.label)
     val count = localizedCount(photos.size.toLong())
+    val pager = rememberPagerState { photos.size }
     Surface(
-        onClick = add,
+        onClick = if (photos.isEmpty()) add else toggle,
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().testTag("photo-add-" + kind.name),
         shape = Scale.tile,
@@ -184,7 +192,6 @@ private fun CategoryCard(
         if (photos.isEmpty()) {
             EmptyCategory(label, kind == Kind.Outside)
         } else {
-            val pager = rememberPagerState { photos.size }
             Column {
                 HorizontalPager(state = pager, key = { photos[it].id }) { page ->
                     LocalPreview(task, photos[page], label)
@@ -203,7 +210,13 @@ private fun CategoryCard(
                         Text(progress, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                         photos.getOrNull(pager.currentPage)?.let { ImportTime(it, task.workspace.workshop.timeZone ?: "UTC") }
                     }
-                    Icon(painterResource(R.drawable.ic_add), stringResource(R.string.photos_add), Modifier.size(Scale.icon))
+                    IconButton(
+                        onClick = add,
+                        enabled = enabled,
+                        modifier = Modifier.testTag("photo-more-" + kind.name),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.photos_add), Modifier.size(Scale.icon))
+                    }
                 }
             }
         }
@@ -233,7 +246,7 @@ private fun EmptyCategory(
                 }
             }
         }
-        Column(Modifier.padding(Scale.field)) {
+        Column(Modifier.padding(Scale.field).heightIn(min = Scale.target), verticalArrangement = Arrangement.Center) {
             Text(label, style = MaterialTheme.typography.titleSmall)
             val add = stringResource(R.string.photos_add)
             val progress = if (outside) localizedCount(0) + "/" + localizedCount(OUTSIDE_TARGET.toLong()) else add
@@ -285,4 +298,108 @@ private fun LocalPreview(
         }
         PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
     }
+}
+
+@Composable
+private fun ExpandedTitle(
+    kind: Kind,
+    count: Int,
+    close: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        val title = stringResource(kind.label) + " (" + localizedCount(count.toLong()) + ")"
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        IconButton(onClick = close, modifier = Modifier.testTag("close-thumbnails")) {
+            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.app_close))
+        }
+    }
+}
+
+@Composable
+private fun ThumbnailRow(
+    task: PhotoTask,
+    items: List<OutboxItem>,
+    across: Int,
+    view: (OutboxItem) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+        items.forEach { item ->
+            Surface(
+                onClick = { view(item) },
+                shape = Scale.corner,
+                modifier = Modifier.weight(1f).aspectRatio(1f).testTag("thumbnail-" + item.id),
+            ) {
+                AsyncImage(
+                    model = task.preview(item),
+                    imageLoader = task.processor.images,
+                    contentDescription = kindLabel(item.photoKind),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        repeat(across - items.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+@Composable
+private fun ColumnScope.IntakeGrid(
+    task: PhotoTask,
+    local: List<OutboxItem>,
+    selection: GallerySelection,
+    columns: Int,
+    enabled: Boolean,
+    footer: (@Composable () -> Unit)?,
+) {
+    val grid = rememberLazyGridState()
+    val (ready, pending) = local.partition { it.readyForIntake() }
+    BackHandler(selection.expanded != null) { selection.expanded = null }
+    val open = selection.expanded
+    val group = ready.filter { it.photoKind == open?.name }
+    LaunchedEffect(open, group.isEmpty()) {
+        if (open != null) {
+            if (group.isEmpty()) selection.expanded = null else grid.scrollToItem(1 + pending.size + intakeKinds.indexOf(open))
+        }
+    }
+    LazyVerticalGrid(
+        state = grid,
+        columns = GridCells.Fixed(columns),
+        modifier = Modifier.weight(1f).fillMaxWidth().testTag("intake-photo-grid"),
+        contentPadding = PaddingValues(horizontal = Scale.gap, vertical = Scale.field),
+        verticalArrangement = Arrangement.spacedBy(Scale.field),
+        horizontalArrangement = Arrangement.spacedBy(Scale.field),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+                GalleryStatus(task)
+                GuidedInspectionCard(task, ready.map { it.photoKind })
+            }
+        }
+        items(pending, key = { it.id }) { PendingTile(task, it, task.workspace.workshop.timeZone ?: "UTC") }
+        intakeKinds.chunked(columns).forEach { row ->
+            items(row, key = { it.name }) { kind ->
+                val photos = ready.filter { it.photoKind == kind.name }
+                val toggle = { selection.expanded = if (open == kind) null else kind }
+                CategoryCard(task, kind, photos, enabled, toggle) { selection.adding = kind }
+            }
+            if (open != null && open in row && group.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    ExpandedTitle(open, group.size) { selection.expanded = null }
+                }
+                val across = if (columns == 1) 2 else columns + 1
+                items(group.chunked(across), span = { GridItemSpan(maxLineSpan) }) { batch ->
+                    ThumbnailRow(task, batch, across) { selection.viewing = it.id }
+                }
+            }
+        }
+        if (footer != null) {
+            item(span = { GridItemSpan(maxLineSpan) }) { footer() }
+        }
+    }
+}
+
+internal class GallerySelection {
+    var expanded by mutableStateOf<Kind?>(null)
+    var adding by mutableStateOf<Kind?>(null)
+    var viewing by mutableStateOf<String?>(null)
 }

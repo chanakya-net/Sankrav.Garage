@@ -26,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
@@ -242,6 +244,36 @@ internal class PhotoCategoriesTest {
         }
         compose.onNodeWithText("7/7 completed").assertIsDisplayed()
         compose.onNodeWithTag("delete-photo-inside").performScrollTo().assertIsDisplayed()
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun populatedCardBrowsesOnlyItsOwnPhotosAndPlusAddsAnother() {
+        val target = "intake:request:vehicle"
+        photos.bind(ws, target)
+        val task = requireNotNull(photos.task)
+        val first = pending.copy(jobId = target, previewFilePath = "test-preview.jpg", sha256Hex = "test", photoKind = "FuelGauge")
+        val items = listOf(first, first.copy(id = "second"), first.copy(id = "other", photoKind = "Outside"))
+        var mounted by mutableStateOf(true)
+        compose.setGarageContent { GarageTheme { if (mounted) IntakeGallery(task, items, {}, {}, {}) } }
+        compose.onNodeWithTag("photo-add-FuelGauge").performClick()
+        compose.onNodeWithTag("intake-viewer").assertDoesNotExist()
+        compose.onNodeWithTag("thumbnail-other").assertDoesNotExist()
+        compose.onNodeWithTag("thumbnail-second").performScrollTo().performClick()
+        compose.onNodeWithTag("intake-image-second").assertIsDisplayed()
+        compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.onNodeWithTag("intake-viewer").performTouchInput { swipeRight() }
+        compose.onNodeWithTag("intake-image-" + first.id).assertIsDisplayed()
+        compose.runOnIdle { mounted = false }
+        compose.onNodeWithTag("intake-viewer").assertDoesNotExist()
+        compose.runOnIdle { mounted = true }
+        compose.onNodeWithTag("intake-image-" + first.id).assertIsDisplayed()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("intake-viewer").assertDoesNotExist()
+        compose.onNodeWithTag("thumbnail-second").assertIsDisplayed()
+        compose.onNodeWithTag("close-thumbnails").performClick()
+        compose.onNodeWithTag("photo-more-FuelGauge").performScrollTo().performClick()
+        compose.onAllNodesWithText("Take photo").assertCountEquals(2)
         compose.runOnIdle { photos.reset() }
     }
 

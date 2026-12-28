@@ -104,8 +104,8 @@ internal fun IntakePhotos(
         val capture = task.capture
         val pick = { model.picker.open(task) }
         val location = locationControls(task, onEntry = true)
-        val local by task.local.collectAsStateWithLifecycle(emptyList())
-        IntakeGallery(task, local, pick, location, next)
+        val local by task.local.collectAsStateWithLifecycle(initialValue = null)
+        local?.let { IntakeGallery(task, it, pick, location, next) }
         if (capture.camera) PhotoCamera(capture, pick, location)
         if (capture.choosing) KindSheet(capture)
     }

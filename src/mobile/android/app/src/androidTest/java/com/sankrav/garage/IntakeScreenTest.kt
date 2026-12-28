@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -184,17 +185,16 @@ internal class IntakeScreenTest {
     fun bookPostureKeepsSearchBesideTheForm() {
         size = DpSize(840.dp, 700.dp)
         show(IntakeSamples.details(SubmitState.Idle), posture = Fold(DpRect(416.dp, 0.dp, 424.dp, 700.dp), vertical = true))
-        compose.onNodeWithTag("customer-search").assertIsDisplayed()
+        compose.onNodeWithTag("customer-search").assertIsDisplayed().assertIsNotFocused()
         compose.onNodeWithTag("intake-details-pane").assertIsDisplayed()
         compose.onNodeWithTag("intake-next").assertIsDisplayed()
         compose.onNodeWithTag("change-vehicle").assertDoesNotExist()
     }
 
     @Test
-    fun unfoldingKeepsTheSearchFieldFocused() {
+    fun customerSearchStartsFocusedAndStaysFocusedWhenUnfolding() {
         show(IntakeSamples.picking())
         val search = compose.onNode(hasTestTag("customer-search") and hasSetTextAction())
-        search.performClick()
         search.assertIsFocused()
         size = DpSize(960.dp, 840.dp)
         compose.waitForIdle()

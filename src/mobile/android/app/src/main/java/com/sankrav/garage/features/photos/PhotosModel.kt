@@ -123,6 +123,7 @@ internal class PhotoTask(
     private var brokenUntil = 0L
     var removalMessage by mutableStateOf<Int?>(null)
         private set
+    val gallery = GallerySelection()
     val processor = services.photos
     val capture = PhotoCapture(services, workspace, jobId, scope, locked)
     val local =
@@ -158,6 +159,8 @@ internal class PhotoTask(
         capture.done()
         scope.cancel()
     }
+
+    fun full(item: OutboxItem) = services.outbox.full(item)
 
     fun preview(item: OutboxItem) = services.outbox.preview(item)
 

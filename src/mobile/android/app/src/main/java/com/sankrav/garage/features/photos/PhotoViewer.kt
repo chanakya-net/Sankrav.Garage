@@ -7,11 +7,14 @@ import android.net.Uri
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -19,10 +22,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,12 +37,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.sankrav.garage.R
+import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.core.photos.imageUrl
 import com.sankrav.garage.core.text.WorkshopDates
@@ -46,8 +53,10 @@ import com.sankrav.garage.core.ui.ConfirmDialog
 import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.Style
+import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.theme.Scale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun PhotoViewer(
@@ -102,14 +111,6 @@ private fun Zoomable(
     task: PhotoTask,
     photo: JobPhotoDto,
 ) {
-    var scale by remember(photo.id) { mutableFloatStateOf(1f) }
-    var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
-    var bounds by remember { mutableStateOf(IntSize.Zero) }
-    val gestures =
-        rememberTransformableState { _, zoom, pan, _ ->
-            scale = (scale * zoom).coerceIn(1f, 6f)
-            offset = clampPan(offset + pan, scale, bounds)
-        }
     var failed by remember(photo.viewUrl) { mutableStateOf(false) }
     if (failed) {
         Action(R.string.photos_retry, Style.Link) {
@@ -121,20 +122,7 @@ private fun Zoomable(
             model = imageUrl(photo.viewUrl),
             imageLoader = task.processor.images,
             contentDescription = kindLabel(photo.kind),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .clipToBounds()
-                    .onSizeChanged {
-                        bounds = it
-                        offset = clampPan(offset, scale, it)
-                    }.transformable(gestures)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    },
+            modifier = Modifier.fillMaxSize().photoZoom(photo.id),
             onError = {
                 failed = true
                 task.broken()
@@ -244,5 +232,98 @@ private fun BrowsePhotos(
         IconButton(enabled = enabled && index < list.lastIndex, onClick = { task.viewing = list[index + 1].id }) {
             Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
         }
+    }
+}
+
+@Composable
+private fun Modifier.photoZoom(id: String): Modifier {
+    var scale by remember(id) { mutableFloatStateOf(1f) }
+    var offset by remember(id) { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val gestures =
+        rememberTransformableState { _, zoom, pan, _ ->
+            scale = (scale * zoom).coerceIn(1f, 6f)
+            offset = clampPan(offset + pan, scale, bounds)
+        }
+    return this
+        .clipToBounds()
+        .onSizeChanged {
+            bounds = it
+            offset = clampPan(offset, scale, it)
+        }.transformable(gestures, canPan = { scale > 1f })
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            translationX = offset.x
+            translationY = offset.y
+        }
+}
+
+@Composable
+internal fun IntakePhotoViewer(
+    task: PhotoTask,
+    photos: List<OutboxItem>,
+    initial: Int,
+    close: () -> Unit,
+) {
+    val pager = rememberPagerState(initialPage = initial) { photos.size }
+    val scope = rememberCoroutineScope()
+    val index = pager.currentPage.coerceAtMost(photos.lastIndex)
+    LaunchedEffect(pager.settledPage) {
+        photos.getOrNull(pager.settledPage)?.let { task.gallery.viewing = it.id }
+    }
+    PhotoStage(
+        close = close,
+        media = {
+            HorizontalPager(
+                state = pager,
+                key = { photos[it].id },
+                modifier = Modifier.fillMaxSize().testTag("intake-viewer"),
+            ) { page ->
+                IntakeImage(task, photos[page])
+            }
+        },
+        actions = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap)) {
+                Text(kindLabel(photos[index].photoKind), style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(enabled = index > 0, onClick = { scope.launch { pager.animateScrollToPage(index - 1) } }) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                    }
+                    Text(localizedCount(index + 1L) + "/" + localizedCount(photos.size.toLong()))
+                    IconButton(enabled = index < photos.lastIndex, onClick = { scope.launch { pager.animateScrollToPage(index + 1) } }) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
+                    }
+                }
+                Action(R.string.photos_guide_done, Style.Link, onClick = close)
+            }
+        },
+    )
+}
+
+@Composable
+private fun IntakeImage(
+    task: PhotoTask,
+    item: OutboxItem,
+) {
+    val label = kindLabel(item.photoKind)
+    var failed by remember(item.id) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().testTag("intake-image-" + item.id), contentAlignment = Alignment.Center) {
+        if (failed) {
+            Text(stringResource(R.string.photos_unreadable))
+        } else {
+            AsyncImage(
+                model = if (item.photoFilePath == null) task.preview(item) else task.full(item),
+                imageLoader = task.processor.images,
+                contentDescription = label,
+                modifier = Modifier.fillMaxSize().photoZoom(item.id),
+                onError = { failed = true },
+            )
+        }
+        PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
     }
 }
