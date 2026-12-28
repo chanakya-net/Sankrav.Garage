@@ -14,6 +14,7 @@ import com.sankrav.garage.features.jobs.JobsModel
 import com.sankrav.garage.features.photos.GalleryPicker
 import com.sankrav.garage.features.photos.PhotosModel
 import com.sankrav.garage.features.photos.PickerTicket
+import com.sankrav.garage.features.photos.Prompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -70,6 +71,20 @@ internal class PhotoLifecycleTest {
             opened.capture.picked(emptyList())
             model.reset()
         }
+    }
+
+    @Test
+    fun pickerRetainsOnlyRemainingGuidePrompts() {
+        val model = testFeatures().tabs.photos
+        model.bind(ws, job.id)
+        val task = requireNotNull(model.task)
+        task.capture.start(true, listOf(Prompt.Inside))
+        val encoded = PickerTicket.forTask(task).encode()
+        val restored = requireNotNull(PickerTicket.decode(encoded))
+        assertEquals(listOf(Prompt.Inside), restored.guide)
+        assertEquals(Prompt.Inside, restored.prompt)
+        assertEquals(Prompt.entries, PickerTicket.decode(encoded.substringBeforeLast('|'))?.guide)
+        model.reset()
     }
 
     @Test

@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">पहुँच बंद है</string>
     <string name="photos_discard_body">सिर्फ़ इस फ़ोन की कॉपी हटेगी।</string>
     <string name="photos_enable_location">स्थान की अनुमति दें</string>
+    <string name="photos_guide_inside">गाड़ी के अंदर की फ़ोटो लें</string>
     <string name="photos_guide_start">निर्देश के साथ शुरुआती फ़ोटो लें</string>
     <string name="outbox_save_error">इस फ़ोन में सेव नहीं हुआ। खाली जगह जाँचकर फिर कोशिश करें।</string>
     <string name="photos_information">फ़ोटो की जानकारी</string>

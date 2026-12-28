@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">പ്രവേശനം തടഞ്ഞു</string>
     <string name="photos_discard_body">ഈ ഫോണിലെ പകർപ്പ് മാത്രം നീക്കും.</string>
     <string name="photos_enable_location">ലൊക്കേഷൻ അനുവദിക്കുക</string>
+    <string name="photos_guide_inside">വാഹനത്തിന്റെ ഉൾഭാഗത്തിന്റെ ഫോട്ടോ എടുക്കുക</string>
     <string name="photos_guide_start">നിർദ്ദേശങ്ങളോടെ തുടക്കത്തിലെ ഫോട്ടോകൾ</string>
     <string name="outbox_save_error">ഈ ഫോണിൽ സേവ് ചെയ്യാനായില്ല. ഒഴിവുള്ള സ്ഥലം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="photos_information">ഫോട്ടോ വിവരങ്ങൾ</string>

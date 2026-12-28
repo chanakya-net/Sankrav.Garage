@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">ప్రవేశం నిలిపివేయబడింది</string>
     <string name="photos_discard_body">ఈ ఫోన్‌లోని కాపీ మాత్రమే తొలగించబడుతుంది.</string>
     <string name="photos_enable_location">స్థానాన్ని అనుమతించండి</string>
+    <string name="photos_guide_inside">వాహనం లోపలి భాగం ఫోటో తీయండి</string>
     <string name="photos_guide_start">సూచనలతో ప్రారంభ ఫోటోలు</string>
     <string name="outbox_save_error">ఈ ఫోన్‌లో సేవ్ కాలేదు. ఖాళీ స్థలాన్ని చూసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="photos_information">ఫోటో వివరాలు</string>

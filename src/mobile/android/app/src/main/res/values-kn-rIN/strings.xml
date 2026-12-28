@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">ಪ್ರವೇಶ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</string>
     <string name="photos_discard_body">ಈ ಫೋನ್‌ನ ಪ್ರತಿಯನ್ನು ಮಾತ್ರ ಅಳಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="photos_enable_location">ಸ್ಥಳಕ್ಕೆ ಅನುಮತಿ ನೀಡಿ</string>
+    <string name="photos_guide_inside">ವಾಹನದ ಒಳಭಾಗದ ಫೋಟೋ ತೆಗೆಯಿರಿ</string>
     <string name="photos_guide_start">ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ಆರಂಭದ ಫೋಟೋಗಳು</string>
     <string name="outbox_save_error">ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಖಾಲಿ ಜಾಗ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="photos_information">ಫೋಟೋ ವಿವರಗಳು</string>

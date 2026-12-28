@@ -37,6 +37,7 @@ import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.features.photos.Gallery
 import com.sankrav.garage.features.photos.IntakeGallery
 import com.sankrav.garage.features.photos.Kind
+import com.sankrav.garage.features.photos.Prompt
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Brightness
 import com.sankrav.garage.theme.GarageTheme
@@ -202,7 +203,7 @@ internal class PhotoCategoriesTest {
                 GarageTheme { IntakeGallery(task, items, {}, {}, {}) }
             }
         }
-        compose.onNodeWithText("1/6 completed").assertIsDisplayed()
+        compose.onNodeWithText("1/7 completed").assertIsDisplayed()
         compose.onNodeWithTag("photo-map").performScrollTo().performClick()
         compose.runOnIdle {
             assertEquals(Intent.ACTION_VIEW, map?.action)
@@ -212,7 +213,35 @@ internal class PhotoCategoriesTest {
         }
         compose.onNodeWithTag("photo-map").assertDoesNotExist()
         compose.onNodeWithTag("photo-add-Inside").performScrollTo().performClick()
-        compose.onAllNodesWithText("Inside").assertCountEquals(2)
+        compose.onAllNodesWithText("Inside").assertCountEquals(3)
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun guideResumesAtInsideAndOnlyCompletesWithInteriorPhoto() {
+        val target = "intake:request:vehicle"
+        photos.bind(ws, target)
+        val task = requireNotNull(photos.task)
+        val photo = pending.copy(jobId = target, previewFilePath = "test-preview.jpg", sha256Hex = "test")
+        val existing =
+            (listOf("FuelGauge", "Damage") + List(12) { "Outside" }).mapIndexed { index, kind ->
+                photo.copy(id = index.toString(), photoKind = kind)
+            }
+        var items by mutableStateOf(existing)
+        compose.setGarageContent { GarageTheme { IntakeGallery(task, items, {}, {}, {}) } }
+        compose.onNodeWithText("6/7 completed").assertIsDisplayed()
+        val inside = compose.onNodeWithTag("photo-add-Inside").fetchSemanticsNode()
+        val damage = compose.onNodeWithTag("photo-add-Damage").fetchSemanticsNode()
+        assertEquals(damage.size.height, inside.size.height)
+        compose.onNodeWithTag("guided-card").performClick()
+        compose.runOnIdle {
+            assertEquals(Prompt.Inside, task.capture.prompt)
+            task.capture.next()
+            assertTrue(!task.capture.camera)
+            items = existing + photo.copy(id = "inside", photoKind = "Inside")
+        }
+        compose.onNodeWithText("7/7 completed").assertIsDisplayed()
+        compose.onNodeWithTag("delete-photo-inside").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { photos.reset() }
     }
 

@@ -216,36 +216,33 @@ private fun EmptyCategory(
     outside: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    val add = stringResource(R.string.ui_count, label, stringResource(R.string.photos_add))
-    Column(Modifier.padding(Scale.sm)) {
-        Surface(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = Scale.hero)
-                .drawBehind {
+    Column {
+        Box(Modifier.fillMaxWidth().aspectRatio(PREVIEW_RATIO).padding(Scale.sm)) {
+            Surface(
+                Modifier.fillMaxSize().drawBehind {
                     val dash = floatArrayOf(Scale.xs.toPx(), Scale.xs.toPx())
                     val stroke = Stroke(Scale.strokeStrong.toPx(), pathEffect = PathEffect.dashPathEffect(dash))
                     drawRoundRect(colors.outline, cornerRadius = CornerRadius(Scale.sm.toPx()), style = stroke)
                 },
-            shape = Scale.corner,
-            color = colors.surfaceContainerLow,
-        ) {
-            Column(
-                Modifier.padding(Scale.sm),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                shape = Scale.corner,
+                color = colors.surfaceContainerLow,
             ) {
-                val icon = if (outside) R.drawable.ic_photo_camera else R.drawable.ic_add
-                Icon(painterResource(icon), null, Modifier.size(Scale.iconLg), tint = colors.onSurfaceVariant)
-                if (!outside) Text(add, style = MaterialTheme.typography.labelMedium)
+                Box(contentAlignment = Alignment.Center) {
+                    val icon = if (outside) R.drawable.ic_photo_camera else R.drawable.ic_add
+                    Icon(painterResource(icon), null, Modifier.size(Scale.iconLg), tint = colors.onSurfaceVariant)
+                }
             }
         }
-        if (outside) {
-            Text(add, Modifier.padding(top = Scale.sm), style = MaterialTheme.typography.labelMedium)
-            Text(localizedCount(0) + "/" + localizedCount(OUTSIDE_TARGET.toLong()), color = colors.onSurfaceVariant)
+        Column(Modifier.padding(Scale.field)) {
+            Text(label, style = MaterialTheme.typography.titleSmall)
+            val add = stringResource(R.string.photos_add)
+            val progress = if (outside) localizedCount(0) + "/" + localizedCount(OUTSIDE_TARGET.toLong()) else add
+            Text(progress, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
+
+private const val PREVIEW_RATIO = 1.5f
 
 @Composable
 private fun LocalPreview(
@@ -254,7 +251,7 @@ private fun LocalPreview(
     label: String,
 ) {
     val success = toneColors(Tone.Success)
-    Box(Modifier.fillMaxWidth().aspectRatio(1.5f)) {
+    Box(Modifier.fillMaxWidth().aspectRatio(PREVIEW_RATIO)) {
         AsyncImage(
             model = task.preview(item),
             imageLoader = task.processor.images,

@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">அணுகல் தடுக்கப்பட்டது</string>
     <string name="photos_discard_body">இந்த ஃபோனில் உள்ள நகல் மட்டும் நீக்கப்படும்.</string>
     <string name="photos_enable_location">இருப்பிடத்தை அனுமதி</string>
+    <string name="photos_guide_inside">வாகனத்தின் உட்புறத்தைப் படம் எடுக்கவும்</string>
     <string name="photos_guide_start">வழிகாட்டுதலுடன் தொடக்கப் படங்கள்</string>
     <string name="outbox_save_error">இந்த மொபைலில் சேமிக்க முடியவில்லை. காலி இடத்தைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
     <string name="photos_information">பட விவரங்கள்</string>

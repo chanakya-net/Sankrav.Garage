@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">प्रवेश बंद</string>
     <string name="photos_discard_body">फक्त या फोनवरील प्रत हटवली जाईल.</string>
     <string name="photos_enable_location">स्थानाची परवानगी द्या</string>
+    <string name="photos_guide_inside">वाहनाच्या आतील भागाचा फोटो घ्या</string>
     <string name="photos_guide_start">मार्गदर्शनासह सुरुवातीचे फोटो</string>
     <string name="outbox_save_error">या फोनवर जतन करता आले नाही. मोकळी जागा तपासून पुन्हा प्रयत्न करा.</string>
     <string name="photos_information">फोटोचा तपशील</string>

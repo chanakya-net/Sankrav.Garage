@@ -159,9 +159,10 @@ internal class PhotoPipelineTest {
     }
 
     @Test
-    fun guideOrdersTheFourSidesBetweenFuelAndDamage() {
+    fun guideOrdersFuelFourSidesInsideAndDamage() {
         val sides = listOf(Prompt.Front, Prompt.Right, Prompt.Back, Prompt.Left)
-        assertEquals(listOf(Prompt.FuelGauge) + sides + Prompt.Damage, Prompt.entries)
+        assertEquals(listOf(Prompt.FuelGauge) + sides + Prompt.Inside + Prompt.Damage, Prompt.entries)
+        assertEquals(Kind.Inside, Prompt.Inside.kind)
         assertEquals(List(4) { Kind.Outside }, sides.map { it.kind })
     }
 

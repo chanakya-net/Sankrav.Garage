@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">অ্যাক্সেস বন্ধ</string>
     <string name="photos_discard_body">শুধু এই ফোনের কপি মুছে যাবে।</string>
     <string name="photos_enable_location">অবস্থানের অনুমতি দিন</string>
+    <string name="photos_guide_inside">গাড়ির ভিতরের ছবি তুলুন</string>
     <string name="photos_guide_start">নির্দেশিত কাজ শুরুর ছবি</string>
     <string name="outbox_save_error">এই ফোনে সেভ করা যায়নি। খালি জায়গা দেখে আবার চেষ্টা করুন।</string>
     <string name="photos_information">ছবির বিবরণ</string>

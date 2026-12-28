@@ -85,7 +85,12 @@ internal fun CategoryChoices(capture: PhotoCapture) {
     }
 }
 
-/** Top card showing honest guided inspection progress across Fuel gauge, 4 Outside views and Damage. */
+/** Each photo satisfies at most one prompt, including the four outside views. */
+private fun remainingPrompts(kinds: List<String?>): List<Prompt> {
+    val available = kinds.toMutableList()
+    return Prompt.entries.filterNot { available.remove(it.kind.name) }
+}
+
 @Composable
 internal fun GuidedInspectionCard(
     task: PhotoTask,
@@ -97,11 +102,12 @@ internal fun GuidedInspectionCard(
     val fuelDone = kinds.any { it == Kind.FuelGauge.name }
     val outsideCount = kinds.count { it == Kind.Outside.name }.coerceAtMost(OUTSIDE_TARGET)
     val damageDone = kinds.any { it == Kind.Damage.name }
-    val totalDone = (if (fuelDone) 1 else 0) + outsideCount + (if (damageDone) 1 else 0)
+    val remaining = remainingPrompts(kinds)
+    val totalDone = Prompt.entries.size - remaining.size
     Surface(
         onClick = {
             task.dismissRemoval()
-            capture.start(true)
+            capture.start(true, remaining)
         },
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().testTag("guided-card"),

@@ -74,6 +74,40 @@ internal class GuidedCaptureTest {
         }
     }
 
+    @Test
+    fun guideShowsEachInstructionAndUsesTheMatchingCategory() {
+        val model = testFeatures().tabs.photos
+        model.bind(testWorkspace(), "intake:guide:vehicle")
+        val capture = requireNotNull(model.task).capture
+        capture.start(guided = true)
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("en-IN"))) {
+                GarageTheme { CameraActions(capture, {}, controller = null, retry = {}, location = {}) }
+            }
+        }
+        val steps =
+            listOf(
+                "the fuel gauge" to Kind.FuelGauge,
+                "the front" to Kind.Outside,
+                "the right side" to Kind.Outside,
+                "the back" to Kind.Outside,
+                "the left side" to Kind.Outside,
+                "the interior" to Kind.Inside,
+                "any damage" to Kind.Damage,
+            )
+        steps.forEachIndexed { index, (instruction, kind) ->
+            compose.onNodeWithText("Step ${index + 1} of 7").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Photograph $instruction").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { assertEquals(kind, capture.prompt?.kind) }
+            compose.onNodeWithText("Skip").performScrollTo().performClick()
+        }
+        compose.runOnIdle {
+            assertFalse(capture.camera)
+            assertNull(capture.prompt)
+            model.reset()
+        }
+    }
+
     /** A denied or unavailable camera supplies no controller. The gallery and skip controls must remain usable. */
     @Test
     fun cameraUnavailablePreservesStepAndGalleryAcrossTabletopFold() {

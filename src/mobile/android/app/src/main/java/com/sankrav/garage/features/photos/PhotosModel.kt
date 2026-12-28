@@ -321,5 +321,6 @@ internal enum class Prompt(
     Right(Kind.Outside, R.string.photos_guide_right),
     Back(Kind.Outside, R.string.photos_guide_back),
     Left(Kind.Outside, R.string.photos_guide_left),
+    Inside(Kind.Inside, R.string.photos_guide_inside),
     Damage(Kind.Damage, R.string.photos_guide_damage),
 }

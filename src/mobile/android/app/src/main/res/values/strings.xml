@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">Access blocked</string>
     <string name="photos_discard_body">Only the copy on this phone will be deleted.</string>
     <string name="photos_enable_location">Allow location</string>
+    <string name="photos_guide_inside">Photograph the interior</string>
     <string name="photos_guide_start">Guided intake photos</string>
     <string name="outbox_save_error">Could not save on this phone. Check free space and try again.</string>
     <string name="photos_information">Photo details</string>

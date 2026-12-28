@@ -731,6 +731,7 @@
     <string name="photos_state_blocked">પ્રવેશ બંધ</string>
     <string name="photos_discard_body">માત્ર આ ફોનની નકલ કાઢી નાખવામાં આવશે.</string>
     <string name="photos_enable_location">સ્થાન માટે પરવાનગી આપો</string>
+    <string name="photos_guide_inside">ગાડીની અંદરનો ફોટો લો</string>
     <string name="photos_guide_start">માર્ગદર્શિત શરૂઆતના ફોટા</string>
     <string name="outbox_save_error">આ ફોન પર સાચવી શકાયું નથી. ખાલી જગ્યા તપાસીને ફરી પ્રયાસ કરો.</string>
     <string name="photos_information">ફોટાની વિગતો</string>
