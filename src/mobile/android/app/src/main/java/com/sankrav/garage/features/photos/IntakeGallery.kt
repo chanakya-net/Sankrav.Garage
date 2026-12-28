@@ -277,7 +277,7 @@ private fun LocalPreview(
             modifier = Modifier.fillMaxSize(),
         )
         Surface(
-            Modifier.align(Alignment.TopStart).padding(start = Scale.sm, top = Scale.sm, end = Scale.control),
+            Modifier.align(Alignment.TopStart).padding(start = Scale.sm, top = Scale.sm, end = Scale.sm),
             color = success.container,
             contentColor = success.content,
             shape = Scale.pill,
@@ -288,7 +288,7 @@ private fun LocalPreview(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        LocalPhotoActions(task, item, label, corner = Alignment.BottomEnd)
+        LocalPhotoActions(task, item, label)
     }
 }
 
@@ -298,12 +298,11 @@ private fun BoxScope.LocalPhotoActions(
     item: OutboxItem,
     label: String,
     prefix: String = "",
-    corner: Alignment = Alignment.BottomStart,
 ) {
     Surface(
         onClick = { task.discarding = item },
         enabled = !task.deleting && !task.lost,
-        modifier = Modifier.align(Alignment.TopEnd).padding(Scale.xs).testTag(prefix + "delete-photo-" + item.id),
+        modifier = Modifier.align(Alignment.BottomStart).padding(Scale.xs).testTag(prefix + "delete-photo-" + item.id),
         shape = Scale.pill,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -314,7 +313,7 @@ private fun BoxScope.LocalPhotoActions(
             Modifier.padding(Scale.sm).size(Scale.icon),
         )
     }
-    PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(corner))
+    PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
 }
 
 @Composable

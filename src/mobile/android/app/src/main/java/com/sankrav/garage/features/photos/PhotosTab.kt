@@ -305,18 +305,10 @@ internal fun PhotoLocation(
     kind: String,
     modifier: Modifier,
 ) {
-    if (source == null || source == "None" || latitude == null || longitude == null) return
-    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return
-    val context = LocalContext.current
+    val open = photoMapAction(source, latitude, longitude, kind) ?: return
     val scheme = MaterialTheme.colorScheme
     Surface(
-        onClick = {
-            if (!openPhotoMap(context, latitude, longitude, kind)) {
-                android.widget.Toast
-                    .makeText(context, R.string.error_generic, android.widget.Toast.LENGTH_SHORT)
-                    .show()
-            }
-        },
+        onClick = open,
         modifier = modifier.padding(Scale.xs).testTag("photo-map"),
         shape = Scale.pill,
         color = scheme.primary,
@@ -327,6 +319,25 @@ internal fun PhotoLocation(
             stringResource(R.string.photos_details_open_map),
             Modifier.padding(Scale.sm).size(Scale.icon),
         )
+    }
+}
+
+@Composable
+internal fun photoMapAction(
+    source: String?,
+    latitude: Double?,
+    longitude: Double?,
+    kind: String,
+): (() -> Unit)? {
+    if (source == null || source == "None" || latitude == null || longitude == null) return null
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
+    val context = LocalContext.current
+    return {
+        if (!openPhotoMap(context, latitude, longitude, kind)) {
+            android.widget.Toast
+                .makeText(context, R.string.error_generic, android.widget.Toast.LENGTH_SHORT)
+                .show()
+        }
     }
 }
 

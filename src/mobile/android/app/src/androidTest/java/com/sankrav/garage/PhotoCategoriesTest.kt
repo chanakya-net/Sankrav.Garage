@@ -19,6 +19,7 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -265,6 +266,7 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithTag("thumbnail-second").performScrollTo().performClick()
         compose.onNodeWithTag("intake-image-second").assertIsDisplayed()
         compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.onNodeWithText("No location").assertIsNotEnabled()
         compose.onNodeWithTag("intake-viewer").performTouchInput { swipeRight() }
         compose.onNodeWithTag("intake-image-" + first.id).assertIsDisplayed()
         compose.runOnIdle { mounted = false }
@@ -303,12 +305,13 @@ internal class PhotoCategoriesTest {
         }
         compose.onNodeWithText("Keep photo").performClick()
         compose.onNodeWithTag("thumbnail-gps").performTouchInput { click() }
-        compose.onNode(pin and hasAnyAncestor(hasTestTag("intake-image-gps"))).assertIsDisplayed()
+        compose.onNodeWithText("Open in map").assertIsDisplayed()
         val delete = compose.onNodeWithTag("viewer-delete-photo-gps")
-        val done = compose.onNodeWithText("Done")
+        val map = compose.onNodeWithTag("viewer-location")
         val bounds = delete.fetchSemanticsNode().boundsInRoot
-        val doneBounds = done.fetchSemanticsNode().boundsInRoot
-        assertTrue(doneBounds.center.y in bounds.top..bounds.bottom)
+        val mapBounds = map.fetchSemanticsNode().boundsInRoot
+        assertTrue(bounds.right < mapBounds.left)
+        assertTrue(mapBounds.center.y in bounds.top..bounds.bottom)
         delete.assertIsDisplayed().performClick()
         compose.runOnIdle { assertEquals(second, task.discarding) }
         compose.onNodeWithText("Keep photo").performClick()

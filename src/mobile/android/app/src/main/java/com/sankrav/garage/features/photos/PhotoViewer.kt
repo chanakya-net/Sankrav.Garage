@@ -26,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -221,6 +220,15 @@ internal fun clampPan(
 }
 
 @Composable
+private fun PreviousPhotoIcon() {
+    Icon(
+        painterResource(R.drawable.ic_chevron_right),
+        stringResource(R.string.back),
+        Modifier.graphicsLayer { scaleX = -1f },
+    )
+}
+
+@Composable
 private fun BrowsePhotos(
     task: PhotoTask,
     photo: JobPhotoDto,
@@ -232,7 +240,7 @@ private fun BrowsePhotos(
     val enabled = !task.deleting && !task.removing && !task.details
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         IconButton(enabled = enabled && index > 0, onClick = { task.viewing = list[index - 1].id }) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+            PreviousPhotoIcon()
         }
         Text(stringResource(R.string.photos_guide_step, (index + 1).toString(), list.size.toString()))
         IconButton(enabled = enabled && index < list.lastIndex, onClick = { task.viewing = list[index + 1].id }) {
@@ -298,7 +306,7 @@ internal fun IntakePhotoViewer(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(enabled = index > 0, onClick = { scope.launch { pager.animateScrollToPage(index - 1) } }) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
+                        PreviousPhotoIcon()
                     }
                     Text(localizedCount(index + 1L) + "/" + localizedCount(photos.size.toLong()))
                     IconButton(enabled = index < photos.lastIndex, onClick = { scope.launch { pager.animateScrollToPage(index + 1) } }) {
@@ -330,7 +338,6 @@ private fun IntakeImage(
                 onError = { failed = true },
             )
         }
-        PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -342,6 +349,7 @@ private fun ViewerActions(
     close: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val open = photoMapAction(item.locationSource, item.latitude, item.longitude, kindLabel(item.photoKind))
     Row(
         Modifier.fillMaxWidth().padding(top = Scale.sm),
         verticalAlignment = Alignment.CenterVertically,
@@ -350,7 +358,7 @@ private fun ViewerActions(
         Button(
             onClick = { task.discarding = item },
             enabled = !scrolling && !task.deleting && !task.lost,
-            modifier = Modifier.weight(2f).heightIn(min = Scale.target).testTag("viewer-delete-photo-" + item.id),
+            modifier = Modifier.weight(1f).heightIn(min = Scale.target).testTag("viewer-delete-photo-" + item.id),
             shape = Scale.corner,
             colors = ButtonDefaults.buttonColors(containerColor = scheme.error, contentColor = scheme.onError),
             contentPadding = PaddingValues(Scale.sm),
@@ -358,12 +366,17 @@ private fun ViewerActions(
             Icon(painterResource(R.drawable.ic_remove_photo), null, Modifier.size(Scale.icon))
             Text(stringResource(R.string.photos_discard), Modifier.padding(start = Scale.sm))
         }
-        TextButton(
-            onClick = close,
-            modifier = Modifier.weight(1f).heightIn(min = Scale.target),
+        Button(
+            onClick = { open?.invoke() },
+            enabled = open != null && !scrolling && !task.deleting && !task.lost,
+            modifier = Modifier.weight(1f).heightIn(min = Scale.target).testTag("viewer-location"),
             shape = Scale.corner,
+            contentPadding = PaddingValues(Scale.sm),
         ) {
-            Text(stringResource(R.string.photos_guide_done))
+            Icon(painterResource(R.drawable.ic_location), null, Modifier.size(Scale.icon))
+            val label = if (open == null) R.string.photos_no_location_short else R.string.photos_details_open_map
+            Text(stringResource(label), Modifier.padding(start = Scale.sm))
         }
     }
+    Action(R.string.photos_guide_done, Style.Link, onClick = close)
 }
