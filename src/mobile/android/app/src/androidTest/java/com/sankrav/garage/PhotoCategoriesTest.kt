@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.then
@@ -41,10 +42,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
+import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.features.photos.Gallery
+import com.sankrav.garage.features.photos.GalleryContent
 import com.sankrav.garage.features.photos.IntakeGallery
 import com.sankrav.garage.features.photos.Kind
+import com.sankrav.garage.features.photos.PhotoGallery
 import com.sankrav.garage.features.photos.Prompt
+import com.sankrav.garage.features.photos.RemovalConfirmation
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Brightness
 import com.sankrav.garage.theme.GarageTheme
@@ -53,6 +58,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
+import java.time.Instant
 
 internal class PhotoCategoriesTest {
     @get:Rule
@@ -127,58 +133,110 @@ internal class PhotoCategoriesTest {
     }
 
     @Test
-    fun filterPrecedesPendingPhotosAndActionsStayBelow() {
+    fun jobUsesIntakeCardsWithPendingPhotosAndScopedCapture() {
         render()
-        val top =
-            compose
-                .onNodeWithTag("photo-filter")
-                .fetchSemanticsNode()
-                .boundsInRoot.bottom
-        val tile = compose.onNodeWithText("Waiting").fetchSemanticsNode().boundsInRoot
-        assertTrue(tile.top >= top)
-        assertTrue(
-            compose
-                .onNodeWithTag("photo-camera")
-                .fetchSemanticsNode()
-                .boundsInRoot.top >= tile.bottom,
-        )
-        compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
-        compose.onNodeWithText("Waiting").assertIsDisplayed()
-        shot("damage")
-        compose.onNodeWithTag("category-FuelGauge").performScrollTo().performClick()
-        compose.onNodeWithText("Waiting").assertDoesNotExist()
-        compose.onNodeWithText("No photos in Fuel gauge yet.").assertIsDisplayed()
-        compose.onNodeWithTag("photo-picker").performClick()
-        assertEquals(1, picks)
-        compose.runOnIdle { appearance = Appearance(mode = Brightness.Dark) }
-        shot("empty-dark")
+        compose.onNodeWithTag("photo-filter").assertDoesNotExist()
+        compose.onNodeWithTag("photos-next").assertDoesNotExist()
+        val guide = compose.onNodeWithTag("guided-card").fetchSemanticsNode()
+        val tile = compose.onNodeWithText("Waiting").fetchSemanticsNode()
+        assertTrue(tile.boundsInRoot.top >= guide.boundsInRoot.bottom)
+        compose.onNodeWithTag("photo-add-FuelGauge").performScrollTo().performClick()
+        compose.onAllNodesWithText("Gallery")[1].performClick()
         compose.runOnIdle {
+            assertEquals(1, picks)
+            assertEquals(Kind.FuelGauge, photos.task?.capture?.filter)
+            appearance = Appearance(mode = Brightness.Dark)
             large = true
             size = DpSize(320.dp, 800.dp)
         }
-        compose
-            .onNodeWithTag("category-Other")
-            .performScrollTo()
-            .assertIsDisplayed()
-            .performClick()
+        compose.onNodeWithTag("intake-photo-grid").performScrollToNode(hasTestTag("photo-add-Other"))
+        compose.onNodeWithTag("photo-add-Other").assertIsDisplayed()
         shot("large")
-        compose.runOnIdle { size = DpSize(800.dp, 780.dp) }
+        compose.runOnIdle {
+            large = false
+            size = DpSize(800.dp, 780.dp)
+        }
         compose.onNodeWithTag("photo-camera").assertIsDisplayed().performClick()
         compose.runOnIdle {
-            assertEquals(Kind.Other, photos.task?.capture?.filter)
+            assertEquals(Kind.All, photos.task?.capture?.filter)
             assertTrue(photos.task?.capture?.camera == true)
             photos.reset()
         }
     }
 
     @Test
-    fun completedJobAllowsFilteringButNoNewPhotos() {
+    fun completedJobHasNoCaptureOrEmptyAddCards() {
         render(locked = true)
-        compose.onNodeWithTag("category-Damage").performScrollTo().performClick()
         compose.onNodeWithText("Waiting").assertIsDisplayed()
         compose.onNodeWithTag("photo-camera").assertDoesNotExist()
         compose.onNodeWithTag("photo-picker").assertDoesNotExist()
+        compose.onNodeWithTag("photo-add-Damage").assertDoesNotExist()
         compose.onNodeWithText("Guided intake photos").assertDoesNotExist()
+        compose.runOnIdle { photos.reset() }
+    }
+
+    private fun savedOutside() =
+        JobPhotoDto(
+            "front",
+            SHOWN_JOB,
+            "Outside",
+            100,
+            100,
+            128,
+            Instant.EPOCH,
+            "Device",
+            locationSource = "None",
+            uploadedAt = Instant.EPOCH,
+            phoneClockLooksWrong = false,
+            memberId = "staff",
+            takenByName = "Staff",
+            viewUrl = "",
+            previewUrl = "",
+            linksExpireAt = Instant.EPOCH.plusSeconds(60),
+        )
+
+    @Test
+    fun savedJobOpensSelectedPhotoWithDetailsAndSeparateRemoval() {
+        photos.bind(ws, SHOWN_JOB)
+        val task = requireNotNull(photos.task)
+        val photo = savedOutside()
+        val saved = listOf(photo, photo.copy(id = "rear"), photo.copy(id = "scratch", kind = "Damage"))
+        val content = GalleryContent.job(saved, emptyList(), "Asia/Kolkata")
+        compose.setGarageContent {
+            GarageTheme {
+                PhotoGallery(task, content, {}, {}, null)
+                if (task.removalId != null) RemovalConfirmation(task) {}
+            }
+        }
+        compose.onNodeWithTag("photo-add-Outside").performScrollTo().performClick()
+        compose.onNodeWithTag("thumbnail-scratch").assertDoesNotExist()
+        compose.onNodeWithTag("thumbnail-rear").performScrollTo().performClick()
+        compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.onNodeWithText("Photo details").assertIsDisplayed()
+        compose.onNodeWithTag("viewer-delete-photo-rear").performClick()
+        compose.runOnIdle {
+            assertEquals("rear", task.removalId)
+            assertEquals(null, task.discarding)
+        }
+        compose.onNodeWithText("Keep photo").performClick()
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithTag("thumbnail-rear").assertIsDisplayed()
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun completedJobStillBrowsesSavedCategoriesWithoutRemoval() {
+        photos.bind(ws, SHOWN_JOB, locked = true)
+        val task = requireNotNull(photos.task)
+        val content = GalleryContent.job(listOf(savedOutside()), emptyList(), "Asia/Kolkata")
+        compose.setGarageContent { GarageTheme { PhotoGallery(task, content, {}, {}, null) } }
+        compose.onNodeWithTag("photo-add-Inside").assertDoesNotExist()
+        compose.onNodeWithTag("photo-more-Outside").assertDoesNotExist()
+        compose.onNodeWithTag("delete-photo-front").assertDoesNotExist()
+        compose.onNodeWithTag("photo-add-Outside").performClick()
+        compose.onNodeWithTag("thumbnail-front").performClick()
+        compose.onNodeWithText("Photo details").assertIsDisplayed()
+        compose.onNodeWithTag("viewer-delete-photo-front").assertDoesNotExist()
         compose.runOnIdle { photos.reset() }
     }
 
@@ -305,7 +363,7 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithTag("grid-delete-photo-gps").performClick()
         compose.runOnIdle {
             assertEquals(second, task.discarding)
-            assertEquals(null, task.gallery.viewing)
+            assertEquals(null, task.viewing)
         }
         compose.onNodeWithText("Keep photo").performClick()
         compose.onNodeWithTag("thumbnail-gps").performTouchInput { click() }

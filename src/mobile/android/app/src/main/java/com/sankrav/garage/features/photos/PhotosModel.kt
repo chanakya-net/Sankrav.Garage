@@ -45,6 +45,8 @@ internal class PhotosModel(
     val picker = GalleryPicker(saved, session)
     val pendingPickerJob: String? get() = picker.pendingJob
     private var routing = false
+    var promptedForPhotos = false
+    var requestedLocation = false
 
     /**
      * Claims a cold-start picker result and lets [open] select its job. The feature reset that selecting a job
@@ -123,7 +125,7 @@ internal class PhotoTask(
     private var brokenUntil = 0L
     var removalMessage by mutableStateOf<Int?>(null)
         private set
-    val gallery = GallerySelection()
+    val gallery: GallerySelection = GallerySelection().apply { expanded = previous?.gallery?.expanded }
     val processor = services.photos
     val capture = PhotoCapture(services, workspace, jobId, scope, locked)
     val local =
@@ -143,7 +145,7 @@ internal class PhotoTask(
         private set
     var viewing: String? by mutableStateOf(previous?.viewing)
     var discarding by mutableStateOf<OutboxItem?>(null)
-    var removing by mutableStateOf(false)
+    var removalId by mutableStateOf<String?>(null)
     var details: Boolean by mutableStateOf(previous?.details == true)
     var loading by mutableStateOf(false)
         private set
@@ -167,7 +169,7 @@ internal class PhotoTask(
     fun closeViewer() {
         viewing = null
         details = false
-        removing = false
+        removalId = null
     }
 
     fun dismissRemoval() {
@@ -203,7 +205,8 @@ internal class PhotoTask(
                     val page = repo.page(workspace, jobId)
                     saved = page.photos
                     scheduleRenewal(page.date)
-                    if (saved.none { it.id == viewing }) {
+                    if (saved.none { it.id == removalId }) removalId = null
+                    if (viewing != null && saved.none { it.id == viewing }) {
                         closeViewer()
                     }
                     problem = null
@@ -245,9 +248,9 @@ internal class PhotoTask(
     }
 
     fun remove(refreshJob: () -> Unit) {
-        val id = viewing ?: return
+        val id = removalId ?: return
         if (lost || !canRemove || deleting || coolingDown(retryAt)) return
-        removing = false
+        removalId = null
         deleting = true
         removalMessage = null
         renewal?.cancel()

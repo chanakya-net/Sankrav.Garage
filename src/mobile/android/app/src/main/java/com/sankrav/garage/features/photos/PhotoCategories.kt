@@ -1,10 +1,8 @@
 package com.sankrav.garage.features.photos
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,33 +12,23 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import com.sankrav.garage.R
-import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.theme.Scale
@@ -50,7 +38,7 @@ import com.sankrav.garage.theme.toneColors
 internal val intakeKinds = listOf(Kind.FuelGauge, Kind.Outside, Kind.Inside, Kind.Damage, Kind.Other)
 private val FILTER_ORDER = listOf(Kind.All) + intakeKinds
 
-/** The same selection filters the gallery and sets the destination for free capture and import. */
+/** Choose the destination for free capture and import. */
 @Composable
 internal fun CategoryChoices(capture: PhotoCapture) {
     val colors = MaterialTheme.colorScheme
@@ -183,87 +171,6 @@ private fun GuidedStatusPill(
 }
 
 internal const val OUTSIDE_TARGET = 4
-
-/** Direct horizontal pill filter bar for photo categories. */
-@Composable
-internal fun GalleryFilter(capture: PhotoCapture) {
-    val scheme = MaterialTheme.colorScheme
-    val enabled = !capture.busy && !capture.pickerOpen && !capture.choosing
-    val categoriesLabel = stringResource(R.string.ui_categories)
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .semantics { contentDescription = categoriesLabel }
-                .testTag("photo-filter"),
-        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FILTER_ORDER.forEach { kind ->
-            val isSelected = capture.filter == kind
-            Surface(
-                onClick = { capture.filter = kind },
-                enabled = enabled,
-                modifier =
-                    Modifier
-                        .heightIn(min = Scale.chipHeight)
-                        .semantics { selected = isSelected }
-                        .testTag("category-" + kind.name),
-                shape = Scale.pill,
-                color = if (isSelected) scheme.primary else scheme.surfaceContainerLowest,
-                contentColor = if (isSelected) scheme.onPrimary else scheme.onSurface,
-                border = if (isSelected) null else BorderStroke(Scale.stroke, scheme.outlineVariant),
-            ) {
-                Box(
-                    Modifier.padding(horizontal = Scale.gap, vertical = Scale.xs),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(stringResource(kind.label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun CaptureOptions(
-    task: PhotoTask,
-    pick: () -> Unit,
-    location: @Composable () -> Unit,
-) {
-    val capture = task.capture
-    val enabled = !capture.busy && !capture.pickerOpen && !LocalBusy.current
-    var options by remember { mutableStateOf(false) }
-    val scheme = MaterialTheme.colorScheme
-    val camera = {
-        task.dismissRemoval()
-        capture.start(false)
-    }
-    Surface(Modifier.fillMaxWidth(), color = scheme.surfaceContainerLowest) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            HorizontalDivider(thickness = Scale.divider, color = scheme.outlineVariant)
-            BoxWithConstraints(Modifier.padding(horizontal = Scale.gap, vertical = Scale.field).widthIn(max = Scale.form).fillMaxWidth()) {
-                if (maxWidth >= Scale.compact && LocalDensity.current.fontScale <= 1.3f) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm), verticalAlignment = Alignment.CenterVertically) {
-                        LocationButton { options = true }
-                        GalleryButton(Modifier.weight(1f), enabled, pick)
-                        CaptureButton(Modifier.weight(1.25f), enabled, camera)
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Scale.sm), verticalAlignment = Alignment.CenterVertically) {
-                            LocationButton { options = true }
-                            GalleryButton(Modifier.weight(1f), enabled, pick)
-                        }
-                        CaptureButton(Modifier.fillMaxWidth(), enabled, camera)
-                    }
-                }
-            }
-        }
-    }
-    if (options) GarageSheet(onDismiss = { options = false }, title = stringResource(R.string.photos_details_location)) { location() }
-}
 
 @Composable
 internal fun LocationButton(onClick: () -> Unit) {

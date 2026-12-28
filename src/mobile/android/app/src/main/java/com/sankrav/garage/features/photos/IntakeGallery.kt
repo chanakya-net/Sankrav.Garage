@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -43,24 +42,18 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import coil3.compose.AsyncImage
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.sankrav.garage.R
 import com.sankrav.garage.core.outbox.OutboxItem
-import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.theme.Scale
-import com.sankrav.garage.theme.Tone
-import com.sankrav.garage.theme.toneColors
-
-private fun OutboxItem.readyForIntake(): Boolean =
-    state == OutboxState.WAITING && sha256Hex != null && intakeKinds.any { it.name == photoKind }
 
 /** Keep failed and preparing items out of completed counts, but always expose their recovery controls. */
 @Composable
@@ -70,6 +63,18 @@ internal fun IntakeGallery(
     pick: () -> Unit,
     location: @Composable () -> Unit,
     next: () -> Unit,
+) {
+    val content = GalleryContent.intake(local, task.workspace.workshop.timeZone ?: "UTC")
+    PhotoGallery(task, content, pick, location, next)
+}
+
+@Composable
+internal fun PhotoGallery(
+    task: PhotoTask,
+    content: GalleryContent,
+    pick: () -> Unit,
+    location: @Composable () -> Unit,
+    next: (() -> Unit)?,
 ) {
     val capture = task.capture
     val enabled = !capture.busy && !capture.pickerOpen && !capture.choosing && !task.deleting && !LocalBusy.current
@@ -84,48 +89,59 @@ internal fun IntakeGallery(
                 else -> 2
             }
         Column {
-            val footer: (@Composable () -> Unit)? = if (compact) ({ IntakeSources(capture, enabled, pick, location) }) else null
+            val sources: @Composable () -> Unit = { IntakeSources(task, enabled, pick, location) }
+            val footer = if (compact && !task.locked) sources else null
             val minimum = Scale.target * 2 + Scale.gap
             val available = this@BoxWithConstraints.maxWidth - Scale.gap * 2 + Scale.sm
             val across = (available / (minimum + Scale.sm)).toInt().coerceIn(1, 4)
-            IntakeGrid(task, local, columns, across, enabled, footer)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (!compact) IntakeSources(capture, enabled, pick, location)
-            Button(
-                onClick = next,
-                enabled = enabled,
-                shape = Scale.corner,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(Scale.gap)
-                        .heightIn(min = Scale.target)
-                        .testTag("photos-next"),
-            ) {
-                Text(stringResource(R.string.intake_next), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.icon))
+            PhotoGrid(task, content, columns, across, enabled, footer)
+            if (!task.locked && !compact) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                IntakeSources(task, enabled, pick, location)
             }
+            if (next != null) NextButton(next, enabled)
         }
     }
-    GalleryDialogs(selection, task, local, pick, enabled)
+    GalleryDialogs(selection, task, content, pick, enabled)
+}
+
+@Composable
+private fun NextButton(
+    next: () -> Unit,
+    enabled: Boolean,
+) {
+    Button(
+        onClick = next,
+        enabled = enabled,
+        shape = Scale.corner,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(Scale.gap)
+                .heightIn(min = Scale.target)
+                .testTag("photos-next"),
+    ) {
+        Text(stringResource(R.string.intake_next), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.icon))
+    }
 }
 
 @Composable
 private fun GalleryDialogs(
     selection: GallerySelection,
     task: PhotoTask,
-    local: List<OutboxItem>,
+    content: GalleryContent,
     pick: () -> Unit,
     enabled: Boolean,
 ) {
     val capture = task.capture
-    selection.viewing?.let { selected ->
-        val photos = local.filter { it.readyForIntake() && it.photoKind == selection.expanded?.name }
+    task.viewing?.let { selected ->
+        val photos = content.group(selection.expanded)
         val index = photos.indexOfFirst { it.id == selected }
         if (index >= 0) {
-            IntakePhotoViewer(task, photos, index) { selection.viewing = null }
+            PhotoViewer(task, photos, index, content.zone)
         } else {
-            LaunchedEffect(selected) { selection.viewing = null }
+            LaunchedEffect(selected) { task.closeViewer() }
         }
     }
     task.discarding?.let { DiscardConfirmation(task) }
@@ -139,6 +155,7 @@ private fun GalleryDialogs(
             CaptureButton(Modifier.fillMaxWidth(), enabled) {
                 selection.adding = null
                 capture.filter = kind
+                task.dismissRemoval()
                 capture.start(false)
             }
         }
@@ -147,14 +164,15 @@ private fun GalleryDialogs(
 
 @Composable
 private fun IntakeSources(
-    capture: PhotoCapture,
+    task: PhotoTask,
     enabled: Boolean,
     pick: () -> Unit,
     location: @Composable () -> Unit,
 ) {
+    val capture = task.capture
     var options by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(start = Scale.gap, end = Scale.gap, top = Scale.field),
+        Modifier.fillMaxWidth().padding(start = Scale.gap, end = Scale.gap, top = Scale.field, bottom = Scale.sm),
         horizontalArrangement = Arrangement.spacedBy(Scale.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -164,6 +182,7 @@ private fun IntakeSources(
         }
         CaptureButton(Modifier.weight(1f), enabled) {
             capture.filter = Kind.All
+            task.dismissRemoval()
             capture.start(false)
         }
         LocationButton { options = true }
@@ -175,7 +194,7 @@ private fun IntakeSources(
 private fun CategoryCard(
     task: PhotoTask,
     kind: Kind,
-    photos: List<OutboxItem>,
+    photos: List<GalleryPhoto>,
     enabled: Boolean,
     toggle: () -> Unit,
     add: () -> Unit,
@@ -198,7 +217,7 @@ private fun CategoryCard(
         } else {
             Column {
                 HorizontalPager(state = pager, key = { photos[it].id }) { page ->
-                    LocalPreview(task, photos[page], label)
+                    GalleryPreview(task, photos[page], label)
                 }
                 Row(Modifier.padding(Scale.field), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -212,14 +231,13 @@ private fun CategoryCard(
                                 else -> stringResource(R.string.photos_single)
                             }
                         Text(progress, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        photos.getOrNull(pager.currentPage)?.let { ImportTime(it, task.workspace.workshop.timeZone ?: "UTC") }
+                        val current = photos.getOrNull(pager.currentPage)
+                        if (current is GalleryPhoto.Draft) ImportTime(current.item, task.workspace.workshop.timeZone ?: "UTC")
                     }
-                    IconButton(
-                        onClick = add,
-                        enabled = enabled,
-                        modifier = Modifier.testTag("photo-more-" + kind.name),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_add), stringResource(R.string.photos_add), Modifier.size(Scale.icon))
+                    if (!task.locked) {
+                        IconButton(onClick = add, enabled = enabled, modifier = Modifier.testTag("photo-more-" + kind.name)) {
+                            Icon(painterResource(R.drawable.ic_add), stringResource(R.string.photos_add), Modifier.size(Scale.icon))
+                        }
                     }
                 }
             }
@@ -259,63 +277,6 @@ private fun EmptyCategory(
     }
 }
 
-private const val PREVIEW_RATIO = 1.5f
-
-@Composable
-private fun LocalPreview(
-    task: PhotoTask,
-    item: OutboxItem,
-    label: String,
-) {
-    val success = toneColors(Tone.Success)
-    Box(Modifier.fillMaxWidth().aspectRatio(PREVIEW_RATIO)) {
-        AsyncImage(
-            model = task.preview(item),
-            imageLoader = task.processor.images,
-            contentDescription = label,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Surface(
-            Modifier.align(Alignment.TopStart).padding(start = Scale.sm, top = Scale.sm, end = Scale.sm),
-            color = success.container,
-            contentColor = success.content,
-            shape = Scale.pill,
-        ) {
-            Text(
-                stringResource(R.string.photos_saved_short),
-                Modifier.padding(horizontal = Scale.sm, vertical = Scale.xs),
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
-        LocalPhotoActions(task, item, label)
-    }
-}
-
-@Composable
-private fun BoxScope.LocalPhotoActions(
-    task: PhotoTask,
-    item: OutboxItem,
-    label: String,
-    prefix: String = "",
-) {
-    Surface(
-        onClick = { task.discarding = item },
-        enabled = !task.deleting && !task.lost,
-        modifier = Modifier.align(Alignment.BottomStart).padding(Scale.xs).testTag(prefix + "delete-photo-" + item.id),
-        shape = Scale.pill,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_remove_photo),
-            stringResource(R.string.photos_discard),
-            Modifier.padding(Scale.sm).size(Scale.icon),
-        )
-    }
-    PhotoLocation(item.locationSource, item.latitude, item.longitude, label, Modifier.align(Alignment.BottomEnd))
-}
-
 @Composable
 private fun ExpandedTitle(
     kind: Kind,
@@ -334,9 +295,9 @@ private fun ExpandedTitle(
 @Composable
 private fun ThumbnailRow(
     task: PhotoTask,
-    items: List<OutboxItem>,
+    items: List<GalleryPhoto>,
     across: Int,
-    view: (OutboxItem) -> Unit,
+    view: (GalleryPhoto) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
         items.forEach { item ->
@@ -349,17 +310,7 @@ private fun ThumbnailRow(
                         .aspectRatio(1f)
                         .testTag("thumbnail-" + item.id),
             ) {
-                val label = kindLabel(item.photoKind)
-                Box(Modifier.fillMaxSize()) {
-                    AsyncImage(
-                        model = task.preview(item),
-                        imageLoader = task.processor.images,
-                        contentDescription = label,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    LocalPhotoActions(task, item, label, "grid-")
-                }
+                GalleryPreview(task, item, stringResource(item.kind.label), thumbnail = true)
             }
         }
         repeat(across - items.size) { Spacer(Modifier.weight(1f)) }
@@ -367,9 +318,9 @@ private fun ThumbnailRow(
 }
 
 @Composable
-private fun ColumnScope.IntakeGrid(
+private fun ColumnScope.PhotoGrid(
     task: PhotoTask,
-    local: List<OutboxItem>,
+    content: GalleryContent,
     columns: Int,
     across: Int,
     enabled: Boolean,
@@ -377,33 +328,37 @@ private fun ColumnScope.IntakeGrid(
 ) {
     val selection = task.gallery
     val grid = rememberLazyGridState()
-    val (ready, pending) = local.partition { it.readyForIntake() }
+    val pending = content.pending
+    val categories = if (task.locked) intakeKinds.filter { it.name in content.kinds } else intakeKinds
     BackHandler(selection.expanded != null) { selection.expanded = null }
     val open = selection.expanded
-    val group = ready.filter { it.photoKind == open?.name }
+    val group = content.group(open)
     LaunchedEffect(open, group.isEmpty()) {
         if (open != null) {
-            if (group.isEmpty()) selection.expanded = null else grid.scrollToItem(1 + pending.size + intakeKinds.indexOf(open))
+            if (group.isEmpty()) selection.expanded = null else grid.scrollToItem(1 + pending.size + categories.indexOf(open))
         }
     }
+    val photosLabel = stringResource(R.string.ui_photos)
     LazyVerticalGrid(
         state = grid,
         columns = GridCells.Fixed(columns),
-        modifier = Modifier.weight(1f).fillMaxWidth().testTag("intake-photo-grid"),
+        modifier =
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .semantics { contentDescription = photosLabel }
+                .testTag("intake-photo-grid"),
         contentPadding = PaddingValues(horizontal = Scale.gap, vertical = Scale.field),
         verticalArrangement = Arrangement.spacedBy(Scale.field),
         horizontalArrangement = Arrangement.spacedBy(Scale.field),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-                GalleryStatus(task)
-                GuidedInspectionCard(task, ready.map { it.photoKind })
-            }
+            GalleryHeader(task, content)
         }
-        items(pending, key = { it.id }) { PendingTile(task, it, task.workspace.workshop.timeZone ?: "UTC") }
-        intakeKinds.chunked(columns).forEach { row ->
+        items(pending, key = { "local-" + it.id }) { PendingTile(task, it, content.zone) }
+        categories.chunked(columns).forEach { row ->
             items(row, key = { it.name }) { kind ->
-                val photos = ready.filter { it.photoKind == kind.name }
+                val photos = content.group(kind)
                 val toggle = { selection.expanded = if (open == kind) null else kind }
                 CategoryCard(task, kind, photos, enabled, toggle) { selection.adding = kind }
             }
@@ -412,7 +367,7 @@ private fun ColumnScope.IntakeGrid(
                     ExpandedTitle(open, group.size) { selection.expanded = null }
                 }
                 items(group.chunked(across), span = { GridItemSpan(maxLineSpan) }) { batch ->
-                    ThumbnailRow(task, batch, across) { selection.viewing = it.id }
+                    ThumbnailRow(task, batch, across) { task.viewing = it.id }
                 }
             }
         }
@@ -425,5 +380,18 @@ private fun ColumnScope.IntakeGrid(
 internal class GallerySelection {
     var expanded by mutableStateOf<Kind?>(null)
     var adding by mutableStateOf<Kind?>(null)
-    var viewing by mutableStateOf<String?>(null)
+}
+
+@Composable
+private fun GalleryHeader(
+    task: PhotoTask,
+    content: GalleryContent,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+        GalleryStatus(task)
+        if (!task.locked) GuidedInspectionCard(task, content.guideKinds)
+        if (content.ready.isEmpty() && content.pending.isEmpty() && !task.loading && task.problem == null) {
+            Text(stringResource(R.string.photos_empty), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }

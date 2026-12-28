@@ -742,8 +742,6 @@
     <string name="work_unreadable">ഈ ഫോണിൽ സൂക്ഷിച്ച അഭ്യർത്ഥന വായിക്കാൻ കഴിയുന്നില്ല. നീക്കുന്നതിന് മുമ്പ് ജോലി പരിശോധിക്കുക.</string>
     <string name="job_completed_locked">ജോലി പൂർത്തിയായി. മാറ്റങ്ങൾക്കായി ഉടമയ്‌ക്കോ മാനേജർക്കോ ജോലി വീണ്ടും തുറക്കാം.</string>
     <string name="photos_choose_category">ഫോട്ടോ വിഭാഗം തിരഞ്ഞെടുക്കുക</string>
-    <string name="photos_category_later">ഫോട്ടോ എടുത്ത ശേഷം വിഭാഗം തിരഞ്ഞെടുക്കുക</string>
-    <string name="photos_category_empty">%1$s വിഭാഗത്തിൽ ഇതുവരെ ഫോട്ടോകളില്ല.</string>
     <string name="photos_location_services_off">ഈ ഫോണിൽ ലൊക്കേഷൻ ഓഫാണ്. ഫോട്ടോകൾ ലൊക്കേഷൻ ഇല്ലാതെ സേവ് ചെയ്യും.</string>
     <string name="work_review_unconfirmed_title">നിങ്ങളുടെ മാറ്റം സേവ് ആയോ എന്ന് പരിശോധിക്കുക</string>
     <string name="work_review_unconfirmed_body">സേവ് സ്ഥിരീകരിച്ചില്ല, അത് ഇതിനകം ജോലിയിൽ ഉണ്ടായേക്കാം. വീണ്ടും പ്രയോഗിക്കുന്നതിന് മുമ്പ് സേവ് ചെയ്ത ജോലിയുമായി നിങ്ങളുടെ മാറ്റം താരതമ്യം ചെയ്യുക.</string>

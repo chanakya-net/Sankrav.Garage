@@ -742,8 +742,6 @@
     <string name="work_unreadable">এই ফোনে সংরক্ষিত অনুরোধটি আর পড়া যাচ্ছে না। সরানোর আগে কাজটি দেখুন।</string>
     <string name="job_completed_locked">কাজ শেষ। পরিবর্তনের জন্য মালিক বা ম্যানেজার কাজটি আবার খুলতে পারেন।</string>
     <string name="photos_choose_category">ছবির বিভাগ বাছুন</string>
-    <string name="photos_category_later">ছবি তোলার পরে বিভাগ বাছুন</string>
-    <string name="photos_category_empty">%1$s বিভাগে এখনও ছবি নেই।</string>
     <string name="photos_location_services_off">এই ফোনে লোকেশন বন্ধ। ছবি লোকেশন ছাড়াই সেভ হবে।</string>
     <string name="work_review_unconfirmed_title">আপনার পরিবর্তন সেভ হয়েছে কি না দেখুন</string>
     <string name="work_review_unconfirmed_body">সেভ নিশ্চিত হয়নি, হয়তো এটি আগেই জবে যোগ হয়েছে। আবার প্রয়োগ করার আগে সেভ করা কাজের সঙ্গে আপনার পরিবর্তন মিলিয়ে দেখুন।</string>

@@ -37,7 +37,7 @@ internal class PhotoLifecycleTest {
             model.bind(ws, job.id)
             val active = requireNotNull(model.task)
             active.viewing = "saved"
-            active.removing = true
+            active.removalId = "saved"
             assertTrue(active.capture.beginPicker())
             assertFalse(active.capture.beginPicker())
             active.capture.start(true)
@@ -45,7 +45,7 @@ internal class PhotoLifecycleTest {
             model.observeJob(job.copy(workStatus = JobWorkStatus.WorkComplete))
             val locked = requireNotNull(model.task)
             assertEquals("saved", locked.viewing)
-            assertFalse(locked.removing)
+            assertNull(locked.removalId)
             assertFalse(locked.canRemove)
             assertFalse(locked.capture.beginPicker())
             locked.capture.start(true)

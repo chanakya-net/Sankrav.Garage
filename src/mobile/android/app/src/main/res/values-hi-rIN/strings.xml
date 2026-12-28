@@ -742,8 +742,6 @@
     <string name="work_unreadable">यह फ़ोन सहेजा गया अनुरोध नहीं पढ़ पा रहा है। हटाने से पहले काम जाँचें।</string>
     <string name="job_completed_locked">काम पूरा हुआ। बदलाव के लिए मालिक या मैनेजर इसे फिर से खोल सकते हैं।</string>
     <string name="photos_choose_category">फ़ोटो की श्रेणी चुनें</string>
-    <string name="photos_category_later">फ़ोटो लेने के बाद श्रेणी चुनें</string>
-    <string name="photos_category_empty">%1$s में अभी कोई फ़ोटो नहीं है।</string>
     <string name="photos_location_services_off">इस फ़ोन में लोकेशन बंद है। फ़ोटो बिना लोकेशन के सेव होंगी।</string>
     <string name="work_review_unconfirmed_title">जाँचें कि आपका बदलाव सेव हुआ या नहीं</string>
     <string name="work_review_unconfirmed_body">सेव की पुष्टि नहीं हुई, हो सकता है यह जॉब में पहले से हो। दोबारा लागू करने से पहले सेव हुए काम से अपना बदलाव मिलाएँ।</string>

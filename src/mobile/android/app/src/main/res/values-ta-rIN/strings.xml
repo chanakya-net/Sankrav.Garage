@@ -742,8 +742,6 @@
     <string name="work_unreadable">இந்தப் போனில் சேமித்த கோரிக்கையைப் படிக்க முடியவில்லை. அகற்றும் முன் வேலையைச் சரிபார்க்கவும்.</string>
     <string name="job_completed_locked">வேலை முடிந்தது. மாற்றங்களைச் செய்ய உரிமையாளர் அல்லது மேலாளர் வேலையை மீண்டும் திறக்கலாம்.</string>
     <string name="photos_choose_category">புகைப்பட வகையைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="photos_category_later">படமெடுத்த பிறகு வகையைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="photos_category_empty">%1$s பிரிவில் இன்னும் படங்கள் இல்லை.</string>
     <string name="photos_location_services_off">இந்த ஃபோனில் இருப்பிடம் அணைக்கப்பட்டுள்ளது. புகைப்படங்கள் இருப்பிடமின்றி சேமிக்கப்படும்.</string>
     <string name="work_review_unconfirmed_title">உங்கள் மாற்றம் சேமிக்கப்பட்டதா எனச் சரிபார்க்கவும்</string>
     <string name="work_review_unconfirmed_body">சேமிப்பு உறுதியாகவில்லை, அது ஏற்கனவே வேலையில் இருக்கலாம். மீண்டும் பயன்படுத்தும் முன் சேமித்த வேலையுடன் உங்கள் மாற்றத்தை ஒப்பிடவும்.</string>

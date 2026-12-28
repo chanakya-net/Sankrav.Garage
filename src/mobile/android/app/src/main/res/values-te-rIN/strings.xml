@@ -742,8 +742,6 @@
     <string name="work_unreadable">ఈ ఫోన్‌లో సేవ్ చేసిన అభ్యర్థనను చదవలేము. తొలగించే ముందు పనిని తనిఖీ చేయండి.</string>
     <string name="job_completed_locked">పని పూర్తయింది. మార్పుల కోసం యజమాని లేదా మేనేజర్ పనిని మళ్లీ తెరవవచ్చు.</string>
     <string name="photos_choose_category">ఫోటో వర్గాన్ని ఎంచుకోండి</string>
-    <string name="photos_category_later">ఫోటో తీసిన తర్వాత వర్గాన్ని ఎంచుకోండి</string>
-    <string name="photos_category_empty">%1$sలో ఇంకా ఫోటోలు లేవు.</string>
     <string name="photos_location_services_off">ఈ ఫోన్‌లో లొకేషన్ ఆఫ్‌లో ఉంది. ఫోటోలు లొకేషన్ లేకుండా సేవ్ అవుతాయి.</string>
     <string name="work_review_unconfirmed_title">మీ మార్పు సేవ్ అయ్యిందో లేదో చూడండి</string>
     <string name="work_review_unconfirmed_body">సేవ్ నిర్ధారణ కాలేదు, అది ఇప్పటికే జాబ్‌లో ఉండవచ్చు. మళ్లీ వర్తింపజేసే ముందు సేవ్ అయిన పనితో మీ మార్పును పోల్చండి.</string>

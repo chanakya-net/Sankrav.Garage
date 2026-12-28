@@ -1,20 +1,11 @@
 package com.sankrav.garage.features.photos
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -26,21 +17,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -49,8 +35,6 @@ import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
-import com.sankrav.garage.core.photos.JobPhotoDto
-import com.sankrav.garage.core.photos.imageUrl
 import com.sankrav.garage.core.text.ErrorText
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.Action
@@ -75,7 +59,7 @@ internal fun PhotosTab(
     key(task) {
         val capture = task.capture
         val pick = { model.picker.open(task) }
-        val location: @Composable () -> Unit = if (locked) ({}) else locationControls(task)
+        val location: @Composable () -> Unit = if (locked) ({}) else locationControls(task, model)
         LifecycleStartEffect(task) {
             task.start()
             onStopOrDispose { task.stop() }
@@ -84,9 +68,7 @@ internal fun PhotosTab(
         Gallery(task, local, pick, location, job.timeZone)
         if (!locked && capture.camera) PhotoCamera(capture, pick, location)
         if (!locked && capture.choosing) KindSheet(capture)
-        task.discarding?.let { DiscardConfirmation(task) }
-        val photo = task.saved.firstOrNull { it.id == task.viewing }
-        if (photo != null) PhotoViewer(task, photo, job.timeZone, refreshJob)
+        if (task.removalId != null && task.canRemove) RemovalConfirmation(task, refreshJob)
     }
 }
 
@@ -103,25 +85,12 @@ internal fun IntakePhotos(
     key(task) {
         val capture = task.capture
         val pick = { model.picker.open(task) }
-        val location = locationControls(task, onEntry = true)
+        val location = locationControls(task, model)
         val local by task.local.collectAsStateWithLifecycle(initialValue = null)
         local?.let { IntakeGallery(task, it, pick, location, next) }
         if (capture.camera) PhotoCamera(capture, pick, location)
         if (capture.choosing) KindSheet(capture)
     }
-}
-
-/** Blocked outbox items belong only to All. A failed upload stays actionable even when the server has a copy. */
-internal class GalleryContent(
-    saved: List<JobPhotoDto>,
-    local: List<OutboxItem>,
-    filter: Kind,
-) {
-    private val pending = local.filter { row -> saved.none { it.id == row.id } || row.state == OutboxState.FAILED }
-    val kinds = saved.map { it.kind } + pending.map { row -> row.photoKind.takeUnless { row.state == OutboxState.BLOCKED } }
-    val showFilter = kinds.isNotEmpty() || filter != Kind.All
-    val visible = saved.filter { filter == Kind.All || filter.name == it.kind }
-    val queued = pending.filter { filter == Kind.All || (it.state != OutboxState.BLOCKED && filter.name == it.photoKind) }
 }
 
 @Composable
@@ -132,74 +101,7 @@ internal fun Gallery(
     location: @Composable () -> Unit,
     zone: String,
 ) {
-    val capture = task.capture
-    val filter = capture.filter
-    val content = GalleryContent(task.saved, local, filter)
-    val empty = content.queued.isEmpty() && content.visible.isEmpty() && !task.loading && task.problem == null
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= Scale.mediumBreakpoint
-        val columns = galleryColumns(maxWidth, LocalDensity.current.fontScale)
-        val compact = maxHeight < Scale.short
-        val photosLabel = stringResource(R.string.ui_photos)
-        Column(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = photosLabel },
-                contentPadding = PaddingValues(horizontal = if (wide) Scale.section else Scale.gap, vertical = Scale.field),
-                verticalArrangement = Arrangement.spacedBy(Scale.field),
-                horizontalArrangement = Arrangement.spacedBy(if (wide) Scale.gap else Scale.field),
-            ) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-                        GalleryStatus(task)
-                        if (!task.locked) GuidedInspectionCard(task, content.kinds)
-                        if (content.showFilter) GalleryFilter(capture)
-                    }
-                }
-                if (empty) item(span = { GridItemSpan(maxLineSpan) }) { EmptyGallery(filter, compact, task.locked) }
-                items(content.queued, key = { "local-" + it.id }) { item -> PendingTile(task, item, zone) }
-                items(content.visible, key = { it.id }) { photo -> SavedTile(task, photo, zone) }
-                if (!task.locked && compact) {
-                    item(span = { GridItemSpan(maxLineSpan) }) { CaptureOptions(task, pick, location) }
-                }
-            }
-            if (!task.locked && !compact) CaptureOptions(task, pick, location)
-        }
-    }
-}
-
-@Composable
-private fun EmptyGallery(
-    filter: Kind,
-    compact: Boolean,
-    locked: Boolean,
-) {
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = if (compact) Scale.gap else Scale.section),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Scale.sm),
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_photo_camera),
-            null,
-            Modifier.size(Scale.control),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        val label =
-            if (filter == Kind.All) {
-                stringResource(R.string.photos_empty)
-            } else {
-                stringResource(R.string.photos_category_empty, stringResource(filter.label))
-            }
-        Text(label, style = MaterialTheme.typography.titleMedium)
-        if (!locked && filter == Kind.All) {
-            Text(
-                stringResource(R.string.photos_category_later),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
+    PhotoGallery(task, GalleryContent.job(task.saved, local, zone), pick, location, next = null)
 }
 
 @Composable
@@ -217,85 +119,6 @@ internal fun GalleryStatus(task: PhotoTask) {
         Action(R.string.photos_retry, Style.Link, ready, onClick = task::retryRead)
     }
 }
-
-@Composable
-private fun SavedTile(
-    task: PhotoTask,
-    photo: JobPhotoDto,
-    zone: String,
-) {
-    val kind = kindLabel(photo.kind)
-    val scheme = MaterialTheme.colorScheme
-    val stamp = WorkshopDates.formatStamp(photo.takenAt.toString(), zone, LocalConfiguration.current.locales[0])
-    val subtitle =
-        if (photo.locationSource == "None") {
-            stringResource(R.string.ui_count, stamp, stringResource(R.string.photos_no_location_short))
-        } else {
-            stamp
-        }
-    Surface(
-        onClick = { task.viewing = photo.id },
-        shape = Scale.card,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-    ) {
-        Column {
-            var failed by remember(photo.previewUrl) { mutableStateOf(false) }
-            Box(Modifier.fillMaxWidth().aspectRatio(PHOTO_RATIO)) {
-                if (failed) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Action(R.string.photos_retry, Style.Secondary, !task.loading && !retryCountdown(task.retryAt)) {
-                            failed = false
-                            task.retryRead()
-                        }
-                    }
-                } else {
-                    AsyncImage(
-                        model = imageUrl(photo.previewUrl),
-                        imageLoader = task.processor.images,
-                        contentDescription = kind,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                        onError = {
-                            failed = true
-                            task.broken()
-                        },
-                    )
-                }
-                PhotoLocation(photo.locationSource, photo.latitude, photo.longitude, kind, Modifier.align(Alignment.BottomEnd))
-            }
-            Column(
-                Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
-                verticalArrangement = Arrangement.spacedBy(Scale.pillPad),
-            ) {
-                Text(
-                    kind,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = scheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-}
-
-private fun galleryColumns(
-    width: androidx.compose.ui.unit.Dp,
-    fontScale: Float,
-): Int =
-    when {
-        width < Scale.compact && fontScale > 1.4f -> 1
-        width >= Scale.mediumBreakpoint -> 3
-        else -> 2
-    }
 
 @Composable
 internal fun PhotoLocation(

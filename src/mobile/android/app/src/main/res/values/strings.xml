@@ -742,8 +742,6 @@
     <string name="work_unreadable">This phone can no longer read the saved request. Check the job before removing it.</string>
     <string name="job_completed_locked">Work is complete. An owner or manager can reopen this job for changes.</string>
     <string name="photos_choose_category">Choose a photo category</string>
-    <string name="photos_category_later">Choose a category after capture</string>
-    <string name="photos_category_empty">No photos in %1$s yet.</string>
     <string name="photos_location_services_off">Location is turned off on this phone. Photos are saved without it.</string>
     <string name="work_review_unconfirmed_title">Check whether your change was saved</string>
     <string name="work_review_unconfirmed_body">The save was not confirmed and may already be on the job. Compare the saved work with your change before applying it again.</string>

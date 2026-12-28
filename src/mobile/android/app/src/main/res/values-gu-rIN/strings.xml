@@ -742,8 +742,6 @@
     <string name="work_unreadable">આ ફોન સાચવેલી વિનંતી વાંચી શકતો નથી. દૂર કરતા પહેલાં કામ તપાસો.</string>
     <string name="job_completed_locked">કામ પૂરું થયું. ફેરફાર કરવા માલિક અથવા મેનેજર કામ ફરી ખોલી શકે છે.</string>
     <string name="photos_choose_category">ફોટાની શ્રેણી પસંદ કરો</string>
-    <string name="photos_category_later">ફોટો લીધા પછી શ્રેણી પસંદ કરો</string>
-    <string name="photos_category_empty">%1$s માં હજી કોઈ ફોટો નથી.</string>
     <string name="photos_location_services_off">આ ફોનમાં લોકેશન બંધ છે. ફોટા લોકેશન વગર સેવ થશે.</string>
     <string name="work_review_unconfirmed_title">તમારો ફેરફાર સેવ થયો કે નહીં તે તપાસો</string>
     <string name="work_review_unconfirmed_body">સેવની પુષ્ટિ થઈ નથી, કદાચ તે પહેલેથી જૉબમાં છે. ફરી લાગુ કરતાં પહેલાં સેવ થયેલા કામ સાથે તમારો ફેરફાર સરખાવો.</string>

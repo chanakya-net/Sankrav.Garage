@@ -742,8 +742,6 @@
     <string name="work_unreadable">ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಿದ ವಿನಂತಿಯನ್ನು ಓದಲಾಗುತ್ತಿಲ್ಲ. ತೆಗೆದುಹಾಕುವ ಮೊದಲು ಕೆಲಸವನ್ನು ಪರಿಶೀಲಿಸಿ.</string>
     <string name="job_completed_locked">ಕೆಲಸ ಪೂರ್ಣಗೊಂಡಿದೆ. ಬದಲಾವಣೆಗಾಗಿ ಮಾಲೀಕರು ಅಥವಾ ಮ್ಯಾನೇಜರ್ ಕೆಲಸವನ್ನು ಮತ್ತೆ ತೆರೆಯಬಹುದು.</string>
     <string name="photos_choose_category">ಫೋಟೋ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="photos_category_later">ಫೋಟೋ ತೆಗೆದ ನಂತರ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="photos_category_empty">%1$s ವಿಭಾಗದಲ್ಲಿ ಇನ್ನೂ ಫೋಟೋಗಳಿಲ್ಲ.</string>
     <string name="photos_location_services_off">ಈ ಫೋನ್‌ನಲ್ಲಿ ಸ್ಥಳ ಆಫ್ ಆಗಿದೆ. ಫೋಟೋಗಳು ಸ್ಥಳವಿಲ್ಲದೆ ಉಳಿಯುತ್ತವೆ.</string>
     <string name="work_review_unconfirmed_title">ನಿಮ್ಮ ಬದಲಾವಣೆ ಉಳಿದಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ</string>
     <string name="work_review_unconfirmed_body">ಉಳಿಕೆ ದೃಢಪಟ್ಟಿಲ್ಲ, ಅದು ಈಗಾಗಲೇ ಕೆಲಸದಲ್ಲಿರಬಹುದು. ಮತ್ತೆ ಅನ್ವಯಿಸುವ ಮೊದಲು ಉಳಿಸಿದ ಕೆಲಸದೊಂದಿಗೆ ನಿಮ್ಮ ಬದಲಾವಣೆಯನ್ನು ಹೋಲಿಸಿ.</string>

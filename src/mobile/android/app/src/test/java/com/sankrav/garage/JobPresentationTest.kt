@@ -4,6 +4,9 @@ import com.sankrav.garage.core.api.JobBookDto
 import com.sankrav.garage.core.api.JobDelayReason
 import com.sankrav.garage.core.api.JobSummaryDto
 import com.sankrav.garage.core.api.JobWorkStatus
+import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.OutboxState
+import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.features.jobs.BookState
 import com.sankrav.garage.features.jobs.DeadlineSection
@@ -89,7 +92,7 @@ internal class JobPresentationTest {
     }
 
     @Test
-    fun populatedGalleryPreservesServerOrderAndShowsFilterEvenWhenCategoryIsEmpty() {
+    fun galleryGroupsByCategoryAndPreservesServerOrder() {
         val outside =
             JobPhotoDto(
                 "front",
@@ -110,9 +113,14 @@ internal class JobPresentationTest {
                 linksExpireAt = midnight.plusSeconds(60),
             )
         val saved = listOf(outside, outside.copy(id = "scratch", kind = "Damage"), outside.copy(id = "rear"))
-        val photos = GalleryContent(saved, emptyList(), Kind.Outside)
-        assertEquals(listOf("front", "rear"), photos.visible.map { it.id })
+        val queued = OutboxItem("left", "owner", "member", "job", OutboxType.PHOTO, OutboxState.WAITING, 0L, photoKind = "Outside")
+        val failed = queued.copy(id = "front", state = OutboxState.FAILED)
+        val blocked = queued.copy(id = "right", state = OutboxState.BLOCKED)
+        val photos = GalleryContent.job(saved, listOf(queued, failed, blocked), "Asia/Kolkata")
+        assertEquals(3, photos.guideKinds.count { it == "Outside" })
+        assertTrue(failed in photos.pending)
+        assertEquals(listOf("front", "rear"), photos.group(Kind.Outside).map { it.id })
         assertEquals(3, photos.kinds.size)
-        assertTrue(GalleryContent(saved, emptyList(), Kind.Other).showFilter)
+        assertTrue(photos.group(Kind.Other).isEmpty())
     }
 }

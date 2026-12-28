@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,56 +57,24 @@ import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.Style
 import com.sankrav.garage.core.ui.localizedCount
-import com.sankrav.garage.core.ui.secondsUntil
 import com.sankrav.garage.theme.Scale
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun PhotoViewer(
+internal fun RemovalConfirmation(
     task: PhotoTask,
-    photo: JobPhotoDto,
-    zone: String,
     refreshJob: () -> Unit,
 ) {
-    val close = task::closeViewer
-    PhotoStage(
-        close = close,
-        media = { androidx.compose.runtime.key(photo.id) { Zoomable(task, photo) } },
-        actions = {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
-            ) {
-                BrowsePhotos(task, photo)
-                if (photo.phoneClockLooksWrong) {
-                    Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
-                }
-                Action(R.string.photos_information, Style.Secondary) { task.details = true }
-                Action(R.string.photos_guide_done, Style.Link, onClick = close)
-                if (task.canRemove) {
-                    val enabled = !task.deleting && secondsUntil(task.retryAt) == 0L
-                    Action(R.string.photos_details_remove, Style.Link, enabled) { task.removing = true }
-                }
-            }
-        },
+    ConfirmDialog(
+        ConfirmText(
+            stringResource(R.string.photos_confirm_remove_title),
+            stringResource(R.string.photos_confirm_remove_message),
+            stringResource(R.string.photos_confirm_remove),
+            stringResource(R.string.photos_keep),
+        ),
+        onConfirm = { task.remove(refreshJob) },
+        onDismiss = { task.removalId = null },
     )
-    if (task.details) {
-        GarageSheet(onDismiss = { task.details = false }, title = stringResource(R.string.photos_information)) {
-            Metadata(photo, zone)
-        }
-    }
-    if (task.canRemove && task.removing) {
-        ConfirmDialog(
-            ConfirmText(
-                stringResource(R.string.photos_confirm_remove_title),
-                stringResource(R.string.photos_confirm_remove_message),
-                stringResource(R.string.photos_confirm_remove),
-                stringResource(R.string.photos_keep),
-            ),
-            onConfirm = { task.remove(refreshJob) },
-            onDismiss = { task.removing = false },
-        )
-    }
 }
 
 @Composable
@@ -226,27 +195,6 @@ private fun PreviousPhotoIcon() {
 }
 
 @Composable
-private fun BrowsePhotos(
-    task: PhotoTask,
-    photo: JobPhotoDto,
-) {
-    val filter = task.capture.filter
-    val list = task.saved.filter { filter == Kind.All || it.kind == filter.name }
-    val index = list.indexOfFirst { it.id == photo.id }
-    if (index < 0 || list.size < 2) return
-    val enabled = !task.deleting && !task.removing && !task.details
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(enabled = enabled && index > 0, onClick = { task.viewing = list[index - 1].id }) {
-            PreviousPhotoIcon()
-        }
-        Text(stringResource(R.string.photos_guide_step, (index + 1).toString(), list.size.toString()))
-        IconButton(enabled = enabled && index < list.lastIndex, onClick = { task.viewing = list[index + 1].id }) {
-            Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
-        }
-    }
-}
-
-@Composable
 private fun Modifier.photoZoom(id: String): Modifier {
     var scale by remember(id) { mutableFloatStateOf(1f) }
     var offset by remember(id) { mutableStateOf(Offset.Zero) }
@@ -271,18 +219,20 @@ private fun Modifier.photoZoom(id: String): Modifier {
 }
 
 @Composable
-internal fun IntakePhotoViewer(
+internal fun PhotoViewer(
     task: PhotoTask,
-    photos: List<OutboxItem>,
+    photos: List<GalleryPhoto>,
     initial: Int,
-    close: () -> Unit,
+    zone: String,
 ) {
+    val close = task::closeViewer
     val pager = rememberPagerState(initialPage = initial) { photos.size }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage.coerceAtMost(photos.lastIndex)
     LaunchedEffect(pager.settledPage) {
-        photos.getOrNull(pager.settledPage)?.let { task.gallery.viewing = it.id }
+        photos.getOrNull(pager.settledPage)?.let { task.viewing = it.id }
     }
+    val current = photos[index]
     PhotoStage(
         close = close,
         media = {
@@ -292,14 +242,17 @@ internal fun IntakePhotoViewer(
                     key = { photos[it].id },
                     modifier = Modifier.fillMaxWidth().weight(1f).testTag("intake-viewer"),
                 ) { page ->
-                    IntakeImage(task, photos[page])
+                    when (val item = photos[page]) {
+                        is GalleryPhoto.Draft -> IntakeImage(task, item.item)
+                        is GalleryPhoto.Saved -> Zoomable(task, item.photo)
+                    }
                 }
                 ViewerActions(task, photos[index], pager.isScrollInProgress)
             }
         },
         actions = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap)) {
-                Text(kindLabel(photos[index].photoKind), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(current.kind.label), style = MaterialTheme.typography.titleMedium)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -313,6 +266,7 @@ internal fun IntakePhotoViewer(
                         Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
                     }
                 }
+                if (current is GalleryPhoto.Saved) SavedInfo(task, current.photo, zone)
                 Action(R.string.photos_guide_done, Style.Link, onClick = close)
             }
         },
@@ -344,23 +298,27 @@ private fun IntakeImage(
 @Composable
 private fun ViewerActions(
     task: PhotoTask,
-    item: OutboxItem,
+    item: GalleryPhoto,
     scrolling: Boolean,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val open = photoMapAction(item.locationSource, item.latitude, item.longitude, kindLabel(item.photoKind))
+    val open = photoMapAction(item.source, item.latitude, item.longitude, stringResource(item.kind.label))
     val enabled = !scrolling && !task.deleting && !task.lost
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Scale.xs),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        IconButton(
-            onClick = { task.discarding = item },
-            enabled = enabled,
-            modifier = Modifier.size(Scale.target).testTag("viewer-delete-photo-" + item.id),
-            colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.error),
-        ) {
-            Icon(painterResource(R.drawable.ic_remove_photo), stringResource(R.string.photos_discard), Modifier.size(Scale.iconLg))
+        if (item is GalleryPhoto.Draft || task.canRemove) {
+            IconButton(
+                onClick = { task.requestRemoval(item) },
+                enabled = enabled && task.canRequestRemoval(item),
+                modifier = Modifier.size(Scale.target).testTag("viewer-delete-photo-" + item.id),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.error),
+            ) {
+                Icon(painterResource(R.drawable.ic_remove_photo), stringResource(item.removalLabel()), Modifier.size(Scale.iconLg))
+            }
+        } else {
+            Spacer(Modifier.size(Scale.target))
         }
         IconButton(
             onClick = { open?.invoke() },
@@ -370,6 +328,23 @@ private fun ViewerActions(
         ) {
             val label = if (open == null) R.string.photos_no_location_short else R.string.photos_details_open_map
             Icon(painterResource(R.drawable.ic_location), stringResource(label), Modifier.size(Scale.iconLg))
+        }
+    }
+}
+
+@Composable
+private fun SavedInfo(
+    task: PhotoTask,
+    photo: JobPhotoDto,
+    zone: String,
+) {
+    if (photo.phoneClockLooksWrong) {
+        Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
+    }
+    Action(R.string.photos_information, Style.Secondary) { task.details = true }
+    if (task.details) {
+        GarageSheet(onDismiss = { task.details = false }, title = stringResource(R.string.photos_information)) {
+            Metadata(photo, zone)
         }
     }
 }

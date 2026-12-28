@@ -742,8 +742,6 @@
     <string name="work_unreadable">या फोनवर जतन केलेली विनंती वाचता येत नाही. काढण्याआधी काम तपासा.</string>
     <string name="job_completed_locked">काम पूर्ण झाले. बदलांसाठी मालक किंवा व्यवस्थापक काम पुन्हा उघडू शकतात.</string>
     <string name="photos_choose_category">फोटोचा प्रकार निवडा</string>
-    <string name="photos_category_later">फोटो काढल्यानंतर प्रकार निवडा</string>
-    <string name="photos_category_empty">%1$s मध्ये अद्याप फोटो नाहीत.</string>
     <string name="photos_location_services_off">या फोनवर लोकेशन बंद आहे. फोटो लोकेशनशिवाय सेव्ह होतील.</string>
     <string name="work_review_unconfirmed_title">तुमचा बदल सेव्ह झाला का ते तपासा</string>
     <string name="work_review_unconfirmed_body">सेव्हची खात्री झाली नाही, कदाचित ते आधीच जॉबमध्ये असेल. पुन्हा लागू करण्यापूर्वी सेव्ह झालेल्या कामाशी तुमचा बदल तुलना करा.</string>

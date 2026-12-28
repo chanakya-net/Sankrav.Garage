@@ -1,7 +1,12 @@
 package com.sankrav.garage.features.photos
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
@@ -11,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,9 +28,10 @@ import com.sankrav.garage.core.ui.Style
 @Composable
 internal fun locationControls(
     task: PhotoTask,
-    onEntry: Boolean = false,
+    model: PhotosModel,
 ): @Composable () -> Unit {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     var allowed by remember(context) {
         mutableStateOf(context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)
     }
@@ -34,15 +39,13 @@ internal fun locationControls(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             allowed = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         }
-    if (onEntry) {
-        var asked by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(task) {
-            if (!asked && !task.capture.camera && !task.capture.pickerOpen && !task.capture.choosing) {
-                asked = true
-                val camera = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                val missing = missingPhotoPermissions(camera, allowed)
-                if (missing.isNotEmpty()) request.launch(missing)
-            }
+    LaunchedEffect(task) {
+        if (!model.promptedForPhotos && !task.capture.camera && !task.capture.pickerOpen && !task.capture.choosing) {
+            model.promptedForPhotos = true
+            val camera = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            val missing = missingPhotoPermissions(camera, allowed)
+            if (!allowed) model.requestedLocation = true
+            if (missing.isNotEmpty()) request.launch(missing)
         }
     }
     val location = task.processor.location
@@ -74,9 +77,24 @@ internal fun locationControls(
         Text(stringResource(explanation), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!allowed) {
             Action(R.string.photos_enable_location, Style.Link) {
-                request.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
+                enableLocation(model, activity) { request.launch(it) }
             }
         }
+    }
+}
+
+private fun enableLocation(
+    model: PhotosModel,
+    activity: Activity?,
+    request: (Array<String>) -> Unit,
+) {
+    val permission = Manifest.permission.ACCESS_COARSE_LOCATION
+    if (model.requestedLocation && activity?.shouldShowRequestPermissionRationale(permission) == false) {
+        val app = Uri.fromParts("package", activity.packageName, null)
+        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+    } else {
+        model.requestedLocation = true
+        request(arrayOf(permission, Manifest.permission.ACCESS_FINE_LOCATION))
     }
 }
 
