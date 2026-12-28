@@ -1,5 +1,6 @@
 package com.sankrav.garage
 
+import android.Manifest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,20 +9,24 @@ import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.then
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.features.photos.CameraActions
 import com.sankrav.garage.features.photos.IntakePhotos
 import com.sankrav.garage.features.photos.Kind
 import com.sankrav.garage.features.photos.PhotoPanes
 import com.sankrav.garage.features.photos.Prompt
+import com.sankrav.garage.features.photos.missingPhotoPermissions
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Fold
 import com.sankrav.garage.theme.GarageTheme
@@ -38,7 +43,21 @@ internal class GuidedCaptureTest {
     val compose = createGarageComposeRule()
 
     @Test
+    fun intakeRequestsOnlyMissingPermissionsAndRespectsApproximateLocation() {
+        val camera = Manifest.permission.CAMERA
+        val location = listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+        assertEquals(listOf(camera) + location, missingPhotoPermissions(false, false).toList())
+        assertEquals(location, missingPhotoPermissions(true, false).toList())
+        assertEquals(listOf(camera), missingPhotoPermissions(false, true).toList())
+        assertTrue(missingPhotoPermissions(true, true).isEmpty())
+    }
+
+    @Test
     fun optionalIntakeOffersGalleryCameraAndNextWithoutOpeningTheJob() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val app = instrumentation.targetContext.packageName
+        instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.CAMERA)
+        instrumentation.uiAutomation.grantRuntimePermission(app, Manifest.permission.ACCESS_COARSE_LOCATION)
         val model = testFeatures().tabs.photos
         val workspace = testWorkspace()
         var next = 0
@@ -47,12 +66,48 @@ internal class GuidedCaptureTest {
                 IntakePhotos(model, workspace, "intake:request:vehicle") { next++ }
             }
         }
+        // The gallery appears only after its first database read, which Compose does not wait for by itself.
+        compose.waitUntilAtLeastOneExists(hasTestTag("photo-camera"), 10_000)
         compose.onNodeWithTag("photo-camera").assertIsDisplayed()
         compose.onNodeWithTag("photo-picker").assertIsDisplayed()
         compose.onNodeWithTag("photos-next").performClick()
         compose.runOnIdle {
             assertEquals(1, next)
             assertFalse(requireNotNull(model.task).loading)
+            model.reset()
+        }
+    }
+
+    @Test
+    fun guideShowsEachInstructionAndUsesTheMatchingCategory() {
+        val model = testFeatures().tabs.photos
+        model.bind(testWorkspace(), "intake:guide:vehicle")
+        val capture = requireNotNull(model.task).capture
+        capture.start(guided = true)
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.Locales(LocaleList("en-IN"))) {
+                GarageTheme { CameraActions(capture, {}, controller = null, retry = {}, location = {}) }
+            }
+        }
+        val steps =
+            listOf(
+                "the fuel gauge" to Kind.FuelGauge,
+                "the front" to Kind.Outside,
+                "the right side" to Kind.Outside,
+                "the back" to Kind.Outside,
+                "the left side" to Kind.Outside,
+                "the interior" to Kind.Inside,
+                "any damage" to Kind.Damage,
+            )
+        steps.forEachIndexed { index, (instruction, kind) ->
+            compose.onNodeWithText("Step ${index + 1} of 7").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Photograph $instruction").performScrollTo().assertIsDisplayed()
+            compose.runOnIdle { assertEquals(kind, capture.prompt?.kind) }
+            compose.onNodeWithText("Skip").performScrollTo().performClick()
+        }
+        compose.runOnIdle {
+            assertFalse(capture.camera)
+            assertNull(capture.prompt)
             model.reset()
         }
     }

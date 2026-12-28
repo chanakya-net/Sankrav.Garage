@@ -442,6 +442,7 @@
     <string name="photos_gallery">ഗാലറിയിൽ നിന്ന്</string>
     <string name="photos_kind_fuel_gauge">ഇന്ധന ഗേജ്</string>
     <string name="photos_kind_outside">പുറംഭാഗം</string>
+    <string name="photos_kind_inside">അകം</string>
     <string name="photos_kind_damage">കേടുപാട്</string>
     <string name="photos_kind_other">മറ്റുള്ളവ</string>
     <string name="photos_kind_all">എല്ലാം</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">പ്രവേശനം തടഞ്ഞു</string>
     <string name="photos_discard_body">ഈ ഫോണിലെ പകർപ്പ് മാത്രം നീക്കും.</string>
     <string name="photos_enable_location">ലൊക്കേഷൻ അനുവദിക്കുക</string>
+    <string name="photos_guide_inside">വാഹനത്തിന്റെ ഉൾഭാഗത്തിന്റെ ഫോട്ടോ എടുക്കുക</string>
     <string name="photos_guide_start">നിർദ്ദേശങ്ങളോടെ തുടക്കത്തിലെ ഫോട്ടോകൾ</string>
     <string name="outbox_save_error">ഈ ഫോണിൽ സേവ് ചെയ്യാനായില്ല. ഒഴിവുള്ള സ്ഥലം പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="photos_information">ഫോട്ടോ വിവരങ്ങൾ</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">ഈ ഫോണിൽ സൂക്ഷിച്ച അഭ്യർത്ഥന വായിക്കാൻ കഴിയുന്നില്ല. നീക്കുന്നതിന് മുമ്പ് ജോലി പരിശോധിക്കുക.</string>
     <string name="job_completed_locked">ജോലി പൂർത്തിയായി. മാറ്റങ്ങൾക്കായി ഉടമയ്‌ക്കോ മാനേജർക്കോ ജോലി വീണ്ടും തുറക്കാം.</string>
     <string name="photos_choose_category">ഫോട്ടോ വിഭാഗം തിരഞ്ഞെടുക്കുക</string>
-    <string name="photos_category_later">ഫോട്ടോ എടുത്ത ശേഷം വിഭാഗം തിരഞ്ഞെടുക്കുക</string>
-    <string name="photos_category_empty">%1$s വിഭാഗത്തിൽ ഇതുവരെ ഫോട്ടോകളില്ല.</string>
     <string name="photos_location_services_off">ഈ ഫോണിൽ ലൊക്കേഷൻ ഓഫാണ്. ഫോട്ടോകൾ ലൊക്കേഷൻ ഇല്ലാതെ സേവ് ചെയ്യും.</string>
     <string name="work_review_unconfirmed_title">നിങ്ങളുടെ മാറ്റം സേവ് ആയോ എന്ന് പരിശോധിക്കുക</string>
     <string name="work_review_unconfirmed_body">സേവ് സ്ഥിരീകരിച്ചില്ല, അത് ഇതിനകം ജോലിയിൽ ഉണ്ടായേക്കാം. വീണ്ടും പ്രയോഗിക്കുന്നതിന് മുമ്പ് സേവ് ചെയ്ത ജോലിയുമായി നിങ്ങളുടെ മാറ്റം താരതമ്യം ചെയ്യുക.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">ഒരു മെക്കാനിക്ക് എസ്റ്റിമേറ്റ് അംഗീകാരത്തിന് അയച്ചു</string>
     <string name="alerts_kind_approval_request_expired_unversioned">എസ്റ്റിമേറ്റിന്റെ അംഗീകാര ലിങ്ക് മറുപടിയില്ലാതെ കാലഹരണപ്പെട്ടു</string>
     <string name="alerts_kind_answer_flagged_unversioned">ഈ മറുപടി പരിശോധിക്കുക: എസ്റ്റിമേറ്റിന് മറുപടി ലഭിച്ചു, പക്ഷേ എന്തോ അസാധാരണമായി തോന്നുന്നു</string>
+    <string name="dashboard_overview">വർക്ക്‌ഷോപ്പ് അവലോകനം</string>
+    <string name="dashboard_search">തിരയുക</string>
+    <string name="dashboard_your_jobs">നിങ്ങളുടെ ജോലികൾ</string>
+    <string name="customer_vehicle_updates">%1$s നൽകുന്ന വാഹന വിവരങ്ങൾ WhatsApp വഴി</string>
+    <string name="customer_ask_first">ആദ്യം ചോദിക്കുക. വേണ്ടെങ്കിൽ ഓഫ് ചെയ്യുക.</string>
+    <string name="vehicle_fuel_type">ഇന്ധന തരം</string>
+    <string name="vehicle_fuel_petrol">പെട്രോൾ</string>
+    <string name="vehicle_fuel_diesel">ഡീസൽ</string>
+    <string name="vehicle_fuel_electric">ഇലക്ട്രിക്</string>
+    <string name="vehicle_fuel_hybrid">ഹൈബ്രിഡ്</string>
+    <string name="intake_odometer_hint">ഓഡോമീറ്റർ റീഡിങ് നൽകുക (കി.മീ.)</string>
+    <string name="intake_complaint_hint">ഉപഭോക്താവിന്റെ പ്രശ്നങ്ങൾ വിവരിക്കുക…</string>
+    <string name="intake_belongings_hint">വാഹനത്തിൽ വച്ചിരിക്കുന്ന സാധനങ്ങൾ എഴുതുക…</string>
+    <string name="intake_damage_hint">നിലവിലുള്ള പോറലുകളും ചതവുകളും വിവരിക്കുക…</string>
+    <string name="photos_add">ഫോട്ടോ ചേർക്കുക</string>
+    <string name="photos_progress">%1$s പൂർത്തിയായി</string>
+    <string name="photos_saved_short">ഫോണിൽ സൂക്ഷിച്ചു</string>
+    <string name="photos_single">1 ഫോട്ടോ</string>
 </resources>

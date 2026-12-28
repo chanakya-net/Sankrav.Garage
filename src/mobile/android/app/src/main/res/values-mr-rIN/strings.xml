@@ -442,6 +442,7 @@
     <string name="photos_gallery">गॅलरीतून</string>
     <string name="photos_kind_fuel_gauge">इंधन गेज</string>
     <string name="photos_kind_outside">बाहेरील बाजू</string>
+    <string name="photos_kind_inside">आतील भाग</string>
     <string name="photos_kind_damage">नुकसान</string>
     <string name="photos_kind_other">इतर</string>
     <string name="photos_kind_all">सर्व</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">प्रवेश बंद</string>
     <string name="photos_discard_body">फक्त या फोनवरील प्रत हटवली जाईल.</string>
     <string name="photos_enable_location">स्थानाची परवानगी द्या</string>
+    <string name="photos_guide_inside">वाहनाच्या आतील भागाचा फोटो घ्या</string>
     <string name="photos_guide_start">मार्गदर्शनासह सुरुवातीचे फोटो</string>
     <string name="outbox_save_error">या फोनवर जतन करता आले नाही. मोकळी जागा तपासून पुन्हा प्रयत्न करा.</string>
     <string name="photos_information">फोटोचा तपशील</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">या फोनवर जतन केलेली विनंती वाचता येत नाही. काढण्याआधी काम तपासा.</string>
     <string name="job_completed_locked">काम पूर्ण झाले. बदलांसाठी मालक किंवा व्यवस्थापक काम पुन्हा उघडू शकतात.</string>
     <string name="photos_choose_category">फोटोचा प्रकार निवडा</string>
-    <string name="photos_category_later">फोटो काढल्यानंतर प्रकार निवडा</string>
-    <string name="photos_category_empty">%1$s मध्ये अद्याप फोटो नाहीत.</string>
     <string name="photos_location_services_off">या फोनवर लोकेशन बंद आहे. फोटो लोकेशनशिवाय सेव्ह होतील.</string>
     <string name="work_review_unconfirmed_title">तुमचा बदल सेव्ह झाला का ते तपासा</string>
     <string name="work_review_unconfirmed_body">सेव्हची खात्री झाली नाही, कदाचित ते आधीच जॉबमध्ये असेल. पुन्हा लागू करण्यापूर्वी सेव्ह झालेल्या कामाशी तुमचा बदल तुलना करा.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मेकॅनिकने अंदाजपत्रक मंजुरीसाठी पाठवले</string>
     <string name="alerts_kind_approval_request_expired_unversioned">अंदाजपत्रकाचा मंजुरी लिंक उत्तराशिवाय संपला</string>
     <string name="alerts_kind_answer_flagged_unversioned">हे उत्तर तपासा: अंदाजपत्रकाचे उत्तर आले, पण काहीतरी संशयास्पद वाटते</string>
+    <string name="dashboard_overview">वर्कशॉपचा आढावा</string>
+    <string name="dashboard_search">शोधा</string>
+    <string name="dashboard_your_jobs">तुमची कामे</string>
+    <string name="customer_vehicle_updates">%1$s कडून WhatsApp वर वाहनाची माहिती</string>
+    <string name="customer_ask_first">आधी विचारा. नकार दिल्यास बंद करा.</string>
+    <string name="vehicle_fuel_type">इंधन प्रकार</string>
+    <string name="vehicle_fuel_petrol">पेट्रोल</string>
+    <string name="vehicle_fuel_diesel">डिझेल</string>
+    <string name="vehicle_fuel_electric">इलेक्ट्रिक</string>
+    <string name="vehicle_fuel_hybrid">हायब्रिड</string>
+    <string name="intake_odometer_hint">ओडोमीटर रीडिंग लिहा (किमी)</string>
+    <string name="intake_complaint_hint">ग्राहकाच्या समस्या लिहा…</string>
+    <string name="intake_belongings_hint">वाहनात ठेवलेल्या वस्तू लिहा…</string>
+    <string name="intake_damage_hint">आधीचे ओरखडे आणि पोचे लिहा…</string>
+    <string name="photos_add">फोटो जोडा</string>
+    <string name="photos_progress">%1$s पूर्ण</string>
+    <string name="photos_saved_short">फोनवर जतन केले</string>
+    <string name="photos_single">१ फोटो</string>
 </resources>

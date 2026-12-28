@@ -146,7 +146,7 @@ private fun bookActions(
         object : BookActions {
             override fun search(text: String) = model.search(text)
 
-            override fun openFilter() = model.openSheet(Sheet.StatusFilter)
+            override fun setFilter(filter: StatusFilter) = model.setFilter(filter)
 
             override fun toggleMine() = model.toggleMine()
 

@@ -10,6 +10,7 @@ internal data class VehicleDto(
     val registrationNumber: String,
     val makeModel: String? = null,
     val lastOdometerKm: Int? = null,
+    val fuelType: String? = null,
 )
 
 @Serializable
@@ -38,6 +39,7 @@ internal class VehicleRequest(
     val customerId: String,
     val registrationNumber: String,
     val makeModel: String? = null,
+    val fuelType: String? = null,
 )
 
 /** The three distinct email operations on a customer update. */

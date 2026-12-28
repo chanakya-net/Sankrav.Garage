@@ -129,7 +129,7 @@ public sealed class CustomerPersistence(
             return GarageErrors.Customer.NotFound;
         }
 
-        var vehicle = Vehicle.Create(workshopId, input.CustomerId, input.RegistrationNumber, input.MakeModel, now);
+        var vehicle = Vehicle.Create(workshopId, input.CustomerId, input.RegistrationNumber, input.MakeModel, now, input.FuelType);
         if (vehicle.IsError)
         {
             return vehicle.Errors;
@@ -139,7 +139,7 @@ public sealed class CustomerPersistence(
         await dbContext.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
         var v = vehicle.Value;
-        return new VehicleDto(v.Id, v.CustomerId, v.RegistrationNumber, v.MakeModel, null);
+        return new VehicleDto(v.Id, v.CustomerId, v.RegistrationNumber, v.MakeModel, null, v.FuelType);
     }
 
     public async Task<ErrorOr<VehicleDto>> UpdateVehicleAsync(VehicleUpdateInput input, CancellationToken cancellationToken)
@@ -167,7 +167,8 @@ public sealed class CustomerPersistence(
             input.Vehicle.CustomerId,
             input.Vehicle.RegistrationNumber,
             input.Vehicle.MakeModel,
-            input.Now);
+            input.Now,
+            input.Vehicle.FuelType);
         if (updated.IsError)
         {
             return updated.Errors;
@@ -249,7 +250,8 @@ public sealed class CustomerPersistence(
                  where j.WorkshopId == workshopId && j.VehicleId == v.Id && i.OdometerKm != null
                      && j.WorkStatus != JobWorkStatus.Cancelled
                  orderby j.OpenedAt descending
-                 select i.OdometerKm).FirstOrDefault()))
+                 select i.OdometerKm).FirstOrDefault(),
+                v.FuelType))
             .ToListAsync(cancellationToken);
     }
 

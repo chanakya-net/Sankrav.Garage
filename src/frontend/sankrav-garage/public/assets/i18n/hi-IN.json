@@ -498,6 +498,7 @@
     "kind": {
       "FuelGauge": "फ़्यूल गेज",
       "Outside": "बाहर से",
+      "Inside": "अंदर",
       "Damage": "नुकसान",
       "Other": "अन्य",
       "All": "सभी"

@@ -442,6 +442,7 @@
     <string name="photos_gallery">ગેલેરીમાંથી</string>
     <string name="photos_kind_fuel_gauge">ઇંધણ ગેજ</string>
     <string name="photos_kind_outside">બહારનો ભાગ</string>
+    <string name="photos_kind_inside">અંદર</string>
     <string name="photos_kind_damage">નુકસાન</string>
     <string name="photos_kind_other">અન્ય</string>
     <string name="photos_kind_all">બધા</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">પ્રવેશ બંધ</string>
     <string name="photos_discard_body">માત્ર આ ફોનની નકલ કાઢી નાખવામાં આવશે.</string>
     <string name="photos_enable_location">સ્થાન માટે પરવાનગી આપો</string>
+    <string name="photos_guide_inside">ગાડીની અંદરનો ફોટો લો</string>
     <string name="photos_guide_start">માર્ગદર્શિત શરૂઆતના ફોટા</string>
     <string name="outbox_save_error">આ ફોન પર સાચવી શકાયું નથી. ખાલી જગ્યા તપાસીને ફરી પ્રયાસ કરો.</string>
     <string name="photos_information">ફોટાની વિગતો</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">આ ફોન સાચવેલી વિનંતી વાંચી શકતો નથી. દૂર કરતા પહેલાં કામ તપાસો.</string>
     <string name="job_completed_locked">કામ પૂરું થયું. ફેરફાર કરવા માલિક અથવા મેનેજર કામ ફરી ખોલી શકે છે.</string>
     <string name="photos_choose_category">ફોટાની શ્રેણી પસંદ કરો</string>
-    <string name="photos_category_later">ફોટો લીધા પછી શ્રેણી પસંદ કરો</string>
-    <string name="photos_category_empty">%1$s માં હજી કોઈ ફોટો નથી.</string>
     <string name="photos_location_services_off">આ ફોનમાં લોકેશન બંધ છે. ફોટા લોકેશન વગર સેવ થશે.</string>
     <string name="work_review_unconfirmed_title">તમારો ફેરફાર સેવ થયો કે નહીં તે તપાસો</string>
     <string name="work_review_unconfirmed_body">સેવની પુષ્ટિ થઈ નથી, કદાચ તે પહેલેથી જૉબમાં છે. ફરી લાગુ કરતાં પહેલાં સેવ થયેલા કામ સાથે તમારો ફેરફાર સરખાવો.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">મિકેનિકે એસ્ટિમેટ મંજૂરી માટે મોકલ્યો</string>
     <string name="alerts_kind_approval_request_expired_unversioned">એસ્ટિમેટની મંજૂરી લિંક જવાબ વગર સમાપ્ત થઈ</string>
     <string name="alerts_kind_answer_flagged_unversioned">આ જવાબ તપાસો: એસ્ટિમેટનો જવાબ આવ્યો, પણ કંઈક અસામાન્ય લાગે છે</string>
+    <string name="dashboard_overview">વર્કશોપનો સારાંશ</string>
+    <string name="dashboard_search">શોધો</string>
+    <string name="dashboard_your_jobs">તમારા કામ</string>
+    <string name="customer_vehicle_updates">%1$s તરફથી WhatsApp પર વાહનની માહિતી</string>
+    <string name="customer_ask_first">પહેલાં પૂછો. ના કહે તો બંધ કરો.</string>
+    <string name="vehicle_fuel_type">ઇંધણનો પ્રકાર</string>
+    <string name="vehicle_fuel_petrol">પેટ્રોલ</string>
+    <string name="vehicle_fuel_diesel">ડીઝલ</string>
+    <string name="vehicle_fuel_electric">ઇલેક્ટ્રિક</string>
+    <string name="vehicle_fuel_hybrid">હાઇબ્રિડ</string>
+    <string name="intake_odometer_hint">ઓડોમીટર રીડિંગ લખો (કિમી)</string>
+    <string name="intake_complaint_hint">ગ્રાહકની સમસ્યાઓ જણાવો…</string>
+    <string name="intake_belongings_hint">વાહનમાં મૂકેલી વસ્તુઓ લખો…</string>
+    <string name="intake_damage_hint">પહેલેથી હોય તેવા લિસોટા કે ગોબા જણાવો…</string>
+    <string name="photos_add">ફોટો ઉમેરો</string>
+    <string name="photos_progress">%1$s પૂર્ણ</string>
+    <string name="photos_saved_short">ફોનમાં સાચવ્યો</string>
+    <string name="photos_single">૧ ફોટો</string>
 </resources>

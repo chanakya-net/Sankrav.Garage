@@ -53,10 +53,14 @@ internal data class PickerTicket(
     val jobId: String,
     val filter: Kind,
     val prompt: Prompt?,
+    val guide: List<Prompt>,
 ) {
     fun matches(ws: Workspace) = membership == fingerprint(ws)
 
-    fun encode() = listOf(nonce, membership, jobId, filter.name, prompt?.name.orEmpty()).joinToString("|")
+    fun encode(): String {
+        val steps = guide.joinToString(",") { it.name }
+        return listOf(nonce, membership, jobId, filter.name, prompt?.name.orEmpty(), steps).joinToString("|")
+    }
 
     companion object {
         private fun fingerprint(ws: Workspace) = ws.scope.bucket() + ":" + ws.role.name
@@ -68,15 +72,19 @@ internal data class PickerTicket(
                 task.jobId,
                 task.capture.filter,
                 task.capture.prompt,
+                task.capture.guide,
             )
 
         fun decode(saved: String?): PickerTicket? {
             val parts = saved?.split('|') ?: return null
-            if (parts.size != 5) return null
+            if (parts.size !in 5..6) return null
             return runCatching {
                 val nonce = UUID.fromString(parts[0]).toString()
                 val job = UUID.fromString(parts[2]).toString()
-                PickerTicket(nonce, parts[1], job, Kind.valueOf(parts[3]), parts[4].takeIf { it.isNotBlank() }?.let(Prompt::valueOf))
+                val prompt = parts[4].takeIf { it.isNotBlank() }?.let(Prompt::valueOf)
+                val guide = if (parts.size == 6) parts[5].split(',').map(Prompt::valueOf) else Prompt.entries
+                require(prompt == null || prompt in guide)
+                PickerTicket(nonce, parts[1], job, Kind.valueOf(parts[3]), prompt, guide)
             }.getOrNull()
         }
     }

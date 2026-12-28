@@ -442,6 +442,7 @@
     <string name="photos_gallery">గ్యాలరీ నుండి</string>
     <string name="photos_kind_fuel_gauge">ఇంధన గేజ్</string>
     <string name="photos_kind_outside">బయటి భాగం</string>
+    <string name="photos_kind_inside">లోపల</string>
     <string name="photos_kind_damage">నష్టం</string>
     <string name="photos_kind_other">ఇతర</string>
     <string name="photos_kind_all">అన్నీ</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">ప్రవేశం నిలిపివేయబడింది</string>
     <string name="photos_discard_body">ఈ ఫోన్‌లోని కాపీ మాత్రమే తొలగించబడుతుంది.</string>
     <string name="photos_enable_location">స్థానాన్ని అనుమతించండి</string>
+    <string name="photos_guide_inside">వాహనం లోపలి భాగం ఫోటో తీయండి</string>
     <string name="photos_guide_start">సూచనలతో ప్రారంభ ఫోటోలు</string>
     <string name="outbox_save_error">ఈ ఫోన్‌లో సేవ్ కాలేదు. ఖాళీ స్థలాన్ని చూసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="photos_information">ఫోటో వివరాలు</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">ఈ ఫోన్‌లో సేవ్ చేసిన అభ్యర్థనను చదవలేము. తొలగించే ముందు పనిని తనిఖీ చేయండి.</string>
     <string name="job_completed_locked">పని పూర్తయింది. మార్పుల కోసం యజమాని లేదా మేనేజర్ పనిని మళ్లీ తెరవవచ్చు.</string>
     <string name="photos_choose_category">ఫోటో వర్గాన్ని ఎంచుకోండి</string>
-    <string name="photos_category_later">ఫోటో తీసిన తర్వాత వర్గాన్ని ఎంచుకోండి</string>
-    <string name="photos_category_empty">%1$sలో ఇంకా ఫోటోలు లేవు.</string>
     <string name="photos_location_services_off">ఈ ఫోన్‌లో లొకేషన్ ఆఫ్‌లో ఉంది. ఫోటోలు లొకేషన్ లేకుండా సేవ్ అవుతాయి.</string>
     <string name="work_review_unconfirmed_title">మీ మార్పు సేవ్ అయ్యిందో లేదో చూడండి</string>
     <string name="work_review_unconfirmed_body">సేవ్ నిర్ధారణ కాలేదు, అది ఇప్పటికే జాబ్‌లో ఉండవచ్చు. మళ్లీ వర్తింపజేసే ముందు సేవ్ అయిన పనితో మీ మార్పును పోల్చండి.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">మెకానిక్ ఎస్టిమేట్‌ను ఆమోదం కోసం పంపారు</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ఎస్టిమేట్ ఆమోద లింక్ సమాధానం లేకుండానే గడువు ముగిసింది</string>
     <string name="alerts_kind_answer_flagged_unversioned">ఈ సమాధానం చూడండి: ఎస్టిమేట్‌కి సమాధానం వచ్చింది, కానీ ఏదో అసాధారణంగా ఉంది</string>
+    <string name="dashboard_overview">వర్క్‌షాప్ సారాంశం</string>
+    <string name="dashboard_search">వెతకండి</string>
+    <string name="dashboard_your_jobs">మీ పనులు</string>
+    <string name="customer_vehicle_updates">%1$s నుంచి WhatsAppలో వాహన సమాచారం</string>
+    <string name="customer_ask_first">ముందుగా అడగండి. వద్దంటే ఆఫ్ చేయండి.</string>
+    <string name="vehicle_fuel_type">ఇంధన రకం</string>
+    <string name="vehicle_fuel_petrol">పెట్రోల్</string>
+    <string name="vehicle_fuel_diesel">డీజిల్</string>
+    <string name="vehicle_fuel_electric">ఎలక్ట్రిక్</string>
+    <string name="vehicle_fuel_hybrid">హైబ్రిడ్</string>
+    <string name="intake_odometer_hint">ఓడోమీటర్ రీడింగ్ నమోదు చేయండి (కి.మీ.)</string>
+    <string name="intake_complaint_hint">కస్టమర్ సమస్యలను వివరించండి…</string>
+    <string name="intake_belongings_hint">వాహనంలో ఉంచిన వస్తువులను రాయండి…</string>
+    <string name="intake_damage_hint">ఇప్పటికే ఉన్న గీతలు, సొట్టలను వివరించండి…</string>
+    <string name="photos_add">ఫోటో జోడించండి</string>
+    <string name="photos_progress">%1$s పూర్తయ్యాయి</string>
+    <string name="photos_saved_short">ఫోన్‌లో సేవ్ అయింది</string>
+    <string name="photos_single">1 ఫోటో</string>
 </resources>

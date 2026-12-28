@@ -9,6 +9,17 @@ import org.junit.Test
 
 internal class PhoneFormatTest {
     @Test
+    fun indiaHintIsOnlyShownForLocalMobileInput() {
+        assertTrue(PhoneFormat.showIndiaPrefix(""))
+        assertTrue(PhoneFormat.showIndiaPrefix("98765"))
+        assertTrue(PhoneFormat.showIndiaPrefix("98765 43210"))
+        assertFalse(PhoneFormat.showIndiaPrefix("+91 98765 43210"))
+        assertFalse(PhoneFormat.showIndiaPrefix("919876543210"))
+        assertFalse(PhoneFormat.showIndiaPrefix("+65 8123 4567"))
+        assertFalse(PhoneFormat.showIndiaPrefix("044 2345 6789"))
+    }
+
+    @Test
     fun groupsIndianMobileNumbers() {
         assertEquals("98765 43210", PhoneFormat.group("9876543210"))
         assertEquals("98765 43210", PhoneFormat.group(" 98765-43210 ".replace("-", "")))

@@ -203,9 +203,6 @@
   "sign_out_unconfirmed_work": [
     "count"
   ],
-  "photos_category_empty": [
-    "category"
-  ],
   "documents_photo_position": [
     "position"
   ],
@@ -224,5 +221,11 @@
   "alerts_kind_approval_answered_unversioned": [
     "approved",
     "declined"
+  ],
+  "customer_vehicle_updates": [
+    "workshop"
+  ],
+  "photos_progress": [
+    "count"
   ]
 }

@@ -7,22 +7,30 @@ import android.net.Uri
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,12 +40,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.sankrav.garage.R
+import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.core.photos.imageUrl
 import com.sankrav.garage.core.text.WorkshopDates
@@ -46,55 +56,25 @@ import com.sankrav.garage.core.ui.ConfirmDialog
 import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.Style
-import com.sankrav.garage.core.ui.secondsUntil
+import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.theme.Scale
+import kotlinx.coroutines.launch
 
 @Composable
-internal fun PhotoViewer(
+internal fun RemovalConfirmation(
     task: PhotoTask,
-    photo: JobPhotoDto,
-    zone: String,
     refreshJob: () -> Unit,
 ) {
-    val close = task::closeViewer
-    PhotoStage(
-        close = close,
-        media = { androidx.compose.runtime.key(photo.id) { Zoomable(task, photo) } },
-        actions = {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap),
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
-            ) {
-                BrowsePhotos(task, photo)
-                if (photo.phoneClockLooksWrong) {
-                    Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
-                }
-                Action(R.string.photos_information, Style.Secondary) { task.details = true }
-                Action(R.string.photos_guide_done, Style.Link, onClick = close)
-                if (task.canRemove) {
-                    val enabled = !task.deleting && secondsUntil(task.retryAt) == 0L
-                    Action(R.string.photos_details_remove, Style.Link, enabled) { task.removing = true }
-                }
-            }
-        },
+    ConfirmDialog(
+        ConfirmText(
+            stringResource(R.string.photos_confirm_remove_title),
+            stringResource(R.string.photos_confirm_remove_message),
+            stringResource(R.string.photos_confirm_remove),
+            stringResource(R.string.photos_keep),
+        ),
+        onConfirm = { task.remove(refreshJob) },
+        onDismiss = { task.removalId = null },
     )
-    if (task.details) {
-        GarageSheet(onDismiss = { task.details = false }, title = stringResource(R.string.photos_information)) {
-            Metadata(photo, zone)
-        }
-    }
-    if (task.canRemove && task.removing) {
-        ConfirmDialog(
-            ConfirmText(
-                stringResource(R.string.photos_confirm_remove_title),
-                stringResource(R.string.photos_confirm_remove_message),
-                stringResource(R.string.photos_confirm_remove),
-                stringResource(R.string.photos_keep),
-            ),
-            onConfirm = { task.remove(refreshJob) },
-            onDismiss = { task.removing = false },
-        )
-    }
 }
 
 @Composable
@@ -102,14 +82,6 @@ private fun Zoomable(
     task: PhotoTask,
     photo: JobPhotoDto,
 ) {
-    var scale by remember(photo.id) { mutableFloatStateOf(1f) }
-    var offset by remember(photo.id) { mutableStateOf(Offset.Zero) }
-    var bounds by remember { mutableStateOf(IntSize.Zero) }
-    val gestures =
-        rememberTransformableState { _, zoom, pan, _ ->
-            scale = (scale * zoom).coerceIn(1f, 6f)
-            offset = clampPan(offset + pan, scale, bounds)
-        }
     var failed by remember(photo.viewUrl) { mutableStateOf(false) }
     if (failed) {
         Action(R.string.photos_retry, Style.Link) {
@@ -121,20 +93,7 @@ private fun Zoomable(
             model = imageUrl(photo.viewUrl),
             imageLoader = task.processor.images,
             contentDescription = kindLabel(photo.kind),
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .clipToBounds()
-                    .onSizeChanged {
-                        bounds = it
-                        offset = clampPan(offset, scale, it)
-                    }.transformable(gestures)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        translationX = offset.x
-                        translationY = offset.y
-                    },
+            modifier = Modifier.fillMaxSize().photoZoom(photo.id),
             onError = {
                 failed = true
                 task.broken()
@@ -176,32 +135,36 @@ private fun PhotoMap(photo: JobPhotoDto) {
         } else {
             R.string.photos_details_location_source_file
         }
-    val coordinates = mapCoordinates(photo.latitude ?: return, photo.longitude ?: return)
+    val latitude = photo.latitude ?: return
+    val longitude = photo.longitude ?: return
+    val coordinates = mapCoordinates(latitude, longitude)
     val label = kindLabel(photo.kind)
     val context = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     Text(stringResource(R.string.photos_details_location) + " · " + coordinates + " (" + stringResource(source) + ")")
     photo.locationAccuracyM?.let { Text(stringResource(R.string.photos_details_accuracy, it.toBigDecimal().toPlainString())) }
     Action(R.string.photos_details_open_map, Style.Secondary) {
-        failed = !openPhotoMap(context, photo, label)
+        failed = !openPhotoMap(context, latitude, longitude, label)
     }
     if (failed) Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
 }
 
 internal fun openPhotoMap(
     context: Context,
-    photo: JobPhotoDto,
+    latitude: Double,
+    longitude: Double,
     label: String,
 ): Boolean {
-    val lat = photo.latitude ?: return false
-    val lon = photo.longitude ?: return false
-    val coordinates = mapCoordinates(lat, lon)
+    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return false
+    val coordinates = mapCoordinates(latitude, longitude)
     val encoded = Uri.encode(label)
     val target = "geo:$coordinates?q=$coordinates($encoded)".toUri()
     return try {
         context.startActivity(Intent(Intent.ACTION_VIEW, target))
         true
     } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
         false
     }
 }
@@ -223,22 +186,165 @@ internal fun clampPan(
 }
 
 @Composable
-private fun BrowsePhotos(
+private fun PreviousPhotoIcon() {
+    Icon(
+        painterResource(R.drawable.ic_chevron_right),
+        stringResource(R.string.back),
+        Modifier.graphicsLayer { scaleX = -1f },
+    )
+}
+
+@Composable
+private fun Modifier.photoZoom(id: String): Modifier {
+    var scale by remember(id) { mutableFloatStateOf(1f) }
+    var offset by remember(id) { mutableStateOf(Offset.Zero) }
+    var bounds by remember { mutableStateOf(IntSize.Zero) }
+    val gestures =
+        rememberTransformableState { _, zoom, pan, _ ->
+            scale = (scale * zoom).coerceIn(1f, 6f)
+            offset = clampPan(offset + pan, scale, bounds)
+        }
+    return this
+        .clipToBounds()
+        .onSizeChanged {
+            bounds = it
+            offset = clampPan(offset, scale, it)
+        }.transformable(gestures, canPan = { scale > 1f })
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            translationX = offset.x
+            translationY = offset.y
+        }
+}
+
+@Composable
+internal fun PhotoViewer(
+    task: PhotoTask,
+    photos: List<GalleryPhoto>,
+    initial: Int,
+    zone: String,
+) {
+    val close = task::closeViewer
+    val pager = rememberPagerState(initialPage = initial) { photos.size }
+    val scope = rememberCoroutineScope()
+    val index = pager.currentPage.coerceAtMost(photos.lastIndex)
+    LaunchedEffect(pager.settledPage) {
+        photos.getOrNull(pager.settledPage)?.let { task.viewing = it.id }
+    }
+    val current = photos[index]
+    PhotoStage(
+        close = close,
+        media = {
+            Column(Modifier.fillMaxSize()) {
+                HorizontalPager(
+                    state = pager,
+                    key = { photos[it].id },
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("intake-viewer"),
+                ) { page ->
+                    when (val item = photos[page]) {
+                        is GalleryPhoto.Draft -> IntakeImage(task, item.item)
+                        is GalleryPhoto.Saved -> Zoomable(task, item.photo)
+                    }
+                }
+                ViewerActions(task, photos[index], pager.isScrollInProgress)
+            }
+        },
+        actions = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Scale.gap)) {
+                Text(stringResource(current.kind.label), style = MaterialTheme.typography.titleMedium)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(enabled = index > 0, onClick = { scope.launch { pager.animateScrollToPage(index - 1) } }) {
+                        PreviousPhotoIcon()
+                    }
+                    Text(localizedCount(index + 1L) + "/" + localizedCount(photos.size.toLong()))
+                    IconButton(enabled = index < photos.lastIndex, onClick = { scope.launch { pager.animateScrollToPage(index + 1) } }) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
+                    }
+                }
+                if (current is GalleryPhoto.Saved) SavedInfo(task, current.photo, zone)
+                Action(R.string.photos_guide_done, Style.Link, onClick = close)
+            }
+        },
+    )
+}
+
+@Composable
+private fun IntakeImage(
+    task: PhotoTask,
+    item: OutboxItem,
+) {
+    val label = kindLabel(item.photoKind)
+    var failed by remember(item.id) { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().testTag("intake-image-" + item.id), contentAlignment = Alignment.Center) {
+        if (failed) {
+            Text(stringResource(R.string.photos_unreadable))
+        } else {
+            AsyncImage(
+                model = if (item.photoFilePath == null) task.preview(item) else task.full(item),
+                imageLoader = task.processor.images,
+                contentDescription = label,
+                modifier = Modifier.fillMaxSize().photoZoom(item.id),
+                onError = { failed = true },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewerActions(
+    task: PhotoTask,
+    item: GalleryPhoto,
+    scrolling: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val open = photoMapAction(item.source, item.latitude, item.longitude, stringResource(item.kind.label))
+    val enabled = !scrolling && !task.deleting && !task.lost
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Scale.xs),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        if (item is GalleryPhoto.Draft || task.canRemove) {
+            IconButton(
+                onClick = { task.requestRemoval(item) },
+                enabled = enabled && task.canRequestRemoval(item),
+                modifier = Modifier.size(Scale.target).testTag("viewer-delete-photo-" + item.id),
+                colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.error),
+            ) {
+                Icon(painterResource(R.drawable.ic_remove_photo), stringResource(item.removalLabel()), Modifier.size(Scale.iconLg))
+            }
+        } else {
+            Spacer(Modifier.size(Scale.target))
+        }
+        IconButton(
+            onClick = { open?.invoke() },
+            enabled = enabled && open != null,
+            modifier = Modifier.size(Scale.target).testTag("viewer-location"),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = scheme.primary),
+        ) {
+            val label = if (open == null) R.string.photos_no_location_short else R.string.photos_details_open_map
+            Icon(painterResource(R.drawable.ic_location), stringResource(label), Modifier.size(Scale.iconLg))
+        }
+    }
+}
+
+@Composable
+private fun SavedInfo(
     task: PhotoTask,
     photo: JobPhotoDto,
+    zone: String,
 ) {
-    val filter = task.capture.filter
-    val list = task.saved.filter { filter == Kind.All || it.kind == filter.name }
-    val index = list.indexOfFirst { it.id == photo.id }
-    if (index < 0 || list.size < 2) return
-    val enabled = !task.deleting && !task.removing && !task.details
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        IconButton(enabled = enabled && index > 0, onClick = { task.viewing = list[index - 1].id }) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-        }
-        Text(stringResource(R.string.photos_guide_step, (index + 1).toString(), list.size.toString()))
-        IconButton(enabled = enabled && index < list.lastIndex, onClick = { task.viewing = list[index + 1].id }) {
-            Icon(painterResource(R.drawable.ic_chevron_right), stringResource(R.string.ui_next))
+    if (photo.phoneClockLooksWrong) {
+        Text(stringResource(R.string.photos_details_clock_wrong), color = MaterialTheme.colorScheme.error)
+    }
+    Action(R.string.photos_information, Style.Secondary) { task.details = true }
+    if (task.details) {
+        GarageSheet(onDismiss = { task.details = false }, title = stringResource(R.string.photos_information)) {
+            Metadata(photo, zone)
         }
     }
 }

@@ -55,10 +55,17 @@ internal class PhotoCapture(
         private set
     var permissionAsked by mutableStateOf(false)
 
-    fun start(guided: Boolean) {
+    var guide: List<Prompt> = Prompt.entries
+        private set
+
+    fun start(
+        guided: Boolean,
+        remaining: List<Prompt> = Prompt.entries,
+    ) {
         if (disabled || busy || camera || pickerOpen || choosing) return
         problem = null
-        prompt = if (guided) Prompt.FuelGauge else null
+        guide = remaining.ifEmpty { Prompt.entries }
+        prompt = if (guided) guide.first() else null
         camera = true
         permissionAsked = false
     }
@@ -76,7 +83,7 @@ internal class PhotoCapture(
     fun next() {
         val step = prompt ?: return
         problem = null
-        val next = Prompt.entries.getOrNull(step.ordinal + 1)
+        val next = guide.firstOrNull { it.ordinal > step.ordinal }
         if (next == null) done() else prompt = next
     }
 
@@ -98,6 +105,7 @@ internal class PhotoCapture(
     fun restore(result: PickerResult) {
         if (!beginPicker()) return
         filter = result.request.filter
+        guide = result.request.guide
         prompt = result.request.prompt
         camera = prompt != null
         picked(result.uris, result.pickedAt)

@@ -440,6 +440,7 @@
   "photos_gallery": "photos.gallery",
   "photos_kind_fuel_gauge": "photos.kind.FuelGauge",
   "photos_kind_outside": "photos.kind.Outside",
+  "photos_kind_inside": "photos.kind.Inside",
   "photos_kind_damage": "photos.kind.Damage",
   "photos_kind_other": "photos.kind.Other",
   "photos_kind_all": "photos.kind.All",

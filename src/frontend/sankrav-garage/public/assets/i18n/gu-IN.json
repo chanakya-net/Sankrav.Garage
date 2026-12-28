@@ -498,6 +498,7 @@
     "kind": {
       "FuelGauge": "ઇંધણ ગેજ",
       "Outside": "બહારનો ભાગ",
+      "Inside": "અંદર",
       "Damage": "નુકસાન",
       "Other": "અન્ય",
       "All": "બધા"

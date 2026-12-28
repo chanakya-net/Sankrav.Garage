@@ -1,5 +1,6 @@
 package com.sankrav.garage.features.intake
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -7,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
@@ -23,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -30,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import com.sankrav.garage.R
 import com.sankrav.garage.core.customers.textOf
 import com.sankrav.garage.core.db.IntakeDraft
@@ -41,7 +46,7 @@ import com.sankrav.garage.core.ui.DateFieldText
 import com.sankrav.garage.core.ui.FieldSpec
 import com.sankrav.garage.core.ui.FuelGauge
 import com.sankrav.garage.core.ui.FuelGaugeText
-import com.sankrav.garage.core.ui.GarageTextField
+import com.sankrav.garage.core.ui.LabelledTextField
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.PlateBadge
@@ -74,7 +79,7 @@ internal fun DetailsPane(
         chrome.topBar?.invoke()
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Scale.gap, vertical = Scale.sm),
-            verticalArrangement = Arrangement.spacedBy(Scale.gap),
+            verticalArrangement = Arrangement.spacedBy(Scale.field),
         ) {
             Summary(draft, state.unnamed, canChange = chrome.showChange && !state.frozen, onChange = actions::change)
             SubmitNotice(state, actions, chrome.onJobBook)
@@ -116,8 +121,15 @@ internal fun Summary(
     canChange: Boolean,
     onChange: () -> Unit,
 ) {
-    Surface(Modifier.fillMaxWidth(), shape = Scale.tile, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.padding(start = Scale.gap, end = Scale.xs, top = Scale.field, bottom = Scale.field)) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = Scale.corner,
+        color = colors.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, colors.outlineVariant),
+        shadowElevation = Scale.strokeStrong,
+    ) {
+        Column(Modifier.padding(horizontal = Scale.field, vertical = Scale.sm)) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -126,15 +138,21 @@ internal fun Summary(
                 draft.registrationNumber?.let { PlateBadge(it, size = PlateSize.Large) }
                 if (canChange) {
                     TextButton(onClick = onChange, modifier = Modifier.heightIn(min = Scale.target).testTag("change-vehicle")) {
-                        Text(stringResource(R.string.intake_change), style = MaterialTheme.typography.labelLarge)
+                        Icon(painterResource(R.drawable.ic_edit_customer), null, Modifier.size(Scale.iconSm))
+                        Text(
+                            stringResource(R.string.intake_change),
+                            Modifier.padding(start = Scale.xs),
+                            style = MaterialTheme.typography.labelMedium,
+                            textDecoration = TextDecoration.Underline,
+                        )
                     }
                 }
             }
             draft.makeModel?.let {
                 Text(
                     it,
-                    Modifier.padding(top = Scale.sm),
-                    style = MaterialTheme.typography.bodyLarge,
+                    Modifier.padding(top = Scale.xs),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -142,7 +160,7 @@ internal fun Summary(
             if (unnamed || customer.isNotEmpty()) {
                 Text(
                     if (unnamed) stringResource(R.string.intake_earlier_job) else customer.joinToString(SEPARATOR),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -245,7 +263,7 @@ private fun Readings(
     actions: IntakeActions,
 ) {
     val form = state.form
-    GarageTextField(
+    LabelledTextField(
         value = form.odometer,
         onValueChange = actions::setOdometer,
         spec =
@@ -254,12 +272,20 @@ private fun Readings(
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
             ),
         modifier = Modifier.testTag("odometer"),
+        hint = stringResource(R.string.intake_odometer_hint),
     )
     state.odometerBelowLast?.let { last ->
         NoticeBanner(stringResource(R.string.intake_odometer_warning, IndianNumber.group(last.toLong())), Tone.Warning)
     }
     FuelGauge(level = form.fuel, onLevelChange = actions::setFuel, text = fuelText(), modifier = Modifier.testTag("fuel"))
-    IntakeText.entries.forEach { field -> IntakeTextField(field, form, actions) }
+    IntakeTextField(IntakeText.Complaint, form, actions, R.string.intake_complaint_hint)
+    // Keep older drafts editable without adding an empty second field to new intakes.
+    val legacy = remember(state.draft?.requestKey) { form.requestedWork.isNotEmpty() }
+    if (legacy || form.requestedWork.isNotEmpty()) {
+        IntakeTextField(IntakeText.RequestedWork, form, actions, R.string.intake_requested_work)
+    }
+    IntakeTextField(IntakeText.Belongings, form, actions, R.string.intake_belongings_hint)
+    IntakeTextField(IntakeText.ExistingDamage, form, actions, R.string.intake_damage_hint)
     DateField(
         date = form.handover,
         onDateChange = actions::setHandover,
@@ -280,8 +306,9 @@ private fun IntakeTextField(
     field: IntakeText,
     form: IntakeForm,
     actions: IntakeActions,
+    hint: Int,
 ) {
-    GarageTextField(
+    LabelledTextField(
         value = form.text(field),
         onValueChange = { actions.setText(field, it) },
         spec =
@@ -301,6 +328,7 @@ private fun IntakeTextField(
                 lines = TEXT_LINES,
             ),
         modifier = Modifier.testTag("intake-" + field.name),
+        hint = stringResource(hint),
     )
 }
 
@@ -343,5 +371,5 @@ private object FromToday : SelectableDates {
     override fun isSelectableYear(year: Int): Boolean = year >= LocalDate.now().year
 }
 
-private const val TEXT_LINES = 3
+private const val TEXT_LINES = 2
 private const val SEPARATOR = " · "

@@ -19,6 +19,7 @@ public sealed class Vehicle
     public string RegistrationNumber { get; private set; } = string.Empty;
     public string RegistrationNormalized { get; private set; } = string.Empty;
     public string? MakeModel { get; private set; }
+    public string? FuelType { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
@@ -27,9 +28,10 @@ public sealed class Vehicle
         Guid customerId,
         string registrationNumber,
         string? makeModel,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        string? fuelType = null)
     {
-        var validation = Validate(registrationNumber, makeModel);
+        var validation = Validate(registrationNumber, makeModel, fuelType);
         if (validation.IsError)
         {
             return validation.Errors;
@@ -43,6 +45,7 @@ public sealed class Vehicle
             RegistrationNumber = ContactNormalization.FormatRegistration(registrationNumber),
             RegistrationNormalized = ContactNormalization.NormalizeRegistration(registrationNumber),
             MakeModel = ContactNormalization.TrimToNull(makeModel),
+            FuelType = fuelType,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -52,9 +55,14 @@ public sealed class Vehicle
     /// Updates the vehicle. Changing the customer moves the vehicle to its new owner;
     /// earlier jobs keep the customer recorded at their intake.
     /// </summary>
-    public ErrorOr<Success> Update(Guid customerId, string registrationNumber, string? makeModel, DateTimeOffset now)
+    public ErrorOr<Success> Update(
+        Guid customerId,
+        string registrationNumber,
+        string? makeModel,
+        DateTimeOffset now,
+        string? fuelType = null)
     {
-        var validation = Validate(registrationNumber, makeModel);
+        var validation = Validate(registrationNumber, makeModel, fuelType);
         if (validation.IsError)
         {
             return validation.Errors;
@@ -64,17 +72,26 @@ public sealed class Vehicle
         RegistrationNumber = ContactNormalization.FormatRegistration(registrationNumber);
         RegistrationNormalized = ContactNormalization.NormalizeRegistration(registrationNumber);
         MakeModel = ContactNormalization.TrimToNull(makeModel);
+        FuelType = fuelType ?? FuelType;
         UpdatedAt = now;
         return Result.Success;
     }
 
-    private static ErrorOr<Success> Validate(string? registrationNumber, string? makeModel)
+    public static bool IsValidFuelType(string? fuelType) =>
+        fuelType is null or "petrol" or "diesel" or "electric" or "hybrid";
+
+    private static ErrorOr<Success> Validate(string? registrationNumber, string? makeModel, string? fuelType)
     {
         if (string.IsNullOrWhiteSpace(registrationNumber)
             || ContactNormalization.FormatRegistration(registrationNumber).Length > RegistrationMaxLength
             || ContactNormalization.NormalizeRegistration(registrationNumber).Length == 0)
         {
             return GarageErrors.Vehicle.InvalidRegistration;
+        }
+
+        if (!IsValidFuelType(fuelType))
+        {
+            return Error.Validation("Validation.Failed", "Invalid fuel type.");
         }
 
         if (makeModel is not null && makeModel.Trim().Length > MakeModelMaxLength)

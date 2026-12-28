@@ -442,6 +442,7 @@
     <string name="photos_gallery">ಗ್ಯಾಲರಿಯಿಂದ</string>
     <string name="photos_kind_fuel_gauge">ಇಂಧನ ಗೇಜ್</string>
     <string name="photos_kind_outside">ಹೊರಭಾಗ</string>
+    <string name="photos_kind_inside">ಒಳಭಾಗ</string>
     <string name="photos_kind_damage">ಹಾನಿ</string>
     <string name="photos_kind_other">ಇತರೆ</string>
     <string name="photos_kind_all">ಎಲ್ಲಾ</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">ಪ್ರವೇಶ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</string>
     <string name="photos_discard_body">ಈ ಫೋನ್‌ನ ಪ್ರತಿಯನ್ನು ಮಾತ್ರ ಅಳಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="photos_enable_location">ಸ್ಥಳಕ್ಕೆ ಅನುಮತಿ ನೀಡಿ</string>
+    <string name="photos_guide_inside">ವಾಹನದ ಒಳಭಾಗದ ಫೋಟೋ ತೆಗೆಯಿರಿ</string>
     <string name="photos_guide_start">ಮಾರ್ಗದರ್ಶನದೊಂದಿಗೆ ಆರಂಭದ ಫೋಟೋಗಳು</string>
     <string name="outbox_save_error">ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಲಿಲ್ಲ. ಖಾಲಿ ಜಾಗ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="photos_information">ಫೋಟೋ ವಿವರಗಳು</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">ಈ ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಿದ ವಿನಂತಿಯನ್ನು ಓದಲಾಗುತ್ತಿಲ್ಲ. ತೆಗೆದುಹಾಕುವ ಮೊದಲು ಕೆಲಸವನ್ನು ಪರಿಶೀಲಿಸಿ.</string>
     <string name="job_completed_locked">ಕೆಲಸ ಪೂರ್ಣಗೊಂಡಿದೆ. ಬದಲಾವಣೆಗಾಗಿ ಮಾಲೀಕರು ಅಥವಾ ಮ್ಯಾನೇಜರ್ ಕೆಲಸವನ್ನು ಮತ್ತೆ ತೆರೆಯಬಹುದು.</string>
     <string name="photos_choose_category">ಫೋಟೋ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="photos_category_later">ಫೋಟೋ ತೆಗೆದ ನಂತರ ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ</string>
-    <string name="photos_category_empty">%1$s ವಿಭಾಗದಲ್ಲಿ ಇನ್ನೂ ಫೋಟೋಗಳಿಲ್ಲ.</string>
     <string name="photos_location_services_off">ಈ ಫೋನ್‌ನಲ್ಲಿ ಸ್ಥಳ ಆಫ್ ಆಗಿದೆ. ಫೋಟೋಗಳು ಸ್ಥಳವಿಲ್ಲದೆ ಉಳಿಯುತ್ತವೆ.</string>
     <string name="work_review_unconfirmed_title">ನಿಮ್ಮ ಬದಲಾವಣೆ ಉಳಿದಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ</string>
     <string name="work_review_unconfirmed_body">ಉಳಿಕೆ ದೃಢಪಟ್ಟಿಲ್ಲ, ಅದು ಈಗಾಗಲೇ ಕೆಲಸದಲ್ಲಿರಬಹುದು. ಮತ್ತೆ ಅನ್ವಯಿಸುವ ಮೊದಲು ಉಳಿಸಿದ ಕೆಲಸದೊಂದಿಗೆ ನಿಮ್ಮ ಬದಲಾವಣೆಯನ್ನು ಹೋಲಿಸಿ.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">ಮೆಕಾನಿಕ್ ಎಸ್ಟಿಮೇಟ್ ಅನ್ನು ಒಪ್ಪಿಗೆಗಾಗಿ ಕಳುಹಿಸಿದ್ದಾರೆ</string>
     <string name="alerts_kind_approval_request_expired_unversioned">ಎಸ್ಟಿಮೇಟ್‌ನ ಒಪ್ಪಿಗೆ ಲಿಂಕ್ ಉತ್ತರವಿಲ್ಲದೆ ಅವಧಿ ಮುಗಿದಿದೆ</string>
     <string name="alerts_kind_answer_flagged_unversioned">ಈ ಉತ್ತರ ಪರಿಶೀಲಿಸಿ: ಎಸ್ಟಿಮೇಟ್‌ಗೆ ಉತ್ತರ ಬಂದಿದೆ, ಆದರೆ ಏನೋ ವಿಚಿತ್ರವಾಗಿದೆ</string>
+    <string name="dashboard_overview">ಕಾರ್ಯಾಗಾರದ ಸಾರಾಂಶ</string>
+    <string name="dashboard_search">ಹುಡುಕಿ</string>
+    <string name="dashboard_your_jobs">ನಿಮ್ಮ ಕೆಲಸಗಳು</string>
+    <string name="customer_vehicle_updates">%1$s ನಿಂದ WhatsApp ಮೂಲಕ ವಾಹನದ ಮಾಹಿತಿ</string>
+    <string name="customer_ask_first">ಮೊದಲು ಕೇಳಿ. ಬೇಡ ಎಂದರೆ ಆಫ್ ಮಾಡಿ.</string>
+    <string name="vehicle_fuel_type">ಇಂಧನದ ವಿಧ</string>
+    <string name="vehicle_fuel_petrol">ಪೆಟ್ರೋಲ್</string>
+    <string name="vehicle_fuel_diesel">ಡೀಸೆಲ್</string>
+    <string name="vehicle_fuel_electric">ವಿದ್ಯುತ್</string>
+    <string name="vehicle_fuel_hybrid">ಹೈಬ್ರಿಡ್</string>
+    <string name="intake_odometer_hint">ಓಡೋಮೀಟರ್ ರೀಡಿಂಗ್ ನಮೂದಿಸಿ (ಕಿಮೀ)</string>
+    <string name="intake_complaint_hint">ಗ್ರಾಹಕರ ಸಮಸ್ಯೆಗಳನ್ನು ವಿವರಿಸಿ…</string>
+    <string name="intake_belongings_hint">ವಾಹನದಲ್ಲಿ ಬಿಟ್ಟ ವಸ್ತುಗಳನ್ನು ಪಟ್ಟಿ ಮಾಡಿ…</string>
+    <string name="intake_damage_hint">ಈಗಾಗಲೇ ಇರುವ ಗೀರುಗಳು ಮತ್ತು ಸೊಟ್ಟನ್ನು ವಿವರಿಸಿ…</string>
+    <string name="photos_add">ಫೋಟೋ ಸೇರಿಸಿ</string>
+    <string name="photos_progress">%1$s ಪೂರ್ಣ</string>
+    <string name="photos_saved_short">ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ</string>
+    <string name="photos_single">1 ಫೋಟೋ</string>
 </resources>

@@ -32,7 +32,9 @@ internal class CustomerSaves(
     suspend fun addVehicle(
         owner: CustomerDto,
         form: VehicleForm,
-    ) = attemptWrite { customers.createVehicle(workspace, owner.id, PlateFormat.format(form.registration), form.makeModel) }
+    ) = attemptWrite {
+        customers.createVehicle(workspace, owner.id, PlateFormat.format(form.registration), form.makeModel, form.fuelType.code)
+    }
 
     suspend fun update(
         customer: CustomerDto,

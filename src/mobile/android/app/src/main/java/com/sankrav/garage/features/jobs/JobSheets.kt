@@ -39,29 +39,12 @@ internal fun JobSheets(
 ) {
     val job = state.detail?.job?.takeUnless { it.workStatus.workLocked }
     when (state.sheet) {
-        Sheet.StatusFilter -> StatusFilterSheet(state.book.filter, model)
         Sheet.Delay -> job?.let { DelaySheet(it, model) }
         Sheet.Assign -> job?.let { AssignSheet(it, state.assignees, model) }
         Sheet.ConfirmCancel -> job?.let { CancelDialog(it, model) }
         null -> Unit
     }
     state.detail?.conflict?.let { ConflictPrompt(it, state.assignees, model) }
-}
-
-@Composable
-private fun StatusFilterSheet(
-    selected: StatusFilter,
-    model: JobsModel,
-) {
-    val labels = StatusFilter.choices.associateWith { filterLabel(it) }
-    OptionSheet(
-        title = stringResource(R.string.jobs_status_filter_label),
-        options = StatusFilter.choices,
-        selected = selected,
-        label = { labels.getValue(it) },
-        onSelect = model::setFilter,
-        onDismiss = model::closeSheet,
-    )
 }
 
 @Composable

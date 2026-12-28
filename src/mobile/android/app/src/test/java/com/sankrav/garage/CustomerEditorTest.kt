@@ -9,6 +9,7 @@ import com.sankrav.garage.core.customers.CustomerEditor
 import com.sankrav.garage.core.customers.CustomerForm
 import com.sankrav.garage.core.customers.CustomerResult
 import com.sankrav.garage.core.customers.CustomerSheet
+import com.sankrav.garage.core.customers.FuelType
 import com.sankrav.garage.core.customers.UNCONFIRMED
 import com.sankrav.garage.core.customers.VehicleForm
 import com.sankrav.garage.core.text.TextValue
@@ -226,7 +227,7 @@ internal class CustomerEditorTest {
             fixture.overrides["POST /api/vehicles"] = { json(404, """{"status":404,"code":"Customer.NotFound"}""") }
             harness.run {
                 newVehicle(customer(MEENA))
-                changeVehicle(VehicleForm(registration = "ka 05 ef 9999"))
+                changeVehicle(VehicleForm(registration = "ka 05 ef 9999", fuelType = FuelType.Electric))
                 saveVehicle()
             }
             val sheet = harness.sheet.await { it?.notice != null } as CustomerSheet.NewVehicle
@@ -234,6 +235,7 @@ internal class CustomerEditorTest {
             assertFalse(sheet.busy)
             val body = garageJson.parseToJsonElement(fixture.bodies("POST /api/vehicles").single()).jsonObject
             assertEquals("\"KA 05 EF 9999\"", body["registrationNumber"].toString())
+            assertEquals("\"electric\"", body["fuelType"].toString())
             assertEquals("\"c2\"", body["customerId"].toString())
         }
 

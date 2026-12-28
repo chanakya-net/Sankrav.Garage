@@ -14,6 +14,7 @@ import com.sankrav.garage.features.jobs.JobsModel
 import com.sankrav.garage.features.photos.GalleryPicker
 import com.sankrav.garage.features.photos.PhotosModel
 import com.sankrav.garage.features.photos.PickerTicket
+import com.sankrav.garage.features.photos.Prompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -36,7 +37,7 @@ internal class PhotoLifecycleTest {
             model.bind(ws, job.id)
             val active = requireNotNull(model.task)
             active.viewing = "saved"
-            active.removing = true
+            active.removalId = "saved"
             assertTrue(active.capture.beginPicker())
             assertFalse(active.capture.beginPicker())
             active.capture.start(true)
@@ -44,7 +45,7 @@ internal class PhotoLifecycleTest {
             model.observeJob(job.copy(workStatus = JobWorkStatus.WorkComplete))
             val locked = requireNotNull(model.task)
             assertEquals("saved", locked.viewing)
-            assertFalse(locked.removing)
+            assertNull(locked.removalId)
             assertFalse(locked.canRemove)
             assertFalse(locked.capture.beginPicker())
             locked.capture.start(true)
@@ -70,6 +71,20 @@ internal class PhotoLifecycleTest {
             opened.capture.picked(emptyList())
             model.reset()
         }
+    }
+
+    @Test
+    fun pickerRetainsOnlyRemainingGuidePrompts() {
+        val model = testFeatures().tabs.photos
+        model.bind(ws, job.id)
+        val task = requireNotNull(model.task)
+        task.capture.start(true, listOf(Prompt.Inside))
+        val encoded = PickerTicket.forTask(task).encode()
+        val restored = requireNotNull(PickerTicket.decode(encoded))
+        assertEquals(listOf(Prompt.Inside), restored.guide)
+        assertEquals(Prompt.Inside, restored.prompt)
+        assertEquals(Prompt.entries, PickerTicket.decode(encoded.substringBeforeLast('|'))?.guide)
+        model.reset()
     }
 
     @Test

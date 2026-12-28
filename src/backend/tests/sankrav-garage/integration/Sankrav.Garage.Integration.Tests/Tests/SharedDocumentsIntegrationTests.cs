@@ -151,11 +151,9 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         var owner = await actors.CreateOwnerWithWorkshopAsync("Owner", "doc-owner2@g.in", "Apex Motors");
         var job = await OpenWithEstimateAsync(owner.Client);
 
-        var p1 = Guid.NewGuid();
-        var p2 = Guid.NewGuid();
-        var p3 = Guid.NewGuid();
+        var (p1, p2, p3) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         await UploadValidPhotoAsync(owner.Client, job.Id, p1, PhotoKind.FuelGauge);
-        await UploadValidPhotoAsync(owner.Client, job.Id, p2, PhotoKind.Outside);
+        await UploadValidPhotoAsync(owner.Client, job.Id, p2, PhotoKind.Inside);
         await UploadValidPhotoAsync(owner.Client, job.Id, p3, PhotoKind.Damage);
 
         var previewResp = await owner.Client.PostAsJsonAsync(
@@ -166,6 +164,7 @@ public sealed class SharedDocumentsIntegrationTests(SharedPostgresFixture postgr
         var preview = await GarageActors.ReadAsync<DocumentPreviewDto>(previewResp);
         Assert.Equal(125_050, preview.Content.RoughEstimatePaise);
         Assert.Equal(2, preview.Photos.Count);
+        Assert.Contains(preview.Photos, p => p.SourcePhotoId == p2 && p.Kind == PhotoKind.Inside);
         Assert.DoesNotContain(preview.Photos, p => p.SourcePhotoId == p3);
 
         var requestKey = Guid.NewGuid();

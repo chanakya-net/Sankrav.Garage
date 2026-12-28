@@ -442,6 +442,7 @@
     <string name="photos_gallery">গ্যালারি থেকে</string>
     <string name="photos_kind_fuel_gauge">জ্বালানি গেজ</string>
     <string name="photos_kind_outside">বাইরের দিক</string>
+    <string name="photos_kind_inside">ভিতর</string>
     <string name="photos_kind_damage">ক্ষতি</string>
     <string name="photos_kind_other">অন্যান্য</string>
     <string name="photos_kind_all">সব</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">অ্যাক্সেস বন্ধ</string>
     <string name="photos_discard_body">শুধু এই ফোনের কপি মুছে যাবে।</string>
     <string name="photos_enable_location">অবস্থানের অনুমতি দিন</string>
+    <string name="photos_guide_inside">গাড়ির ভিতরের ছবি তুলুন</string>
     <string name="photos_guide_start">নির্দেশিত কাজ শুরুর ছবি</string>
     <string name="outbox_save_error">এই ফোনে সেভ করা যায়নি। খালি জায়গা দেখে আবার চেষ্টা করুন।</string>
     <string name="photos_information">ছবির বিবরণ</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">এই ফোনে সংরক্ষিত অনুরোধটি আর পড়া যাচ্ছে না। সরানোর আগে কাজটি দেখুন।</string>
     <string name="job_completed_locked">কাজ শেষ। পরিবর্তনের জন্য মালিক বা ম্যানেজার কাজটি আবার খুলতে পারেন।</string>
     <string name="photos_choose_category">ছবির বিভাগ বাছুন</string>
-    <string name="photos_category_later">ছবি তোলার পরে বিভাগ বাছুন</string>
-    <string name="photos_category_empty">%1$s বিভাগে এখনও ছবি নেই।</string>
     <string name="photos_location_services_off">এই ফোনে লোকেশন বন্ধ। ছবি লোকেশন ছাড়াই সেভ হবে।</string>
     <string name="work_review_unconfirmed_title">আপনার পরিবর্তন সেভ হয়েছে কি না দেখুন</string>
     <string name="work_review_unconfirmed_body">সেভ নিশ্চিত হয়নি, হয়তো এটি আগেই জবে যোগ হয়েছে। আবার প্রয়োগ করার আগে সেভ করা কাজের সঙ্গে আপনার পরিবর্তন মিলিয়ে দেখুন।</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">একজন মেকানিক অনুমোদনের জন্য একটি এস্টিমেট পাঠিয়েছেন</string>
     <string name="alerts_kind_approval_request_expired_unversioned">এস্টিমেটের অনুমোদন লিঙ্ক উত্তর ছাড়াই মেয়াদোত্তীর্ণ হয়েছে</string>
     <string name="alerts_kind_answer_flagged_unversioned">এই উত্তরটি দেখুন: এস্টিমেটের উত্তর এসেছে, কিন্তু কিছু অস্বাভাবিক লাগছে</string>
+    <string name="dashboard_overview">ওয়ার্কশপের সারাংশ</string>
+    <string name="dashboard_search">খুঁজুন</string>
+    <string name="dashboard_your_jobs">আপনার কাজ</string>
+    <string name="customer_vehicle_updates">%1$s থেকে গাড়ির আপডেট WhatsApp-এ</string>
+    <string name="customer_ask_first">আগে জিজ্ঞেস করুন। না বললে বন্ধ করুন।</string>
+    <string name="vehicle_fuel_type">জ্বালানির ধরন</string>
+    <string name="vehicle_fuel_petrol">পেট্রোল</string>
+    <string name="vehicle_fuel_diesel">ডিজেল</string>
+    <string name="vehicle_fuel_electric">ইলেকট্রিক</string>
+    <string name="vehicle_fuel_hybrid">হাইব্রিড</string>
+    <string name="intake_odometer_hint">ওডোমিটারের রিডিং লিখুন (কিমি)</string>
+    <string name="intake_complaint_hint">গ্রাহকের সমস্যাগুলি লিখুন…</string>
+    <string name="intake_belongings_hint">গাড়িতে রেখে যাওয়া জিনিসগুলি লিখুন…</string>
+    <string name="intake_damage_hint">আগের আঁচড় বা দাগের বিবরণ দিন…</string>
+    <string name="photos_add">ছবি যোগ করুন</string>
+    <string name="photos_progress">%1$s সম্পন্ন</string>
+    <string name="photos_saved_short">ডিভাইসে সংরক্ষিত</string>
+    <string name="photos_single">১টি ছবি</string>
 </resources>

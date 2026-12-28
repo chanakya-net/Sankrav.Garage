@@ -5,7 +5,8 @@ public sealed record VehicleDto(
     Guid CustomerId,
     string RegistrationNumber,
     string? MakeModel,
-    int? LastOdometerKm);
+    int? LastOdometerKm,
+    string? FuelType = null);
 
 public sealed record CustomerDto(
     Guid Id,

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -25,7 +26,6 @@ import com.sankrav.garage.core.text.PhoneFormat
 import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.core.ui.FieldSpec
 import com.sankrav.garage.core.ui.GarageSheet
-import com.sankrav.garage.core.ui.GarageTextField
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.PlateBadge
 import com.sankrav.garage.core.ui.PrimaryButton
@@ -76,21 +76,31 @@ private fun NewCustomerSheet(
     handler: CustomerSheetHandler,
     workshop: String,
 ) {
-    GarageSheet(onDismiss = handler::dismiss, title = stringResource(R.string.intake_new_customer)) {
-        CustomerFields(sheet.form, sheet.errors, !sheet.busy, handler::changeCustomer, handler::saveCustomer)
-        MessagesConsent(sheet.form, workshop, !sheet.busy, handler::changeCustomer)
-        SheetNotice(sheet.notice)
-        val wait = retryCountdown(sheet.retryAt)
-        PrimaryButton(
-            text = stringResource(R.string.intake_save_customer),
-            onClick = handler::saveCustomer,
-            modifier = Modifier.fillMaxWidth().testTag("save-customer"),
-            enabled = wait == 0L,
-            inProgress = sheet.busy,
-            progressLabel = stringResource(R.string.app_loading),
-        )
-        CancelButton(handler::dismiss)
+    GarageSheet(onDismiss = handler::dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        NewCustomerContent(sheet, handler, workshop)
     }
+}
+
+@Composable
+internal fun NewCustomerContent(
+    sheet: CustomerSheet.NewCustomer,
+    handler: CustomerSheetHandler,
+    workshop: String,
+) {
+    EntrySheetHeader(stringResource(R.string.intake_new_customer), "close-new-customer", handler::dismiss)
+    CustomerFields(sheet.form, sheet.errors, !sheet.busy, handler::changeCustomer, handler::saveCustomer, creating = true)
+    CustomerConsentCard(sheet.form, workshop, !sheet.busy, handler::changeCustomer)
+    SheetNotice(sheet.notice)
+    val wait = retryCountdown(sheet.retryAt)
+    PrimaryButton(
+        text = stringResource(R.string.intake_save_customer),
+        onClick = handler::saveCustomer,
+        modifier = Modifier.fillMaxWidth().padding(top = Scale.sm).testTag("save-customer"),
+        enabled = wait == 0L,
+        inProgress = sheet.busy,
+        progressLabel = stringResource(R.string.app_loading),
+    )
+    CancelButton(handler::dismiss)
 }
 
 /** Customers already using the number. Staff choose one or explicitly create another; nothing is merged. */
@@ -197,8 +207,10 @@ private fun CustomerFields(
     enabled: Boolean,
     onChange: (CustomerForm) -> Unit,
     onSubmit: () -> Unit,
+    creating: Boolean = false,
 ) {
-    GarageTextField(
+    CustomerField(
+        icon = R.drawable.ic_customer_name.takeIf { creating },
         value = form.name,
         onValueChange = { onChange(form.copy(name = it)) },
         spec =
@@ -211,7 +223,8 @@ private fun CustomerFields(
             ),
         modifier = Modifier.testTag("customer-name"),
     )
-    GarageTextField(
+    CustomerField(
+        icon = R.drawable.ic_customer_phone.takeIf { creating },
         value = form.phone,
         onValueChange = { onChange(form.copy(phone = it)) },
         spec =
@@ -225,7 +238,8 @@ private fun CustomerFields(
             ),
         modifier = Modifier.testTag("customer-phone"),
     )
-    GarageTextField(
+    CustomerField(
+        icon = R.drawable.ic_customer_email.takeIf { creating },
         value = form.email,
         onValueChange = { onChange(form.copy(email = it)) },
         spec =

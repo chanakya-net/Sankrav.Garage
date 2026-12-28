@@ -1,6 +1,6 @@
 import type { ExifEvidence } from './exif';
 
-export type PhotoKind = 'FuelGauge' | 'Outside' | 'Damage' | 'Other';
+export type PhotoKind = 'FuelGauge' | 'Outside' | 'Inside' | 'Damage' | 'Other';
 export type PhotoTimeSource = 'File' | 'Device';
 export type PhotoLocationSource = 'None' | 'File' | 'Device';
 /** Where the file came from: the camera input (taken now) or the gallery (taken at any time). */

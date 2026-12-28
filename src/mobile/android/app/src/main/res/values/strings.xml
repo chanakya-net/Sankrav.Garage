@@ -442,6 +442,7 @@
     <string name="photos_gallery">From gallery</string>
     <string name="photos_kind_fuel_gauge">Fuel gauge</string>
     <string name="photos_kind_outside">Outside</string>
+    <string name="photos_kind_inside">Inside</string>
     <string name="photos_kind_damage">Damage</string>
     <string name="photos_kind_other">Other</string>
     <string name="photos_kind_all">All</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">Access blocked</string>
     <string name="photos_discard_body">Only the copy on this phone will be deleted.</string>
     <string name="photos_enable_location">Allow location</string>
+    <string name="photos_guide_inside">Photograph the interior</string>
     <string name="photos_guide_start">Guided intake photos</string>
     <string name="outbox_save_error">Could not save on this phone. Check free space and try again.</string>
     <string name="photos_information">Photo details</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">This phone can no longer read the saved request. Check the job before removing it.</string>
     <string name="job_completed_locked">Work is complete. An owner or manager can reopen this job for changes.</string>
     <string name="photos_choose_category">Choose a photo category</string>
-    <string name="photos_category_later">Choose a category after capture</string>
-    <string name="photos_category_empty">No photos in %1$s yet.</string>
     <string name="photos_location_services_off">Location is turned off on this phone. Photos are saved without it.</string>
     <string name="work_review_unconfirmed_title">Check whether your change was saved</string>
     <string name="work_review_unconfirmed_body">The save was not confirmed and may already be on the job. Compare the saved work with your change before applying it again.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">A mechanic sent an estimate for approval</string>
     <string name="alerts_kind_approval_request_expired_unversioned">An estimate approval link expired without an answer</string>
     <string name="alerts_kind_answer_flagged_unversioned">Check this answer: an estimate was answered, but something looks unusual</string>
+    <string name="dashboard_overview">Workshop overview</string>
+    <string name="dashboard_search">Search</string>
+    <string name="dashboard_your_jobs">Your jobs</string>
+    <string name="customer_vehicle_updates">WhatsApp vehicle updates from %1$s</string>
+    <string name="customer_ask_first">Ask first. Turn off if declined.</string>
+    <string name="vehicle_fuel_type">Fuel type</string>
+    <string name="vehicle_fuel_petrol">Petrol</string>
+    <string name="vehicle_fuel_diesel">Diesel</string>
+    <string name="vehicle_fuel_electric">Electric</string>
+    <string name="vehicle_fuel_hybrid">Hybrid</string>
+    <string name="intake_odometer_hint">Enter odometer reading (km)</string>
+    <string name="intake_complaint_hint">Describe the customer’s concerns…</string>
+    <string name="intake_belongings_hint">List items left in the vehicle…</string>
+    <string name="intake_damage_hint">Describe existing scratches, dents, etc.…</string>
+    <string name="photos_add">Add photo</string>
+    <string name="photos_progress">%1$s completed</string>
+    <string name="photos_saved_short">Saved to device</string>
+    <string name="photos_single">1 photo</string>
 </resources>

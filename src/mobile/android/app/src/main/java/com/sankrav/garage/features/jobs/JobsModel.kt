@@ -116,13 +116,13 @@ internal class JobsModel(
     fun select(jobId: String) {
         if (state.value.selectedId == jobId) return
         cancelDetail()
-        mutable.update { it.copy(detail = DetailState(jobId, loading = true, history = Load.Loading), sheet = listSheet(it.sheet)) }
+        mutable.update { it.copy(detail = DetailState(jobId, loading = true, history = Load.Loading), sheet = null) }
         if (workspace != null) loadJob(jobId)
     }
 
     fun closeJob() {
         cancelDetail()
-        mutable.update { it.copy(detail = null, sheet = listSheet(it.sheet)) }
+        mutable.update { it.copy(detail = null, sheet = null) }
     }
 
     /** Reloads the open job and its history, for example after a tab supplied by another feature changed it. */
@@ -426,9 +426,9 @@ internal class JobsModel(
         if (open) cancelDetail()
         mutable.update { s ->
             s.copy(
-                book = s.book.copy(book = s.book.book?.without(jobId)),
+                book = s.book.copy(book = s.book.book?.without(jobId), overview = null),
                 detail = s.detail.takeUnless { open },
-                sheet = if (open) listSheet(s.sheet) else s.sheet,
+                sheet = if (open) null else s.sheet,
                 notice = if (open) notice(R.string.jobs_access_lost) else s.notice,
             )
         }
@@ -450,7 +450,7 @@ internal class JobsModel(
         val locked = active && job.workStatus.workLocked
         if (active && (s.detail.job?.revision ?: 0) > job.revision) return@update s
         s.copy(
-            sheet = if (locked) listSheet(s.sheet) else s.sheet,
+            sheet = if (locked) null else s.sheet,
             detail = s.detail?.let { if (active) block(it).forStatus(job) else it },
             book = s.book.copy(book = s.book.book?.patched(job)),
         )
@@ -474,8 +474,6 @@ internal class JobsModel(
     private fun notice(
         @StringRes message: Int,
     ) = Notice(message, ++notices)
-
-    private fun listSheet(sheet: Sheet?) = sheet.takeIf { it == Sheet.StatusFilter }
 
     private fun cancelDetail() {
         customer.clear()

@@ -59,8 +59,10 @@ internal class CustomerRepository(
         customerId: String,
         registrationNumber: String,
         makeModel: String?,
+        fuelType: String? = null,
     ): VehicleDto {
-        val body = jsonOf(VehicleRequest(customerId, registrationNumber.trim(), makeModel?.trim()?.takeIf { it.isNotEmpty() }))
+        val model = makeModel?.trim()?.takeIf { it.isNotEmpty() }
+        val body = jsonOf(VehicleRequest(customerId, registrationNumber.trim(), model, fuelType))
         return session.write(workspace.epoch) { token -> api.send<VehicleDto>(Verb.Post, "vehicles", token, body).value }
     }
 

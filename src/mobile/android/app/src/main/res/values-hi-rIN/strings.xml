@@ -442,6 +442,7 @@
     <string name="photos_gallery">गैलरी से</string>
     <string name="photos_kind_fuel_gauge">फ़्यूल गेज</string>
     <string name="photos_kind_outside">बाहर से</string>
+    <string name="photos_kind_inside">अंदर</string>
     <string name="photos_kind_damage">नुकसान</string>
     <string name="photos_kind_other">अन्य</string>
     <string name="photos_kind_all">सभी</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">पहुँच बंद है</string>
     <string name="photos_discard_body">सिर्फ़ इस फ़ोन की कॉपी हटेगी।</string>
     <string name="photos_enable_location">स्थान की अनुमति दें</string>
+    <string name="photos_guide_inside">गाड़ी के अंदर की फ़ोटो लें</string>
     <string name="photos_guide_start">निर्देश के साथ शुरुआती फ़ोटो लें</string>
     <string name="outbox_save_error">इस फ़ोन में सेव नहीं हुआ। खाली जगह जाँचकर फिर कोशिश करें।</string>
     <string name="photos_information">फ़ोटो की जानकारी</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">यह फ़ोन सहेजा गया अनुरोध नहीं पढ़ पा रहा है। हटाने से पहले काम जाँचें।</string>
     <string name="job_completed_locked">काम पूरा हुआ। बदलाव के लिए मालिक या मैनेजर इसे फिर से खोल सकते हैं।</string>
     <string name="photos_choose_category">फ़ोटो की श्रेणी चुनें</string>
-    <string name="photos_category_later">फ़ोटो लेने के बाद श्रेणी चुनें</string>
-    <string name="photos_category_empty">%1$s में अभी कोई फ़ोटो नहीं है।</string>
     <string name="photos_location_services_off">इस फ़ोन में लोकेशन बंद है। फ़ोटो बिना लोकेशन के सेव होंगी।</string>
     <string name="work_review_unconfirmed_title">जाँचें कि आपका बदलाव सेव हुआ या नहीं</string>
     <string name="work_review_unconfirmed_body">सेव की पुष्टि नहीं हुई, हो सकता है यह जॉब में पहले से हो। दोबारा लागू करने से पहले सेव हुए काम से अपना बदलाव मिलाएँ।</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">मैकेनिक ने एस्टिमेट मंज़ूरी के लिए भेजा</string>
     <string name="alerts_kind_approval_request_expired_unversioned">एस्टिमेट का मंज़ूरी लिंक बिना जवाब के एक्सपायर हो गया</string>
     <string name="alerts_kind_answer_flagged_unversioned">यह जवाब जाँचें: एस्टिमेट का जवाब आया, पर कुछ अजीब लग रहा है</string>
+    <string name="dashboard_overview">वर्कशॉप का सारांश</string>
+    <string name="dashboard_search">खोजें</string>
+    <string name="dashboard_your_jobs">आपके काम</string>
+    <string name="customer_vehicle_updates">%1$s से WhatsApp पर गाड़ी के अपडेट</string>
+    <string name="customer_ask_first">पहले पूछें। मना करें तो बंद करें।</string>
+    <string name="vehicle_fuel_type">ईंधन का प्रकार</string>
+    <string name="vehicle_fuel_petrol">पेट्रोल</string>
+    <string name="vehicle_fuel_diesel">डीज़ल</string>
+    <string name="vehicle_fuel_electric">इलेक्ट्रिक</string>
+    <string name="vehicle_fuel_hybrid">हाइब्रिड</string>
+    <string name="intake_odometer_hint">ओडोमीटर रीडिंग दर्ज करें (किमी)</string>
+    <string name="intake_complaint_hint">ग्राहक की समस्या लिखें…</string>
+    <string name="intake_belongings_hint">वाहन में छोड़ा सामान लिखें…</string>
+    <string name="intake_damage_hint">पहले से मौजूद खरोंच या डेंट लिखें…</string>
+    <string name="photos_add">फ़ोटो जोड़ें</string>
+    <string name="photos_progress">%1$s पूरे</string>
+    <string name="photos_saved_short">फ़ोन में सहेजा</string>
+    <string name="photos_single">1 फ़ोटो</string>
 </resources>

@@ -442,6 +442,7 @@
     <string name="photos_gallery">கேலரியிலிருந்து</string>
     <string name="photos_kind_fuel_gauge">எரிபொருள் அளவி</string>
     <string name="photos_kind_outside">வெளிப்புறம்</string>
+    <string name="photos_kind_inside">உட்புறம்</string>
     <string name="photos_kind_damage">சேதம்</string>
     <string name="photos_kind_other">மற்றவை</string>
     <string name="photos_kind_all">அனைத்தும்</string>
@@ -730,6 +731,7 @@
     <string name="photos_state_blocked">அணுகல் தடுக்கப்பட்டது</string>
     <string name="photos_discard_body">இந்த ஃபோனில் உள்ள நகல் மட்டும் நீக்கப்படும்.</string>
     <string name="photos_enable_location">இருப்பிடத்தை அனுமதி</string>
+    <string name="photos_guide_inside">வாகனத்தின் உட்புறத்தைப் படம் எடுக்கவும்</string>
     <string name="photos_guide_start">வழிகாட்டுதலுடன் தொடக்கப் படங்கள்</string>
     <string name="outbox_save_error">இந்த மொபைலில் சேமிக்க முடியவில்லை. காலி இடத்தைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
     <string name="photos_information">பட விவரங்கள்</string>
@@ -740,8 +742,6 @@
     <string name="work_unreadable">இந்தப் போனில் சேமித்த கோரிக்கையைப் படிக்க முடியவில்லை. அகற்றும் முன் வேலையைச் சரிபார்க்கவும்.</string>
     <string name="job_completed_locked">வேலை முடிந்தது. மாற்றங்களைச் செய்ய உரிமையாளர் அல்லது மேலாளர் வேலையை மீண்டும் திறக்கலாம்.</string>
     <string name="photos_choose_category">புகைப்பட வகையைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="photos_category_later">படமெடுத்த பிறகு வகையைத் தேர்ந்தெடுக்கவும்</string>
-    <string name="photos_category_empty">%1$s பிரிவில் இன்னும் படங்கள் இல்லை.</string>
     <string name="photos_location_services_off">இந்த ஃபோனில் இருப்பிடம் அணைக்கப்பட்டுள்ளது. புகைப்படங்கள் இருப்பிடமின்றி சேமிக்கப்படும்.</string>
     <string name="work_review_unconfirmed_title">உங்கள் மாற்றம் சேமிக்கப்பட்டதா எனச் சரிபார்க்கவும்</string>
     <string name="work_review_unconfirmed_body">சேமிப்பு உறுதியாகவில்லை, அது ஏற்கனவே வேலையில் இருக்கலாம். மீண்டும் பயன்படுத்தும் முன் சேமித்த வேலையுடன் உங்கள் மாற்றத்தை ஒப்பிடவும்.</string>
@@ -789,4 +789,22 @@
     <string name="alerts_kind_approval_sent_by_mechanic_unversioned">மெக்கானிக் எஸ்டிமேட்டை ஒப்புதலுக்கு அனுப்பினார்</string>
     <string name="alerts_kind_approval_request_expired_unversioned">எஸ்டிமேட் ஒப்புதல் லிங்க் பதில் இல்லாமல் காலாவதியானது</string>
     <string name="alerts_kind_answer_flagged_unversioned">இந்த பதிலைச் சரிபாருங்கள்: எஸ்டிமேட்டுக்கு பதில் வந்தது, ஆனால் ஏதோ வழக்கத்துக்கு மாறாக உள்ளது</string>
+    <string name="dashboard_overview">பணிமனை கண்ணோட்டம்</string>
+    <string name="dashboard_search">தேடுக</string>
+    <string name="dashboard_your_jobs">உங்கள் வேலைகள்</string>
+    <string name="customer_vehicle_updates">%1$s வழங்கும் வாகனத் தகவல்கள் WhatsApp வழியாக</string>
+    <string name="customer_ask_first">முதலில் கேளுங்கள். மறுத்தால் அணைக்கவும்.</string>
+    <string name="vehicle_fuel_type">எரிபொருள் வகை</string>
+    <string name="vehicle_fuel_petrol">பெட்ரோல்</string>
+    <string name="vehicle_fuel_diesel">டீசல்</string>
+    <string name="vehicle_fuel_electric">மின்சாரம்</string>
+    <string name="vehicle_fuel_hybrid">ஹைபிரிட்</string>
+    <string name="intake_odometer_hint">ஓடோமீட்டர் அளவை உள்ளிடவும் (கி.மீ.)</string>
+    <string name="intake_complaint_hint">வாடிக்கையாளரின் புகார்களை விவரிக்கவும்…</string>
+    <string name="intake_belongings_hint">வாகனத்தில் உள்ள பொருட்களைப் பட்டியலிடவும்…</string>
+    <string name="intake_damage_hint">ஏற்கெனவே உள்ள கீறல்கள், பள்ளங்களை விவரிக்கவும்…</string>
+    <string name="photos_add">படம் சேர்க்கவும்</string>
+    <string name="photos_progress">%1$s முடிந்தது</string>
+    <string name="photos_saved_short">சாதனத்தில் சேமித்தது</string>
+    <string name="photos_single">1 படம்</string>
 </resources>

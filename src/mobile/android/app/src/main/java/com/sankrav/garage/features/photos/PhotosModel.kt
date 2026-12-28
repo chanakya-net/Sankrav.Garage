@@ -45,6 +45,8 @@ internal class PhotosModel(
     val picker = GalleryPicker(saved, session)
     val pendingPickerJob: String? get() = picker.pendingJob
     private var routing = false
+    var promptedForPhotos = false
+    var requestedLocation = false
 
     /**
      * Claims a cold-start picker result and lets [open] select its job. The feature reset that selecting a job
@@ -123,6 +125,7 @@ internal class PhotoTask(
     private var brokenUntil = 0L
     var removalMessage by mutableStateOf<Int?>(null)
         private set
+    val gallery: GallerySelection = GallerySelection().apply { expanded = previous?.gallery?.expanded }
     val processor = services.photos
     val capture = PhotoCapture(services, workspace, jobId, scope, locked)
     val local =
@@ -142,7 +145,7 @@ internal class PhotoTask(
         private set
     var viewing: String? by mutableStateOf(previous?.viewing)
     var discarding by mutableStateOf<OutboxItem?>(null)
-    var removing by mutableStateOf(false)
+    var removalId by mutableStateOf<String?>(null)
     var details: Boolean by mutableStateOf(previous?.details == true)
     var loading by mutableStateOf(false)
         private set
@@ -159,12 +162,14 @@ internal class PhotoTask(
         scope.cancel()
     }
 
+    fun full(item: OutboxItem) = services.outbox.full(item)
+
     fun preview(item: OutboxItem) = services.outbox.preview(item)
 
     fun closeViewer() {
         viewing = null
         details = false
-        removing = false
+        removalId = null
     }
 
     fun dismissRemoval() {
@@ -200,7 +205,8 @@ internal class PhotoTask(
                     val page = repo.page(workspace, jobId)
                     saved = page.photos
                     scheduleRenewal(page.date)
-                    if (saved.none { it.id == viewing }) {
+                    if (saved.none { it.id == removalId }) removalId = null
+                    if (viewing != null && saved.none { it.id == viewing }) {
                         closeViewer()
                     }
                     problem = null
@@ -242,9 +248,9 @@ internal class PhotoTask(
     }
 
     fun remove(refreshJob: () -> Unit) {
-        val id = viewing ?: return
+        val id = removalId ?: return
         if (lost || !canRemove || deleting || coolingDown(retryAt)) return
-        removing = false
+        removalId = null
         deleting = true
         removalMessage = null
         renewal?.cancel()
@@ -306,6 +312,7 @@ internal enum class Kind(
 ) {
     All(R.string.photos_kind_all),
     Outside(R.string.photos_kind_outside),
+    Inside(R.string.photos_kind_inside),
     Damage(R.string.photos_kind_damage),
     FuelGauge(R.string.photos_kind_fuel_gauge),
     Other(R.string.photos_kind_other),
@@ -320,5 +327,6 @@ internal enum class Prompt(
     Right(Kind.Outside, R.string.photos_guide_right),
     Back(Kind.Outside, R.string.photos_guide_back),
     Left(Kind.Outside, R.string.photos_guide_left),
+    Inside(Kind.Inside, R.string.photos_guide_inside),
     Damage(Kind.Damage, R.string.photos_guide_damage),
 }

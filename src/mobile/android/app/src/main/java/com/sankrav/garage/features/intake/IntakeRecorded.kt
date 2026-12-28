@@ -36,7 +36,8 @@ internal fun recordedReadings(
             listOf(R.string.intake_expected_handover to form.handover?.let { TextValue.Literal(WorkshopDates.formatDate(it, locale)) })
     val estimate = form.amount?.let { R.string.intake_rough_estimate to TextValue.Literal(MoneyMath.formatRupees(it)) }
     val recorded = listOfNotNull(estimate) + rows.mapNotNull { (label, value) -> value?.let { label to it } }
-    return RecordedReadings(recorded, rows.filter { it.second == null }.map { it.first })
+    val blank = rows.filter { it.second == null && it.first != R.string.intake_requested_work }.map { it.first }
+    return RecordedReadings(recorded, blank)
 }
 
 @StringRes

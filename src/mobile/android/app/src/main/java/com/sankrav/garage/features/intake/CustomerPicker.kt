@@ -25,9 +25,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -100,6 +105,14 @@ private fun SearchField(
     actions: IntakeActions,
 ) {
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // The picker can also be a companion pane while the user edits vehicle details.
+    LaunchedEffect(state.step, state.loading) {
+        if (state.step == IntakeStep.Pick && !state.loading && requester.requestFocus()) {
+            keyboard?.show()
+        }
+    }
     GarageTextField(
         value = state.search.query,
         onValueChange = actions::search,
@@ -111,7 +124,7 @@ private fun SearchField(
                 onImeAction = { focus.clearFocus() },
                 enabled = !state.loading,
             ),
-        modifier = Modifier.testTag("customer-search"),
+        modifier = Modifier.focusRequester(requester).testTag("customer-search"),
     )
 }
 

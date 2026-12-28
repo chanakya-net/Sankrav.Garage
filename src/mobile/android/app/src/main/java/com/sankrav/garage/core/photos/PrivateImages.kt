@@ -5,10 +5,14 @@ import coil3.ImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.CachePolicy
 import com.sankrav.garage.BuildConfig
+import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.io.IOException
+import java.net.Proxy
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 
 /** Never pass an unchecked URL to Coil. This also rejects local files, resources and content URIs. */
 internal fun imageUrl(
@@ -63,9 +67,22 @@ internal fun privateImageLoader(context: Context): ImageLoader {
                 }
                 chain.proceed(request)
             }.build()
+    // adb reverse exposes Azurite on the emulator itself, outside the HTTPS development proxy.
+    // Docker can close idle bridge sockets before the next uncached preview request.
+    val direct =
+        client
+            .newBuilder()
+            .proxy(Proxy.NO_PROXY)
+            .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+            .build()
+    val calls =
+        Call.Factory { request ->
+            val local = !request.url.isHttps && request.url.port == BuildConfig.EMULATOR_PHOTO_PORT
+            (if (local) direct else client).newCall(request)
+        }
     return ImageLoader
         .Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { calls })) }
         .diskCache(null)
         .diskCachePolicy(CachePolicy.DISABLED)
         .memoryCache(null)

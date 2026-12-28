@@ -498,6 +498,7 @@
     "kind": {
       "FuelGauge": "Fuel gauge",
       "Outside": "Outside",
+      "Inside": "Inside",
       "Damage": "Damage",
       "Other": "Other",
       "All": "All"

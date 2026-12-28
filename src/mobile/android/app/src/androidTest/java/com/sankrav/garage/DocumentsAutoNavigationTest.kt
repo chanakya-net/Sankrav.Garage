@@ -101,6 +101,8 @@ internal class DocumentsAutoNavigationTest {
         val db = Room.inMemoryDatabaseBuilder(context, GarageDatabase::class.java).allowMainThreadQueries().build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val features = buildFeatures(fixture, db, scope)
+        // The first visit to Photos asks for permissions. The system dialog would cover the app and hide its Compose tree.
+        features.tabs.photos.promptedForPhotos = true
         val upload =
             OutboxItem(
                 id = "photo-upload-1",

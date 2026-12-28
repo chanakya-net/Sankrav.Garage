@@ -56,6 +56,7 @@ internal static class DocumentStringsSouth
         {
             [PhotoKind.FuelGauge] = "எரிபொருள் அளவி",
             [PhotoKind.Outside] = "வெளிப்புறம்",
+            [PhotoKind.Inside] = "உட்புறம்",
             [PhotoKind.Damage] = "முன்பே உள்ள சேதம்",
             [PhotoKind.Other] = "மற்றவை",
         },
@@ -111,6 +112,7 @@ internal static class DocumentStringsSouth
         {
             [PhotoKind.FuelGauge] = "ఇంధన మీటర్",
             [PhotoKind.Outside] = "బయటి భాగం",
+            [PhotoKind.Inside] = "లోపల",
             [PhotoKind.Damage] = "ముందుగా ఉన్న నష్టం",
             [PhotoKind.Other] = "ఇతరం",
         },
@@ -166,6 +168,7 @@ internal static class DocumentStringsSouth
         {
             [PhotoKind.FuelGauge] = "ഇന്ധന ഗേജ്",
             [PhotoKind.Outside] = "പുറംഭാഗം",
+            [PhotoKind.Inside] = "അകം",
             [PhotoKind.Damage] = "നിലവിലുള്ള കേടുപാടുകൾ",
             [PhotoKind.Other] = "മറ്റുള്ളവ",
         },
@@ -221,6 +224,7 @@ internal static class DocumentStringsSouth
         {
             [PhotoKind.FuelGauge] = "ಇಂಧನ ಗೇಜ್",
             [PhotoKind.Outside] = "ಹೊರಭಾಗ",
+            [PhotoKind.Inside] = "ಒಳಭಾಗ",
             [PhotoKind.Damage] = "ಹಿಂದಿನ ಹಾನಿ",
             [PhotoKind.Other] = "ಇತರೆ",
         },

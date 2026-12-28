@@ -47,7 +47,9 @@ internal sealed class VehicleConfiguration : IEntityTypeConfiguration<Vehicle>
 {
     public void Configure(EntityTypeBuilder<Vehicle> builder)
     {
-        builder.ToTable("vehicles");
+        builder.ToTable("vehicles", table => table.HasCheckConstraint(
+            "ck_vehicles_fuel_type", "fuel_type IN ('petrol', 'diesel', 'electric', 'hybrid')"));
+        builder.Property(v => v.FuelType).HasMaxLength(16);
         builder.HasKey(v => v.Id);
         builder.HasAlternateKey(v => new { v.WorkshopId, v.Id }).HasName("ak_vehicles_workshop_id_id");
 

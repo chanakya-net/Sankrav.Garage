@@ -13,6 +13,32 @@ namespace Sankrav.Garage.Integration.Tests.Tests;
 public sealed class JobBookIntegrationTests(SharedPostgresFixture postgres)
 {
     [Fact]
+    public async Task VehicleFuelType_IsOptionalValidatedAndPreservedByOlderClients()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db);
+        var owner = await new GarageActors(factory).CreateOwnerWithWorkshopAsync("Asha", "fuel@cust.in", "Apex Motors");
+        var customer = await GarageActors.CreateCustomerAsync(owner.Client, "Asha", "9123456789");
+        var legacy = await GarageActors.CreateVehicleAsync(owner.Client, customer.Id, "KA01AA1234");
+        Assert.Null(legacy.FuelType);
+
+        var request = new VehicleRequest(customer.Id, "KA02BB5678", "Nexon", "electric");
+        var options = GarageApiFactory.JsonOptions;
+        var invalid = await owner.Client.PostAsJsonAsync("/api/vehicles", request with { FuelType = "unknown" }, options);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        var created = await owner.Client.PostAsJsonAsync("/api/vehicles", request, options);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var vehicle = await created.Content.ReadFromJsonAsync<VehicleDto>(options);
+        Assert.Equal("electric", vehicle!.FuelType);
+
+        var edit = await owner.Client.PatchAsJsonAsync(
+            $"/api/vehicles/{vehicle.Id}", new VehicleRequest(customer.Id, request.RegistrationNumber, "Nexon EV"), options);
+        Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
+        var result = Assert.Single(await SearchAsync(owner.Client, "BB5678"));
+        Assert.Equal("electric", result.Vehicles.Single(v => v.Id == vehicle.Id).FuelType);
+    }
+
+    [Fact]
     public async Task Customers_ShareAPhoneWithoutMerging_AndSearchNeverCrossesWorkshops()
     {
         await using var db = await postgres.CloneDatabaseAsync();

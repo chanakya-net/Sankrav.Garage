@@ -1,19 +1,24 @@
 package com.sankrav.garage.core.customers
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,9 +48,11 @@ internal fun NewVehicleSheet(
     sheet: CustomerSheet.NewVehicle,
     handler: CustomerSheetHandler,
 ) {
-    GarageSheet(onDismiss = handler::dismiss, title = stringResource(R.string.intake_vehicle_for, sheet.owner.name)) {
+    GarageSheet(onDismiss = handler::dismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        EntrySheetHeader(stringResource(R.string.intake_vehicle_for, sheet.owner.name), "close-new-vehicle", handler::dismiss)
         val enabled = !sheet.busy
-        GarageTextField(
+        CustomerField(
+            icon = R.drawable.ic_registration,
             value = sheet.form.registration,
             onValueChange = { handler.changeVehicle(sheet.form.copy(registration = registrationInput(it))) },
             spec =
@@ -64,7 +71,8 @@ internal fun NewVehicleSheet(
                 ),
             modifier = Modifier.testTag("vehicle-registration"),
         )
-        GarageTextField(
+        CustomerField(
+            icon = R.drawable.ic_car,
             value = sheet.form.makeModel,
             onValueChange = { handler.changeVehicle(sheet.form.copy(makeModel = it)) },
             spec =
@@ -78,18 +86,60 @@ internal fun NewVehicleSheet(
                 ),
             modifier = Modifier.testTag("vehicle-make-model"),
         )
+        FuelSelector(sheet.form.fuelType, enabled && !LocalBusy.current) {
+            handler.changeVehicle(sheet.form.copy(fuelType = it))
+        }
         SheetNotice(sheet.notice)
         val wait = retryCountdown(sheet.retryAt)
         sheet.found.forEach { vehicle -> VehicleChoice(vehicle, enabled) { handler.useVehicle(vehicle) } }
         PrimaryButton(
             text = stringResource(R.string.intake_save_vehicle),
             onClick = handler::saveVehicle,
-            modifier = Modifier.fillMaxWidth().testTag("save-vehicle"),
+            modifier = Modifier.fillMaxWidth().padding(top = Scale.sm).testTag("save-vehicle"),
             enabled = wait == 0L,
             inProgress = sheet.busy,
             progressLabel = stringResource(R.string.app_loading),
         )
         CancelButton(handler::dismiss)
+    }
+}
+
+@Composable
+private fun FuelSelector(
+    selected: FuelType,
+    enabled: Boolean,
+    onSelect: (FuelType) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
+        Text(
+            stringResource(R.string.vehicle_fuel_type),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            FuelType.entries.forEach { fuel ->
+                val active = selected == fuel
+                val border = if (active) colors.primary else colors.outlineVariant
+                Surface(
+                    modifier =
+                        Modifier
+                            .heightIn(min = Scale.target)
+                            .selectable(active, enabled = enabled, role = Role.RadioButton) { if (!active) onSelect(fuel) }
+                            .padding(vertical = Scale.xs),
+                    shape = Scale.pill,
+                    color = if (active) colors.primaryContainer else colors.surface,
+                    contentColor = if (active) colors.onPrimaryContainer else colors.onSurface,
+                    border = BorderStroke(if (active) Scale.strokeStrong else Scale.stroke, border),
+                ) {
+                    Text(
+                        stringResource(fuel.label),
+                        Modifier.padding(horizontal = Scale.sm, vertical = Scale.sm),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+        }
     }
 }
 

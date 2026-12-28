@@ -37,9 +37,20 @@ internal data class CustomerErrors(
         get() = name != null || phone != null || email != null
 }
 
+internal enum class FuelType(
+    val code: String,
+    val label: Int,
+) {
+    Petrol("petrol", R.string.vehicle_fuel_petrol),
+    Diesel("diesel", R.string.vehicle_fuel_diesel),
+    Electric("electric", R.string.vehicle_fuel_electric),
+    Hybrid("hybrid", R.string.vehicle_fuel_hybrid),
+}
+
 internal data class VehicleForm(
     val registration: String = "",
     val makeModel: String = "",
+    val fuelType: FuelType = FuelType.Petrol,
 )
 
 internal data class VehicleErrors(
