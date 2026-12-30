@@ -34,7 +34,7 @@ internal class DamageOutput(
 
 /**
  * Model output for a square share of the photo. The place is a fraction of the width and height, and only areas with a
- * score of at least [threshold] count, as in the accuracy tests.
+ * score of at least [threshold] count.
  */
 internal class DamagePart(
     val output: DamageOutput,
@@ -64,8 +64,7 @@ private class Grid(
 }
 
 /**
- * Turns the model's areas into ovals. Follows ovals() and groups() of web_check.py in the training project, so a photo
- * gets the same marks as in the accuracy tests: nearby areas share one oval, and no oval leaves the photo.
+ * Turns the model's areas into ovals. Nearby areas share one oval, and no oval leaves the photo.
  */
 internal object DamageGeometry {
     private const val WORK = 512

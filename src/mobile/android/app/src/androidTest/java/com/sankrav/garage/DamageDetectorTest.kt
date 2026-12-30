@@ -20,7 +20,7 @@ import java.io.File
 import kotlin.system.measureTimeMillis
 
 /**
- * Times the bundled model on a real phone and reports its ovals, to compare them with the training project. Reads photos
+ * Times the bundled model on a real phone and reports its ovals. Reads photos
  * from the app's own folder on the phone, because none may be part of a build, and does nothing without them. Run
  * `am instrument -r` to see the reports.
  */

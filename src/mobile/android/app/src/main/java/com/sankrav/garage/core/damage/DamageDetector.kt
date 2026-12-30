@@ -80,7 +80,7 @@ internal class DamageDetector(
 
     /**
      * Marks that are too unsure to draw without asking: weaker ones in the whole photo, and clear ones that only show
-     * in one of four enlarged, overlapping parts. Both limits come from the exam photos of the training project.
+     * in one of four enlarged, overlapping parts. Both limits were measured on test photos.
      * Damage that is already [drawn] is left out.
      */
     suspend fun possible(
