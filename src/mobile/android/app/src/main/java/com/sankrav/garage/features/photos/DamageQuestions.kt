@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.R
@@ -46,9 +47,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Asks about possible damage, one photo at a time, once the camera is closed. Closing the sheet counts as No for what
@@ -92,11 +98,18 @@ internal fun DamageQuestion(
 ) {
     var at by remember { mutableIntStateOf(0) }
     val confirmed = remember { mutableStateListOf<DamageOval>() }
+    // Starts afresh, because the same question comes back if the answer can't be stored.
+    val finish = {
+        val kept = confirmed.toList()
+        confirmed.clear()
+        at = 0
+        done(kept)
+    }
     val answer: (Boolean) -> Unit = { real ->
         if (real) confirmed += marks[at]
-        if (at < marks.lastIndex) at++ else done(confirmed.toList())
+        if (at < marks.lastIndex) at++ else finish()
     }
-    GarageSheet({ done(confirmed.toList()) }, title = stringResource(R.string.damage_question)) {
+    GarageSheet(finish, title = stringResource(R.string.damage_question)) {
         if (marks.size > 1) {
             Text(
                 stringResource(R.string.damage_question_count, "${at + 1}", "${marks.size}"),
@@ -127,7 +140,7 @@ internal class Cut(
     val height: Int,
 )
 
-/** A square around the mark with enough of the car to recognise the place. */
+/** A square around the mark with enough of the car to recognise the place, or more where the whole mark needs it. */
 internal fun closeUpArea(
     mark: DamageOval,
     width: Int,
@@ -136,9 +149,14 @@ internal fun closeUpArea(
     val shortest = min(width, height)
     val reach = max(mark.radiusX, mark.radiusY) * width
     val side = (reach * SURROUNDINGS).roundToInt().coerceIn((shortest * LEAST).roundToInt(), shortest)
-    val left = (mark.x * width - side / 2f).roundToInt().coerceIn(0, width - side)
-    val top = (mark.y * height - side / 2f).roundToInt().coerceIn(0, height - side)
-    return Rect(left, top, left + side, top + side)
+    val angle = mark.degrees * PI.toFloat() / 180
+    val across = hypot(mark.radiusX * cos(angle), mark.radiusY * sin(angle)) * width
+    val down = hypot(mark.radiusX * sin(angle), mark.radiusY * cos(angle)) * width
+    val wide = max(side, ceil(across * 2 * EDGE).toInt()).coerceAtMost(width)
+    val high = max(side, ceil(down * 2 * EDGE).toInt()).coerceAtMost(height)
+    val left = (mark.x * width - wide / 2f).roundToInt().coerceIn(0, width - wide)
+    val top = (mark.y * height - high / 2f).roundToInt().coerceIn(0, height - high)
+    return Rect(left, top, left + wide, top + high)
 }
 
 private suspend fun cut(
@@ -174,9 +192,16 @@ private fun CloseUp(
             .testTag("damage-close-up"),
     ) {
         if (cut == null) return@Canvas
-        drawImage(cut.picture.asImageBitmap(), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
-        val scale = size.width / cut.area.width()
-        val middle = Offset((mark.x * cut.width - cut.area.left) * scale, (mark.y * cut.height - cut.area.top) * scale)
+        val scale = size.width / max(cut.area.width(), cut.area.height())
+        val shown = Size(cut.area.width() * scale, cut.area.height() * scale)
+        val corner = Offset((size.width - shown.width) / 2, (size.height - shown.height) / 2)
+        drawImage(
+            cut.picture.asImageBitmap(),
+            dstOffset = IntOffset(corner.x.roundToInt(), corner.y.roundToInt()),
+            dstSize = IntSize(shown.width.roundToInt(), shown.height.roundToInt()),
+        )
+        val middle =
+            corner + Offset((mark.x * cut.width - cut.area.left) * scale, (mark.y * cut.height - cut.area.top) * scale)
         val across = mark.radiusX * cut.width * scale
         val down = mark.radiusY * cut.width * scale
         val line = Scale.strokeStrong.toPx() * 2
@@ -197,5 +222,8 @@ private fun CloseUp(
 /** How much wider than the mark the close-up is, and its smallest share of the photo. */
 private const val SURROUNDINGS = 5f
 private const val LEAST = .4f
+
+/** Room for the line itself where the mark is as wide as the close-up. */
+private const val EDGE = 1.05f
 
 private const val CLOCK_MS = 1_000L

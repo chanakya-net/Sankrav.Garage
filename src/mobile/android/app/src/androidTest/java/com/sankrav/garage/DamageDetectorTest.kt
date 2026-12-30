@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.damage.DamageDetector
+import com.sankrav.garage.core.damage.DamageReview
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
@@ -43,7 +44,7 @@ class DamageDetectorTest {
                 val ovals = result.ovals.joinToString(",") { "[${it.x},${it.y},${it.radiusX},${it.radiusY},${it.degrees}]" }
                 report("""{"photo":"$name","model":${result.millis},"total":$total,"gpu":${detector.onGpu},"ovals":[$ovals]}""")
                 val asked = System.nanoTime()
-                val possible = detector.possible(photo)
+                val possible = detector.possible(photo, result.ovals)
                 report("""{"photo":"$name","second look":${(System.nanoTime() - asked) / 1_000_000},"possible":"$possible"}""")
             }
         }
@@ -72,16 +73,16 @@ class DamageDetectorTest {
             val app = instrumentation.targetContext
             val detector = DamageDetector(app)
             assumeTrue(detector.supported && names.isNotEmpty())
-            val processor = PhotoProcessor(app, detector)
+            val processor = PhotoProcessor(app, DamageReview(detector))
             val folder = File(app.cacheDir, "damage-check").apply { mkdirs() }
             try {
                 for (name in names) {
                     val raw = File(folder, "raw")
                     photos.open("damage-photos/$name").use { input -> raw.outputStream().use(input::copyTo) }
                     val found = detector.detect(BitmapFactory.decodeFile(raw.path)).ovals.isNotEmpty()
-                    val plain = processor.prepare(item("Inside"), raw, File(folder, "plain"), File(folder, "small"))
+                    val plain = processor.prepare(item(name, "Inside"), raw, File(folder, "plain"), File(folder, "small"))
                     val started = System.nanoTime()
-                    val sent = processor.prepare(item("Damage"), raw, File(folder, "full-$name"), File(folder, "preview-$name"))
+                    val sent = processor.prepare(item(name, "Damage"), raw, File(folder, "full-$name"), File(folder, "preview-$name"))
                     report("$name found $found total " + (System.nanoTime() - started) / 1_000_000)
                     assertEquals(name, found, sent.sha256Hex != plain.sha256Hex)
                 }
@@ -90,19 +91,21 @@ class DamageDetectorTest {
             }
         }
 
-    private fun item(kind: String) =
-        OutboxItem(
-            id = "photo",
-            ownerKey = "owner",
-            memberId = "member",
-            jobId = "job",
-            itemType = OutboxType.PHOTO,
-            state = OutboxState.PREPARING,
-            createdAtEpochMs = 1L,
-            photoKind = kind,
-            takenAtIso = "2026-01-02T09:00:00Z",
-            gallery = true,
-        )
+    private fun item(
+        id: String,
+        kind: String,
+    ) = OutboxItem(
+        id = id,
+        ownerKey = "owner",
+        memberId = "member",
+        jobId = "job",
+        itemType = OutboxType.PHOTO,
+        state = OutboxState.PREPARING,
+        createdAtEpochMs = 1L,
+        photoKind = kind,
+        takenAtIso = "2026-01-02T09:00:00Z",
+        gallery = true,
+    )
 
     private fun report(line: String) = instrumentation.sendStatus(0, Bundle().apply { putString("damage", line) })
 }

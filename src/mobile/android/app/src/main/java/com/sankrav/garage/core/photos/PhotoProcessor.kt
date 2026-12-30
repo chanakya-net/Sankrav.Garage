@@ -7,8 +7,7 @@ import android.net.Uri
 import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import com.sankrav.garage.core.api.ApiFailure
-import com.sankrav.garage.core.damage.DamageDetector
-import com.sankrav.garage.core.damage.DamageOval
+import com.sankrav.garage.core.damage.DamageReview
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.Deferred
@@ -29,8 +28,7 @@ import kotlin.math.roundToInt
 /** Shared by intake, gallery import and crash recovery. Recovery never queries a new position. */
 internal class PhotoProcessor(
     private val app: Context,
-    private val damage: DamageDetector? = null,
-    private val confirmed: (String) -> List<DamageOval> = { emptyList() },
+    private val review: DamageReview? = null,
 ) {
     private val lock = Mutex()
     val location = ForegroundLocation(app)
@@ -133,7 +131,7 @@ internal class PhotoProcessor(
         context.ensureActive()
         val bitmap = decodePhoto(file)
         return try {
-            damage?.mark(bitmap, item.photoKind, confirmed(item.id))
+            review?.mark(bitmap, item)
             var edge = PhotoPipeline.maxEdge
             val full =
                 PhotoPipeline.full { step ->

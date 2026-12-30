@@ -103,11 +103,25 @@ class DamageQuestionTest {
 
     @Test
     fun theCloseUpStaysInsideThePhotoAndShowsTheWholeMark() {
-        for (mark in listOf(left, right, DamageOval(.02f, .99f, .4f, .2f, 0f))) {
+        for (mark in listOf(left, right, DamageOval(.02f, .99f, .02f, .02f, 0f))) {
             val area = closeUpArea(mark, 600, 800)
-            assertTrue(area.left >= 0 && area.top >= 0 && area.right <= 600 && area.bottom <= 800)
+            assertInside(area, 600, 800)
             assertEquals(area.width(), area.height())
             assertTrue(area.contains((mark.x * 600).toInt(), (mark.y * 800).toInt()))
         }
+        // Larger than any square in the photo, lying, turned and standing.
+        val wide = closeUpArea(DamageOval(.5f, .5f, .4f, .1f, 0f), 1600, 900)
+        assertInside(wide, 1600, 900)
+        assertTrue(wide.contains(Rect(160, 290, 1440, 610)))
+        assertEquals(wide, closeUpArea(DamageOval(.5f, .5f, .1f, .4f, -90f), 1600, 900))
+        val tall = closeUpArea(DamageOval(.5f, .5f, .2f, .7f, 0f), 900, 1600)
+        assertInside(tall, 900, 1600)
+        assertTrue(tall.contains(Rect(270, 170, 630, 1430)))
     }
+
+    private fun assertInside(
+        area: Rect,
+        width: Int,
+        height: Int,
+    ) = assertTrue(Rect(0, 0, width, height).contains(area))
 }

@@ -1,16 +1,22 @@
 package com.sankrav.garage
 
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.damage.DamageDetector
+import com.sankrav.garage.core.damage.DamageDrawing
 import com.sankrav.garage.core.damage.DamageGeometry
 import com.sankrav.garage.core.damage.DamageInput
 import com.sankrav.garage.core.damage.DamageModel
 import com.sankrav.garage.core.damage.DamageModels
 import com.sankrav.garage.core.damage.DamageOutput
+import com.sankrav.garage.core.damage.DamageReview
 import com.sankrav.garage.core.damage.DamageUnavailable
 import com.sankrav.garage.core.damage.LiteRtDamageModels
+import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.OutboxState
+import com.sankrav.garage.core.outbox.OutboxType
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -18,8 +24,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.math.abs
 
 /** Whatever fails while the model loads or runs, the photo stays usable and no native memory stays open. */
 class DamageModelTest {
@@ -87,10 +95,76 @@ class DamageModelTest {
             repeat(3) { detector.warm() }
             assertTrue(models.open().isEmpty())
             assertThrows(DamageUnavailable::class.java) { runBlocking { detector.detect(photo) } }
-            detector.mark(photo, "Damage")
+            assertTrue(detector.sure(photo).isEmpty())
             assertTrue(models.open().isEmpty())
             models.failing = { _, _ -> false }
             assertEquals(1, detector.detect(photo).ovals.size)
+        }
+
+    /** The photo is tried again every time the app opens, so this must end even though the first check had passed. */
+    @Test
+    fun aGpuThatEndsTheAppTwiceIsGivenUp() =
+        runBlocking {
+            detector.warm()
+            assertTrue(detector.onGpu)
+            models.ending = { gpu, run -> gpu && run == 1 }
+            repeat(2) {
+                val opened = DamageDetector(app, models, leastMemory = 0)
+                opened.warm()
+                assertTrue(opened.onGpu)
+                assertThrows(Ended::class.java) { runBlocking { opened.detect(photo) } }
+            }
+            val opened = DamageDetector(app, models, leastMemory = 0)
+            opened.warm()
+            assertEquals(1, opened.detect(photo).ovals.size)
+            assertFalse(opened.onGpu)
+        }
+
+    @Test
+    fun drawingAgainKeepsTheFirstMarksEvenIfTheModelFailsThen() =
+        reviewed { review, row, raw ->
+            val first = copy()
+            review.mark(first, row)
+            val sure = detector.detect(photo).ovals
+            // The second look finds something in another place.
+            models.moved = 35
+            checkNotNull(review.look(row, raw))()
+            val asked = review.questions.value.getValue(row.id)
+            assertTrue(review.confirm(row.id, asked))
+            assertFalse(review.confirm(row.id, asked))
+            models.failing = { _, _ -> true }
+            val second = copy()
+            review.mark(second, row)
+            assertTrue(second.sameAs(copy().also { DamageDrawing.draw(it, sure + asked) }))
+            assertFalse(second.sameAs(first))
+        }
+
+    @Test
+    fun damageMissedByAFailedFirstCheckIsAskedAbout() =
+        reviewed { review, row, raw ->
+            models.failing = { _, _ -> true }
+            val first = copy()
+            review.mark(first, row)
+            assertTrue(first.sameAs(copy()))
+            models.failing = { _, _ -> false }
+            val missed = detector.detect(photo).ovals.single()
+            checkNotNull(review.look(row, raw))()
+            val asked = review.questions.value.getValue(row.id)
+            assertTrue(asked.any { abs(it.x - missed.x) <= it.radiusX && abs(it.y - missed.y) * photo.height <= it.radiusY * photo.width })
+        }
+
+    private fun copy() = checkNotNull(photo.copy(Bitmap.Config.ARGB_8888, true))
+
+    private fun reviewed(block: suspend (DamageReview, OutboxItem, File) -> Unit) =
+        runBlocking {
+            val raw = File(context.cacheDir, notes)
+            val row = OutboxItem("a", "owner", "member", "job", OutboxType.PHOTO, OutboxState.PREPARING, 0, photoKind = "Damage")
+            try {
+                raw.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                block(DamageReview(detector), row, raw)
+            } finally {
+                raw.delete()
+            }
         }
 
     /** The real file, on the processor that every phone has. */
@@ -106,17 +180,29 @@ class DamageModelTest {
         private val loaded = mutableListOf<Model>()
         var failing: (gpu: Boolean, run: Int) -> Boolean = { _, _ -> false }
 
+        /** Stands for a driver that ends the whole app: nothing in the app can react to it. */
+        var ending: (gpu: Boolean, run: Int) -> Boolean = { _, _ -> false }
+
         /** How far off the GPU's marks are. */
         var shift = 0
 
+        /** How far from the usual place all marks are. */
+        var moved = 0
+
         fun open() = loaded.filter { it.closed == 0 }.map { it.gpu }.also { assertTrue(loaded.all { model -> model.closed <= 1 }) }
 
-        override fun load(gpu: Boolean) = Model(gpu, if (gpu) shift else 0) { failing(gpu, it) }.also { loaded += it }
+        override fun load(gpu: Boolean) =
+            Model(gpu, { moved + if (gpu) shift else 0 }) {
+                if (ending(gpu, it)) throw Ended()
+                failing(gpu, it)
+            }.also { loaded += it }
     }
+
+    private class Ended : Error()
 
     private class Model(
         override val gpu: Boolean,
-        private val shift: Int,
+        private val shift: () -> Int,
         private val fails: (Int) -> Boolean,
     ) : DamageModel {
         var closed = 0
@@ -125,7 +211,7 @@ class DamageModelTest {
         override fun run(input: FloatArray): DamageOutput {
             if (fails(runs++)) throw DamageUnavailable(IOException())
             val size = DamageOutput.MASK
-            val masks = FloatArray(size * size) { if (it % size - shift in 20..40 && it / size in 20..40) 5f else -5f }
+            val masks = FloatArray(size * size) { if (it % size - shift() in 20..40 && it / size in 20..40) 5f else -5f }
             return DamageOutput(FloatArray(DamageOutput.CLASSES) { 2f }, masks)
         }
 

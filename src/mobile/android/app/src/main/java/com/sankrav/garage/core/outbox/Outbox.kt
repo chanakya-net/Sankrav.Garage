@@ -174,11 +174,8 @@ internal class Outbox(
         item: OutboxItem,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            val ready = photos.prepare(workspace, item)
-            if (ready) {
-                schedule(workspace)
-                look(workspace, item.id)
-            }
+            val ready = photos.prepare(workspace, item) { look(workspace, item.id) }
+            if (ready) schedule(workspace)
             ready
         }
 
@@ -219,20 +216,28 @@ internal class Outbox(
         schedule(workspace)
     }
 
-    /** Sends a photo that was kept back, drawn again first when a person confirmed something in it. */
-    suspend fun answer(
+    /**
+     * Sends a photo that was kept back, drawn again first when a person confirmed something in it. An answer outlives
+     * the job pane that it was given in.
+     */
+    fun answer(
         workspace: Workspace,
         id: String,
         redraw: Boolean,
-    ) = withContext(Dispatchers.IO) {
-        // Room can commit PREPARING just as the caller is cancelled. The encoder must start all the same.
-        withContext(NonCancellable) {
-            val staged = if (redraw) photos.redraw(workspace, id) else null
-            if (staged != null) {
-                recover(workspace, staged)
-            } else {
-                review?.forget(id)
-                settle(workspace, id)
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val staged = if (redraw) photos.redraw(workspace, id) else null
+                if (staged != null) {
+                    recover(workspace, staged)
+                } else {
+                    review?.forget(id)
+                    settle(workspace, id)
+                }
+            } catch (_: StaleScope) {
+                // The session has ended, and with it the wait.
+            } catch (_: StorageFailure) {
+                // The question is open again until the wait ends.
             }
         }
     }

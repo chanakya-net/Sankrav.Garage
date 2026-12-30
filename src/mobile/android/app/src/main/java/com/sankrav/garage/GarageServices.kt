@@ -69,7 +69,7 @@ internal class GarageServices(
     }
     val damage by lazy { DamageDetector(app) }
     val damageReview by lazy { DamageReview(damage) }
-    val photos by lazy { PhotoProcessor(app, damage, damageReview::confirmed) }
+    val photos by lazy { PhotoProcessor(app, damageReview) }
     val pdfs by lazy { PdfStore.create(app) }
     val notifier by lazy { AlertNotifier(app) }
     val push by lazy {

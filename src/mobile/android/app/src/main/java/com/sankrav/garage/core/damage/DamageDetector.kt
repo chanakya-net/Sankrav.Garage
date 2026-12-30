@@ -49,25 +49,13 @@ internal class DamageDetector(
 
     fun checks(kind: String?) = covers(kind) && supported
 
-    /**
-     * Draws the sure ovals and those a person [confirmed] into [photo], which must be mutable. A failed check leaves
-     * out the sure ones, so the photo can still be sent.
-     */
-    suspend fun mark(
-        photo: Bitmap,
-        kind: String?,
-        confirmed: List<DamageOval> = emptyList(),
-    ) {
-        if (!checks(kind)) return
-        val sure =
-            try {
-                detect(photo).ovals
-            } catch (_: DamageUnavailable) {
-                // The photo matters more than its marks.
-                emptyList()
-            }
-        DamageDrawing.draw(photo, sure + confirmed)
-    }
+    /** The marks to draw without asking. A failed check finds none, because the photo matters more than its marks. */
+    suspend fun sure(photo: Bitmap): List<DamageOval> =
+        try {
+            detect(photo).ovals
+        } catch (_: DamageUnavailable) {
+            emptyList()
+        }
 
     /** Loads the model before the first photo. The first run is slower than the rest, so it is spent on an empty picture. */
     suspend fun warm() {
@@ -92,17 +80,20 @@ internal class DamageDetector(
     /**
      * Marks that are too unsure to draw without asking: weaker ones in the whole photo, and clear ones that only show
      * in one of four enlarged, overlapping parts. Both limits come from the exam photos of the training project.
+     * Damage that is already [drawn] is left out.
      */
-    suspend fun possible(photo: Bitmap): List<DamageOval> =
+    suspend fun possible(
+        photo: Bitmap,
+        drawn: List<DamageOval>,
+    ): List<DamageOval> =
         working {
             val whole = run(DamageInput.from(photo))
-            val sure = DamageGeometry.ovals(whole, photo.width, photo.height, THRESHOLD)
             val far = 1 - SHARE
             val parts =
                 listOf(0f to 0f, far to 0f, 0f to far, far to far).map { (left, top) ->
                     DamagePart(run(DamageInput.from(photo, left, top, SHARE)), PART_THRESHOLD, left, top, SHARE)
                 }
-            DamageGeometry.possible(parts + DamagePart(whole, WEAK_THRESHOLD), sure, photo.width, photo.height, MOST_QUESTIONS)
+            DamageGeometry.possible(parts + DamagePart(whole, WEAK_THRESHOLD), drawn, photo.width, photo.height, MOST_QUESTIONS)
         }
 
     private suspend fun <T> working(block: () -> T): T =
@@ -129,9 +120,11 @@ internal class DamageDetector(
         var kept = false
         var candidate: DamageModel? = null
         try {
+            gpu.starting()
             candidate = models.load(gpu = true)
             kept = gpu.passed() || agrees(candidate)
             if (kept) gpu.pass()
+            gpu.finished()
             return candidate.takeIf { kept }
         } catch (_: DamageUnavailable) {
             return null
@@ -144,7 +137,8 @@ internal class DamageDetector(
     private fun run(input: FloatArray): DamageOutput {
         val current = engine ?: start().also { engine = it }
         return try {
-            current.run(input)
+            if (current.gpu) gpu.starting()
+            current.run(input).also { if (current.gpu) gpu.finished() }
         } catch (failure: DamageUnavailable) {
             if (!current.gpu) throw failure
             gpu.refuse()
@@ -178,8 +172,9 @@ internal class DamageDetector(
 }
 
 /**
- * Remembers whether this phone's GPU can run the model. A driver can also end the whole app, so every try is noted
- * before it starts, and two unfinished tries count as a no. A new app or Android version starts afresh.
+ * Remembers whether this phone's GPU can run the model. A driver can also end the whole app, and a photo that did so
+ * is tried again when the app opens. So all work is noted before it starts, and work left unfinished twice counts as
+ * a no, whatever succeeds in between. A new app or Android version starts afresh.
  */
 private class DamageGpu(
     app: Context,
@@ -193,21 +188,23 @@ private class DamageGpu(
 
     fun passed() = notes.getBoolean(PASSED, false)
 
-    fun allowed(): Boolean {
-        val tries = notes.getInt(TRIES, 0)
-        if (!passed() && tries < MOST_TRIES) notes.edit(commit = true) { putInt(TRIES, tries + 1) }
-        return passed() || tries < MOST_TRIES
-    }
+    fun allowed() = unfinished() < MOST_UNFINISHED
+
+    fun starting() = notes.edit(commit = true) { putInt(UNFINISHED, unfinished() + 1) }
+
+    fun finished() = notes.edit { putInt(UNFINISHED, unfinished() - 1) }
 
     fun pass() = notes.edit { putBoolean(PASSED, true) }
 
-    fun refuse() = notes.edit(commit = true) { putBoolean(PASSED, false).putInt(TRIES, MOST_TRIES) }
+    fun refuse() = notes.edit(commit = true) { putBoolean(PASSED, false).putInt(UNFINISHED, MOST_UNFINISHED) }
+
+    private fun unfinished() = notes.getInt(UNFINISHED, 0)
 
     private companion object {
         const val VERSION = "version"
         const val PASSED = "passed"
-        const val TRIES = "tries"
-        const val MOST_TRIES = 2
+        const val UNFINISHED = "unfinished"
+        const val MOST_UNFINISHED = 2
     }
 }
 

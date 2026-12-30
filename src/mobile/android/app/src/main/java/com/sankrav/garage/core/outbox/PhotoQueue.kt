@@ -32,6 +32,9 @@ internal interface PhotoReview {
 
     /** Called when a photo no longer needs its question or answer. */
     fun forget(id: String)
+
+    /** Called when an answer could not be stored, so that it can be given again. */
+    fun reopen(id: String)
 }
 
 internal class PhotoQueue(
@@ -125,12 +128,14 @@ internal class PhotoQueue(
 
     /**
      * A recovered input is durable. Invalid recovered input is flagged for recapture, never silently deleted.
-     * Only invalid input or abandoning an explicit live capture discards the reservation.
+     * Only invalid input or abandoning an explicit live capture discards the reservation. A photo kept back for a
+     * second look is handed to [onHold] with the commit, so that a cancelled capture can't leave it without one.
      */
     suspend fun prepare(
         workspace: Workspace,
         item: OutboxItem,
         recovering: Boolean = false,
+        onHold: () -> Unit = {},
     ): Boolean =
         lock.withLock {
             val row = store.owned(workspace, item.id) ?: return false
@@ -149,7 +154,10 @@ internal class PhotoQueue(
                 // Observe the commit result even if cancellation races Room's return to the caller.
                 withContext(NonCancellable) {
                     committed = store.replace(workspace, staged, ready)
-                    if (committed && holding) held[row.id] = staged
+                    if (committed && holding) {
+                        held[row.id] = staged
+                        onHold()
+                    }
                     if (committed && !holding) {
                         files.raw(row).delete()
                         review?.forget(row.id)
@@ -199,12 +207,17 @@ internal class PhotoQueue(
     ): OutboxItem? =
         lock.withLock {
             val staged = held[id] ?: return null
-            val row = store.owned(workspace, id)
-            if (row == null || !row.awaitsAnswer() || !files.raw(row).isFile) return null
-            val next = staged.copy(jobId = row.jobId)
-            if (!store.replace(workspace, row, next)) return null
-            held.remove(id)
-            next
+            try {
+                val row = store.owned(workspace, id)
+                if (row == null || !row.awaitsAnswer() || !files.raw(row).isFile) return null
+                val next = staged.copy(jobId = row.jobId)
+                if (!store.replace(workspace, row, next)) return null
+                held.remove(id)
+                next
+            } catch (failure: StorageFailure) {
+                review?.reopen(id)
+                throw failure
+            }
         }
 
     /** Ends the wait. The photo goes out as it is, whether or not its session is still open. */

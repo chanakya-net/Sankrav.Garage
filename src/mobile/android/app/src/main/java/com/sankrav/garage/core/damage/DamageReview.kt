@@ -1,10 +1,12 @@
 package com.sankrav.garage.core.damage
 
+import android.graphics.Bitmap
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.PhotoReview
 import com.sankrav.garage.core.photos.decodePhoto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
@@ -20,7 +22,10 @@ internal class DamageReview(
     override val answerMs = 600_000L
     private val found = MutableStateFlow(emptyMap<String, List<DamageOval>>())
     private val looking = MutableStateFlow(emptySet<String>())
-    private val confirmed = ConcurrentHashMap<String, List<DamageOval>>()
+
+    /** What the first encoding drew. Drawing the photo again must not lose any of it, even if the model fails then. */
+    private val drawn = ConcurrentHashMap<String, List<DamageOval>>()
+    private val answered = ConcurrentHashMap<String, Answer>()
 
     /** The marks to ask about, by photo. */
     val questions = found.asStateFlow()
@@ -29,6 +34,16 @@ internal class DamageReview(
     val checking = looking.asStateFlow()
 
     override fun wants(item: OutboxItem) = detector.checks(item.photoKind)
+
+    /** Draws the sure marks and those a person confirmed into [photo], which must be mutable. */
+    suspend fun mark(
+        photo: Bitmap,
+        item: OutboxItem,
+    ) {
+        if (!wants(item)) return
+        val sure = drawn[item.id] ?: detector.sure(photo).also { drawn[item.id] = it }
+        DamageDrawing.draw(photo, sure + answered[item.id]?.confirmed.orEmpty())
+    }
 
     override suspend fun look(
         item: OutboxItem,
@@ -39,7 +54,7 @@ internal class DamageReview(
             val photo = decodePhoto(raw)
             val marks =
                 try {
-                    detector.possible(photo)
+                    detector.possible(photo, drawn[item.id].orEmpty())
                 } finally {
                     photo.recycle()
                 }
@@ -56,17 +71,30 @@ internal class DamageReview(
 
     override fun forget(id: String) {
         found.update { it - id }
-        confirmed.remove(id)
+        answered.remove(id)
+        drawn.remove(id)
     }
 
-    /** Closes the question. What was confirmed is kept until the photo has been encoded again, even across a sign-out. */
+    override fun reopen(id: String) {
+        val answer = answered.remove(id) ?: return
+        found.update { it + (id to answer.asked) }
+    }
+
+    /**
+     * Closes the question, or returns false if it is closed already. What was confirmed is kept until the photo has
+     * been encoded again, even across a sign-out.
+     */
     fun confirm(
         id: String,
         marks: List<DamageOval>,
-    ) {
-        if (marks.isNotEmpty()) confirmed[id] = marks
-        found.update { it - id }
+    ): Boolean {
+        val asked = found.getAndUpdate { it - id }[id] ?: return false
+        answered[id] = Answer(asked, marks)
+        return true
     }
 
-    fun confirmed(id: String): List<DamageOval> = confirmed[id].orEmpty()
+    private class Answer(
+        val asked: List<DamageOval>,
+        val confirmed: List<DamageOval>,
+    )
 }

@@ -8,6 +8,7 @@ import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.db.GarageDatabase
 import com.sankrav.garage.core.db.RoomTransactor
 import com.sankrav.garage.core.outbox.Outbox
+import com.sankrav.garage.core.outbox.OutboxDao
 import com.sankrav.garage.core.outbox.OutboxFiles
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
@@ -15,12 +16,16 @@ import com.sankrav.garage.core.outbox.OutboxStore
 import com.sankrav.garage.core.outbox.PhotoQueue
 import com.sankrav.garage.core.outbox.PhotoReview
 import com.sankrav.garage.core.outbox.awaitsAnswer
+import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -225,9 +230,62 @@ internal class PhotoReviewTest {
         }
     }
 
+    /** The job is closed after the photo is stored, but before its upload is planned. */
+    @Test
+    fun aCaptureCancelledRightAfterItsCommitStillGetsItsLook() {
+        val short = Review(answerMs = 300)
+        val planning = CompletableDeferred<Unit>()
+        val slow =
+            object : OutboxDao by dao {
+                override suspend fun next(
+                    owner: String,
+                    member: String,
+                ): Long? {
+                    if (planning.complete(Unit)) awaitCancellation()
+                    return dao.next(owner, member)
+                }
+            }
+        outbox(short, slow) { outbox, workspace ->
+            val row = outbox.reserve(workspace, "job", "Damage", false, Instant.now())
+            outbox.raw(row).writeText("original")
+            val capture = launch { outbox.prepare(workspace, row) }
+            planning.await()
+            capture.cancelAndJoin()
+            outbox.abandon(row)
+            until { row.id in short.shown }
+            until { row.id in short.forgotten && !outbox.raw(row).exists() }
+            until { dao.find(row.id)?.run { state == OutboxState.WAITING && nextRetryAtEpochMs == null } == true }
+        }
+    }
+
+    @Test
+    fun anAnswerThatCannotBeStoredIsAskedForAgain() {
+        var full = true
+        val broken =
+            object : OutboxDao by dao {
+                override suspend fun update(item: OutboxItem) {
+                    if (full && item.state == OutboxState.PREPARING && item.id in review.shown) throw StorageFailure()
+                    dao.update(item)
+                }
+            }
+        outbox(review, broken) { outbox, workspace ->
+            val row = outbox.take(workspace, "Damage")
+            until { row.id in review.shown }
+            outbox.answer(workspace, row.id, redraw = true)
+            until { row.id in review.reopened }
+            assertTrue(checkNotNull(dao.find(row.id)).awaitsAnswer())
+            full = false
+            drawn = "with a confirmed mark"
+            outbox.answer(workspace, row.id, redraw = true)
+            until { dao.find(row.id)?.run { state == OutboxState.WAITING && nextRetryAtEpochMs == null } == true }
+            assertEquals(drawn, outbox.full(row).readText())
+        }
+    }
+
     private fun outbox(
         review: Review,
-        block: suspend (Outbox, Workspace) -> Unit,
+        dao: OutboxDao = this.dao,
+        block: suspend CoroutineScope.(Outbox, Workspace) -> Unit,
     ) = runBlocking {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         JobsFixture(FakeGarage { _, _ -> null }, "Adviser").use { fixture ->
@@ -235,7 +293,7 @@ internal class PhotoReviewTest {
                 object : ContextWrapper(context) {
                     override fun getFilesDir() = directory
                 }
-            val outbox = Outbox(isolated, database, fixture.session, GarageApi(fixture.server.baseUrl, "test"), scope)
+            val outbox = Outbox(isolated, database, fixture.session, GarageApi(fixture.server.baseUrl, "test"), scope, dao)
             outbox.preparer = { row, _, full, preview ->
                 full.writeText(drawn)
                 preview.writeText("thumb")
@@ -269,6 +327,7 @@ internal class PhotoReviewTest {
     ) : PhotoReview {
         val shown = CopyOnWriteArrayList<String>()
         val forgotten = CopyOnWriteArrayList<String>()
+        val reopened = CopyOnWriteArrayList<String>()
 
         @Volatile var started = false
 
@@ -288,6 +347,10 @@ internal class PhotoReviewTest {
 
         override fun forget(id: String) {
             forgotten += id
+        }
+
+        override fun reopen(id: String) {
+            reopened += id
         }
     }
 }

@@ -291,14 +291,7 @@ internal class PhotoTask(
         item: OutboxItem,
         marks: List<DamageOval>,
     ) {
-        review.confirm(item.id, marks)
-        scope.launch {
-            try {
-                services.outbox.answer(workspace, item.id, redraw = marks.isNotEmpty())
-            } catch (failure: GarageFailure) {
-                report(failure)
-            }
-        }
+        if (review.confirm(item.id, marks)) services.outbox.answer(workspace, item.id, redraw = marks.isNotEmpty())
     }
 
     fun discard() {
