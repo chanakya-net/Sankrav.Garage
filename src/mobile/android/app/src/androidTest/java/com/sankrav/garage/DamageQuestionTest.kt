@@ -3,7 +3,11 @@ package com.sankrav.garage
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
@@ -20,6 +24,7 @@ import com.sankrav.garage.core.damage.DamageOval
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
+import com.sankrav.garage.features.photos.Checking
 import com.sankrav.garage.features.photos.Cut
 import com.sankrav.garage.features.photos.DamageQuestion
 import com.sankrav.garage.features.photos.WaitingPhoto
@@ -112,6 +117,17 @@ class DamageQuestionTest {
         compose.onNodeWithText("waiting a").assertExists()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("waiting a").fetchSemanticsNodes().isEmpty() }
         assertTrue(System.currentTimeMillis() >= until)
+    }
+
+    @Test
+    fun onlyAPhotoOfTheOpenJobShowsThatItIsChecked() {
+        val row = OutboxItem("a", "owner", "member", "job", OutboxType.PHOTO, OutboxState.WAITING, 0)
+        var checked by mutableStateOf(setOf("photo of another job"))
+        compose.setContent { GarageTheme { Column { Checking(listOf(row), checked) } } }
+        val text = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.damage_checking)
+        compose.onNodeWithText(text).assertDoesNotExist()
+        checked = checked + row.id
+        compose.onNodeWithText(text).assertExists()
     }
 
     private fun enabled(tag: String) = compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()

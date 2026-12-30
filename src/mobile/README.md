@@ -27,9 +27,10 @@ The app marks damage in photos of the Damage and Outside categories on the phone
 `models` folder, so keep nothing else in it. This repository is public: never add customer or training photos.
 
 After replacing the model, keep the limits in `DamageDetector.kt` in step with the accuracy tests and update
-`damage-licenses.txt` if its sources change. `DamageDetectorTest` times it on a connected phone with photos from the ignored
-`src/androidTest/assets/damage-photos` folder. `-Pdevelopment.trial=true` builds a second app, Garage Trial, that installs
-beside the cloud app and its unsynced data.
+`damage-licenses.txt` if its sources change. `DamageDetectorTest` times it on a connected phone with photos that you copy
+there, never into a build: `adb push damage-photos /sdcard/Android/data/com.sankrav.garage.dev/files/`.
+
+`-Pdevelopment.trial=true` builds a second app, Garage Trial, that installs beside the cloud app and its unsynced data.
 
 ## Run locally
 

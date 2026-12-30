@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sankrav.garage.R
 import com.sankrav.garage.core.damage.DamageDetector
+import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.theme.Scale
 
 /** Ovals are part of the picture itself. Only a photo that was not checked needs a word about it. */
@@ -52,7 +53,17 @@ internal fun DamageStatus(
 @Composable
 internal fun DamageProgress(task: PhotoTask) {
     val checking by task.review.checking.collectAsStateWithLifecycle()
-    if (checking.isEmpty()) return
+    val local by task.local.collectAsStateWithLifecycle(emptyList())
+    Checking(local, checking)
+}
+
+/** The photos being [checked] can belong to any job, so only those of the open one count. */
+@Composable
+internal fun Checking(
+    local: List<OutboxItem>,
+    checked: Set<String>,
+) {
+    if (local.none { it.id in checked }) return
     Text(stringResource(R.string.damage_checking), style = MaterialTheme.typography.bodyMedium)
     LinearProgressIndicator(Modifier.fillMaxWidth())
 }

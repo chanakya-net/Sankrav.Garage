@@ -20,24 +20,31 @@ import java.io.File
 import kotlin.system.measureTimeMillis
 
 /**
- * Times the bundled model on a real phone and reports its ovals, to compare them with the training project. Put photos in
- * src/androidTest/assets/damage-photos, which is not checked in, and run `am instrument -r` to see the reports.
- * Without photos there is nothing to test.
+ * Times the bundled model on a real phone and reports its ovals, to compare them with the training project. Reads photos
+ * from the app's own folder on the phone, because none may be part of a build, and does nothing without them. Run
+ * `am instrument -r` to see the reports.
  */
 @RunWith(AndroidJUnit4::class)
 class DamageDetectorTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val photos = instrumentation.context.assets
+    private val photos =
+        instrumentation.targetContext
+            .getExternalFilesDir("damage-photos")
+            ?.listFiles()
+            .orEmpty()
+            .sorted()
+
+    private fun open(photo: File) = checkNotNull(BitmapFactory.decodeFile(photo.path))
 
     @Test
     fun marksEveryPhoto() =
         runBlocking {
-            val names = photos.list("damage-photos").orEmpty()
             val detector = DamageDetector(instrumentation.targetContext)
-            assumeTrue(detector.supported && names.isNotEmpty())
+            assumeTrue(detector.supported && photos.isNotEmpty())
             report("phone " + Build.MODEL + " API " + Build.VERSION.SDK_INT)
-            for (name in names) {
-                val photo = photos.open("damage-photos/$name").use(BitmapFactory::decodeStream)
+            for (source in photos) {
+                val name = source.name
+                val photo = open(source)
                 val started = System.nanoTime()
                 val result = detector.detect(photo)
                 val total = (System.nanoTime() - started) / 1_000_000
@@ -52,10 +59,9 @@ class DamageDetectorTest {
     @Test
     fun loadingAheadSavesTimeOnTheFirstPhoto() =
         runBlocking {
-            val name = photos.list("damage-photos").orEmpty().firstOrNull()
             val app = instrumentation.targetContext
-            assumeTrue(DamageDetector(app).supported && name != null)
-            val photo = photos.open("damage-photos/$name").use(BitmapFactory::decodeStream)
+            assumeTrue(DamageDetector(app).supported && photos.isNotEmpty())
+            val photo = open(photos.first())
             val cold = DamageDetector(app)
             val loaded = DamageDetector(app)
             val first = measureTimeMillis { cold.detect(photo) }
@@ -69,17 +75,16 @@ class DamageDetectorTest {
     @Test
     fun uploadsThePhotoWithItsOvals() =
         runBlocking {
-            val names = photos.list("damage-photos").orEmpty()
             val app = instrumentation.targetContext
             val detector = DamageDetector(app)
-            assumeTrue(detector.supported && names.isNotEmpty())
+            assumeTrue(detector.supported && photos.isNotEmpty())
             val processor = PhotoProcessor(app, DamageReview(detector))
             val folder = File(app.cacheDir, "damage-check").apply { mkdirs() }
             try {
-                for (name in names) {
-                    val raw = File(folder, "raw")
-                    photos.open("damage-photos/$name").use { input -> raw.outputStream().use(input::copyTo) }
-                    val found = detector.detect(BitmapFactory.decodeFile(raw.path)).ovals.isNotEmpty()
+                for (source in photos) {
+                    val name = source.name
+                    val raw = source.copyTo(File(folder, "raw"), overwrite = true)
+                    val found = detector.detect(open(raw)).ovals.isNotEmpty()
                     val plain = processor.prepare(item(name, "Inside"), raw, File(folder, "plain"), File(folder, "small"))
                     val started = System.nanoTime()
                     val sent = processor.prepare(item(name, "Damage"), raw, File(folder, "full-$name"), File(folder, "preview-$name"))
