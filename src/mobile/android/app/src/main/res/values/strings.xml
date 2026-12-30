@@ -814,4 +814,12 @@
     <string name="jobs_history_assigned_to">Assigned to %1$s</string>
     <string name="work_answer_progress">%1$s / %2$s</string>
     <string name="work_reduce_only">Without approval you can only reduce usage.</string>
+    <string name="damage_unsupported">Damage can’t be checked on this phone.</string>
+    <string name="damage_skipped">Not checked for damage. Only %1$s and %2$s photos are checked.</string>
+    <string name="damage_checking">Checking for more damage…</string>
+    <string name="damage_question">Is this damage?</string>
+    <string name="damage_question_count">%1$s of %2$s</string>
+    <string name="damage_no_picture">This picture can’t be shown.</string>
+    <string name="damage_yes">Yes, mark it</string>
+    <string name="damage_no">No</string>
 </resources>

@@ -50,6 +50,8 @@ class LicencesTest(unittest.TestCase):
                 licences.GOOGLE_MAVEN + "/com/google/firebase/firebase-messaging/25.0.1/firebase-messaging-25.0.1.pom",
             "com.google.android.gms:play-services-base:18.9.0":
                 licences.GOOGLE_MAVEN + "/com/google/android/gms/play-services-base/18.9.0/play-services-base-18.9.0.pom",
+            "com.google.ai.edge.litert:litert:2.5.0":
+                licences.GOOGLE_MAVEN + "/com/google/ai/edge/litert/litert/2.5.0/litert-2.5.0.pom",
             "com.squareup.okhttp3:okhttp:5.5.1": licences.MAVEN_CENTRAL + "/com/squareup/okhttp3/okhttp/5.5.1/okhttp-5.5.1.pom",
             "com.google.guava:guava:33.8.0-jre": licences.MAVEN_CENTRAL + "/com/google/guava/guava/33.8.0-jre/guava-33.8.0-jre.pom",
             "androidxtra:lib:1.0": licences.MAVEN_CENTRAL + "/androidxtra/lib/1.0/lib-1.0.pom",

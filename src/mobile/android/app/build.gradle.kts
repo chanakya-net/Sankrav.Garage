@@ -91,6 +91,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -107,7 +108,10 @@ android {
                 trustedHosts(this, "development.invalid", "http://localhost:4100")
             } else {
                 // Keep cloud sessions and offline evidence separate from the local Docker install.
-                applicationIdSuffix = ".dev.cloud"
+                // A trial build sits beside the installed Dev app, which may be signed with another key.
+                val trial = providers.gradleProperty("development.trial").orElse("false").get().toBooleanStrict()
+                applicationIdSuffix = if (trial) ".dev.cloud.trial" else ".dev.cloud"
+                if (trial) manifestPlaceholders["appLabel"] = "Garage Trial"
                 require(host.matches(Regex("garage([.][a-z0-9-]+)+[.][a-z]{2,63}"))) {
                     "The Garage host must start with garage., such as garage.sankrav.com. Check GARAGE_HOSTNAME and dev-host.local."
                 }
@@ -168,6 +172,8 @@ android {
         checkTestSources = true
         warningsAsErrors = true
     }
+    // Everything in the models folder is packaged, so it must hold model files only.
+    sourceSets["main"].assets.directories += rootDir.resolve("../../../models").path
     sourceSets["main"].baselineProfiles.directories += "src/main/generated/baselineProfiles"
     sourceSets["test"].resources.directories += rootDir.resolve("../../contracts").path
     sourceSets["androidTest"].assets.directories += "$projectDir/schemas"
@@ -211,6 +217,8 @@ dependencies {
     implementation(libs.camera.lifecycle)
     implementation(libs.camera.compose)
     implementation(libs.exif)
+    implementation(libs.litert)
+    implementation(libs.litert.gpu)
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.core)

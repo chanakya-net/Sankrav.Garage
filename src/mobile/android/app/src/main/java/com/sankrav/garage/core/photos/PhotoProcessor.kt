@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.core.graphics.scale
 import androidx.exifinterface.media.ExifInterface
 import com.sankrav.garage.core.api.ApiFailure
+import com.sankrav.garage.core.damage.DamageReview
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.storage.StorageFailure
 import kotlinx.coroutines.Deferred
@@ -27,6 +28,7 @@ import kotlin.math.roundToInt
 /** Shared by intake, gallery import and crash recovery. Recovery never queries a new position. */
 internal class PhotoProcessor(
     private val app: Context,
+    private val review: DamageReview? = null,
 ) {
     private val lock = Mutex()
     val location = ForegroundLocation(app)
@@ -89,7 +91,7 @@ internal class PhotoProcessor(
                         null
                     }
                 val evidence = readExif(raw).freeze(at, item.gallery, fix)
-                val encoded = compress(raw)
+                val encoded = compress(raw, item)
                 currentCoroutineContext().ensureActive()
                 output(full, encoded.full)
                 output(preview, encoded.preview)
@@ -121,17 +123,15 @@ internal class PhotoProcessor(
         return PhotoEvidence(time, coordinates)
     }
 
-    private suspend fun compress(file: File): Encoded {
+    private suspend fun compress(
+        file: File,
+        item: OutboxItem,
+    ): Encoded {
         val context = currentCoroutineContext()
         context.ensureActive()
-        // ImageDecoder applies all eight EXIF orientations, including mirrored camera images.
-        val bitmap =
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val (w, h) = dimensions(info.size.width, info.size.height, PhotoPipeline.maxEdge)
-                decoder.setTargetSize(w, h)
-            }
+        val bitmap = decodePhoto(file)
         return try {
+            review?.mark(bitmap, item)
             var edge = PhotoPipeline.maxEdge
             val full =
                 PhotoPipeline.full { step ->
@@ -149,15 +149,6 @@ internal class PhotoProcessor(
         } finally {
             bitmap.recycle()
         }
-    }
-
-    private fun dimensions(
-        width: Int,
-        height: Int,
-        edge: Int,
-    ): Pair<Int, Int> {
-        val scale = (edge.toDouble() / maxOf(width, height)).coerceAtMost(1.0)
-        return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
     }
 
     private fun encode(
@@ -217,6 +208,24 @@ internal class PhotoProcessor(
     private companion object {
         const val MAX_SOURCE_BYTES = 128L * 1024 * 1024
     }
+}
+
+/** ImageDecoder applies all eight EXIF orientations, including mirrored camera images. */
+internal fun decodePhoto(file: File): Bitmap =
+    ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        decoder.isMutableRequired = true
+        val (w, h) = dimensions(info.size.width, info.size.height, PhotoPipeline.maxEdge)
+        decoder.setTargetSize(w, h)
+    }
+
+private fun dimensions(
+    width: Int,
+    height: Int,
+    edge: Int,
+): Pair<Int, Int> {
+    val scale = (edge.toDouble() / maxOf(width, height)).coerceAtMost(1.0)
+    return (width * scale).roundToInt().coerceAtLeast(1) to (height * scale).roundToInt().coerceAtLeast(1)
 }
 
 internal sealed interface PhotoInput {

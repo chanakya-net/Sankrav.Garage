@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -40,12 +41,13 @@ internal class Outbox(
     dao: OutboxDao = database.outbox(),
 ) : SessionParticipant {
     lateinit var preparer: Preparer
+    var review: PhotoReview? = null
     private val current: Workspace?
         get() = (session.state.value as? SessionState.Active)?.workspace
 
     private val store = OutboxStore(dao, RoomTransactor(database)) { current }
     private val files by lazy { OutboxFiles(File(app.filesDir, "outbox")) }
-    private val photos by lazy { PhotoQueue(store, files, preparer) }
+    private val photos by lazy { PhotoQueue(store, files, review, preparer) }
     private val sender by lazy { OutboxSender(api, session, files) }
     private val scheduler = OutboxScheduler(app, store)
     private val notifications = MutableSharedFlow<OutboxEvent>(extraBufferCapacity = 16)
@@ -53,6 +55,7 @@ internal class Outbox(
     val events = notifications.asSharedFlow()
 
     private val manualRetry = Mutex()
+    private val looking = Mutex()
     private val startup = Mutex()
     private var started = false
 
@@ -171,10 +174,73 @@ internal class Outbox(
         item: OutboxItem,
     ): Boolean =
         withContext(Dispatchers.IO) {
-            val ready = photos.prepare(workspace, item)
+            val ready = photos.prepare(workspace, item) { look(workspace, item.id) }
             if (ready) schedule(workspace)
             ready
         }
+
+    /** Runs beside the camera, so the next picture never waits for it. The queue sends the photo even if this fails. */
+    private fun look(
+        workspace: Workspace,
+        id: String,
+    ) {
+        val second = review ?: return
+        scope.launch(Dispatchers.IO) {
+            try {
+                // Each look opens a full picture. Many at once, as after a large selection, would not fit in memory.
+                val asked =
+                    looking.withLock {
+                        val item = photos.held(id) ?: return@launch
+                        val show = second.look(item, files.raw(item))
+                        show != null && photos.ask(workspace, id, show)
+                    }
+                if (asked) delay(second.answerMs)
+            } catch (_: StaleScope) {
+                // The session has ended, and with it the wait.
+            } catch (_: StorageFailure) {
+                // Without a stored wait there is nothing to answer.
+            }
+            settle(workspace, id)
+        }
+    }
+
+    private suspend fun settle(
+        workspace: Workspace,
+        id: String,
+    ) {
+        try {
+            photos.settle(id)
+        } catch (_: StorageFailure) {
+            // The stored time ends the wait instead.
+        }
+        schedule(workspace)
+    }
+
+    /**
+     * Sends a photo that was kept back, drawn again first when a person confirmed something in it. An answer outlives
+     * the job pane that it was given in.
+     */
+    fun answer(
+        workspace: Workspace,
+        id: String,
+        redraw: Boolean,
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val staged = if (redraw) photos.redraw(workspace, id) else null
+                if (staged != null) {
+                    recover(workspace, staged)
+                } else {
+                    review?.forget(id)
+                    settle(workspace, id)
+                }
+            } catch (_: StaleScope) {
+                // The session has ended, and with it the wait.
+            } catch (_: StorageFailure) {
+                // The question is open again until the wait ends.
+            }
+        }
+    }
 
     suspend fun abandon(item: OutboxItem) = withContext(Dispatchers.IO) { photos.abandon(item) }
 
@@ -235,7 +301,7 @@ internal class Outbox(
     ) = withContext(Dispatchers.IO) {
         val row = store.owned(workspace, id) ?: return@withContext
         if (row.state == OutboxState.UPLOADING || row.state == OutboxState.PREPARING) return@withContext
-        if (store.replace(workspace, row, null)) files.remove(row)
+        if (store.replace(workspace, row, null)) photos.remove(row)
     }
 
     suspend fun block(
@@ -246,7 +312,10 @@ internal class Outbox(
         notifications.emit(OutboxEvent(workspace.epoch, jobId, "", true))
     }
 
-    override suspend fun leaveWorkspace(workspace: Workspace) = scheduler.cancel(workspace)
+    override suspend fun leaveWorkspace(workspace: Workspace) {
+        scheduler.cancel(workspace)
+        photos.settleAll()
+    }
 
     suspend fun clearDrafts() = withContext(Dispatchers.IO) { photos.clearDrafts() }
 

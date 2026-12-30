@@ -814,4 +814,12 @@
     <string name="jobs_history_assigned_to">%1$s को सौंपा</string>
     <string name="work_answer_progress">%1$s / %2$s</string>
     <string name="work_reduce_only">बिना मंज़ूरी के सिर्फ़ इस्तेमाल की गई मात्रा घटा सकते हैं।</string>
+    <string name="damage_unsupported">इस फ़ोन पर नुकसान की जाँच नहीं हो सकती।</string>
+    <string name="damage_skipped">नुकसान की जाँच नहीं हुई। केवल %1$s और %2$s फ़ोटो की जाँच होती है।</string>
+    <string name="damage_checking">और नुकसान की जाँच हो रही है…</string>
+    <string name="damage_question">क्या यह नुकसान है?</string>
+    <string name="damage_question_count">%2$s में से %1$s</string>
+    <string name="damage_no_picture">यह फ़ोटो नहीं दिखाई जा सकती।</string>
+    <string name="damage_yes">हाँ, निशान लगाएँ</string>
+    <string name="damage_no">नहीं</string>
 </resources>

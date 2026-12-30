@@ -43,6 +43,9 @@ the hinge. Foldable and accessibility fallback requirements are in §2.2 of the 
 
 Reclaim interrupted claims and orphaned files before restoring the session. Keep usable staged input on
 a storage failure and request recapture for missing input. A cancelled batch can release only its own claims.
+A photo with possible damage waits up to ten minutes for a Yes or No. It is never held after a restart or sign-out, and never
+changed once a send may have started, because its ID and digest must stay the same.
+
 Do not publish a photo until both the image and preview are durable. Validate a returning gallery selection
 against the original member, role, category and job after reloading access. Discard revoked or mismatched results.
 

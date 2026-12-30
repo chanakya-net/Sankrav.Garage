@@ -16,7 +16,7 @@ else
         web=true ;;
     esac
     case "$file" in
-      .github/workflows/mobile.yml|.github/scripts/*|.gitignore|*/.gitignore|scripts/quality/mobile*|scripts/mobile/*|src/mobile/*|src/backend/*|src/frontend/shared/*|src/frontend/sankrav-garage/public/*|src/contracts/*|src/.editorconfig|src/package.json|src/bun.lock)
+      .github/workflows/mobile.yml|.github/scripts/*|.gitignore|*/.gitignore|scripts/quality/mobile*|scripts/mobile/*|src/mobile/*|models/*|src/backend/*|src/frontend/shared/*|src/frontend/sankrav-garage/public/*|src/contracts/*|src/.editorconfig|src/package.json|src/bun.lock)
         mobile=true ;;
     esac
   done

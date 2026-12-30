@@ -122,6 +122,12 @@ internal object PlateColors {
     val indInk = Color(0xFFFFFFFF)
 }
 
+/** Damage marks lie on photos, not on app surfaces, so they look the same in every palette and mode. */
+internal object MarkColors {
+    val line = Color(0xFFFF0000)
+    val edge = Color(0xFFFFFFFF)
+}
+
 private fun family(
     font: Int,
     vararg weights: FontWeight,

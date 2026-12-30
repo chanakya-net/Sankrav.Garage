@@ -19,6 +19,7 @@ import com.sankrav.garage.core.api.coolingDown
 import com.sankrav.garage.core.api.waitFor
 import com.sankrav.garage.core.auth.SessionState
 import com.sankrav.garage.core.auth.Workspace
+import com.sankrav.garage.core.damage.DamageOval
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxType
 import com.sankrav.garage.core.outbox.accessLost
@@ -127,6 +128,8 @@ internal class PhotoTask(
         private set
     val gallery: GallerySelection = GallerySelection().apply { expanded = previous?.gallery?.expanded }
     val processor = services.photos
+    val damage = services.damage
+    val review = services.damageReview
     val capture = PhotoCapture(services, workspace, jobId, scope, locked)
     val local =
         services.outbox
@@ -281,6 +284,14 @@ internal class PhotoTask(
             dismissRemoval()
             changeLocal(item, false)
         }
+    }
+
+    /** The answers for one photo. It is sent afterwards, with the confirmed marks drawn in. */
+    fun answer(
+        item: OutboxItem,
+        marks: List<DamageOval>,
+    ) {
+        if (review.confirm(item.id, marks)) services.outbox.answer(workspace, item.id, redraw = marks.isNotEmpty())
     }
 
     fun discard() {

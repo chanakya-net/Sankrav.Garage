@@ -67,6 +67,8 @@ internal class OutboxStore(
                         state = OutboxState.UPLOADING,
                         claimId = UUID.randomUUID().toString(),
                         leaseUntilEpochMs = now + LEASE_MS,
+                        // The wait is over for good. A released claim must never look like a photo nobody has sent yet.
+                        nextRetryAtEpochMs = null,
                     )
                 dao.update(claim)
                 claim

@@ -13,6 +13,7 @@ serialization = "1.13.0"
 okhttp = "5.5.1"
 retrofit = "3.0.0"
 room = "2.8.5"
+litert = "2.5.0"
 ksp = "2.3.16"
 
 [plugins]
@@ -30,6 +31,8 @@ firebase-messaging = { module = "com.google.firebase:firebase-messaging", versio
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
 camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camera" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
 exif = { module = "androidx.exifinterface:exifinterface", version = "1.4.2" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }

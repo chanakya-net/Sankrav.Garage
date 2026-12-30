@@ -247,6 +247,7 @@ internal fun PhotoViewer(
                         is GalleryPhoto.Saved -> Zoomable(task, item.photo)
                     }
                 }
+                DamageStatus(task.damage, photos[index].kind)
                 ViewerActions(task, photos[index], pager.isScrollInProgress)
             }
         },
