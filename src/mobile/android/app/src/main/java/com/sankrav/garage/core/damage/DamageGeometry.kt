@@ -34,7 +34,7 @@ internal class DamageOutput(
 
 /**
  * Model output for a square share of the photo. The place is a fraction of the width and height, and only areas with a
- * score above [threshold] count.
+ * score of at least [threshold] count, as in the accuracy tests.
  */
 internal class DamagePart(
     val output: DamageOutput,
@@ -164,7 +164,7 @@ internal object DamageGeometry {
     ): List<Found> =
         (0 until part.output.scores.size / DamageOutput.CLASSES).mapNotNull { index ->
             val score = 1f / (1f + exp(-part.output.scores[index * DamageOutput.CLASSES]))
-            if (score > part.threshold) paint(part, index, area, score) else null
+            if (score >= part.threshold) paint(part, index, area, score) else null
         }
 
     /** Bilinear with half-pixel centres, as the model's own mask step does. */

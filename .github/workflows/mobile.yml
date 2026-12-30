@@ -15,6 +15,7 @@ run-name: "${{ github.workflow }} · ${{ github.event.pull_request.number && for
       - scripts/quality/mobile/**
       - .github/scripts/**
       - src/mobile/**
+      - models/**
       - src/backend/sankrav-garage/**
       - scripts/mobile/**
       - src/frontend/shared/**

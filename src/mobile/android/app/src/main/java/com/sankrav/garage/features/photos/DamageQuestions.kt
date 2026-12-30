@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -20,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,8 +39,10 @@ import com.sankrav.garage.core.outbox.awaitsAnswer
 import com.sankrav.garage.core.ui.Action
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.Style
+import com.sankrav.garage.theme.MarkColors
 import com.sankrav.garage.theme.Scale
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -49,7 +52,7 @@ import kotlin.math.roundToInt
 
 /**
  * Asks about possible damage, one photo at a time, once the camera is closed. Closing the sheet counts as No for what
- * is left.
+ * is left. The sheet goes away by itself when the photo stops waiting, even if nothing in the queue changes.
  */
 @Composable
 internal fun DamageQuestions(
@@ -58,16 +61,33 @@ internal fun DamageQuestions(
 ) {
     val questions by task.review.questions.collectAsStateWithLifecycle()
     if (task.locked || task.capture.camera || task.capture.choosing) return
-    val item = local.firstOrNull { it.id in questions && it.awaitsAnswer() } ?: return
-    key(item.id) {
-        DamageQuestion(task.full(item), questions.getValue(item.id)) { task.answer(item, it) }
+    WaitingPhoto(local.filter { it.id in questions }) { item ->
+        questions[item.id]?.let { marks -> DamageQuestion(task.full(item), marks) { task.answer(item, it) } }
     }
+}
+
+/** Shows the first photo that still waits for an answer, and checks the time while it does. */
+@Composable
+internal fun WaitingPhoto(
+    asked: List<OutboxItem>,
+    content: @Composable (OutboxItem) -> Unit,
+) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(asked) {
+        while (asked.isNotEmpty()) {
+            now = System.currentTimeMillis()
+            delay(CLOCK_MS)
+        }
+    }
+    val item = asked.firstOrNull { it.awaitsAnswer(now) } ?: return
+    key(item.id) { content(item) }
 }
 
 @Composable
 internal fun DamageQuestion(
     photo: File,
     marks: List<DamageOval>,
+    load: suspend (File, DamageOval) -> Cut? = ::cut,
     done: (List<DamageOval>) -> Unit,
 ) {
     var at by remember { mutableIntStateOf(0) }
@@ -79,18 +99,28 @@ internal fun DamageQuestion(
     GarageSheet({ done(confirmed.toList()) }, title = stringResource(R.string.damage_question)) {
         if (marks.size > 1) {
             Text(
-                stringResource(R.string.damage_question_count, at + 1, marks.size),
+                stringResource(R.string.damage_question_count, "${at + 1}", "${marks.size}"),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        CloseUp(photo, marks[at])
-        Action(R.string.damage_yes, tag = "damage-yes") { answer(true) }
-        Action(R.string.damage_no, Style.Secondary, tag = "damage-no") { answer(false) }
+        // A new key for every mark, so that no answer is given while the picture of the last one still shows.
+        key(at) {
+            val shown by produceState<Shown?>(null) { value = Shown(load(photo, marks[at])) }
+            CloseUp(shown?.cut, marks[at])
+            if (shown != null && shown?.cut == null) Text(stringResource(R.string.damage_no_picture))
+            Action(R.string.damage_yes, enabled = shown?.cut != null, tag = "damage-yes") { answer(true) }
+            Action(R.string.damage_no, Style.Secondary, shown != null, "damage-no") { answer(false) }
+        }
     }
 }
 
-private class Cut(
+/** The close-up has been read, or could not be. */
+private class Shown(
+    val cut: Cut?,
+)
+
+internal class Cut(
     val picture: Bitmap,
     val area: Rect,
     val width: Int,
@@ -111,28 +141,29 @@ internal fun closeUpArea(
     return Rect(left, top, left + side, top + side)
 }
 
-private fun cut(
+private suspend fun cut(
     photo: File,
     mark: DamageOval,
 ): Cut? =
-    try {
-        val decoder = BitmapRegionDecoder.newInstance(photo.path)
+    withContext(Dispatchers.IO) {
         try {
-            val area = closeUpArea(mark, decoder.width, decoder.height)
-            decoder.decodeRegion(area, null)?.let { Cut(it, area, decoder.width, decoder.height) }
-        } finally {
-            decoder.recycle()
+            val decoder = BitmapRegionDecoder.newInstance(photo.path)
+            try {
+                val area = closeUpArea(mark, decoder.width, decoder.height)
+                decoder.decodeRegion(area, null)?.let { Cut(it, area, decoder.width, decoder.height) }
+            } finally {
+                decoder.recycle()
+            }
+        } catch (_: IOException) {
+            null
         }
-    } catch (_: IOException) {
-        null
     }
 
 @Composable
 private fun CloseUp(
-    photo: File,
+    cut: Cut?,
     mark: DamageOval,
 ) {
-    val shown by produceState<Cut?>(null, photo, mark) { value = withContext(Dispatchers.IO) { cut(photo, mark) } }
     val label = stringResource(R.string.damage_question)
     Canvas(
         Modifier
@@ -142,7 +173,7 @@ private fun CloseUp(
             .semantics { contentDescription = label }
             .testTag("damage-close-up"),
     ) {
-        val cut = shown ?: return@Canvas
+        if (cut == null) return@Canvas
         drawImage(cut.picture.asImageBitmap(), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         val scale = size.width / cut.area.width()
         val middle = Offset((mark.x * cut.width - cut.area.left) * scale, (mark.y * cut.height - cut.area.top) * scale)
@@ -151,7 +182,7 @@ private fun CloseUp(
         val line = Scale.strokeStrong.toPx() * 2
         val dashes = PathEffect.dashPathEffect(floatArrayOf(line * 4, line * 3))
         rotate(mark.degrees, middle) {
-            for ((colour, width) in listOf(Color.White to line * 2, Color.Red to line)) {
+            for ((colour, width) in listOf(MarkColors.edge to line * 2, MarkColors.line to line)) {
                 drawOval(
                     color = colour,
                     topLeft = Offset(middle.x - across, middle.y - down),
@@ -166,3 +197,5 @@ private fun CloseUp(
 /** How much wider than the mark the close-up is, and its smallest share of the photo. */
 private const val SURROUNDINGS = 5f
 private const val LEAST = .4f
+
+private const val CLOCK_MS = 1_000L

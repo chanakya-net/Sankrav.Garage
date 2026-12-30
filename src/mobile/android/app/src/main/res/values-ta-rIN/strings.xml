@@ -814,4 +814,12 @@
     <string name="jobs_history_assigned_to">%1$s வசம் ஒப்படைக்கப்பட்டது</string>
     <string name="work_answer_progress">%1$s / %2$s</string>
     <string name="work_reduce_only">ஒப்புதல் இல்லாமல் பயன்பாட்டைக் குறைக்க மட்டுமே முடியும்.</string>
+    <string name="damage_unsupported">இந்த ஃபோனில் சேதத்தைச் சரிபார்க்க முடியாது.</string>
+    <string name="damage_skipped">சேதம் சரிபார்க்கப்படவில்லை. %1$s, %2$s படங்கள் மட்டுமே சரிபார்க்கப்படும்.</string>
+    <string name="damage_checking">மேலும் சேதம் உள்ளதா எனச் சரிபார்க்கிறது…</string>
+    <string name="damage_question">இது சேதமா?</string>
+    <string name="damage_question_count">%2$s இல் %1$s</string>
+    <string name="damage_no_picture">இந்தப் படத்தைக் காட்ட முடியவில்லை.</string>
+    <string name="damage_yes">ஆம், குறியிடு</string>
+    <string name="damage_no">இல்லை</string>
 </resources>

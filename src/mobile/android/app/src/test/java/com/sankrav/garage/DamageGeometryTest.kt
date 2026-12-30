@@ -36,6 +36,13 @@ class DamageGeometryTest {
     }
 
     @Test
+    fun aScoreAtTheLimitCounts() {
+        val even = output(0f to { x, y -> x in 29..43 && y in 29..43 })
+        assertEquals(1, DamageGeometry.ovals(even, 1000, 1000, .5f).size)
+        assertEquals(1, DamageGeometry.possible(listOf(DamagePart(even, .5f)), emptyList(), 1000, 1000, 3).size)
+    }
+
+    @Test
     fun ovalSurroundsTheWholeArea() {
         val oval = ovals(output(2f to { x, y -> x in 29..42 && y in 29..42 })).single()
         assertEquals(.462f, oval.x, .01f)

@@ -22,16 +22,26 @@ internal fun DamageStatus(
     damage: DamageDetector,
     kind: Kind,
 ) {
-    if (!damage.included) return
     val text =
         when {
-            kind == Kind.FuelGauge -> return
-            !damage.covers(kind.name) -> R.string.damage_skipped
-            !damage.supported -> R.string.damage_unsupported
-            else -> return
+            kind == Kind.FuelGauge -> {
+                return
+            }
+
+            !damage.covers(kind.name) -> {
+                stringResource(R.string.damage_skipped, stringResource(Kind.Damage.label), stringResource(Kind.Outside.label))
+            }
+
+            !damage.supported -> {
+                stringResource(R.string.damage_unsupported)
+            }
+
+            else -> {
+                return
+            }
         }
     Text(
-        stringResource(text),
+        text,
         Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.xs).testTag("damage-status"),
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyMedium,

@@ -116,7 +116,7 @@ internal fun SettingsScreen(
                     }
 
                     PreferencePage.Libraries -> {
-                        LicenseText("camera-licenses.txt", "checker-qual-license.txt", "firebase-licenses.txt")
+                        LicenseText("camera-licenses.txt", "checker-qual-license.txt", "firebase-licenses.txt", "damage-licenses.txt")
                     }
                 }
             }
@@ -168,7 +168,7 @@ private fun AppearanceOptions(
             Divider()
             PreferenceLink(PreferencePage.License, "${WebTokens.fontDisplay} · ${WebTokens.fontBody} · SIL OFL", open)
             Divider()
-            PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework · Firebase", open)
+            PreferenceLink(PreferencePage.Libraries, "CameraX · libyuv · Checker Framework · Firebase · LiteRT · RF-DETR", open)
         }
     }
 }

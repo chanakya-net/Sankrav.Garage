@@ -297,6 +297,5 @@ key-????????-????-????-????-????????????.xml
 # Local planning and working documents
 /docs/
 
-# The damage model (62 MB) and its check photo are copied in by hand for development builds.
-/src/mobile/android/app/src/development/assets/damage/
+# Photos for timing the damage model on a phone stay on the developer's computer.
 /src/mobile/android/app/src/androidTest/assets/damage-photos/

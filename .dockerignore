@@ -28,6 +28,7 @@
 
 infra
 artifacts
+models
 src/mobile
 **/Internal/Generated
 **/identity--*

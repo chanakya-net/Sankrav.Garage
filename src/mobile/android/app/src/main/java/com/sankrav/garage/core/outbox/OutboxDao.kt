@@ -12,6 +12,10 @@ internal data class StateCount(
     val total: Int,
 )
 
+/** The same rows as [awaitsAnswer], whatever their time. */
+private const val UNANSWERED =
+    "item_type = 'PHOTO' AND state = 'WAITING' AND attempt_count = 0 AND server_retry_at_epoch_ms IS NULL"
+
 @Dao
 internal interface OutboxDao {
     /** A draft was never sent, so its only retry time is a wait for an answer. That ends when the job is saved. */
@@ -102,6 +106,14 @@ internal interface OutboxDao {
         member: String,
         claims: List<String>,
     )
+
+    /** Ends the wait for an answer. A photo that failed before, or that the server asked to send later, keeps its time. */
+    @Query("UPDATE outbox_items SET next_retry_at_epoch_ms = NULL WHERE id = :id AND $UNANSWERED")
+    suspend fun endWait(id: String)
+
+    /** After a restart nobody can be asked any more. */
+    @Query("UPDATE outbox_items SET next_retry_at_epoch_ms = NULL WHERE $UNANSWERED")
+    suspend fun endWaits()
 
     @Query(
         "SELECT * FROM outbox_items WHERE owner_key = :owner AND member_id = :member AND state = 'WAITING' " +

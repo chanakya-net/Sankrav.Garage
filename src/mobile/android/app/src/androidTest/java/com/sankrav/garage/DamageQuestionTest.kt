@@ -2,16 +2,29 @@ package com.sankrav.garage
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
+import androidx.compose.material3.Text
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.graphics.createBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.damage.DamageOval
+import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.OutboxState
+import com.sankrav.garage.core.outbox.OutboxType
+import com.sankrav.garage.features.photos.Cut
 import com.sankrav.garage.features.photos.DamageQuestion
+import com.sankrav.garage.features.photos.WaitingPhoto
 import com.sankrav.garage.features.photos.closeUpArea
 import com.sankrav.garage.theme.GarageTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +45,7 @@ class DamageQuestionTest {
 
     @Before
     fun draw() {
-        val picture = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.LTGRAY) }
+        val picture = createBitmap(600, 800).apply { eraseColor(Color.LTGRAY) }
         photo.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 90, it) }
     }
 
@@ -45,12 +58,48 @@ class DamageQuestionTest {
     fun onlyTheMarksAnsweredWithYesAreKept() {
         compose.setContent { GarageTheme { DamageQuestion(photo, listOf(left, right)) { answered = it } } }
         compose.onNodeWithText("1 of 2").assertExists()
+        compose.waitUntil(5_000) { enabled("damage-no") }
         compose.onNodeWithTag("damage-no").performScrollTo().performClick()
         compose.onNodeWithText("2 of 2").assertExists()
         assertEquals(null, answered)
+        compose.waitUntil(5_000) { enabled("damage-yes") }
         compose.onNodeWithTag("damage-yes").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(right), answered) }
     }
+
+    @Test
+    fun nothingCanBeAnsweredBeforeItsOwnPictureShows() {
+        val gates = List(2) { CompletableDeferred<Cut?>() }
+        val marks = listOf(left, right)
+        compose.setContent {
+            GarageTheme { DamageQuestion(photo, marks, load = { _, mark -> gates[marks.indexOf(mark)].await() }) { answered = it } }
+        }
+        compose.onNodeWithTag("damage-yes").performScrollTo().assertIsNotEnabled()
+        gates[0].complete(Cut(createBitmap(10, 10), Rect(0, 0, 240, 240), 600, 800))
+        compose.waitUntil { enabled("damage-yes") }
+        compose.onNodeWithTag("damage-yes").performClick()
+        compose.onNodeWithTag("damage-yes").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithTag("damage-no").assertIsNotEnabled()
+        // The second picture can't be read, so there is nothing to confirm.
+        gates[1].complete(null)
+        compose.waitUntil { enabled("damage-no") }
+        compose.onNodeWithTag("damage-yes").assertIsNotEnabled()
+        compose.onNodeWithTag("damage-no").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(left), answered) }
+    }
+
+    @Test
+    fun theQuestionGoesAwayWhenTheWaitEndsAndNothingElseChanges() {
+        val until = System.currentTimeMillis() + 2_500
+        val row =
+            OutboxItem("a", "owner", "member", "job", OutboxType.PHOTO, OutboxState.WAITING, 0, nextRetryAtEpochMs = until)
+        compose.setContent { GarageTheme { WaitingPhoto(listOf(row)) { Text("waiting " + it.id) } } }
+        compose.onNodeWithText("waiting a").assertExists()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("waiting a").fetchSemanticsNodes().isEmpty() }
+        assertTrue(System.currentTimeMillis() >= until)
+    }
+
+    private fun enabled(tag: String) = compose.onAllNodes(hasTestTag(tag) and isEnabled()).fetchSemanticsNodes().isNotEmpty()
 
     @Test
     fun theCloseUpStaysInsideThePhotoAndShowsTheWholeMark() {

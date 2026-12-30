@@ -19,26 +19,33 @@ internal typealias Preparer = suspend (OutboxItem, File, File, File) -> OutboxIt
 
 /** An optional second look at a photo that is ready to send. It may find something a person has to answer first. */
 internal interface PhotoReview {
+    /** How long a photo waits for an answer. */
+    val answerMs: Long
+
     fun wants(item: OutboxItem): Boolean
 
-    /** Whether there is something to ask about the photo in [raw]. */
+    /** Null if there is nothing to ask about the photo in [raw]. Otherwise calling the result shows the question. */
     suspend fun look(
         item: OutboxItem,
         raw: File,
-    ): Boolean
+    ): (() -> Unit)?
 
+    /** Called when a photo no longer needs its question or answer. */
     fun forget(id: String)
 }
 
 internal class PhotoQueue(
     private val store: OutboxStore,
     private val files: OutboxFiles,
-    private val holds: (OutboxItem) -> Boolean = { false },
+    private val review: PhotoReview? = null,
     private val process: Preparer,
 ) {
     private val lock = Mutex()
 
-    /** Photos kept back for a second look, as they were before encoding. After a restart they go out as they are. */
+    /**
+     * Photos kept back for a second look, as they were before encoding. An entry lasts until the answer, the end of the
+     * wait or the end of the session, and is never PREPARING. After a restart the photos go out as they are.
+     */
     private val held = mutableMapOf<String, OutboxItem>()
     private val writers = mutableMapOf<String, Long>()
 
@@ -47,6 +54,7 @@ internal class PhotoQueue(
         stored {
             // Process-wide startup runs once, before any worker can claim. No prior lease can still be live.
             store.dao.reclaim(Long.MAX_VALUE)
+            store.dao.endWaits()
             clearDrafts()
             val photos = store.dao.photos()
             files.sweep(photos)
@@ -135,14 +143,17 @@ internal class PhotoQueue(
             try {
                 if (!store.replace(workspace, row, staged)) return false
                 val encoded = encode(staged)
-                val holding = !recovering && holds(encoded)
+                val holding = !recovering && review?.wants(encoded) == true
                 val ready = if (holding) encoded.copy(nextRetryAtEpochMs = System.currentTimeMillis() + LOOK_MS) else encoded
                 currentCoroutineContext().ensureActive()
                 // Observe the commit result even if cancellation races Room's return to the caller.
                 withContext(NonCancellable) {
                     committed = store.replace(workspace, staged, ready)
                     if (committed && holding) held[row.id] = staged
-                    if (committed && !holding) files.raw(row).delete()
+                    if (committed && !holding) {
+                        files.raw(row).delete()
+                        review?.forget(row.id)
+                    }
                 }
                 committed
             } catch (invalid: ApiFailure) {
@@ -160,45 +171,71 @@ internal class PhotoQueue(
 
     suspend fun held(id: String): OutboxItem? = lock.withLock { held[id] }
 
-    /** Keeps the photo back a little longer for an answer. One that has joined a saved job meanwhile goes out at once. */
+    /**
+     * Keeps the photo back a little longer for an answer and shows the question. One that has joined a saved job
+     * meanwhile goes out at once. Both happen under the lock, so no question can appear after its photo is settled.
+     */
     suspend fun ask(
         workspace: Workspace,
         id: String,
+        show: () -> Unit,
     ): Boolean =
         lock.withLock {
             val staged = held[id] ?: return false
             val row = store.owned(workspace, id) ?: return false
-            if (!row.awaitsAnswer() || row.jobId != staged.jobId) return false
-            store.replace(workspace, row, row.copy(nextRetryAtEpochMs = System.currentTimeMillis() + ANSWER_MS))
+            if (review == null || !row.awaitsAnswer() || row.jobId != staged.jobId) return false
+            val asked = store.replace(workspace, row, row.copy(nextRetryAtEpochMs = System.currentTimeMillis() + review.answerMs))
+            if (asked) show()
+            asked
         }
 
     /**
-     * Ends the wait. With [redraw] the photo returns to its staged input, which the caller must prepare again. That is
-     * refused once a send may have started, because the server could already hold the first version under this ID.
+     * Returns the photo to its staged input to draw it again. The caller must prepare it. That is refused once a send
+     * may have started, because the server could already hold the first version under this ID.
      */
-    suspend fun release(
+    suspend fun redraw(
         workspace: Workspace,
         id: String,
-        redraw: Boolean,
     ): OutboxItem? =
         lock.withLock {
-            val staged = held.remove(id) ?: return null
-            val row = store.owned(workspace, id) ?: return null
-            if (!row.awaitsAnswer()) return null
-            if (redraw && files.raw(row).isFile) {
-                val next = staged.copy(jobId = row.jobId)
-                return next.takeIf { store.replace(workspace, row, it) }
-            }
-            if (store.replace(workspace, row, row.copy(nextRetryAtEpochMs = null))) files.raw(row).delete()
-            null
+            val staged = held[id] ?: return null
+            val row = store.owned(workspace, id)
+            if (row == null || !row.awaitsAnswer() || !files.raw(row).isFile) return null
+            val next = staged.copy(jobId = row.jobId)
+            if (!store.replace(workspace, row, next)) return null
+            held.remove(id)
+            next
         }
+
+    /** Ends the wait. The photo goes out as it is, whether or not its session is still open. */
+    suspend fun settle(id: String) = lock.withLock { held[id]?.let { settleLocked(it) } }
+
+    /** Nobody can answer once the session has ended. */
+    suspend fun settleAll() = lock.withLock { held.values.toList().forEach { settleLocked(it) } }
+
+    private suspend fun settleLocked(item: OutboxItem) =
+        withContext(NonCancellable) {
+            held.remove(item.id)
+            review?.forget(item.id)
+            files.raw(item).delete()
+            stored { store.dao.endWait(item.id) }
+        }
+
+    /** Removes a photo that its row no longer needs. */
+    suspend fun remove(item: OutboxItem) = lock.withLock { drop(item) }
+
+    private fun drop(item: OutboxItem) {
+        held.remove(item.id)
+        review?.forget(item.id)
+        files.remove(item)
+    }
 
     private suspend fun flag(
         workspace: Workspace,
         staged: OutboxItem,
         invalid: ApiFailure,
     ) {
-        if (store.replace(workspace, staged, staged.failed(invalid.code ?: "Photo.InvalidFile"))) files.remove(staged)
+        if (store.replace(workspace, staged, staged.failed(invalid.code ?: "Photo.InvalidFile"))) drop(staged)
     }
 
     private suspend fun encode(row: OutboxItem): OutboxItem {
@@ -222,7 +259,7 @@ internal class PhotoQueue(
     private suspend fun abandonLocked(item: OutboxItem) {
         writers.remove(item.id)
         val removed = stored { store.dao.abandon(item.id, item.ownerKey, item.memberId) }
-        if (removed == 1 || stored { store.dao.find(item.id) } == null) files.remove(item)
+        if (removed == 1 || stored { store.dao.find(item.id) } == null) drop(item)
     }
 
     suspend fun clearDrafts() =
@@ -230,7 +267,7 @@ internal class PhotoQueue(
             stored {
                 for (row in store.dao.orphanDrafts()) {
                     store.dao.delete(row)
-                    files.remove(row)
+                    drop(row)
                 }
             }
         }
@@ -268,10 +305,9 @@ internal class PhotoQueue(
 
     private companion object {
         const val LOOK_MS = 60_000L
-        const val ANSWER_MS = 600_000L
     }
 }
 
-/** Kept back and never claimed for sending. A send always waits until the retry time has passed. */
+/** Kept back and never claimed for sending. A claim clears the time for good, so this can't become true again after one. */
 internal fun OutboxItem.awaitsAnswer(now: Long = System.currentTimeMillis()) =
-    state == OutboxState.WAITING && attemptCount == 0 && (nextRetryAtEpochMs ?: 0) > now
+    state == OutboxState.WAITING && attemptCount == 0 && serverRetryAtEpochMs == null && (nextRetryAtEpochMs ?: 0) > now

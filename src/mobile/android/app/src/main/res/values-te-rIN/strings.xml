@@ -814,4 +814,12 @@
     <string name="jobs_history_assigned_to">%1$sకి అప్పగించారు</string>
     <string name="work_answer_progress">%1$s / %2$s</string>
     <string name="work_reduce_only">అనుమతి లేకుండా వినియోగాన్ని తగ్గించడం మాత్రమే సాధ్యం.</string>
+    <string name="damage_unsupported">ఈ ఫోన్‌లో డ్యామేజ్‌ను తనిఖీ చేయడం సాధ్యం కాదు.</string>
+    <string name="damage_skipped">డ్యామేజ్ కోసం తనిఖీ చేయలేదు. %1$s, %2$s ఫోటోలను మాత్రమే తనిఖీ చేస్తారు.</string>
+    <string name="damage_checking">మరింత డ్యామేజ్ కోసం తనిఖీ చేస్తోంది…</string>
+    <string name="damage_question">ఇది డ్యామేజేనా?</string>
+    <string name="damage_question_count">%2$sలో %1$s</string>
+    <string name="damage_no_picture">ఈ ఫోటోను చూపడం సాధ్యం కాదు.</string>
+    <string name="damage_yes">అవును, గుర్తించండి</string>
+    <string name="damage_no">కాదు</string>
 </resources>

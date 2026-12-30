@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.api.GarageApi
+import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.db.GarageDatabase
 import com.sankrav.garage.core.db.RoomTransactor
 import com.sankrav.garage.core.outbox.Outbox
@@ -14,6 +15,7 @@ import com.sankrav.garage.core.outbox.OutboxStore
 import com.sankrav.garage.core.outbox.PhotoQueue
 import com.sankrav.garage.core.outbox.PhotoReview
 import com.sankrav.garage.core.outbox.awaitsAnswer
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,7 @@ import org.junit.Test
 import java.io.File
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** A photo waits for an answer without ever being lost, sent twice or kept for good. */
 internal class PhotoReviewTest {
@@ -42,8 +45,9 @@ internal class PhotoReviewTest {
     private val directory = File(context.cacheDir, UUID.randomUUID().toString())
     private val files = OutboxFiles(directory)
     private var drawn = "plain"
+    private val review = Review()
     private val queue =
-        PhotoQueue(store, files, holds = { it.photoKind == "Damage" }) { row, _, full, preview ->
+        PhotoQueue(store, files, review) { row, _, full, preview ->
             full.writeText(drawn)
             preview.writeText("thumb")
             row.copy(sha256Hex = "a".repeat(64), width = 1, height = 1, bytes = full.length().toInt())
@@ -73,7 +77,7 @@ internal class PhotoReviewTest {
             val row = taken()
             assertTrue(row.awaitsAnswer())
             assertTrue(due().isEmpty())
-            assertTrue(queue.ask(ws, row.id))
+            assertTrue(queue.ask(ws, row.id) {})
             assertEquals(listOf(row.id), due(System.currentTimeMillis() + 601_000))
         }
 
@@ -89,7 +93,7 @@ internal class PhotoReviewTest {
     fun noSendsThePhotoAsItIs() =
         runTest {
             val row = taken()
-            assertNull(queue.release(ws, row.id, redraw = false))
+            queue.settle(row.id)
             assertEquals(listOf(row.id), due())
             assertEquals("plain", files.full(row).readText())
             assertFalse(files.raw(row).exists())
@@ -99,7 +103,7 @@ internal class PhotoReviewTest {
     fun yesDrawsThePhotoAgainFromItsOriginalAndAsksNothingMore() =
         runTest {
             val row = taken()
-            val staged = checkNotNull(queue.release(ws, row.id, redraw = true))
+            val staged = checkNotNull(queue.redraw(ws, row.id))
             assertEquals(OutboxState.PREPARING, dao.find(row.id)?.state)
             assertEquals("original", files.raw(row).readText())
             drawn = "with a confirmed mark"
@@ -107,6 +111,7 @@ internal class PhotoReviewTest {
             assertEquals(drawn, files.full(row).readText())
             assertEquals(listOf(row.id), due())
             assertFalse(files.raw(row).exists())
+            assertEquals(listOf(row.id), review.forgotten)
         }
 
     @Test
@@ -114,9 +119,26 @@ internal class PhotoReviewTest {
         runTest {
             val row = taken()
             dao.update(row.copy(nextRetryAtEpochMs = 1))
-            assertFalse(queue.ask(ws, row.id))
-            assertNull(queue.release(ws, row.id, redraw = true))
+            assertFalse(queue.ask(ws, row.id) {})
+            assertNull(queue.redraw(ws, row.id))
             assertEquals(OutboxState.WAITING, dao.find(row.id)?.state)
+            assertEquals("plain", files.full(row).readText())
+        }
+
+    /** The server may already have the first version, so not even a clock set back may open it for changes again. */
+    @Test
+    fun aCancelledSendNeverBecomesEditableAgain() =
+        runTest {
+            val row = taken()
+            assertTrue(queue.ask(ws, row.id) {})
+            val later = System.currentTimeMillis() + 601_000
+            val claim = store.claim(ws, later, 1).single()
+            dao.release(ws.scope.ownerKey, ws.memberId, listOf(checkNotNull(claim.claimId)))
+            val released = checkNotNull(dao.find(row.id))
+            assertEquals(OutboxState.WAITING, released.state)
+            assertEquals(0, released.attemptCount)
+            assertFalse(released.awaitsAnswer(now = 0))
+            assertNull(queue.redraw(ws, row.id))
             assertEquals("plain", files.full(row).readText())
         }
 
@@ -126,70 +148,146 @@ internal class PhotoReviewTest {
             val row = taken(job = "intake:1:2")
             assertEquals(1, dao.attach(ws.scope.ownerKey, ws.memberId, "intake:1:2", "job"))
             assertEquals(listOf(row.id), due())
-            assertFalse(queue.ask(ws, row.id))
+            assertFalse(queue.ask(ws, row.id) {})
+        }
+
+    @Test
+    fun aRestartSendsAHeldPhotoAtOnceButKeepsOtherWaits() =
+        runTest {
+            val row = taken()
+            assertTrue(queue.ask(ws, row.id) {})
+            val later = System.currentTimeMillis() + 300_000
+            val failed = taken("Inside").copy(attemptCount = 1, nextRetryAtEpochMs = later).also { dao.update(it) }
+            val limited = taken("Inside").copy(nextRetryAtEpochMs = later, serverRetryAtEpochMs = later).also { dao.update(it) }
+            PhotoQueue(store, files) { item, _, _, _ -> item }.recover()
+            assertEquals(OutboxState.WAITING, dao.find(row.id)?.state)
+            assertTrue(files.full(row).exists())
+            assertFalse(files.raw(row).exists())
+            assertEquals(listOf(row.id), due())
+            assertEquals(later, dao.find(failed.id)?.nextRetryAtEpochMs)
+            assertEquals(later, dao.find(limited.id)?.nextRetryAtEpochMs)
+        }
+
+    @Test
+    fun aRemovedPhotoLeavesNothingBehind() =
+        runTest {
+            val row = taken()
+            dao.delete(row)
+            queue.remove(row)
+            assertNull(queue.held(row.id))
+            assertEquals(listOf(row.id), review.forgotten)
+            assertFalse(files.raw(row).exists())
         }
 
     @Test
     fun theOutboxLooksAgainAsksAndDrawsWhatWasConfirmed() =
-        runBlocking {
-            val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-            JobsFixture(FakeGarage { _, _ -> null }, "Adviser").use { fixture ->
-                val isolated =
-                    object : ContextWrapper(context) {
-                        override fun getFilesDir() = directory
-                    }
-                val outbox = Outbox(isolated, database, fixture.session, GarageApi(fixture.server.baseUrl, "test"), scope)
-                outbox.preparer = { row, _, full, preview ->
-                    full.writeText(drawn)
-                    preview.writeText("thumb")
-                    row.copy(sha256Hex = "a".repeat(64), width = 1, height = 1, bytes = full.length().toInt())
-                }
-                outbox.review = Review(ask = "Damage")
-                val rows =
-                    listOf("Damage", "Outside").map { kind ->
-                        val row = outbox.reserve(fixture.workspace, "job", kind, false, Instant.now())
-                        outbox.raw(row).writeText("original")
-                        assertTrue(outbox.prepare(fixture.workspace, row))
-                        row.id
-                    }
-                // Nothing to ask about the second one, so it is free to go. The first one waits.
-                until { dao.find(rows[1])?.nextRetryAtEpochMs == null }
-                until { (dao.find(rows[0])?.nextRetryAtEpochMs ?: 0) > System.currentTimeMillis() + 120_000 }
-                drawn = "with a confirmed mark"
-                outbox.answer(fixture.workspace, rows[0], redraw = true)
-                until { dao.find(rows[0])?.run { state == OutboxState.WAITING && nextRetryAtEpochMs == null } == true }
-                val row = checkNotNull(dao.find(rows[0]))
-                assertEquals(drawn, outbox.full(row).readText())
-                until { !outbox.raw(row).exists() }
-            }
-            scope.cancel()
+        outbox(review) { outbox, workspace ->
+            val asked = outbox.take(workspace, "Damage")
+            val plain = outbox.take(workspace, "Outside")
+            // Nothing to ask about the second one, so it is free to go. The first one waits.
+            until { dao.find(plain.id)?.nextRetryAtEpochMs == null }
+            until { asked.id in review.shown }
+            assertTrue((dao.find(asked.id)?.nextRetryAtEpochMs ?: 0) > System.currentTimeMillis() + 120_000)
+            drawn = "with a confirmed mark"
+            outbox.answer(workspace, asked.id, redraw = true)
+            until { dao.find(asked.id)?.run { state == OutboxState.WAITING && nextRetryAtEpochMs == null } == true }
+            assertEquals(drawn, outbox.full(asked).readText())
+            until { !outbox.raw(asked).exists() }
         }
+
+    /** Nothing in the queue changes here by itself, as without a connection. */
+    @Test
+    fun theWaitEndsWithoutAnAnswer() {
+        val short = Review(answerMs = 300)
+        outbox(short) { outbox, workspace ->
+            val row = outbox.take(workspace, "Damage")
+            until { row.id in short.shown }
+            until { row.id in short.forgotten && !outbox.raw(row).exists() }
+            until { dao.find(row.id)?.nextRetryAtEpochMs == null }
+            assertEquals(OutboxState.WAITING, dao.find(row.id)?.state)
+        }
+    }
+
+    @Test
+    fun aLookThatEndsAfterSignOutAsksNothing() {
+        val gate = CompletableDeferred<Unit>()
+        val slow = Review(gate = gate)
+        outbox(slow) { outbox, workspace ->
+            val row = outbox.take(workspace, "Damage")
+            until { slow.started }
+            outbox.leaveWorkspace(workspace)
+            assertFalse(outbox.raw(row).exists())
+            assertNull(dao.find(row.id)?.nextRetryAtEpochMs)
+            gate.complete(Unit)
+            until { slow.ended }
+            delay(200)
+            assertTrue(slow.shown.isEmpty())
+        }
+    }
+
+    private fun outbox(
+        review: Review,
+        block: suspend (Outbox, Workspace) -> Unit,
+    ) = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        JobsFixture(FakeGarage { _, _ -> null }, "Adviser").use { fixture ->
+            val isolated =
+                object : ContextWrapper(context) {
+                    override fun getFilesDir() = directory
+                }
+            val outbox = Outbox(isolated, database, fixture.session, GarageApi(fixture.server.baseUrl, "test"), scope)
+            outbox.preparer = { row, _, full, preview ->
+                full.writeText(drawn)
+                preview.writeText("thumb")
+                row.copy(sha256Hex = "a".repeat(64), width = 1, height = 1, bytes = full.length().toInt())
+            }
+            outbox.review = review
+            block(outbox, fixture.workspace)
+        }
+        scope.cancel()
+    }
+
+    private suspend fun Outbox.take(
+        workspace: Workspace,
+        kind: String,
+    ): OutboxItem {
+        val row = reserve(workspace, "job", kind, false, Instant.now())
+        raw(row).writeText("original")
+        assertTrue(prepare(workspace, row))
+        return row
+    }
 
     private suspend fun until(done: suspend () -> Boolean) =
         withTimeout(10_000) {
             while (!done()) delay(20)
         }
 
+    /** Has a question about every Damage photo and none about the others. */
     private class Review(
-        private val ask: String,
+        override val answerMs: Long = 600_000,
+        private val gate: CompletableDeferred<Unit>? = null,
     ) : PhotoReview {
-        override fun wants(item: OutboxItem) = true
+        val shown = CopyOnWriteArrayList<String>()
+        val forgotten = CopyOnWriteArrayList<String>()
+
+        @Volatile var started = false
+
+        @Volatile var ended = false
+
+        override fun wants(item: OutboxItem) = item.photoKind != "Inside"
 
         override suspend fun look(
             item: OutboxItem,
             raw: File,
-        ) = item.photoKind == ask
-
-        override fun forget(id: String) = Unit
-    }
-
-    @Test
-    fun aRestartSendsAHeldPhotoAndRemovesItsOriginal() =
-        runTest {
-            val row = taken()
-            PhotoQueue(store, files) { item, _, _, _ -> item }.recover()
-            assertEquals(OutboxState.WAITING, dao.find(row.id)?.state)
-            assertTrue(files.full(row).exists())
-            assertFalse(files.raw(row).exists())
+        ): (() -> Unit)? {
+            started = true
+            gate?.await()
+            ended = true
+            return if (item.photoKind == "Damage") ({ shown += item.id }) else null
         }
+
+        override fun forget(id: String) {
+            forgotten += id
+        }
+    }
 }

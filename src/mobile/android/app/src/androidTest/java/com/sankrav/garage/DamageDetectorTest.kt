@@ -2,7 +2,7 @@ package com.sankrav.garage
 
 import android.graphics.BitmapFactory
 import android.os.Build
-import android.util.Log
+import android.os.Bundle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.damage.DamageDetector
@@ -19,8 +19,9 @@ import java.io.File
 import kotlin.system.measureTimeMillis
 
 /**
- * Times the bundled model on a real phone and logs its ovals, to compare them with the training project. Put photos in
- * src/androidTest/assets/damage-photos, which is not checked in. Without the model or photos there is nothing to test.
+ * Times the bundled model on a real phone and reports its ovals, to compare them with the training project. Put photos in
+ * src/androidTest/assets/damage-photos, which is not checked in, and run `am instrument -r` to see the reports.
+ * Without photos there is nothing to test.
  */
 @RunWith(AndroidJUnit4::class)
 class DamageDetectorTest {
@@ -32,18 +33,18 @@ class DamageDetectorTest {
         runBlocking {
             val names = photos.list("damage-photos").orEmpty()
             val detector = DamageDetector(instrumentation.targetContext)
-            assumeTrue(detector.included && names.isNotEmpty())
-            Log.i(TAG, "phone " + Build.MODEL + " supported " + detector.supported)
+            assumeTrue(detector.supported && names.isNotEmpty())
+            report("phone " + Build.MODEL + " API " + Build.VERSION.SDK_INT)
             for (name in names) {
                 val photo = photos.open("damage-photos/$name").use(BitmapFactory::decodeStream)
                 val started = System.nanoTime()
                 val result = detector.detect(photo)
                 val total = (System.nanoTime() - started) / 1_000_000
                 val ovals = result.ovals.joinToString(",") { "[${it.x},${it.y},${it.radiusX},${it.radiusY},${it.degrees}]" }
-                Log.i(TAG, """{"photo":"$name","model":${result.millis},"total":$total,"gpu":${detector.onGpu},"ovals":[$ovals]}""")
+                report("""{"photo":"$name","model":${result.millis},"total":$total,"gpu":${detector.onGpu},"ovals":[$ovals]}""")
                 val asked = System.nanoTime()
                 val possible = detector.possible(photo)
-                Log.i(TAG, """{"photo":"$name","second look":${(System.nanoTime() - asked) / 1_000_000},"possible":"$possible"}""")
+                report("""{"photo":"$name","second look":${(System.nanoTime() - asked) / 1_000_000},"possible":"$possible"}""")
             }
         }
 
@@ -52,14 +53,14 @@ class DamageDetectorTest {
         runBlocking {
             val name = photos.list("damage-photos").orEmpty().firstOrNull()
             val app = instrumentation.targetContext
-            assumeTrue(DamageDetector(app).run { included && supported } && name != null)
+            assumeTrue(DamageDetector(app).supported && name != null)
             val photo = photos.open("damage-photos/$name").use(BitmapFactory::decodeStream)
             val cold = DamageDetector(app)
             val loaded = DamageDetector(app)
             val first = measureTimeMillis { cold.detect(photo) }
             val warming = measureTimeMillis { loaded.warm() }
             val after = measureTimeMillis { loaded.detect(photo) }
-            Log.i(TAG, "first photo cold $first ms, loading $warming ms, first photo after loading $after ms")
+            report("first photo cold $first ms, loading $warming ms, first photo after loading $after ms")
             assertEquals(cold.detect(photo).ovals, loaded.detect(photo).ovals)
         }
 
@@ -70,7 +71,7 @@ class DamageDetectorTest {
             val names = photos.list("damage-photos").orEmpty()
             val app = instrumentation.targetContext
             val detector = DamageDetector(app)
-            assumeTrue(detector.included && detector.supported && names.isNotEmpty())
+            assumeTrue(detector.supported && names.isNotEmpty())
             val processor = PhotoProcessor(app, detector)
             val folder = File(app.cacheDir, "damage-check").apply { mkdirs() }
             try {
@@ -81,7 +82,7 @@ class DamageDetectorTest {
                     val plain = processor.prepare(item("Inside"), raw, File(folder, "plain"), File(folder, "small"))
                     val started = System.nanoTime()
                     val sent = processor.prepare(item("Damage"), raw, File(folder, "full-$name"), File(folder, "preview-$name"))
-                    Log.i(TAG, "$name found $found total " + (System.nanoTime() - started) / 1_000_000)
+                    report("$name found $found total " + (System.nanoTime() - started) / 1_000_000)
                     assertEquals(name, found, sent.sha256Hex != plain.sha256Hex)
                 }
             } finally {
@@ -103,7 +104,5 @@ class DamageDetectorTest {
             gallery = true,
         )
 
-    private companion object {
-        const val TAG = "DamageTest"
-    }
+    private fun report(line: String) = instrumentation.sendStatus(0, Bundle().apply { putString("damage", line) })
 }

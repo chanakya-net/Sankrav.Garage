@@ -20,6 +20,7 @@ check src/frontend/tests/e2e/new.ts false true false web
 check src/contracts/money-v1.json true true true api,migrate,web
 check src/.editorconfig true true true api,migrate,web
 check src/mobile/android/test.kt false false true ''
+check models/damage/damage-fp16.tflite false false true ''
 check src/mobile/README.md false false false ''
 check infra/azure/envs/dev/new.tf false false false ''
 check .github/scripts/new.sh true true true api,migrate,web

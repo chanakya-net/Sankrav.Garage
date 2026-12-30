@@ -10,7 +10,8 @@ CACHE = Path(os.getenv("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/m
 GOOGLE_MAVEN = "https://dl.google.com/dl/android/maven2"
 MAVEN_CENTRAL = "https://repo.maven.apache.org/maven2"
 # Groups published only to Google Maven. A group matches itself and its dotted subgroups, never a longer name.
-GOOGLE_GROUPS = ("androidx", "com.google.firebase", "com.google.android.gms", "com.google.android.datatransport")
+GOOGLE_GROUPS = ("androidx", "com.google.firebase", "com.google.android.gms", "com.google.android.datatransport",
+                 "com.google.ai.edge")
 # Additional groups whose publishing repository has been reviewed. Everything else resolves from Maven Central.
 REVIEWED_REPOSITORIES = {}
 APPROVED = {

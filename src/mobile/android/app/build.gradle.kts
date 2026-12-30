@@ -172,6 +172,8 @@ android {
         checkTestSources = true
         warningsAsErrors = true
     }
+    // Everything in the models folder is packaged, so it must hold model files only.
+    sourceSets["main"].assets.directories += rootDir.resolve("../../../models").path
     sourceSets["main"].baselineProfiles.directories += "src/main/generated/baselineProfiles"
     sourceSets["test"].resources.directories += rootDir.resolve("../../contracts").path
     sourceSets["androidTest"].assets.directories += "$projectDir/schemas"

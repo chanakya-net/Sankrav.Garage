@@ -2,9 +2,10 @@ package com.sankrav.garage.core.damage
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.withRotation
+import com.sankrav.garage.theme.MarkColors
 import kotlin.math.max
 
 /** Draws the ovals into the photo itself, so every place that shows the uploaded picture shows them too. */
@@ -22,7 +23,7 @@ internal object DamageDrawing {
             val across = oval.radiusX * photo.width
             val down = oval.radiusY * photo.width
             canvas.withRotation(oval.degrees, x, y) {
-                for ((colour, width) in listOf(Color.WHITE to line * 2, Color.RED to line)) {
+                for ((colour, width) in listOf(MarkColors.edge.toArgb() to line * 2, MarkColors.line.toArgb() to line)) {
                     paint.color = colour
                     paint.strokeWidth = width
                     drawOval(x - across, y - down, x + across, y + down, paint)

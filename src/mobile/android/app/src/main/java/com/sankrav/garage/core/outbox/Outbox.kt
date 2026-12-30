@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -46,7 +47,7 @@ internal class Outbox(
 
     private val store = OutboxStore(dao, RoomTransactor(database)) { current }
     private val files by lazy { OutboxFiles(File(app.filesDir, "outbox")) }
-    private val photos by lazy { PhotoQueue(store, files, { review?.wants(it) == true }, preparer) }
+    private val photos by lazy { PhotoQueue(store, files, review, preparer) }
     private val sender by lazy { OutboxSender(api, session, files) }
     private val scheduler = OutboxScheduler(app, store)
     private val notifications = MutableSharedFlow<OutboxEvent>(extraBufferCapacity = 16)
@@ -54,6 +55,7 @@ internal class Outbox(
     val events = notifications.asSharedFlow()
 
     private val manualRetry = Mutex()
+    private val looking = Mutex()
     private val startup = Mutex()
     private var started = false
 
@@ -188,17 +190,33 @@ internal class Outbox(
         val second = review ?: return
         scope.launch(Dispatchers.IO) {
             try {
-                val item = photos.held(id) ?: return@launch
-                if (second.look(item, files.raw(item)) && photos.ask(workspace, id)) return@launch
-                second.forget(id)
-                photos.release(workspace, id, redraw = false)
+                // Each look opens a full picture. Many at once, as after a large selection, would not fit in memory.
+                val asked =
+                    looking.withLock {
+                        val item = photos.held(id) ?: return@launch
+                        val show = second.look(item, files.raw(item))
+                        show != null && photos.ask(workspace, id, show)
+                    }
+                if (asked) delay(second.answerMs)
             } catch (_: StaleScope) {
-                second.forget(id)
+                // The session has ended, and with it the wait.
             } catch (_: StorageFailure) {
-                second.forget(id)
+                // Without a stored wait there is nothing to answer.
             }
-            schedule(workspace)
+            settle(workspace, id)
         }
+    }
+
+    private suspend fun settle(
+        workspace: Workspace,
+        id: String,
+    ) {
+        try {
+            photos.settle(id)
+        } catch (_: StorageFailure) {
+            // The stored time ends the wait instead.
+        }
+        schedule(workspace)
     }
 
     /** Sends a photo that was kept back, drawn again first when a person confirmed something in it. */
@@ -209,8 +227,13 @@ internal class Outbox(
     ) = withContext(Dispatchers.IO) {
         // Room can commit PREPARING just as the caller is cancelled. The encoder must start all the same.
         withContext(NonCancellable) {
-            val staged = photos.release(workspace, id, redraw)
-            if (staged != null) recover(workspace, staged) else schedule(workspace)
+            val staged = if (redraw) photos.redraw(workspace, id) else null
+            if (staged != null) {
+                recover(workspace, staged)
+            } else {
+                review?.forget(id)
+                settle(workspace, id)
+            }
         }
     }
 
@@ -273,7 +296,7 @@ internal class Outbox(
     ) = withContext(Dispatchers.IO) {
         val row = store.owned(workspace, id) ?: return@withContext
         if (row.state == OutboxState.UPLOADING || row.state == OutboxState.PREPARING) return@withContext
-        if (store.replace(workspace, row, null)) files.remove(row)
+        if (store.replace(workspace, row, null)) photos.remove(row)
     }
 
     suspend fun block(
@@ -284,7 +307,10 @@ internal class Outbox(
         notifications.emit(OutboxEvent(workspace.epoch, jobId, "", true))
     }
 
-    override suspend fun leaveWorkspace(workspace: Workspace) = scheduler.cancel(workspace)
+    override suspend fun leaveWorkspace(workspace: Workspace) {
+        scheduler.cancel(workspace)
+        photos.settleAll()
+    }
 
     suspend fun clearDrafts() = withContext(Dispatchers.IO) { photos.clearDrafts() }
 

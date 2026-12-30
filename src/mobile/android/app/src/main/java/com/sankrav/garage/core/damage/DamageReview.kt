@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class DamageReview(
     private val detector: DamageDetector,
 ) : PhotoReview {
+    override val answerMs = 600_000L
     private val found = MutableStateFlow(emptyMap<String, List<DamageOval>>())
     private val looking = MutableStateFlow(emptySet<String>())
     private val confirmed = ConcurrentHashMap<String, List<DamageOval>>()
@@ -32,7 +33,7 @@ internal class DamageReview(
     override suspend fun look(
         item: OutboxItem,
         raw: File,
-    ): Boolean {
+    ): (() -> Unit)? {
         looking.update { it + item.id }
         try {
             val photo = decodePhoto(raw)
@@ -42,26 +43,29 @@ internal class DamageReview(
                 } finally {
                     photo.recycle()
                 }
-            if (marks.isNotEmpty()) found.update { it + (item.id to marks) }
-            return marks.isNotEmpty()
+            if (marks.isEmpty()) return null
+            return { found.update { it + (item.id to marks) } }
         } catch (_: DamageUnavailable) {
-            return false
+            return null
         } catch (_: IOException) {
-            return false
+            return null
         } finally {
             looking.update { it - item.id }
         }
     }
 
-    override fun forget(id: String) = found.update { it - id }
+    override fun forget(id: String) {
+        found.update { it - id }
+        confirmed.remove(id)
+    }
 
-    /** Closes the question. What was confirmed is drawn when the photo is encoded again. */
+    /** Closes the question. What was confirmed is kept until the photo has been encoded again, even across a sign-out. */
     fun confirm(
         id: String,
         marks: List<DamageOval>,
     ) {
         if (marks.isNotEmpty()) confirmed[id] = marks
-        forget(id)
+        found.update { it - id }
     }
 
     fun confirmed(id: String): List<DamageOval> = confirmed[id].orEmpty()

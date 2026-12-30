@@ -20,6 +20,17 @@ SHA-256 fingerprint must match `ANDROID_CERT_SHA256` in `deploy/k3s/web.yaml`, o
 CI build stops if the secret is missing or the two differ. APKs built on your computer use your own debug key. A signature
 mismatch requires reinstalling the cloud app, which deletes its unsynced local data. Sync first.
 
+## Damage check
+
+The app marks damage in photos of the Damage and Outside categories on the phone itself. The model is
+[models/damage/damage-fp16.tflite](../../models/damage/damage-fp16.tflite) (59 MB). Every build packages the whole
+`models` folder, so keep nothing else in it. This repository is public: never add customer or training photos.
+
+After replacing the model, keep the limits in `DamageDetector.kt` in step with the accuracy tests and update
+`damage-licenses.txt` if its sources change. `DamageDetectorTest` times it on a connected phone with photos from the ignored
+`src/androidTest/assets/damage-photos` folder. `-Pdevelopment.trial=true` builds a second app, Garage Trial, that installs
+beside the cloud app and its unsynced data.
+
 ## Run locally
 
 Install Android Studio with the Android SDK and emulator. Android uses JDK 21, the checked-in Gradle wrapper, and the

@@ -3,17 +3,11 @@ package com.sankrav.garage.core.damage
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.edit
-import com.google.ai.edge.litert.Accelerator
-import com.google.ai.edge.litert.CompiledModel
-import com.google.ai.edge.litert.LiteRtException
-import com.google.ai.edge.litert.TensorBuffer
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.min
@@ -27,43 +21,33 @@ internal data class DamageResult(
     val millis: Long,
 )
 
-internal class DamageUnavailable(
-    cause: Throwable,
-) : Exception("Damage model could not run", cause)
-
 /**
- * Marks visible damage on the phone. No photo leaves it. The model is part of development builds that include the file.
+ * Marks visible damage on the phone. No photo leaves it for this.
  * It runs on the GPU where [DamageGpu] found that safe, and on the CPU everywhere else.
  */
 internal class DamageDetector(
     private val app: Context,
-    private val threads: Int = THREADS,
+    private val models: DamageModels = LiteRtDamageModels(app),
+    private val leastMemory: Long = MIN_MEMORY,
 ) {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "damage") }.asCoroutineDispatcher()
     private val gpu = DamageGpu(app)
-    private var engine: Engine? = null
+    private var engine: DamageModel? = null
 
     /** Whether the last photo was checked on the GPU. */
     val onGpu get() = engine?.gpu == true
-
-    val included: Boolean by lazy {
-        app.assets
-            .list(FOLDER)
-            .orEmpty()
-            .contains(FILE)
-    }
 
     /** Phones sold with 6 GB report a little less. */
     val supported: Boolean by lazy {
         val manager = app.getSystemService(ActivityManager::class.java)
         val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
-        !manager.isLowRamDevice && memory.totalMem >= MIN_MEMORY
+        !manager.isLowRamDevice && memory.totalMem >= leastMemory
     }
 
     /** Only categories that show the outside of the car. The names are those of the photo upload. */
     fun covers(kind: String?) = kind == "Damage" || kind == "Outside"
 
-    fun checks(kind: String?) = covers(kind) && included && supported
+    fun checks(kind: String?) = covers(kind) && supported
 
     /**
      * Draws the sure ovals and those a person [confirmed] into [photo], which must be mutable. A failed check leaves
@@ -87,14 +71,11 @@ internal class DamageDetector(
 
     /** Loads the model before the first photo. The first run is slower than the rest, so it is spent on an empty picture. */
     suspend fun warm() {
-        if (!included || !supported) return
-        withContext(worker) {
-            if (engine != null) return@withContext
-            try {
-                engine = start().also { it.run(DamageInput.empty()) }
-            } catch (_: LiteRtException) {
-                // The first photo tries again.
-            }
+        if (!supported) return
+        try {
+            working { if (engine == null) run(DamageInput.empty()) }
+        } catch (_: DamageUnavailable) {
+            // The first photo tries again.
         }
     }
 
@@ -114,7 +95,6 @@ internal class DamageDetector(
      */
     suspend fun possible(photo: Bitmap): List<DamageOval> =
         working {
-            if (engine == null) engine = start()
             val whole = run(DamageInput.from(photo))
             val sure = DamageGeometry.ovals(whole, photo.width, photo.height, THRESHOLD)
             val far = 1 - SHARE
@@ -129,102 +109,70 @@ internal class DamageDetector(
         withContext(worker) {
             try {
                 block()
-            } catch (failure: LiteRtException) {
+            } catch (failure: DamageUnavailable) {
                 engine?.close()
                 engine = null
-                throw DamageUnavailable(failure)
+                throw failure
             }
         }
 
-    private fun start(): Engine {
+    private fun start(): DamageModel {
         if (gpu.allowed()) {
-            try {
-                val engine = Engine(app, threads, gpu = true)
-                if (gpu.passed() || agrees(engine)) return engine.also { gpu.pass() }
-                engine.close()
-            } catch (_: LiteRtException) {
-                // This phone's GPU can't run the model.
-            }
+            gpuModel()?.let { return it }
             gpu.refuse()
         }
-        return Engine(app, threads, gpu = false)
+        return models.load(gpu = false)
+    }
+
+    /** Null when this phone's GPU can't run the model or can't be checked. Nothing stays open then. */
+    private fun gpuModel(): DamageModel? {
+        var kept = false
+        var candidate: DamageModel? = null
+        try {
+            candidate = models.load(gpu = true)
+            kept = gpu.passed() || agrees(candidate)
+            if (kept) gpu.pass()
+            return candidate.takeIf { kept }
+        } catch (_: DamageUnavailable) {
+            return null
+        } finally {
+            if (!kept) candidate?.close()
+        }
     }
 
     /** A GPU that stops working gets no second chance, but the photo does. */
     private fun run(input: FloatArray): DamageOutput {
-        val current = checkNotNull(engine)
+        val current = engine ?: start().also { engine = it }
         return try {
             current.run(input)
-        } catch (failure: LiteRtException) {
+        } catch (failure: DamageUnavailable) {
             if (!current.gpu) throw failure
             gpu.refuse()
-            current.close()
             engine = null
+            current.close()
             start().also { engine = it }.run(input)
         }
     }
 
-    /** Both must draw the same ovals on the check photo that comes with the model. */
-    private fun agrees(engine: Engine): Boolean {
-        val photo = app.assets.open("$FOLDER/$CHECK").use(BitmapFactory::decodeStream) ?: return false
-        val input = DamageInput.from(photo)
-        val ovals = { output: DamageOutput -> DamageGeometry.ovals(output, photo.width, photo.height, THRESHOLD) }
-        val expected = Engine(app, threads, gpu = false).use { ovals(it.run(input)) }
-        val found = ovals(engine.run(input))
+    /** Both must find the drawn scratches in the same place. */
+    private fun agrees(candidate: DamageModel): Boolean {
+        val input = DamageInput.scratches()
+        val ovals = { output: DamageOutput -> DamageGeometry.ovals(output, DamageInput.SIZE, DamageInput.SIZE, THRESHOLD) }
+        val expected = models.load(gpu = false).use { ovals(it.run(input)) }
+        val found = ovals(candidate.run(input))
         return expected.isNotEmpty() && expected.size == found.size && expected.all { oval -> found.any { it.near(oval) } }
     }
 
     private fun DamageOval.near(other: DamageOval) =
         maxOf(abs(x - other.x), abs(y - other.y), abs(radiusX - other.radiusX), abs(radiusY - other.radiusY)) < CLOSE
 
-    private class Engine(
-        app: Context,
-        threads: Int,
-        val gpu: Boolean,
-    ) : AutoCloseable {
-        private val options =
-            if (gpu) {
-                CompiledModel.Options(Accelerator.GPU).apply {
-                    // The phone's compiled GPU steps are kept, so that only the first start is slow.
-                    val kept = File(app.codeCacheDir, FOLDER).apply { mkdirs() }
-                    gpuOptions =
-                        CompiledModel.GpuOptions(
-                            precision = CompiledModel.GpuOptions.Precision.FP16,
-                            serializationDir = kept.path,
-                            modelCacheKey = "$FILE-${app.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime}",
-                            serializeProgramCache = true,
-                        )
-                }
-            } else {
-                CompiledModel.Options(Accelerator.CPU).apply { cpuOptions = CompiledModel.CpuOptions(numThreads = threads) }
-            }
-        private val model = CompiledModel.create(app.assets, "$FOLDER/$FILE", options)
-        private val inputs: List<TensorBuffer> = model.createInputBuffers()
-        private val outputs: List<TensorBuffer> = model.createOutputBuffers()
-
-        fun run(input: FloatArray): DamageOutput {
-            inputs[0].writeFloat(input)
-            model.run(inputs, outputs)
-            return DamageOutput(scores = outputs[1].readFloat(), masks = outputs[2].readFloat())
-        }
-
-        override fun close() {
-            (inputs + outputs).forEach { it.close() }
-            model.close()
-        }
-    }
-
     private companion object {
-        const val FOLDER = "damage"
-        const val FILE = "damage-fp16.tflite"
-        const val CHECK = "check.jpg"
         const val CLOSE = .05f
         const val THRESHOLD = .30f
         const val WEAK_THRESHOLD = .20f
         const val PART_THRESHOLD = .50f
         const val SHARE = 1 / 1.3f
         const val MOST_QUESTIONS = 3
-        const val THREADS = 4
         const val MIN_MEMORY = 5_000_000_000L
     }
 }
@@ -271,6 +219,22 @@ internal object DamageInput {
 
     fun empty() = FloatArray(SIZE * SIZE * mean.size)
 
+    /** A light panel with dark scratches, drawn here so that no photo has to come with the app. The model is sure of them. */
+    fun scratches(): FloatArray {
+        val shade = IntArray(SIZE * SIZE) { 190 - (it % SIZE + it / SIZE) / 8 }
+        for (line in 0 until 30) {
+            val start = 110 + line * 37 % 40
+            val dark = 60 + line * 29 % 60
+            for (x in start until start + 40 + line * 53 % 70) shade[(100 + line * 3 + (x - start) / 8) * SIZE + x] = dark
+        }
+        return FloatArray(SIZE * SIZE * mean.size) { normal(shade[it / mean.size].toFloat(), it % mean.size) }
+    }
+
+    private fun normal(
+        value: Float,
+        channel: Int,
+    ) = (value / 255f - mean[channel]) / deviation[channel]
+
     /** The place and [share] of the part to read are fractions of the width and height. */
     fun from(
         photo: Bitmap,
@@ -300,7 +264,7 @@ internal object DamageInput {
                     val first = mix(upper[before], upper[after], shift, sx - before)
                     val second = mix(lower[before], lower[after], shift, sx - before)
                     val value = first + (second - first) * (sy - above)
-                    result[at++] = (value / 255f - mean[channel]) / deviation[channel]
+                    result[at++] = normal(value, channel)
                 }
             }
         }

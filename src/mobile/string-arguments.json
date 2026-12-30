@@ -238,5 +238,13 @@
   "work_answer_progress": [
     "answered",
     "total"
+  ],
+  "damage_skipped": [
+    "damage",
+    "outside"
+  ],
+  "damage_question_count": [
+    "number",
+    "total"
   ]
 }
