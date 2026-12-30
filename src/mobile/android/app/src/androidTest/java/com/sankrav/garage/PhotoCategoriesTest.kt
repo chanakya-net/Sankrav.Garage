@@ -44,7 +44,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
-import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.features.photos.Gallery
 import com.sankrav.garage.features.photos.GalleryContent
 import com.sankrav.garage.features.photos.IntakeGallery
@@ -60,7 +59,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.time.Instant
 
 internal class PhotoCategoriesTest {
     @get:Rule
@@ -182,26 +180,6 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithText("Guided intake photos").assertDoesNotExist()
         compose.runOnIdle { photos.reset() }
     }
-
-    private fun savedOutside() =
-        JobPhotoDto(
-            "front",
-            SHOWN_JOB,
-            "Outside",
-            100,
-            100,
-            128,
-            Instant.EPOCH,
-            "Device",
-            locationSource = "None",
-            uploadedAt = Instant.EPOCH,
-            phoneClockLooksWrong = false,
-            memberId = "staff",
-            takenByName = "Staff",
-            viewUrl = "",
-            previewUrl = "",
-            linksExpireAt = Instant.EPOCH.plusSeconds(60),
-        )
 
     @Test
     fun mixedJobRowMatchesHeightsAndShrinksWhenEmptied() {

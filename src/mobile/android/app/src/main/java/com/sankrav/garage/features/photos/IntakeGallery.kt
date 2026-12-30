@@ -33,11 +33,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,9 +196,11 @@ private fun IntakeSources(
 
 private class CategoryPage(
     val kind: Kind,
-    val photos: List<GalleryPhoto>,
+    photos: State<List<GalleryPhoto>>,
     val pager: PagerState,
-)
+) {
+    val photos by photos
+}
 
 @Composable
 private fun CategoryRow(
@@ -255,8 +259,8 @@ private fun CategoryCard(
             EmptyCategory(label, kind == Kind.Outside, contentModifier)
         } else {
             Column(contentModifier) {
-                HorizontalPager(state = pager, key = { photos[it].id }) { page ->
-                    GalleryPreview(task, photos[page], label)
+                HorizontalPager(state = pager, key = { category.photos[it].id }) { page ->
+                    GalleryPreview(task, category.photos[page], label)
                 }
                 Row(Modifier.padding(Scale.field), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -375,7 +379,10 @@ private fun ColumnScope.PhotoGrid(
         categories.associateWith { kind ->
             val photos = content.group(kind)
             key(task, kind, photos.isEmpty()) {
-                CategoryPage(kind, photos, rememberPagerState { photos.size })
+                // Lazy rows may still hold the previous card when the pager reads a new count.
+                // Keep its key and preview callbacks on the same snapshot as the count.
+                val current = rememberUpdatedState(photos)
+                CategoryPage(kind, current, rememberPagerState { current.value.size })
             }
         }
     BackHandler(selection.expanded != null) { selection.expanded = null }
