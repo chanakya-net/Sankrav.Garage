@@ -25,7 +25,6 @@ public sealed record JobLineInput(
 public sealed class JobLine
 {
     public const int DescriptionMaxLength = 200;
-    public const int ReasonMinLength = 10;
     public const int ReasonMaxLength = 500;
     public const int UnitMaxLength = 16;
 
@@ -180,11 +179,7 @@ public sealed class JobLine
     }
 
     public static bool IsValidReason(string? text) =>
-        text is null || text.Length is >= ReasonMinLength and <= ReasonMaxLength;
-
-    /// <summary>Both texts present and in range: required on every line that needs the customer's approval.</summary>
-    public static bool HasReasons(string? reason, string? impact) =>
-        reason is not null && impact is not null && IsValidReason(reason) && IsValidReason(impact);
+        text is null || text.Length <= ReasonMaxLength;
 
     private static string? TrimToNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

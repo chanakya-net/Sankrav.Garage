@@ -37,6 +37,8 @@ import com.sankrav.garage.core.work.WorkCommands
 import com.sankrav.garage.core.work.WorkDraft
 import com.sankrav.garage.core.work.WorkRepository
 import com.sankrav.garage.core.work.WorkRules
+import com.sankrav.garage.core.work.canCorrectUsage
+import com.sankrav.garage.core.work.canRecordUsage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -429,7 +431,10 @@ internal class WorkModel(
                 }
 
                 is EntryDraft -> {
-                    d.takeIf { rules.canEdit && work.lines.any { line -> line.id == it.lineId } }
+                    work.lines
+                        .find { rules.canEdit && it.id == d.lineId }
+                        ?.takeIf { if (d.correction) it.canCorrectUsage else it.canRecordUsage }
+                        ?.let(d::refresh)
                 }
 
                 is ItemEditor -> {
@@ -437,7 +442,7 @@ internal class WorkModel(
                 }
 
                 is RemoveItem -> {
-                    d.takeIf { rules.canEdit && work.lines.any { line -> line.id == d.id && line.entries.isEmpty() } }
+                    d.takeIf { rules.editableLine(d.id)?.entries?.isEmpty() == true }
                 }
 
                 else -> {
@@ -464,7 +469,7 @@ internal class WorkModel(
         rules: WorkRules,
     ): Boolean {
         if (!rules.canEdit || rules.setPrices != state.rules?.setPrices) return false
-        return d.lineId == null || rules.work.lines.any { it.id == d.lineId }
+        return d.lineId == null || rules.editableLine(d.lineId) != null
     }
 
     private companion object {

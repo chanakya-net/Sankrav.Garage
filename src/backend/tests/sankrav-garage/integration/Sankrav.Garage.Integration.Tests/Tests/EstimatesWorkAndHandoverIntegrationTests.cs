@@ -29,8 +29,7 @@ public sealed class EstimatesWorkAndHandoverIntegrationTests(SharedPostgresFixtu
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
         var (owner, job) = await SetupJobAsync(factory, "work-owner1@g.in", "KL07WK0001", "ravi.work@gmail.com");
         var client = owner.Client;
-
-        // Monday: oil 4 L x Rs 600 and labour Rs 500, estimate v1 = Rs 2,900, approved online.
+        await MarkWaitingForApprovalAsync(client, job);
         var work = await GetWorkAsync(client, job.Id);
         work = await AddLineAsync(client, job.Id, work.Revision, Line(JobLineKind.Part, "Engine oil", "L", "4", 60_000));
         work = await AddLineAsync(client, job.Id, work.Revision, Line(JobLineKind.Labour, "Service labour", "job", "1", 50_000));
@@ -42,6 +41,7 @@ public sealed class EstimatesWorkAndHandoverIntegrationTests(SharedPostgresFixtu
         Assert.Equal(290_000, v1.Document.Estimate!.TotalPaise);
         var path1 = await SendForApprovalAsync(factory, client, v1.Document.Id);
         work = await ApproveOnlineAsync(factory, client, job, path1);
+        await AssertDelayClearedAsync(client, job);
         Assert.Equal(290_000, work.ApprovedTotalPaise);
         Assert.Equal(JobApprovalState.None, work.ApprovalState);
 
@@ -188,6 +188,19 @@ public sealed class EstimatesWorkAndHandoverIntegrationTests(SharedPostgresFixtu
         var alerts = await GarageActors.ReadAsync<StaffAlertsDto>(await client.GetAsync("/api/alerts"));
         Assert.Contains(alerts.Alerts, a => a.Kind == StaffAlertKind.ApprovalRequestLocked);
         Assert.Contains(alerts.Alerts, a => a.Kind == StaffAlertKind.ApprovalAnswered);
+    }
+
+    private static async Task AssertDelayClearedAsync(HttpClient client, JobDetailDto job)
+    {
+        var afterAnswer = await client.GetFromJsonAsync<JobDetailDto>($"/api/jobs/{job.Id}", GarageApiFactory.JsonOptions);
+        Assert.Equal(JobDelayReason.None, afterAnswer!.DelayReason);
+    }
+
+    internal static async Task MarkWaitingForApprovalAsync(HttpClient client, JobDetailDto job)
+    {
+        var waiting = await JobBookIntegrationTests.PostStatusAsync(
+            client, job.Id, job.Revision, JobWorkStatus.InProgress, JobDelayReason.WaitingForApproval);
+        Assert.Equal(HttpStatusCode.OK, waiting.StatusCode);
     }
 
     internal static async Task<(WorkshopActor Owner, JobDetailDto Job)> SetupJobAsync(

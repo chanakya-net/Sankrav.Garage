@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -23,10 +25,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -43,13 +44,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.api.JobWorkStatus
 import com.sankrav.garage.core.text.JobStatus
 import com.sankrav.garage.core.text.PhoneFormat
-import com.sankrav.garage.core.text.TextValue
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.ErrorState
 import com.sankrav.garage.core.ui.GarageSheet
@@ -111,7 +112,7 @@ internal fun JobDetailPane(
         job != null -> {
             var expanded by rememberSaveable(job.id) { mutableStateOf(false) }
             Column(modifier.testTag("job-detail")) {
-                JobOverview(state, detail, job, actions) { expanded = true }
+                JobOverview(detail, job, actions) { expanded = true }
                 detail.problem?.let { NoticeBanner(stringResource(it.message), Tone.Danger) }
                 Box(Modifier.weight(1f).fillMaxWidth().testTag("job-scroll")) {
                     JobTabs(state, detail, job, tabs, actions)
@@ -119,9 +120,8 @@ internal fun JobDetailPane(
                 ProgressAction(state, detail, job, actions)
             }
             if (expanded) {
-                GarageSheet(onDismiss = { expanded = false }, title = stringResource(R.string.ui_details)) {
-                    PlateBadge(job.registrationNumber)
-                    StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus))
+                GarageSheet(onDismiss = { expanded = false }) {
+                    SheetIdentity(job)
                     ContactRow(job, actions, state.mayEditCustomer)
                     DetailHeader(state, detail, job, actions)
                 }
@@ -178,7 +178,7 @@ private fun DetailHeader(
     actions: DetailActions,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(start = Scale.gap, end = Scale.gap, top = Scale.sm, bottom = Scale.sm),
+        Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Scale.field),
     ) {
         Summary(job, showAssignee = !state.desk || job.workStatus.workLocked)
@@ -232,17 +232,42 @@ private fun ProgressAction(
 }
 
 @Composable
+private fun SheetIdentity(job: JobDetailDto) {
+    val title = stringResource(R.string.ui_details)
+    Row(Modifier.fillMaxWidth().semantics { paneTitle = title }, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.jobs_job_number, jobNumberText(job.jobNumber)),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+        )
+        StatusLabel(status(job.workStatus).resolve(), statusTone(job.workStatus))
+    }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+        verticalArrangement = Arrangement.spacedBy(Scale.xs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        PlateBadge(job.registrationNumber)
+        job.makeModel?.takeIf { it.isNotBlank() }?.let {
+            val vehicle = labelled(stringResource(R.string.jobs_detail_vehicle), it)
+            Text(
+                it,
+                modifier = Modifier.semantics { contentDescription = vehicle },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
 private fun ContactRow(
     job: JobDetailDto,
     actions: DetailActions,
     canEditCustomer: Boolean,
 ) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Scale.gap),
-        verticalArrangement = Arrangement.spacedBy(Scale.sm),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
             val customer = labelled(stringResource(R.string.jobs_detail_customer_at_intake), job.customerName)
             Text(
                 job.customerName,
@@ -252,16 +277,8 @@ private fun ContactRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            job.makeModel?.takeIf { it.isNotBlank() }?.let {
-                val vehicle = labelled(stringResource(R.string.jobs_detail_vehicle), it)
-                Text(
-                    it,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = vehicle },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            if (PhoneFormat.dialNumber(job.customerPhone) != null) {
+                Text(PhoneFormat.group(job.customerPhone), style = NumberType.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -289,7 +306,7 @@ private fun DialButton(phone: String) {
     val number = PhoneFormat.dialNumber(phone) ?: return
     val context = LocalContext.current
     val label = stringResource(R.string.jobs_call_customer)
-    OutlinedButton(
+    IconButton(
         onClick = {
             try {
                 context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts(TEL, number, null)))
@@ -298,10 +315,8 @@ private fun DialButton(phone: String) {
             }
         },
         modifier = Modifier.heightIn(min = Scale.target).testTag("dial"),
-        shape = Scale.pill,
     ) {
-        Icon(painterResource(R.drawable.ic_call), contentDescription = label, modifier = Modifier.size(Scale.icon))
-        Text(PhoneFormat.group(phone), modifier = Modifier.padding(start = Scale.sm), style = NumberType.body)
+        Icon(painterResource(R.drawable.ic_call), contentDescription = label, tint = toneColors(Tone.Success).content)
     }
 }
 
@@ -311,23 +326,23 @@ private fun Summary(
     showAssignee: Boolean,
 ) {
     val locale = currentLocale()
-    val status = JobStatus.fromRaw(job.workStatus.name)
-    val now = Instant.now()
-    val overdue =
-        status != null && WorkshopDates.isHandoverOverdue(job.expectedHandover?.toString(), status, job.timeZone, now)
-    val handover = job.expectedHandover?.let { dueText(it, overdue, locale) } ?: TextValue.Resource(R.string.jobs_detail_not_recorded)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(Scale.section),
-        verticalArrangement = Arrangement.spacedBy(Scale.sm),
-    ) {
-        val danger = toneColors(Tone.Danger).content
-        SummaryItem(stringResource(R.string.jobs_fields_expected_handover), handover.resolve(), danger.takeIf { overdue })
-        val opened = WorkshopDates.formatShort(job.openedAt.toString(), job.timeZone, locale)
-        SummaryItem(stringResource(R.string.jobs_detail_opened), opened, null)
-        if (showAssignee) {
-            SummaryItem(stringResource(R.string.jobs_detail_assignee), assigneeText(job), null)
+    val days = WorkshopDates.handoverDays(job.expectedHandover, JobStatus.fromRaw(job.workStatus.name), job.timeZone, Instant.now())
+    val handover = job.expectedHandover?.let { WorkshopDates.formatDate(it, locale) } ?: stringResource(R.string.jobs_detail_not_recorded)
+    val opened = WorkshopDates.formatShort(job.openedAt.toString(), job.timeZone, locale)
+    Surface(shape = Scale.corner, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            HandoverCell(days, handover, Modifier.weight(1f).fillMaxHeight())
+            VerticalDivider(
+                modifier = Modifier.padding(vertical = Scale.field),
+                thickness = Scale.divider,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            Box(Modifier.weight(1f).padding(Scale.field)) {
+                SummaryItem(stringResource(R.string.jobs_detail_opened), opened)
+            }
         }
     }
+    if (showAssignee) SummaryItem(stringResource(R.string.jobs_detail_assignee), assigneeText(job))
 }
 
 @Composable
@@ -337,11 +352,33 @@ private fun assigneeText(job: JobDetailDto): String = job.assignee?.displayName 
 private fun SummaryItem(
     label: String,
     value: String,
-    color: Color?,
 ) {
     Column {
         Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = color ?: MaterialTheme.colorScheme.onSurface)
+        Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun HandoverCell(
+    days: Long?,
+    date: String,
+    modifier: Modifier,
+) {
+    if (days == null) {
+        Box(modifier.padding(Scale.field)) {
+            SummaryItem(stringResource(R.string.jobs_fields_expected_handover), date)
+        }
+        return
+    }
+    val colors = toneColors(handoverTone(days))
+    val label = handoverLabel(days)
+    Column(modifier.background(colors.container).padding(Scale.field)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+            Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(Scale.iconSm), tint = colors.content)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = colors.content)
+        }
+        Text(date, style = MaterialTheme.typography.titleSmall, color = colors.content)
     }
 }
 
@@ -367,8 +404,7 @@ private fun Actions(
                 Modifier.padding(top = Scale.xs).testTag("job-cooldown"),
             )
         }
-        if (moves.isNotEmpty()) {
-            // The moves sit a full gap below the summary and clear of the divider, so the filled button reads on its own.
+        if (forward.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.padding(top = Scale.xs, bottom = Scale.field),
                 horizontalArrangement = Arrangement.spacedBy(Scale.sm),
@@ -380,26 +416,27 @@ private fun Actions(
                         actions.move(target)
                     }
                 }
-                if (JobWorkStatus.Cancelled in moves) {
-                    TextButton(
-                        onClick = { actions.move(JobWorkStatus.Cancelled) },
-                        enabled = enabled,
-                        modifier = Modifier.heightIn(min = Scale.target).testTag("cancel-job"),
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    ) { Text(stringResource(R.string.jobs_detail_confirm_cancel)) }
+            }
+        }
+        if (!job.workStatus.workLocked) {
+            SelectorRow(stringResource(R.string.jobs_detail_delay_reason), delay(job.delayReason).resolve(), enabled, "delay") {
+                actions.openSheet(Sheet.Delay)
+            }
+            if (state.desk) {
+                HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
+                SelectorRow(stringResource(R.string.jobs_detail_assign), assigneeText(job), enabled, "assign") {
+                    actions.openSheet(Sheet.Assign)
                 }
             }
         }
-        if (job.workStatus.workLocked) return@Column
-        HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
-        SelectorRow(stringResource(R.string.jobs_detail_delay_reason), delay(job.delayReason).resolve(), enabled, "delay") {
-            actions.openSheet(Sheet.Delay)
-        }
-        if (state.desk) {
+        if (JobWorkStatus.Cancelled in moves) {
             HorizontalDivider(thickness = Scale.divider, color = MaterialTheme.colorScheme.outlineVariant)
-            SelectorRow(stringResource(R.string.jobs_detail_assign), assigneeText(job), enabled, "assign") {
-                actions.openSheet(Sheet.Assign)
-            }
+            TextButton(
+                onClick = { actions.move(JobWorkStatus.Cancelled) },
+                enabled = enabled,
+                modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = Scale.target).testTag("cancel-job"),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(stringResource(R.string.jobs_detail_confirm_cancel)) }
         }
     }
 }
@@ -440,10 +477,13 @@ private fun SelectorRow(
                 .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        }
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            Modifier.weight(1.3f).padding(horizontal = Scale.xs),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.End,
+        )
         Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.width(Scale.xs))
     }

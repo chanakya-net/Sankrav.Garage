@@ -7,10 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -73,7 +75,7 @@ internal fun DocumentsTab(
             }
 
             else -> {
-                DocumentsContent(model, state, images, waitingPhotos)
+                DocumentsContent(model, state, images, waitingPhotos, host.openPhotos)
             }
         }
         DocumentSheets(model, state, images)
@@ -102,6 +104,7 @@ private fun DocumentsContent(
     state: DocumentsState,
     images: coil3.ImageLoader,
     waitingPhotos: Int?,
+    openPhotos: () -> Unit,
 ) {
     val documents = state.documents ?: return
     val showBanners = !state.sheetShowsStatus && (state.notice != null || state.error != null || state.retryAt != null)
@@ -111,22 +114,24 @@ private fun DocumentsContent(
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(
             contentPadding = PaddingValues(Scale.gap),
-            verticalArrangement = Arrangement.spacedBy(Scale.field),
+            verticalArrangement = Arrangement.spacedBy(Scale.sm),
         ) {
             if (hasStatus) item("status") { DocumentsStatus(model, state) }
             items(state.pending, key = { "pending-" + it.id }) { PendingReceipt(model, it) }
             if (state.receipt != null && model.desk) {
-                item("receipt") { ReceiptSection(model, state, images, waitingPhotos) }
+                item("receipt") { ReceiptSection(model, state, images, waitingPhotos, openPhotos) }
             }
             item("versions") {
                 SectionHeader(
                     text = stringResource(R.string.documents_versions_title),
                     trailing = {
-                        TextButton(
+                        IconButton(
                             onClick = model::reload,
                             enabled = !cooling && !LocalBusy.current,
                             modifier = Modifier.testTag("documents-refresh"),
-                        ) { Text(stringResource(R.string.documents_refresh)) }
+                        ) {
+                            Icon(painterResource(R.drawable.ic_refresh_work), stringResource(R.string.documents_refresh))
+                        }
                     },
                 )
             }

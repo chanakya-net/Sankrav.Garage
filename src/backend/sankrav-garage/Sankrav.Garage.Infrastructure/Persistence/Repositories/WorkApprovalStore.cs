@@ -74,8 +74,7 @@ internal sealed class WorkApprovalStore(
 
     /// <summary>
     /// Locks the job and checks the caller can see it before reading anything about the version, so "not the latest"
-    /// or "already answered" is decided under the same lock a newer estimate or an online answer takes. Every item
-    /// asked about must carry its reasons (S5-2), as on the online page.
+    /// or "already answered" is decided under the same lock a newer estimate or an online answer takes.
     /// </summary>
     private async Task<ErrorOr<(Job Job, DocumentVersion Document, List<EstimateLine> Lines)>> LockStaffTargetAsync(
         WorkshopScope scope,
@@ -105,9 +104,7 @@ internal sealed class WorkApprovalStore(
         }
 
         var (document, lines) = target.Value;
-        return lines.Any(l => !JobLine.HasReasons(l.ReasonNeeded, l.ImpactIfNotDone))
-            ? GarageErrors.Estimate.ReasonsMissing
-            : (job, document, lines);
+        return (job, document, lines);
     }
 
     /// <summary>

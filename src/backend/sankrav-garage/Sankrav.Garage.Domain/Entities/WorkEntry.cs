@@ -9,12 +9,11 @@ public sealed record WorkEntryInput(Guid Id, Guid JobLineId, decimal Quantity, W
 
 /// <summary>
 /// What was actually used or done on a line. Entries are added, never edited: a mistake is fixed with a correction
-/// entry and a reason. The ID is made on the phone, so a retry after a lost reply saves the entry once.
+/// entry and an optional note. The ID is made on the phone, so a retry after a lost reply saves the entry once.
 /// The shape (ID, line, quantity, kind, person, reason) is what stage 9 needs for stock.
 /// </summary>
 public sealed class WorkEntry
 {
-    public const int ReasonMinLength = 3;
     public const int ReasonMaxLength = 300;
 
     private WorkEntry()
@@ -41,7 +40,7 @@ public sealed class WorkEntry
         {
             WorkEntryKind.Used => MoneyMath.IsValidQuantity(input.Quantity) && (reason is null || reason.Length <= ReasonMaxLength),
             WorkEntryKind.Correction => MoneyMath.IsValidCorrection(input.Quantity)
-                && reason is { Length: >= ReasonMinLength and <= ReasonMaxLength },
+                && (reason is null || reason.Length <= ReasonMaxLength),
             _ => false,
         };
         if (!valid)

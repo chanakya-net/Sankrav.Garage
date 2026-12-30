@@ -1,26 +1,49 @@
 package com.sankrav.garage.features.work
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobWorkStatus
 import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.ui.Action
+import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.NoticeBanner
 import com.sankrav.garage.core.ui.SectionHeader
 import com.sankrav.garage.core.ui.Style
+import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.core.work.AnswerDraft
 import com.sankrav.garage.core.work.ApprovalDto
 import com.sankrav.garage.core.work.ApprovalRequestDto
 import com.sankrav.garage.core.work.FinishDraft
 import com.sankrav.garage.core.work.WorkRules
 import com.sankrav.garage.theme.NumberType
+import com.sankrav.garage.theme.Scale
 import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 
 @Composable
 internal fun Estimates(
@@ -81,10 +104,67 @@ private fun EmailAction(
 }
 
 @Composable
-internal fun ApprovalRequest(
-    request: ApprovalRequestDto,
+internal fun PendingLink(openHistory: () -> Unit) {
+    val color = toneColors(Tone.Warning).content
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Scale.target)
+            .testTag("pending-approval-link")
+            .clickable(onClick = openHistory)
+            .padding(horizontal = Scale.sm, vertical = Scale.xs),
+        horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(Scale.iconSm), tint = color)
+        Text(stringResource(R.string.work_link_pending), style = MaterialTheme.typography.labelMedium, color = color)
+        Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(Scale.iconSm), tint = color)
+    }
+}
+
+@Composable
+internal fun ApprovalHistory(
     rules: WorkRules,
     model: WorkModel,
+    initialLinks: Boolean,
+    dismiss: () -> Unit,
+) {
+    val answers = rules.work.approvals
+    val links = rules.requests
+    var showLinks by rememberSaveable(rules.work.jobId) { mutableStateOf(answers.isEmpty() || initialLinks) }
+    GarageSheet(onDismiss = dismiss, title = stringResource(R.string.work_approval_history)) {
+        if (answers.isNotEmpty() && links.isNotEmpty()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(R.string.work_decisions, R.string.work_requests_title).forEachIndexed { index, label ->
+                    val isLinks = index == 1
+                    SegmentedButton(
+                        selected = showLinks == isLinks,
+                        onClick = { showLinks = isLinks },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2),
+                        modifier = Modifier.testTag(if (isLinks) "approval-links" else "approval-decisions"),
+                    ) { Text(stringResource(label)) }
+                }
+            }
+        }
+        if (answers.isEmpty() || (showLinks && links.isNotEmpty())) {
+            links.sortedByDescending { it.sentAt }.forEach { request ->
+                ApprovalRequest(request, rules, model.state.writeable) { cancel ->
+                    dismiss()
+                    model.request(request.id, cancel)
+                }
+            }
+        } else {
+            answers.sortedByDescending { it.at }.forEach { RecordedAnswer(it, rules) }
+        }
+    }
+}
+
+@Composable
+private fun ApprovalRequest(
+    request: ApprovalRequestDto,
+    rules: WorkRules,
+    enabled: Boolean,
+    act: (Boolean) -> Unit,
 ) {
     WorkCard {
         Text(stringResource(requestStatus(request.status)), style = MaterialTheme.typography.titleMedium)
@@ -101,20 +181,28 @@ internal fun ApprovalRequest(
         request.firstOpenedAt?.let { Text(stringResource(R.string.work_request_opened_at, stamp(it, rules))) }
         Text(stringResource(R.string.work_request_expires_at, stamp(request.expiresAt, rules)))
         if (request.senderChangedContact) NoticeBanner(stringResource(R.string.work_sender_changed_contact), Tone.Warning)
-        FlowRow {
-            if (rules.canResend(request)) WorkLink(R.string.work_resend, model.state.writeable) { model.request(request.id, false) }
-            if (rules.canCancel(request)) WorkLink(R.string.work_cancel_request, model.state.writeable) { model.request(request.id, true) }
+        if (rules.canResend(request) || rules.canCancel(request)) {
+            FlowRow {
+                if (rules.canResend(request)) WorkLink(R.string.work_resend, enabled) { act(false) }
+                if (rules.canCancel(request)) WorkLink(R.string.work_cancel_request, enabled) { act(true) }
+            }
         }
     }
 }
 
 @Composable
-internal fun RecordedAnswer(
+private fun RecordedAnswer(
     answer: ApprovalDto,
     rules: WorkRules,
 ) {
     WorkCard {
-        Text(stringResource(decision(answer.decision)), style = MaterialTheme.typography.titleMedium)
+        val approved = answer.lines.count { it.decision == "Approved" }
+        val total = localizedCount(answer.lines.size.toLong())
+        val count = stringResource(R.string.work_approval_count, localizedCount(approved.toLong()), total)
+        Text(
+            stringResource(decision(answer.decision)) + " · " + count,
+            style = MaterialTheme.typography.titleMedium,
+        )
         Text(stringResource(R.string.work_answered_at, stamp(answer.at, rules), answer.estimateVersion.toString()))
         Text(answer.approvedByName + " · " + stringResource(methodLabel(answer.method)))
         answer.recordedByName?.let { Text(stringResource(R.string.work_recorded_by, it)) }

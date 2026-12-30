@@ -13,4 +13,13 @@
     <string name="ui_next">Next</string>
     <string name="ui_cost">Cost summary</string>
     <string name="ui_plate_ind" translatable="false">IND</string>
+    <string name="ui_due_today">Due today</string>
+    <plurals name="ui_days_overdue">
+        <item quantity="one">%1$s day overdue</item>
+        <item quantity="other">%1$s days overdue</item>
+    </plurals>
+    <plurals name="ui_due_in_days">
+        <item quantity="one">Due in %1$s day</item>
+        <item quantity="other">Due in %1$s days</item>
+    </plurals>
 </resources>

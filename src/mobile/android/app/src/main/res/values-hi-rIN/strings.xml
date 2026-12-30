@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">स्थिति फ़िल्टर</string>
     <string name="jobs_filter_active">चालू जॉब</string>
     <string name="jobs_filter_all">सभी जॉब</string>
-    <string name="jobs_assigned_to_me">सिर्फ़ मेरे जॉब</string>
     <string name="jobs_opened_at">%1$s को खोला</string>
     <string name="jobs_unassigned">किसी को नहीं सौंपा</string>
     <string name="jobs_ageing">%1$s दिन से खुला</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">ग्राहक के लिए नोट</string>
     <string name="work_record_used">जो लगा दर्ज करें</string>
     <string name="work_correction">सुधार</string>
-    <string name="work_correction_reason">सुधार क्यों ज़रूरी है</string>
     <string name="work_used_note">नोट (ज़रूरी नहीं)</string>
     <string name="work_save_used">सेव करें</string>
     <string name="work_entry_kind_used">%1$s %2$s लगा</string>
     <string name="work_entry_kind_correction">%1$s %2$s का सुधार</string>
-    <string name="work_used_on_declined_confirm">ग्राहक ने यह काम मना किया है। फिर भी लगा हुआ दर्ज करें? मैनेजरों को अलर्ट जाएगा।</string>
-    <string name="work_record_anyway">फिर भी दर्ज करें</string>
     <string name="work_cancel">रद्द करें</string>
     <string name="work_line_added">लाइन जुड़ गई।</string>
     <string name="work_line_saved">लाइन सेव हो गई।</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">कैसे</string>
     <string name="work_approve">मंज़ूर करें</string>
     <string name="work_decline">नामंज़ूर करें</string>
-    <string name="work_evidence_note">नोट, जैसे कॉल का समय (ज़रूरी नहीं)</string>
     <string name="work_save_approval">मंज़ूरी सेव करें</string>
     <string name="work_request_status_sent">लिंक भेजा गया</string>
     <string name="work_request_status_opened">ग्राहक ने लिंक खोला</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">हटाएँ</string>
     <string name="work_remove_favourite_confirm">यह पसंदीदा हटाएँ? जॉब पर पहले से जुड़ी लाइनें वैसी ही रहेंगी।</string>
     <string name="work_no_favourites">अभी कोई पसंदीदा नहीं।</string>
-    <string name="work_declined_warning">ग्राहक ने इसे नामंज़ूर किया है। यह काम न करें।</string>
     <string name="work_customer_comment">ग्राहक की टिप्पणी</string>
     <string name="work_entry_on_declined">नामंज़ूर काम पर</string>
     <string name="work_no_phone_for_approval">मंज़ूरी पेज ग्राहक का फ़ोन नंबर जाँचता है, और सहेजा गया नंबर काम का नहीं है। मंज़ूरी लिंक भेजने के लिए फ़ोन नंबर ठीक करें, या फ़ोन पर या आमने-सामने मिला जवाब दर्ज करें।</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">विवरण डालें।</string>
     <string name="error_line_invalid_price">कीमत जाँचें।</string>
     <string name="error_line_invalid_quantity">मात्रा जाँचें।</string>
-    <string name="error_line_invalid_reason">यह क्यों ज़रूरी है और न करने पर क्या होगा, दोनों 10 से 500 अक्षर के होने चाहिए।</string>
     <string name="error_line_invalid_unit">इकाई जाँचें।</string>
     <string name="error_line_not_found">लाइन नहीं मिली।</string>
     <string name="error_line_prices_hidden">आपकी भूमिका के लिए कीमतें छिपी हैं।</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">यह बिल (इनवॉइस) नहीं है</string>
     <string name="documents_language_label">दस्तावेज़ भाषा</string>
     <string name="documents_choose_photos">रसीद के लिए तस्वीरें चुनें (%1$s / %2$s चुनी गईं)</string>
-    <string name="documents_no_photos_yet">अभी कोई अपलोड तस्वीर नहीं है। आप बिना तस्वीर के भी रसीद सहेज सकते हैं।</string>
     <string name="documents_preview_button">रसीद पूर्वावलोकन</string>
     <string name="documents_save_version_button">रसीद संस्करण सहेजें</string>
     <string name="documents_version_saved">रसीद संस्करण %1$s सहेजा गया।</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">रद्द</string>
     <string name="sso_owner_retry">पुष्टि पूरी नहीं हो सकी। आपकी वर्कशॉप की जानकारी यहाँ सुरक्षित है। फिर से कोशिश करें।</string>
     <string name="sso_switch_cancelled">वर्कशॉप बदलना रद्द हुआ। आप अभी पिछली वर्कशॉप में हैं।</string>
-    <string name="work_favourites_short">पसंदीदा</string>
     <string name="back">पिछला</string>
     <string name="font_licenses">फ़ॉन्ट लाइसेंस</string>
     <string name="palette_default">डिफॉल्ट</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">रिफ़्रेश नहीं हो सका। यह सूची पुरानी हो सकती है।</string>
     <string name="jobs_pick_job_title">एक जॉब चुनें</string>
     <string name="jobs_pick_job_body">उसका ब्योरा यहाँ खुलेगा।</string>
-    <string name="jobs_history_times_in">समय %1$s के अनुसार</string>
     <string name="alerts_kind_approval_answered">ग्राहक ने %2$s मंज़ूर और %3$s नामंज़ूर करके एस्टिमेट v%1$s का जवाब दिया</string>
     <string name="auth_session_not_saved">यह फ़ोन आपको सुरक्षित रूप से साइन इन नहीं रख सका। फिर से साइन इन करें।</string>
     <string name="workshop_checking">जाँच रहे हैं कि आपकी वर्कशॉप बनी या नहीं…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s पूरे</string>
     <string name="photos_saved_short">फ़ोन में सहेजा</string>
     <string name="photos_single">1 फ़ोटो</string>
+    <string name="jobs_mine">मेरे</string>
+    <string name="jobs_was_due">%1$s को देनी थी</string>
+    <string name="work_line_name">नाम</string>
+    <string name="work_total_price">कुल कीमत (₹)</string>
+    <string name="work_optional_notes">ग्राहक के लिए नोट (वैकल्पिक)</string>
+    <string name="work_total_split">ऐसी कुल कीमत चुनें जो प्रति इकाई पूरे पैसों में बँटे।</string>
+    <string name="work_corrected_quantity">सही मात्रा</string>
+    <string name="work_approval_history">मंज़ूरी का इतिहास</string>
+    <string name="work_approval_count">%2$s में से %1$s मंज़ूर</string>
+    <string name="work_decisions">निर्णय</string>
+    <string name="work_link_pending">मंज़ूरी लिंक पर जवाब बाकी है</string>
+    <string name="error_line_invalid_reason">हर नोट में अधिकतम 500 अक्षर लिखें।</string>
+    <string name="documents_share_short">रसीद साझा करें</string>
+    <string name="jobs_history_assigned_to">%1$s को सौंपा</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">बिना मंज़ूरी के सिर्फ़ इस्तेमाल की गई मात्रा घटा सकते हैं।</string>
 </resources>

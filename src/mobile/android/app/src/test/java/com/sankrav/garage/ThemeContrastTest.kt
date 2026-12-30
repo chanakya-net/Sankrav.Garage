@@ -3,6 +3,7 @@ package com.sankrav.garage
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.sankrav.garage.features.work.workCardTint
 import com.sankrav.garage.theme.Tone
 import com.sankrav.garage.theme.WebTokens
 import com.sankrav.garage.theme.contrast
@@ -84,6 +85,22 @@ internal class ThemeContrastTest {
             val levels = containers(garageColorScheme(palette, dark)).map { it.luminance() }
             val rising = if (dark) levels.zipWithNext { a, b -> b >= a } else levels.zipWithNext { a, b -> b <= a }
             assertTrue("$palette dark=$dark containers $levels", rising.all { it })
+        }
+    }
+
+    @Test
+    fun workCardsKeepReadableTextAcrossStatuses() {
+        each { palette, dark ->
+            val scheme = garageColorScheme(palette, dark)
+            val colors = WebTokens.resolve(palette, dark)
+            for (tone in listOf(Tone.Success, Tone.Info, Tone.Danger)) {
+                val pair = colors.tone(tone)
+                val card = workCardTint(pair.accent, scheme.surfaceContainerLowest)
+                val id = "$palette dark=$dark $tone"
+                assertContrast("$id name", scheme.onSurface, card, 4.5f)
+                assertContrast("$id details", scheme.onSurfaceVariant, card, 4.5f)
+                assertContrast("$id status", pair.content, scheme.surfaceContainerLowest, 4.5f)
+            }
         }
     }
 

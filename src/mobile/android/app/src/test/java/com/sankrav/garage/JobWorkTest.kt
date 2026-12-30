@@ -97,6 +97,18 @@ internal class JobWorkTest {
     }
 
     @Test
+    fun pendingShortcutOnlyShowsForAnUnansweredCurrentLink() {
+        val sent = request.copy(status = "Sent")
+        val active = work.copy(requests = listOf(sent))
+        assertEquals(sent, WorkRules(active, desk).pendingLink)
+        assertNull(WorkRules(work, desk).pendingLink)
+        assertNull(WorkRules(active.copy(lines = emptyList()), desk).pendingLink)
+        assertNull(WorkRules(active.copy(requests = listOf(sent.copy(documentId = "old"))), desk).pendingLink)
+        val answered = work.estimates.single().copy(decision = "PartlyApproved")
+        assertNull(WorkRules(active.copy(estimates = listOf(answered)), desk).pendingLink)
+    }
+
+    @Test
     fun eligibleContactAndMatchingOpenRequestControlSending() {
         val fresh = work.copy(requests = emptyList())
         assertTrue(WorkRules(fresh, desk).canEmail)
@@ -112,8 +124,22 @@ internal class JobWorkTest {
     }
 
     @Test
-    fun missingReasonsAndWrongApprovalTargetsAreBlocked() {
-        val missing = work.copy(lines = listOf(line.copy(impactIfNotDone = "too short")))
+    fun optionalNotesDoNotBlockSavingOrApproval() {
+        val bare = work.copy(lines = listOf(line.copy(reasonNeeded = null, impactIfNotDone = null)))
+        checkNotNull(commands(bare.copy(estimates = emptyList())).estimate("ta"))
+        checkNotNull(commands(bare).save(AnswerDraft("doc", name = "Asha", choices = mapOf("line" to "Approved")), "ta"))
+        val item = ItemEditor().item.copy(description = "Filter", quantity = "2", enteredTotal = "350.50")
+        val body = checkNotNull(commands(work).save(ItemEditor(item = item), "en")?.body)
+        assertTrue(body.contains(""""unitPricePaise":17525"""))
+        assertTrue(item.copy(reason = "Worn").valid(false, true))
+        assertEquals(70100L, item.copy(quantity = "0.5").paise)
+        assertFalse(item.copy(quantity = "3", enteredTotal = "100").valid(false, true))
+        assertEquals("350.50", item.copy(enteredTotal = null, price = "175.25").totalInput)
+    }
+
+    @Test
+    fun invalidReasonsAndWrongApprovalTargetsAreBlocked() {
+        val missing = work.copy(lines = listOf(line.copy(impactIfNotDone = "x".repeat(501))))
         assertNull(commands(missing.copy(estimates = emptyList())).estimate("ta"))
         val draft = AnswerDraft("doc", name = "Asha", choices = mapOf("line" to "Approved"))
         assertNull(commands(missing).save(draft, "ta"))
@@ -142,21 +168,46 @@ internal class JobWorkTest {
     }
 
     @Test
-    fun entriesHaveDistinctKeysAndRequireConfirmationForDeclinedUse() {
-        val use = EntryDraft("line", correction = false, quantity = "1.250")
-        val actions = commands(work)
+    fun usageSuggestsOnlyTheUnrecordedQuantityAndRespectsEdits() {
+        val fresh = line.copy(status = "Covered", plannedQuantity = "2.500", usedQuantity = "0")
+        val draft = EntryDraft.usage(fresh)
+        assertEquals("2.5", draft.quantity)
+        assertTrue(draft.valid(fresh))
+        val partial = fresh.copy(usedQuantity = "1.25")
+        assertEquals("1.25", draft.refresh(partial).quantity)
+        assertEquals("", draft.refresh(fresh.copy(usedQuantity = "2.5")).quantity)
+        assertEquals("", draft.refresh(fresh.copy(usedQuantity = "3")).quantity)
+        val manual = draft.copy(quantity = "0.5", suggested = false)
+        assertEquals(manual, manual.refresh(partial))
+        assertFalse(draft.valid(fresh.copy(status = "Declined")))
+        assertEquals("1.25", EntryDraft.correction(fresh).refresh(partial).quantity)
+    }
+
+    @Test
+    fun entriesHaveDistinctKeysAndRequireCurrentApproval() {
+        val use = EntryDraft("line", quantity = "1.250")
+        val approved = line.copy(status = "Covered")
+        val actions = commands(work.copy(lines = listOf(approved)))
         val first = checkNotNull(actions.save(use, "en")?.operation)
         val second = checkNotNull(actions.save(use, "en")?.operation)
         assertNotEquals(first.id, second.id)
         assertTrue(first.body.contains(""""quantity":"1.25""""))
-        assertFalse(use.copy(quantity = "-1").valid(line))
+        assertFalse(use.copy(quantity = "-1").valid(approved))
         assertFalse(use.valid(line.copy(status = "Declined")))
-        assertTrue(use.copy(confirmed = true).valid(line.copy(status = "Declined")))
-        val correction = EntryDraft("line", correction = true, quantity = "-0.5", reason = "Duplicate")
-        assertTrue(correction.valid(line))
-        assertFalse(correction.copy(quantity = "-0.501").valid(line))
-        assertFalse(correction.copy(quantity = "0").valid(line))
-        assertFalse(correction.copy(reason = "  a ").valid(line))
+        val correction = EntryDraft.correction(line).copy(quantity = "0")
+        assertTrue(correction.valid(approved))
+        val unused = approved.copy(usedQuantity = "0")
+        assertFalse(EntryDraft.correction(unused).copy(quantity = "1").valid(unused))
+        for (status in listOf("NeedsApproval", "Declined", "NotPriced", "Unknown")) {
+            val changed = commands(work.copy(lines = listOf(line.copy(status = status))))
+            assertNull(changed.save(use, "en"))
+            if (status == "Unknown") assertNull(changed.save(correction, "en")) else assertNotNull(changed.save(correction, "en"))
+            assertNull(changed.save(correction.copy(quantity = "1"), "en"))
+        }
+        assertFalse(correction.copy(quantity = "-0.501").valid(approved))
+        assertFalse(EntryDraft.correction(line).valid(approved))
+        assertTrue(checkNotNull(actions.save(correction, "en")?.operation).body.contains(""""quantity":"-0.5""""))
+        assertTrue(correction.copy(reason = "  a ").valid(approved))
     }
 
     @Test
@@ -193,6 +244,32 @@ internal class JobWorkTest {
         assertEquals(Verb.Delete, delete.verb)
         assertEquals("""{"expectedRevision":2}""", delete.body)
         assertNotNull(commands(work).save(ItemEditor(original, rebased, line.id), "en"))
+    }
+
+    @Test
+    fun preserveTotalsAndExplicitClearsWhenEditing() {
+        val original = ItemDraft.line(line.copy(favouriteId = "example"), true)
+        val revised = original.copy(enteredTotal = "2800", reason = "", impact = "")
+        val rebased = revised.rebase(original, original.copy(quantity = "2", description = "Other"))
+        assertEquals("Other", rebased.description)
+        assertEquals(original.quantity, rebased.quantity)
+        assertEquals(revised.paise, rebased.paise)
+        assertTrue(revised.payload(2, true, emptyList()).toString().contains(""""reasonNeeded":"""""))
+        assertFalse(revised.copy(quantity = "0.5", enteredTotal = "60000000").rateInRange)
+        assertEquals(10000000000L, revised.copy(quantity = "2", enteredTotal = "200000000").paise)
+        assertEquals("set", ItemEditor(original, lineId = line.id).unitFor("Part"))
+        val large = line.copy(usedQuantity = "100002")
+        assertTrue(EntryDraft.correction(large).copy(quantity = "100000").valid(large))
+        assertFalse(EntryDraft.correction(large).copy(quantity = "0").valid(large))
+    }
+
+    @Test
+    fun customerDeclineBlocksPreviouslyOpenedLineActions() {
+        val refreshed = commands(work.copy(lines = listOf(line.copy(status = "Declined"))))
+        val original = ItemDraft.line(line, true)
+        assertNull(refreshed.save(ItemEditor(original, original.copy(quantity = "2"), line.id), "en"))
+        assertNull(refreshed.save(RemoveItem(line.id), "en"))
+        assertNull(refreshed.save(EntryDraft.usage(line), "en"))
     }
 
     @Test
@@ -252,8 +329,8 @@ internal class JobWorkTest {
         assertNull(saved.save(ItemEditor(item), "en"))
         assertNull(saved.save(ItemEditor(item, lineId = line.id), "en"))
         assertNull(saved.save(RemoveItem(line.id), "en"))
-        assertNull(saved.save(EntryDraft(line.id, correction = false, quantity = "1"), "en"))
-        assertNull(saved.save(EntryDraft(line.id, correction = true, quantity = "-0.5", reason = "Duplicate"), "en"))
+        assertNull(saved.save(EntryDraft(line.id, quantity = "1"), "en"))
+        assertNull(saved.save(EntryDraft.correction(line).copy(quantity = "0"), "en"))
         assertNull(saved.save(AnswerDraft("doc", name = "Asha", choices = mapOf("line" to "Approved")), "en"))
         assertNull(saved.save(FinishDraft(false, bill = ""), "en"))
         assertNull(saved.request(request.id, cancel = true))

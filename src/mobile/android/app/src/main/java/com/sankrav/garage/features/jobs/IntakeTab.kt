@@ -2,21 +2,21 @@ package com.sankrav.garage.features.jobs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,16 +25,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.money.MoneyMath
@@ -70,7 +74,6 @@ internal fun IntakeTab(
     detail: DetailState,
     job: JobDetailDto,
     actions: IntakeActions,
-    onDocuments: (() -> Unit)? = null,
     messages: @Composable () -> Unit,
 ) {
     val form = detail.edit
@@ -79,7 +82,6 @@ internal fun IntakeTab(
             job = job,
             canEdit = state.desk && !job.workStatus.workLocked,
             onEdit = actions.start,
-            onDocuments = onDocuments,
         ) { if (state.desk) messages() }
     } else {
         IntakeEditor(form, job.previousOdometerKm, detail.sending, secondsUntil(state.jobRetryAt), actions)
@@ -91,7 +93,6 @@ private fun IntakeSummary(
     job: JobDetailDto,
     canEdit: Boolean,
     onEdit: () -> Unit,
-    onDocuments: (() -> Unit)?,
     messages: @Composable () -> Unit,
 ) {
     val values = IntakeValues.of(job)
@@ -105,77 +106,60 @@ private fun IntakeSummary(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Scale.gap),
         verticalArrangement = Arrangement.spacedBy(Scale.field),
     ) {
-        job.intake.roughEstimatePaise?.let { EstimateCard(it, onDocuments) }
-        if (showTelemetry) TelemetryRow(job, values, locale)
+        val estimate = job.intake.roughEstimatePaise
+        if (estimate != null || showTelemetry) {
+            val scheme = MaterialTheme.colorScheme
+            Surface(
+                Modifier.fillMaxWidth(),
+                shape = Scale.card,
+                color = scheme.surfaceContainerLowest,
+                border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+            ) {
+                Column {
+                    if (estimate != null) EstimateRow(estimate)
+                    if (showTelemetry) TelemetryRow(job, values, locale)
+                }
+            }
+        }
         DetailsCard(details, blank, values, locale, canEdit, onEdit)
         messages()
     }
 }
 
 @Composable
-private fun EstimateCard(
-    paise: Long,
-    onDocuments: (() -> Unit)?,
-) {
+private fun EstimateRow(paise: Long) {
+    var expanded by remember(paise) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = Scale.card,
-        color = scheme.primaryContainer,
-        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(Scale.gap), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+    Box {
+        Surface(
+            onClick = { expanded = true },
+            modifier = Modifier.fillMaxWidth().testTag("estimate-info"),
+            color = scheme.primaryContainer,
+            contentColor = scheme.onPrimaryContainer,
+        ) {
             FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(Scale.sm),
+                Modifier.padding(horizontal = Scale.gap, vertical = Scale.sm),
+                horizontalArrangement = Arrangement.spacedBy(Scale.field),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
-                    Text(
-                        stringResource(R.string.intake_rough_estimate),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onPrimaryContainer,
-                    )
-                    Text(
-                        MoneyMath.formatRupees(paise),
-                        style = NumberType.hero,
-                        color = scheme.onPrimaryContainer,
-                    )
-                }
-                if (onDocuments != null) {
-                    Surface(
-                        onClick = onDocuments,
-                        shape = Scale.corner,
-                        color = scheme.surfaceContainerLowest,
-                        contentColor = scheme.onSurface,
-                        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-                        modifier = Modifier.heightIn(min = Scale.target),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = Scale.field, vertical = Scale.sm),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Scale.xs),
-                        ) {
-                            Icon(
-                                painterResource(R.drawable.ic_job_book),
-                                contentDescription = null,
-                                modifier = Modifier.size(Scale.iconSm),
-                                tint = scheme.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.jobs_detail_tabs_documents),
-                                style = MaterialTheme.typography.labelMedium,
-                                maxLines = 1,
-                            )
-                        }
-                    }
+                Text(MoneyMath.formatRupees(paise), style = MaterialTheme.typography.titleLarge)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                    Text(stringResource(R.string.intake_rough_estimate), style = MaterialTheme.typography.bodyMedium)
+                    Icon(painterResource(R.drawable.ic_work_info), null, Modifier.size(Scale.iconSm))
                 }
             }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = Scale.corner,
+            containerColor = scheme.surfaceContainerLowest,
+            border = BorderStroke(Scale.stroke, scheme.outlineVariant),
+        ) {
             Text(
                 stringResource(R.string.intake_estimate_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = Scale.gap, vertical = Scale.xs),
+                style = MaterialTheme.typography.bodyMedium,
             )
         }
     }
@@ -187,92 +171,32 @@ private fun TelemetryRow(
     values: IntakeValues,
     locale: java.util.Locale,
 ) {
-    val stacked = LocalDensity.current.fontScale > 1.4f
-    if (stacked) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-            OdometerCard(job, values, locale, Modifier.fillMaxWidth())
-            FuelCard(job, values, locale, Modifier.fillMaxWidth())
+    val missing = stringResource(R.string.jobs_detail_not_recorded)
+    val tint = MaterialTheme.colorScheme.onSurfaceVariant
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(Scale.sm),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
+            Icon(painterResource(R.drawable.ic_odometer), stringResource(IntakeField.Odometer.label), Modifier.size(Scale.icon), tint)
+            Text(
+                if (job.intake.odometerKm != null) values.display(IntakeField.Odometer, locale).resolve() else missing,
+                style = NumberType.small,
+            )
         }
-    } else {
+        val level = job.intake.fuelLevel
+        val fuel = if (level != null) values.display(IntakeField.Fuel, locale).resolve() else missing
+        val description = stringResource(R.string.ui_count, stringResource(IntakeField.Fuel.label), fuel)
         Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-            horizontalArrangement = Arrangement.spacedBy(Scale.field),
+            Modifier.clearAndSetSemantics { contentDescription = description },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Scale.sm),
         ) {
-            OdometerCard(job, values, locale, Modifier.weight(1f).fillMaxHeight())
-            FuelCard(job, values, locale, Modifier.weight(1f).fillMaxHeight())
-        }
-    }
-}
-
-@Composable
-private fun OdometerCard(
-    job: JobDetailDto,
-    values: IntakeValues,
-    locale: java.util.Locale,
-    modifier: Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val recorded = job.intake.odometerKm != null
-    Surface(
-        modifier = modifier,
-        shape = Scale.card,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-            Text(
-                stringResource(IntakeField.Odometer.label),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (recorded) {
-                    values.display(IntakeField.Odometer, locale).resolve()
-                } else {
-                    stringResource(R.string.jobs_detail_not_recorded)
-                },
-                style = if (recorded) NumberType.title else MaterialTheme.typography.bodyMedium,
-                color = if (recorded) scheme.onSurface else scheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FuelCard(
-    job: JobDetailDto,
-    values: IntakeValues,
-    locale: java.util.Locale,
-    modifier: Modifier,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val level = job.intake.fuelLevel
-    val word = if (level != null) values.display(IntakeField.Fuel, locale).resolve() else stringResource(R.string.jobs_detail_not_recorded)
-    val label = if (level != null) stringResource(R.string.ui_count, "$level/$FUEL_STEPS", word) else word
-    Surface(
-        modifier = modifier,
-        shape = Scale.card,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-    ) {
-        Column(Modifier.padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            Text(
-                stringResource(IntakeField.Fuel.label),
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                label,
-                style = if (level != null) NumberType.small else MaterialTheme.typography.bodyMedium,
-                color = if (level != null) scheme.onSurface else scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (level != null) FuelReading(level, word)
+            Icon(painterResource(R.drawable.ic_pump), null, Modifier.size(Scale.icon), tint)
+            if (level != null) FuelReading(level, fuel, Modifier.width(Scale.compactFuelWidth))
+            Text(if (level != null) "$level/$FUEL_STEPS" else missing, style = NumberType.small)
         }
     }
 }

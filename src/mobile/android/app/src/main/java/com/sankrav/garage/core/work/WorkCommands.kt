@@ -50,7 +50,7 @@ internal class WorkCommands(
         val body = draft.item.payload(work.revision, rules.setPrices, linkedItems(draft))
         return when {
             id == null -> WorkCommand(Verb.Post, "$job/lines", body.toString(), R.string.work_line_added)
-            work.lines.none { it.id == id } -> null
+            rules.editableLine(id) == null -> null
             else -> WorkCommand(Verb.Patch, "$job/lines/$id", body.toString(), R.string.work_line_saved)
         }
     }
@@ -64,7 +64,7 @@ internal class WorkCommands(
     }
 
     private fun remove(draft: RemoveItem): WorkCommand? {
-        if (!rules.canEdit || work.lines.none { it.id == draft.id && it.entries.isEmpty() }) return null
+        if (rules.editableLine(draft.id)?.entries?.isEmpty() != true) return null
         val body = buildJsonObject { put("expectedRevision", work.revision) }
         return WorkCommand(Verb.Delete, "$job/lines/${draft.id}", body.toString(), R.string.work_line_removed)
     }

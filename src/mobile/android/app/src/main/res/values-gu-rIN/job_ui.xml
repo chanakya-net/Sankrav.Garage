@@ -12,4 +12,13 @@
     <string name="ui_count">%1$s · %2$s</string>
     <string name="ui_next">આગળ</string>
     <string name="ui_cost">ખર્ચનો સારાંશ</string>
+    <string name="ui_due_today">આજે આપવાનું</string>
+    <plurals name="ui_days_overdue">
+        <item quantity="one">%1$s દિવસ મોડું</item>
+        <item quantity="other">%1$s દિવસ મોડું</item>
+    </plurals>
+    <plurals name="ui_due_in_days">
+        <item quantity="one">%1$s દિવસ બાકી</item>
+        <item quantity="other">%1$s દિવસ બાકી</item>
+    </plurals>
 </resources>

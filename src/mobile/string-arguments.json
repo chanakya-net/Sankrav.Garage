@@ -189,9 +189,6 @@
   "error_retry_after_seconds": [
     "seconds"
   ],
-  "jobs_history_times_in": [
-    "zone"
-  ],
   "alerts_kind_approval_answered": [
     "version",
     "approved",
@@ -227,5 +224,19 @@
   ],
   "photos_progress": [
     "count"
+  ],
+  "jobs_was_due": [
+    "date"
+  ],
+  "work_approval_count": [
+    "approved",
+    "total"
+  ],
+  "jobs_history_assigned_to": [
+    "name"
+  ],
+  "work_answer_progress": [
+    "answered",
+    "total"
   ]
 }

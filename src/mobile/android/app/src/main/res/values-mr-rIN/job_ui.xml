@@ -12,4 +12,13 @@
     <string name="ui_count">%1$s · %2$s</string>
     <string name="ui_next">पुढे</string>
     <string name="ui_cost">खर्चाचा सारांश</string>
+    <string name="ui_due_today">आज देय</string>
+    <plurals name="ui_days_overdue">
+        <item quantity="one">%1$s दिवस उशीर</item>
+        <item quantity="other">%1$s दिवस उशीर</item>
+    </plurals>
+    <plurals name="ui_due_in_days">
+        <item quantity="one">%1$s दिवस बाकी</item>
+        <item quantity="other">%1$s दिवस बाकी</item>
+    </plurals>
 </resources>

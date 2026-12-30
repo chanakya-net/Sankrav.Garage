@@ -165,7 +165,10 @@ internal fun JobDestination(
                     refresh()
                     if (tabs.work.matches(scope.workspace, scope.job)) tabs.work.contactsChanged()
                 }
-                val host = DocumentsHost(refresh, jobs::applyCurrent, { jobs.loseAccess(scope.job.id) }, customer)
+                val host =
+                    DocumentsHost(refresh, jobs::applyCurrent, { jobs.loseAccess(scope.job.id) }, customer) {
+                        if (jobs.state.value.selectedId == scope.job.id) jobs.selectTab(JobTab.Photos)
+                    }
                 DocumentsTab(tabs.documents, scope.workspace, scope.job, host, tabs.images(), photoCount)
             },
         )

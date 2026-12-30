@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">നില അനുസരിച്ച് അരിക്കുക</string>
     <string name="jobs_filter_active">നടന്നുകൊണ്ടിരിക്കുന്ന ജോലികൾ</string>
     <string name="jobs_filter_all">എല്ലാ ജോലികളും</string>
-    <string name="jobs_assigned_to_me">എന്റെ ജോലികൾ മാത്രം</string>
     <string name="jobs_opened_at">%1$s-ന് തുറന്നു</string>
     <string name="jobs_unassigned">ആർക്കും ഏൽപ്പിച്ചിട്ടില്ല</string>
     <string name="jobs_ageing">%1$s ദിവസമായി തുറന്നിരിക്കുന്നു</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">ഉപഭോക്താവിനുള്ള കുറിപ്പ്</string>
     <string name="work_record_used">ഉപയോഗിച്ചത് രേഖപ്പെടുത്തുക</string>
     <string name="work_correction">തിരുത്തൽ</string>
-    <string name="work_correction_reason">തിരുത്തൽ എന്തുകൊണ്ട് വേണം</string>
     <string name="work_used_note">കുറിപ്പ് (ഓപ്ഷണൽ)</string>
     <string name="work_save_used">സേവ് ചെയ്യുക</string>
     <string name="work_entry_kind_used">%1$s %2$s ഉപയോഗിച്ചു</string>
     <string name="work_entry_kind_correction">%1$s %2$s തിരുത്തി</string>
-    <string name="work_used_on_declined_confirm">ഉപഭോക്താവ് ഈ പണി നിരസിച്ചതാണ്. എങ്കിലും ഉപയോഗിച്ചതായി രേഖപ്പെടുത്തട്ടെ? മാനേജർമാർക്ക് അലേർട്ട് പോകും.</string>
-    <string name="work_record_anyway">എങ്കിലും രേഖപ്പെടുത്തുക</string>
     <string name="work_cancel">റദ്ദാക്കുക</string>
     <string name="work_line_added">ലൈൻ ചേർത്തു.</string>
     <string name="work_line_saved">ലൈൻ സേവ് ചെയ്തു.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">എങ്ങനെ</string>
     <string name="work_approve">അംഗീകരിക്കുക</string>
     <string name="work_decline">നിരസിക്കുക</string>
-    <string name="work_evidence_note">കുറിപ്പ്, ഉദാ. കോൾ ചെയ്ത സമയം (ഓപ്ഷണൽ)</string>
     <string name="work_save_approval">അംഗീകാരം സേവ് ചെയ്യുക</string>
     <string name="work_request_status_sent">ലിങ്ക് അയച്ചു</string>
     <string name="work_request_status_opened">ഉപഭോക്താവ് ലിങ്ക് തുറന്നു</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">നീക്കം ചെയ്യുക</string>
     <string name="work_remove_favourite_confirm">ഈ ഇഷ്ടം നീക്കം ചെയ്യട്ടെ? ജോബുകളിൽ ഇതിനകമുള്ള ലൈനുകൾ അതുപോലെ തുടരും.</string>
     <string name="work_no_favourites">ഇതുവരെ ഇഷ്ടങ്ങളൊന്നുമില്ല.</string>
-    <string name="work_declined_warning">ഉപഭോക്താവ് ഇത് നിരസിച്ചു. ഈ പണി ചെയ്യരുത്.</string>
     <string name="work_customer_comment">ഉപഭോക്താവിന്റെ അഭിപ്രായം</string>
     <string name="work_entry_on_declined">നിരസിച്ച പണിയിൽ</string>
     <string name="work_no_phone_for_approval">അംഗീകാര പേജ് ഉപഭോക്താവിന്റെ ഫോൺ നമ്പർ പരിശോധിക്കും, സേവ് ചെയ്ത നമ്പർ ഉപയോഗിക്കാനാവില്ല. അംഗീകാര ലിങ്ക് അയയ്ക്കാൻ ഫോൺ നമ്പർ ശരിയാക്കുക, അല്ലെങ്കിൽ ഫോണിലോ നേരിട്ടോ കിട്ടിയ മറുപടി രേഖപ്പെടുത്തുക.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">വിവരണം നൽകുക.</string>
     <string name="error_line_invalid_price">വില പരിശോധിക്കുക.</string>
     <string name="error_line_invalid_quantity">അളവ് പരിശോധിക്കുക.</string>
-    <string name="error_line_invalid_reason">എന്തിന് ആവശ്യമാണെന്നും ചെയ്തില്ലെങ്കിൽ എന്ത് സംഭവിക്കുമെന്നും, രണ്ടും 10 മുതൽ 500 വരെ അക്ഷരങ്ങൾ ആയിരിക്കണം.</string>
     <string name="error_line_invalid_unit">യൂണിറ്റ് പരിശോധിക്കുക.</string>
     <string name="error_line_not_found">ലൈൻ കണ്ടെത്തിയില്ല.</string>
     <string name="error_line_prices_hidden">നിങ്ങളുടെ റോളിന് വില മറച്ചിരിക്കുന്നു.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">ഇത് ബിൽ (ഇൻവോയ്‌സ്) അല്ല</string>
     <string name="documents_language_label">രേഖയുടെ ഭാഷ</string>
     <string name="documents_choose_photos">രസീതിനായി ഫോട്ടോകൾ തിരഞ്ഞെടുക്കുക (%1$s / %2$s)</string>
-    <string name="documents_no_photos_yet">അപ്‌ലോഡ് ചെയ്ത ഫോട്ടോകളില്ല. ഫോട്ടോകളില്ലാതെയും രസീത് സംരക്ഷിക്കാം.</string>
     <string name="documents_preview_button">രസീത് പ്രിവ്യൂ</string>
     <string name="documents_save_version_button">രസീത് പതിപ്പ് സംരക്ഷിക്കുക</string>
     <string name="documents_version_saved">രസീത് പതിപ്പ് %1$s സംരക്ഷിച്ചു.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">റദ്ദാക്കി</string>
     <string name="sso_owner_retry">പരിശോധന പൂർത്തിയായില്ല. വർക്ക്‌ഷോപ്പ് വിവരങ്ങൾ ഇവിടെയുണ്ട്. വീണ്ടും ശ്രമിക്കുക.</string>
     <string name="sso_switch_cancelled">വർക്ക്‌ഷോപ്പ് മാറ്റം റദ്ദാക്കി. നിങ്ങൾ പഴയ വർക്ക്‌ഷോപ്പിൽ തന്നെയാണ്.</string>
-    <string name="work_favourites_short">ഇഷ്ടങ്ങൾ</string>
     <string name="back">മുമ്പത്തെ</string>
     <string name="font_licenses">ഫോണ്ട് ലൈസൻസുകൾ</string>
     <string name="palette_default">ഡീഫോൾട്ട്</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">പുതുക്കാനായില്ല. ഈ പട്ടിക പഴയതായിരിക്കാം.</string>
     <string name="jobs_pick_job_title">ഒരു ജോലി തിരഞ്ഞെടുക്കുക</string>
     <string name="jobs_pick_job_body">അതിന്റെ വിവരങ്ങൾ ഇവിടെ തുറക്കും.</string>
-    <string name="jobs_history_times_in">സമയം %1$s അനുസരിച്ച്</string>
     <string name="alerts_kind_approval_answered">%2$s അംഗീകരിച്ചും %3$s നിരസിച്ചും ഉപഭോക്താവ് എസ്റ്റിമേറ്റ് v%1$s ന് മറുപടി നൽകി</string>
     <string name="auth_session_not_saved">ഈ ഫോണിന് നിങ്ങളെ സുരക്ഷിതമായി സൈൻ ഇൻ ചെയ്ത നിലയിൽ നിലനിർത്താനായില്ല. വീണ്ടും സൈൻ ഇൻ ചെയ്യുക.</string>
     <string name="workshop_checking">നിങ്ങളുടെ വർക്ക്ഷോപ്പ് സൃഷ്ടിച്ചോ എന്ന് പരിശോധിക്കുന്നു…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s പൂർത്തിയായി</string>
     <string name="photos_saved_short">ഫോണിൽ സൂക്ഷിച്ചു</string>
     <string name="photos_single">1 ഫോട്ടോ</string>
+    <string name="jobs_mine">എന്റെത്</string>
+    <string name="jobs_was_due">%1$s-ന് നൽകേണ്ടതായിരുന്നു</string>
+    <string name="work_line_name">പേര്</string>
+    <string name="work_total_price">ആകെ വില (₹)</string>
+    <string name="work_optional_notes">ഉപഭോക്താവിനുള്ള കുറിപ്പുകൾ (ഐച്ഛികം)</string>
+    <string name="work_total_split">യൂണിറ്റ് വില പൂർണ്ണ പൈസയിൽ വരുന്ന ആകെ വില നൽകുക.</string>
+    <string name="work_corrected_quantity">തിരുത്തിയ അളവ്</string>
+    <string name="work_approval_history">അംഗീകാര ചരിത്രം</string>
+    <string name="work_approval_count">%2$s ൽ %1$s അംഗീകരിച്ചു</string>
+    <string name="work_decisions">തീരുമാനങ്ങൾ</string>
+    <string name="work_link_pending">അംഗീകാര ലിങ്കിന് മറുപടി ലഭിച്ചിട്ടില്ല</string>
+    <string name="error_line_invalid_reason">ഓരോ കുറിപ്പിലും പരമാവധി 500 അക്ഷരങ്ങൾ എഴുതുക.</string>
+    <string name="documents_share_short">രസീത് പങ്കിടുക</string>
+    <string name="jobs_history_assigned_to">%1$s-ന് നൽകി</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">അനുമതിയില്ലാതെ ഉപയോഗം കുറയ്ക്കാൻ മാത്രമേ കഴിയൂ.</string>
 </resources>

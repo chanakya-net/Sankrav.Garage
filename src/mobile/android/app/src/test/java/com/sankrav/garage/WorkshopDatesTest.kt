@@ -22,7 +22,8 @@ internal class WorkshopDatesTest {
         assertEquals("17 Dec 2026, 20:45 UTC", WorkshopDates.formatInstant(instant, "Not/AZone", english))
         assertEquals("18 Dec, 02:15", WorkshopDates.formatShort(instant, "Asia/Kolkata", english))
         assertEquals("18 Dec 2026, 02:15", WorkshopDates.formatStamp(instant, "Asia/Kolkata", english))
-        assertEquals("India Standard Time", WorkshopDates.zoneName("Asia/Kolkata", english))
+        assertEquals("18 Dec 2026", WorkshopDates.historyDay(instant, "Asia/Kolkata", english))
+        assertEquals("02:15", WorkshopDates.historyTime(instant, "Asia/Kolkata", english))
     }
 
     @Test
@@ -54,6 +55,19 @@ internal class WorkshopDatesTest {
         val now = Instant.parse("2026-12-17T20:45:00Z")
         assertEquals(LocalDate.of(2026, 12, 18), WorkshopDates.today("Asia/Kolkata", now))
         assertEquals(LocalDate.of(2026, 12, 17), WorkshopDates.today("UTC", now))
+    }
+
+    @Test
+    fun handoverCountdownUsesWorkshopCalendarDays() {
+        val now = Instant.parse(instant)
+        val due = LocalDate.of(2026, 12, 18)
+        val zone = "Asia/Kolkata"
+        assertEquals(-5L, WorkshopDates.handoverDays(due.minusDays(5), JobStatus.InProgress, zone, now))
+        assertEquals(0L, WorkshopDates.handoverDays(due, JobStatus.Open, zone, now))
+        assertEquals(1L, WorkshopDates.handoverDays(due, JobStatus.Open, "UTC", now))
+        assertEquals(3L, WorkshopDates.handoverDays(due.plusDays(3), JobStatus.Open, zone, now))
+        assertEquals(null, WorkshopDates.handoverDays(null, JobStatus.Open, zone, now))
+        assertEquals(null, WorkshopDates.handoverDays(due, JobStatus.WorkComplete, zone, now))
     }
 
     @Test

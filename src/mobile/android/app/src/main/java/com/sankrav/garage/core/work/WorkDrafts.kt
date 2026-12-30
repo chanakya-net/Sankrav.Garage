@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.math.RoundingMode
 
 internal sealed interface WorkDraft
 
@@ -17,8 +18,38 @@ internal data class ItemDraft(
     val impact: String = "",
     val quantity: String = "1",
     val favouriteId: String? = null,
+    val enteredTotal: String? = null,
 ) {
-    val paise: Long? get() = MoneyMath.parseRupees(price)
+    // Preserve the original unit rate when opening a saved line or picking a favourite.
+    val totalInput: String
+        get() {
+            enteredTotal?.let { return it }
+            val rate = MoneyMath.parseRupees(price) ?: return ""
+            return MoneyMath.rupeesInput(MoneyMath.lineTotalPaise(planned ?: java.math.BigDecimal.ONE, rate))
+        }
+
+    private val proposedRate: Long?
+        get() {
+            val total = enteredTotal ?: return MoneyMath.parseRupees(price)
+            val amount = MoneyMath.parseLineTotal(total) ?: return null
+            val count = planned ?: return null
+            return amount
+                .toBigDecimal()
+                .divide(count, 0, RoundingMode.HALF_UP)
+                .longValueExact()
+                .takeIf { it <= MoneyMath.MAX_PAISE }
+        }
+
+    val rateInRange get() = proposedRate != null
+
+    val paise: Long?
+        get() {
+            val rate = proposedRate ?: return null
+            val total = enteredTotal ?: return rate
+            // The API stores whole paise per unit. Never silently change the entered bill.
+            return rate.takeIf { MoneyMath.lineTotalPaise(planned ?: return null, rate) == MoneyMath.parseLineTotal(total) }
+        }
+
     val planned get() = MoneyMath.parseQuantity(quantity)?.takeIf { it.signum() > 0 }
     val validReasons get() = validReason(reason) && validReason(impact)
 
@@ -28,7 +59,7 @@ internal data class ItemDraft(
     ): Boolean =
         kind in setOf("Labour", "Part") &&
             description.trim().length in 1..200 && unit.trim().length in 1..16 && validReasons &&
-            (favourite || planned != null) && (!showPrice || (!favourite && price.isBlank()) || paise != null)
+            (favourite || planned != null) && (!showPrice || (!favourite && (enteredTotal ?: price).isBlank()) || paise != null)
 
     fun linked(
         favourites: List<FavouriteDto>,
@@ -49,8 +80,9 @@ internal data class ItemDraft(
             put("kind", kind)
             put("description", description.trim())
             put("unit", unit.trim())
-            put("reasonNeeded", reason.trim().ifEmpty { null })
-            put("impactIfNotDone", impact.trim().ifEmpty { null })
+            // A linked favourite supplies defaults for omitted notes. Send an explicit clear instead.
+            put("reasonNeeded", reason.trim().takeIf { it.isNotEmpty() || favouriteId != null })
+            put("impactIfNotDone", impact.trim().takeIf { it.isNotEmpty() || favouriteId != null })
             if (showPrice) put("unitPricePaise", paise)
             if (revision != null) {
                 put("quantity", planned?.toPlainString())
@@ -70,12 +102,13 @@ internal data class ItemDraft(
         if (price != original.price) price else current.price,
         if (reason != original.reason) reason else current.reason,
         if (impact != original.impact) impact else current.impact,
-        if (quantity != original.quantity) quantity else current.quantity,
+        if (quantity != original.quantity || enteredTotal != original.enteredTotal) quantity else current.quantity,
         if (favouriteId != original.favouriteId) favouriteId else current.favouriteId,
+        if (enteredTotal != original.enteredTotal) enteredTotal else current.enteredTotal,
     )
 
     companion object {
-        fun validReason(value: String) = value.isBlank() || value.trim().length in 10..500
+        fun validReason(value: String) = value.trim().length <= 500
 
         fun line(
             line: JobLineDto,
@@ -107,11 +140,18 @@ internal data class ItemDraft(
 }
 
 internal data class ItemEditor(
-    val original: ItemDraft = ItemDraft(),
+    val original: ItemDraft = ItemDraft(unit = "pc"),
     val item: ItemDraft = original,
     val lineId: String? = null,
     val picking: Boolean = false,
-) : WorkDraft
+) : WorkDraft {
+    fun unitFor(kind: String): String =
+        when {
+            kind == original.kind && lineId != null -> original.unit
+            kind == "Part" -> "pc"
+            else -> "job"
+        }
+}
 
 internal data class RemoveItem(
     val id: String,
@@ -119,12 +159,46 @@ internal data class RemoveItem(
 
 internal data class EntryDraft(
     val lineId: String,
-    val correction: Boolean,
+    val correctedFrom: String? = null,
     val quantity: String = "",
     val reason: String = "",
-    val confirmed: Boolean = false,
+    val suggested: Boolean = false,
 ) : WorkDraft {
-    val amount get() = MoneyMath.parseQuantity(quantity)
+    companion object {
+        private val CORRECTED_TOTAL = Regex("""-?\d{1,18}(?:\.\d{1,3})?""")
+
+        fun correction(line: JobLineDto) = EntryDraft(line.id, correctedFrom = line.usedQuantity, quantity = line.usedQuantity)
+
+        fun usage(line: JobLineDto) = EntryDraft(line.id, suggested = true).refresh(line)
+    }
+
+    // Entries add to the running quantity. Recalculate untouched suggestions after a refresh.
+    fun refresh(line: JobLineDto): EntryDraft {
+        if (line.id != lineId) return this
+        if (correction && correctedFrom != line.usedQuantity) return correction(line).copy(reason = reason)
+        if (!suggested) return this
+        val planned = MoneyMath.parseQuantity(line.plannedQuantity)
+        val used = line.usedQuantity.toBigDecimalOrNull()
+        val remaining = if (planned != null && used != null && used.signum() >= 0) planned - used else null
+        val value = if (remaining != null && remaining.signum() > 0) remaining.stripTrailingZeros().toPlainString() else ""
+        return copy(quantity = value)
+    }
+
+    val correction get() = correctedFrom != null
+
+    // The form edits the final total. The ledger accepts only the signed difference.
+    val amount
+        get() =
+            if (correctedFrom == null) {
+                MoneyMath.parseQuantity(quantity)
+            } else {
+                // The per-entry limit applies to the signed change, not the sum of past entries.
+                val value = quantity.trim().takeIf { CORRECTED_TOTAL.matches(it) }?.toBigDecimalOrNull()
+                val before = correctedFrom.toBigDecimalOrNull()
+                val delta = if (value == null || before == null) null else value - before
+                delta?.let { MoneyMath.parseQuantity(it.stripTrailingZeros().toPlainString()) }
+            }
+
     val kind get() = if (correction) "Correction" else "Used"
 
     fun negative(line: JobLineDto): Boolean {
@@ -137,9 +211,10 @@ internal data class EntryDraft(
         val delta = amount ?: return false
         return !negative(line) && reason.trim().length <= 300 &&
             if (correction) {
-                delta.signum() != 0 && reason.trim().length >= 3
+                line.canCorrectUsage && correctedFrom == line.usedQuantity && delta.signum() != 0 &&
+                    (delta.signum() < 0 || line.canRecordUsage)
             } else {
-                delta.signum() > 0 && (!line.declined || confirmed)
+                line.canRecordUsage && delta.signum() > 0
             }
     }
 
@@ -149,7 +224,7 @@ internal data class EntryDraft(
             put("quantity", amount?.toPlainString())
             put("kind", kind)
             put("reason", reason.trim().ifEmpty { null })
-            put("confirmDeclined", confirmed)
+            put("confirmDeclined", false)
         }
 }
 

@@ -18,6 +18,7 @@ internal class DocumentsHost(
     val applyDetail: (JobDetailDto) -> Unit,
     val lost: () -> Unit,
     val customerChanged: () -> Unit,
+    val openPhotos: () -> Unit = {},
 )
 
 /** The receipt being prepared. [selected] keeps the order staff chose; preview and save send exactly this order. */

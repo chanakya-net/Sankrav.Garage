@@ -87,13 +87,15 @@ internal class JobWorkFailuresTest {
     }
 
     @Test
-    fun negativeTotalReloadsCurrentUseAndRetainsCorrectionForEditing() {
-        val draft = EntryDraft("line", correction = true, quantity = "-0.5", reason = "Duplicate")
-        val updated = work.copy(revision = 3, lines = listOf(line.copy(usedQuantity = "0.25")))
-        harness(json(400, """{"code":"Work.NegativeTotal"}"""), refreshed = updated).use { h ->
+    fun negativeTotalReloadsCurrentUseAndResetsCorrection() {
+        val approved = line.copy(status = "Covered")
+        val initial = work.copy(lines = listOf(approved))
+        val draft = EntryDraft.correction(approved).copy(quantity = "0")
+        val updated = work.copy(revision = 3, lines = listOf(approved.copy(usedQuantity = "0.25")))
+        harness(json(400, """{"code":"Work.NegativeTotal"}"""), initial, updated).use { h ->
             val model = submit(h, draft)
             assertEquals(R.string.error_work_negative_total, model.state.error)
-            assertEquals(draft, model.state.draft)
+            assertEquals(EntryDraft.correction(updated.lines.single()), model.state.draft)
             assertEquals(updated, model.state.rules?.work)
             assertFalse(model.state.review)
             h.act { model.save("en") }
@@ -114,7 +116,7 @@ internal class JobWorkFailuresTest {
     }
 
     @Test
-    fun estimateReasonsMissingHighlightsServerChanges() {
+    fun olderServerReasonErrorRefreshesWithoutBlockingRetry() {
         val first = work.copy(estimates = emptyList())
         val updated = first.copy(lines = listOf(line.copy(reasonNeeded = null)))
         harness(json(400, """{"code":"Estimate.ReasonsMissing"}"""), first, updated).use { h ->
@@ -122,9 +124,8 @@ internal class JobWorkFailuresTest {
             h.act { model.estimate("te") }
             h.waitFor { !model.state.busy }
             assertEquals(R.string.error_estimate_reasons_missing, model.state.error)
-            assertEquals(setOf(line.id), model.state.rules?.missing)
+            assertEquals(emptySet<String>(), model.state.rules?.missing)
             assertTrue(model.state.pending.isEmpty())
-            h.act { model.estimate("te") }
             assertEquals(1, writes.get())
         }
     }

@@ -179,8 +179,12 @@ internal class StageThreeScreensTest {
             }
         val model = DocumentsModel(api(fixture), fixture.session, services.journal, services.pdfs)
         val job = garageJson.decodeFromString<JobDetailDto>(shownDetail())
-        val host = DocumentsHost({}, {}, {}, {})
+        var openedPhotos = false
+        val host = DocumentsHost({}, {}, {}, {}) { openedPhotos = true }
         frame { DocumentsTab(model, fixture.workspace, job, host, services.photos.images) }
+        waitFor("receipt-add-photo")
+        compose.onNodeWithTag("receipt-add-photo").performClick()
+        compose.runOnIdle { assertEquals(true, openedPhotos) }
         waitFor("version-1")
         waitFor("link-row")
         shot("documents-phone-light")

@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">స్థితి ఫిల్టర్</string>
     <string name="jobs_filter_active">నడుస్తున్న జాబ్‌లు</string>
     <string name="jobs_filter_all">అన్ని జాబ్‌లు</string>
-    <string name="jobs_assigned_to_me">నా జాబ్‌లు మాత్రమే</string>
     <string name="jobs_opened_at">%1$sన తెరిచారు</string>
     <string name="jobs_unassigned">ఎవరికీ కేటాయించలేదు</string>
     <string name="jobs_ageing">%1$s రోజులుగా తెరిచి ఉంది</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">కస్టమర్ నోట్</string>
     <string name="work_record_used">వాడినది నమోదు చేయి</string>
     <string name="work_correction">సవరణ</string>
-    <string name="work_correction_reason">సవరణ ఎందుకు అవసరం</string>
     <string name="work_used_note">నోట్ (ఐచ్ఛికం)</string>
     <string name="work_save_used">సేవ్ చేయి</string>
     <string name="work_entry_kind_used">%1$s %2$s వాడారు</string>
     <string name="work_entry_kind_correction">%1$s %2$s సవరించారు</string>
-    <string name="work_used_on_declined_confirm">కస్టమర్ ఈ పనిని తిరస్కరించారు. అయినా వాడినట్లు నమోదు చేయాలా? మేనేజర్లకు అలర్ట్ వెళ్తుంది.</string>
-    <string name="work_record_anyway">అయినా నమోదు చేయి</string>
     <string name="work_cancel">రద్దు చేయి</string>
     <string name="work_line_added">లైన్ చేర్చారు.</string>
     <string name="work_line_saved">లైన్ సేవ్ అయింది.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">ఎలా</string>
     <string name="work_approve">ఆమోదించు</string>
     <string name="work_decline">తిరస్కరించు</string>
-    <string name="work_evidence_note">నోట్, ఉదా. కాల్ చేసిన సమయం (ఐచ్ఛికం)</string>
     <string name="work_save_approval">ఆమోదం సేవ్ చేయి</string>
     <string name="work_request_status_sent">లింక్ పంపాం</string>
     <string name="work_request_status_opened">కస్టమర్ లింక్ తెరిచారు</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">తొలగించు</string>
     <string name="work_remove_favourite_confirm">ఈ ఇష్టమైనదాన్ని తొలగించాలా? జాబ్‌లలో ఉన్న లైన్లు అలాగే ఉంటాయి.</string>
     <string name="work_no_favourites">ఇంకా ఇష్టమైనవి లేవు.</string>
-    <string name="work_declined_warning">కస్టమర్ దీన్ని తిరస్కరించారు. ఈ పని చేయవద్దు.</string>
     <string name="work_customer_comment">కస్టమర్ వ్యాఖ్య</string>
     <string name="work_entry_on_declined">తిరస్కరించిన పనిపై</string>
     <string name="work_no_phone_for_approval">ఆమోద పేజీ కస్టమర్ ఫోన్ నంబర్‌ను తనిఖీ చేస్తుంది, సేవ్ చేసిన నంబర్‌ను వాడలేము. ఆమోద లింక్ పంపడానికి ఫోన్ నంబర్ సరిచేయండి, లేదా ఫోన్‌లో లేదా నేరుగా వచ్చిన సమాధానాన్ని నమోదు చేయండి.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">వివరణ ఇవ్వండి.</string>
     <string name="error_line_invalid_price">ధర చూడండి.</string>
     <string name="error_line_invalid_quantity">పరిమాణం చూడండి.</string>
-    <string name="error_line_invalid_reason">ఎందుకు అవసరమో, చేయకపోతే ఏమవుతుందో రెండూ 10 నుండి 500 అక్షరాలు ఉండాలి.</string>
     <string name="error_line_invalid_unit">యూనిట్ చూడండి.</string>
     <string name="error_line_not_found">లైన్ దొరకలేదు.</string>
     <string name="error_line_prices_hidden">మీ పాత్రకు ధరలు దాచారు.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">ఇది బిల్లు (ఇన్‌వాయిస్) కాదు</string>
     <string name="documents_language_label">పత్రం భాష</string>
     <string name="documents_choose_photos">రసీదు కోసం ఫోటోలను ఎంచుకోండి (%1$s / %2$s)</string>
-    <string name="documents_no_photos_yet">అప్‌లోడ్ చేసిన ఫోటోలు లేవు. ఫోటోలు లేకుండానే రసీదు సేవ్ చేయవచ్చు.</string>
     <string name="documents_preview_button">రసీదు ప్రివ్యూ</string>
     <string name="documents_save_version_button">రసీదు వెర్షన్ సేవ్ చేయి</string>
     <string name="documents_version_saved">రసీదు వెర్షన్ %1$s సేవ్ చేయబడింది.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">రద్దయింది</string>
     <string name="sso_owner_retry">ధృవీకరణ పూర్తి కాలేదు. మీ వర్క్‌షాప్ వివరాలు ఇక్కడే ఉన్నాయి. మళ్లీ ప్రయత్నించండి.</string>
     <string name="sso_switch_cancelled">వర్క్‌షాప్ మార్పు రద్దయింది. మీరు ఇంకా పాత వర్క్‌షాప్‌లోనే ఉన్నారు.</string>
-    <string name="work_favourites_short">ఇష్టమైనవి</string>
     <string name="back">మునుపటి</string>
     <string name="font_licenses">ఫాంట్ లైసెన్స్‌లు</string>
     <string name="palette_default">డీఫాల్ట్</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">రిఫ్రెష్ కాలేదు. ఈ జాబితా పాతది కావచ్చు.</string>
     <string name="jobs_pick_job_title">ఒక జాబ్ ఎంచుకోండి</string>
     <string name="jobs_pick_job_body">దాని వివరాలు ఇక్కడ తెరుచుకుంటాయి.</string>
-    <string name="jobs_history_times_in">సమయం %1$s ప్రకారం</string>
     <string name="alerts_kind_approval_answered">కస్టమర్ %2$s ఆమోదించి, %3$s తిరస్కరించి ఎస్టిమేట్ v%1$sకి సమాధానం ఇచ్చారు</string>
     <string name="auth_session_not_saved">ఈ ఫోన్ మిమ్మల్ని సురక్షితంగా సైన్ ఇన్‌లో ఉంచలేకపోయింది. మళ్లీ సైన్ ఇన్ చేయండి.</string>
     <string name="workshop_checking">మీ వర్క్‌షాప్ సృష్టించబడిందో లేదో తనిఖీ చేస్తున్నాం…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s పూర్తయ్యాయి</string>
     <string name="photos_saved_short">ఫోన్‌లో సేవ్ అయింది</string>
     <string name="photos_single">1 ఫోటో</string>
+    <string name="jobs_mine">నావి</string>
+    <string name="jobs_was_due">%1$sన ఇవ్వాల్సింది</string>
+    <string name="work_line_name">పేరు</string>
+    <string name="work_total_price">మొత్తం ధర (₹)</string>
+    <string name="work_optional_notes">కస్టమర్ గమనికలు (ఐచ్ఛికం)</string>
+    <string name="work_total_split">ఒక్కో యూనిట్ ధర పూర్తి పైసల్లో వచ్చేలా మొత్తం ధర ఇవ్వండి.</string>
+    <string name="work_corrected_quantity">సవరించిన పరిమాణం</string>
+    <string name="work_approval_history">ఆమోదాల చరిత్ర</string>
+    <string name="work_approval_count">%2$s లో %1$s ఆమోదించారు</string>
+    <string name="work_decisions">నిర్ణయాలు</string>
+    <string name="work_link_pending">ఆమోద లింక్‌కు సమాధానం రావాలి</string>
+    <string name="error_line_invalid_reason">ఒక్కో గమనికలో గరిష్ఠంగా 500 అక్షరాలు రాయండి.</string>
+    <string name="documents_share_short">రసీదు పంచండి</string>
+    <string name="jobs_history_assigned_to">%1$sకి అప్పగించారు</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">అనుమతి లేకుండా వినియోగాన్ని తగ్గించడం మాత్రమే సాధ్యం.</string>
 </resources>

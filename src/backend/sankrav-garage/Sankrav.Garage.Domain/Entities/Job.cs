@@ -250,7 +250,20 @@ public sealed class Job
     public ErrorOr<JobChange> RecordExternalChange(JobEventKind kind, List<JobFieldChange> changes, Guid? memberId, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        return IsWorkLocked ? GarageErrors.Job.Closed : Commit(kind, changes, memberId, now);
+        if (IsWorkLocked)
+        {
+            return GarageErrors.Job.Closed;
+        }
+
+        // The answer and the reason it resolved belong to one revision, including online answers.
+        if (kind == JobEventKind.ApprovalRecorded && DelayReason == JobDelayReason.WaitingForApproval
+            && ApprovalState is JobApprovalState.None or JobApprovalState.CustomerDeclinedSome)
+        {
+            JobFieldChange.Track(changes, "delayReason", DelayReason.ToString(), JobDelayReason.None.ToString());
+            DelayReason = JobDelayReason.None;
+        }
+
+        return Commit(kind, changes, memberId, now);
     }
 
     /// <summary>Stores the coverage check's answer. Returns true when it changed.</summary>

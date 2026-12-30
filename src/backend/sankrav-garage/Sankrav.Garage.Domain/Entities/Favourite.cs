@@ -77,13 +77,13 @@ public sealed class Favourite
         UpdatedAt = now;
     }
 
-    /// <summary>The line a favourite becomes: its own wording, unless staff typed their own for this car.</summary>
+    /// <summary>Null requests the default wording. An explicit empty field clears the note for this car.</summary>
     public JobLineInput ToLineInput(decimal quantity, string? reason, string? impact) =>
         new(
             Kind,
             Description,
-            string.IsNullOrWhiteSpace(reason) ? ReasonNeeded : reason,
-            string.IsNullOrWhiteSpace(impact) ? ImpactIfNotDone : impact,
+            reason ?? ReasonNeeded,
+            impact ?? ImpactIfNotDone,
             Unit,
             quantity,
             UnitPricePaise);

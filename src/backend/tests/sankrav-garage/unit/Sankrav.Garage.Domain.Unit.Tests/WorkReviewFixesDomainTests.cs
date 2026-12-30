@@ -17,6 +17,25 @@ public sealed class WorkReviewFixesDomainTests
     private static readonly Guid WorkshopId = Guid.NewGuid();
     private static readonly JobActor Adviser = new(Guid.NewGuid(), WorkshopRole.Adviser);
 
+    [Theory]
+    [InlineData(JobApprovalState.None, JobDelayReason.WaitingForApproval, JobDelayReason.None)]
+    [InlineData(JobApprovalState.CustomerDeclinedSome, JobDelayReason.WaitingForApproval, JobDelayReason.None)]
+    [InlineData(JobApprovalState.WaitingForApproval, JobDelayReason.WaitingForApproval, JobDelayReason.WaitingForApproval)]
+    [InlineData(JobApprovalState.CustomerDeclinedSome, JobDelayReason.WaitingForParts, JobDelayReason.WaitingForParts)]
+    public void ApprovalAnswerOnlyClearsResolvedDelay(JobApprovalState state, JobDelayReason before, JobDelayReason expected)
+    {
+        var job = OpenJob();
+        var change = job.ChangeStatus(job.Revision, JobWorkStatus.InProgress, before, Adviser, Wednesday);
+        Assert.False(change.IsError);
+        job.SetApprovalState(state);
+        var revision = job.Revision;
+        var result = job.RecordExternalChange(
+            JobEventKind.ApprovalRecorded, [new JobFieldChange("approval", null, "Approved")], null, Wednesday);
+        Assert.False(result.IsError);
+        Assert.Equal(expected, job.DelayReason);
+        Assert.Equal(revision + 1, job.Revision);
+    }
+
     [Fact]
     public void Completion_DeclinedLineWithWorkRecorded_BlocksWithTheLineId()
     {
@@ -95,6 +114,21 @@ public sealed class WorkReviewFixesDomainTests
 
         Assert.False(fits.IsError);
         Assert.Equal("Approval.InvalidEvidenceNote", tooLong.FirstError.Code);
+    }
+
+    [Fact]
+    public void CorrectionAllowsOptionalNotesAndRequiresANonzeroChange()
+    {
+        var line = Line(OpenJob(), "Filter", 1, 100);
+        var input = new WorkEntryInput(Guid.NewGuid(), line.Id, -1, WorkEntryKind.Correction, null);
+        var entry = WorkEntry.Create(line, input, Adviser.MemberId, false, Wednesday).Value;
+
+        Assert.Null(entry.Reason);
+        Assert.True(entry.HasSameContent(input with { Reason = " " }, Adviser.MemberId));
+        Assert.False(WorkEntry.Create(line, input with { Reason = "A" }, Adviser.MemberId, false, Wednesday).IsError);
+        Assert.True(WorkEntry.Create(line, input with { Quantity = 0 }, Adviser.MemberId, false, Wednesday).IsError);
+        var tooLong = input with { Reason = new string('a', WorkEntry.ReasonMaxLength + 1) };
+        Assert.True(WorkEntry.Create(line, tooLong, Adviser.MemberId, false, Wednesday).IsError);
     }
 
     private static Job OpenJob()

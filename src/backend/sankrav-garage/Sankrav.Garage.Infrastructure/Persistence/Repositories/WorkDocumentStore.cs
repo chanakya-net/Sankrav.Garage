@@ -113,13 +113,6 @@ internal sealed class WorkDocumentStore(
             previous?.Version,
             previousLines));
 
-        // Every line the customer will be asked about must say why it is needed and what happens without it
-        // (S5-2). Checked when the version is frozen, so no estimate that cannot be sent is ever made.
-        if (built.Lines.Any(l => l.NeedsApproval && !JobLine.HasReasons(l.ReasonNeeded, l.ImpactIfNotDone)))
-        {
-            return GarageErrors.Estimate.ReasonsMissing;
-        }
-
         var version = NewVersion(input, documentId, DocumentKind.Estimate, (previous?.Version ?? 0) + 1, built.Content);
         await SaveEstimateAsync(job, version, built, input, cancellationToken);
         return await RecordAsync(scope, job, version, FrozenDocumentContent.ForEstimate(built.Content), false, cancellationToken);

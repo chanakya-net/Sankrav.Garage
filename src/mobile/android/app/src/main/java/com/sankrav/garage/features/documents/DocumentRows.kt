@@ -17,8 +17,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -30,12 +31,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -44,22 +45,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import com.sankrav.garage.R
-import com.sankrav.garage.core.documents.DocumentKind
 import com.sankrav.garage.core.documents.DocumentRules
-import com.sankrav.garage.core.documents.DocumentVersionDto
-import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.core.photos.imageUrl
-import com.sankrav.garage.core.text.WorkshopDates
+import com.sankrav.garage.core.ui.ConfirmDialog
+import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.OptionSheet
 import com.sankrav.garage.core.ui.PrimaryButton
 import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Scale
+import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 import java.util.Locale
 
 /** Create an intake receipt: language, lazy horizontal photo strip, then native preview/share actions. */
@@ -69,6 +69,7 @@ internal fun ReceiptSection(
     state: DocumentsState,
     images: ImageLoader,
     waitingPhotos: Int?,
+    openPhotos: () -> Unit,
 ) {
     val receipt = state.receipt ?: return
     if (!model.desk) return
@@ -79,61 +80,88 @@ internal fun ReceiptSection(
         color = scheme.surfaceContainerLowest,
         border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(Scale.gap), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(Scale.xs),
-                itemVerticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.documents_intake_receipt_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = scheme.onSurface,
-                )
-                Text(
-                    stringResource(R.string.documents_not_an_invoice),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
+        Column(
+            Modifier.fillMaxWidth().padding(start = Scale.field, top = Scale.xs, end = Scale.field, bottom = Scale.field),
+            verticalArrangement = Arrangement.spacedBy(Scale.xs),
+        ) {
+            ReceiptHeader(receipt.language, model)
             if (!model.canCreate) {
                 Text(stringResource(R.string.documents_receipt_locked), color = scheme.onSurfaceVariant)
                 return@Column
             }
-            LanguagePicker(receipt.language, model::setLanguage)
-            PhotoChooser(model, state, images)
-            if (model.firstReceipt) FirstReceiptNote(model, waitingPhotos)
-            ReceiptActions(model, state, waitingPhotos)
+            if (state.photos.isNotEmpty()) {
+                PhotoChooser(model, state, images)
+            } else if (waitingPhotos == 0 && model.detail?.workStatus?.workLocked == false) {
+                EmptyPhotos(openPhotos)
+            }
+            PendingPhotos(waitingPhotos)
+            Box(Modifier.fillMaxWidth().padding(top = Scale.sm)) {
+                ReceiptActions(model, state, waitingPhotos)
+            }
         }
     }
 }
 
 @Composable
-private fun FirstReceiptNote(
+private fun ReceiptHeader(
+    language: String,
     model: DocumentsModel,
-    waitingPhotos: Int?,
 ) {
-    val scheme = MaterialTheme.colorScheme
-    model.detail?.intake?.roughEstimatePaise?.let { paise ->
-        Surface(Modifier.fillMaxWidth(), shape = Scale.tile, color = scheme.surfaceContainerLow) {
-            Column(Modifier.padding(Scale.field), verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
-                Text(
-                    stringResource(R.string.ui_count, stringResource(R.string.intake_rough_estimate), MoneyMath.formatRupees(paise)),
-                    style = NumberType.small,
-                    color = scheme.onSurface,
-                )
-                model.detail?.customerEmail?.takeIf(DocumentRules::validEmail)?.let { email ->
-                    Text(email, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+    var hint by remember { mutableStateOf(false) }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.documents_intake_receipt_title),
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Box {
+                IconButton(onClick = { hint = true }, modifier = Modifier.testTag("receipt-info")) {
+                    Icon(
+                        painterResource(R.drawable.ic_work_info),
+                        stringResource(R.string.documents_not_an_invoice),
+                        Modifier.size(Scale.iconSm),
+                    )
                 }
-                Text(
-                    stringResource(R.string.documents_code_by_whatsapp_or_email),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+                DropdownMenu(expanded = hint, onDismissRequest = { hint = false }) {
+                    Text(
+                        stringResource(R.string.documents_not_an_invoice),
+                        modifier = Modifier.padding(horizontal = Scale.field, vertical = Scale.xs),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        if (model.canCreate) LanguagePicker(language, model::setLanguage)
+    }
+}
+
+@Composable
+private fun EmptyPhotos(openPhotos: () -> Unit) {
+    val colors = toneColors(Tone.Warning)
+    Surface(shape = Scale.corner, color = colors.container, contentColor = colors.content) {
+        Row(Modifier.fillMaxWidth().padding(start = Scale.field), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_photo_camera), null, Modifier.size(Scale.iconSm))
+            Text(
+                stringResource(R.string.photos_empty),
+                Modifier.weight(1f).padding(start = Scale.sm),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(onClick = openPhotos, modifier = Modifier.testTag("receipt-add-photo")) {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(Scale.iconSm))
+                Text(stringResource(R.string.photos_add), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
+}
+
+@Composable
+private fun PendingPhotos(waitingPhotos: Int?) {
+    val scheme = MaterialTheme.colorScheme
     val waiting = waitingPhotos ?: 0
     if (waiting > 0) {
         Text(
@@ -165,6 +193,10 @@ private fun ReceiptActions(
         )
         return
     }
+    var confirm by rememberSaveable(model.detail?.id, model.detail?.customerEmail, model.detail?.customerPhone) { mutableStateOf(false) }
+    if (confirm && state.writeable && waitingPhotos == 0) {
+        ReceiptSharePrompt(model) { confirm = false }
+    }
     val preview: @Composable (Modifier) -> Unit = { mod ->
         OutlinedButton(
             onClick = model::preview,
@@ -178,15 +210,13 @@ private fun ReceiptActions(
             Text(
                 stringResource(R.string.documents_preview_button),
                 Modifier.padding(start = Scale.xs),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }
     val share: @Composable (Modifier) -> Unit = { mod ->
         PrimaryButton(
-            text = stringResource(R.string.intake_share_receipt),
-            onClick = model::shareReceipt,
+            text = stringResource(R.string.documents_share_short),
+            onClick = { confirm = true },
             enabled = state.writeable && waitingPhotos == 0,
             modifier = mod.testTag("share-intake"),
         )
@@ -205,6 +235,30 @@ private fun ReceiptActions(
 }
 
 @Composable
+private fun ReceiptSharePrompt(
+    model: DocumentsModel,
+    close: () -> Unit,
+) {
+    val job = model.detail ?: return
+    val contact = listOfNotNull(job.customerName, job.customerPhone, job.customerEmail?.takeIf(DocumentRules::validEmail))
+    ConfirmDialog(
+        text =
+            ConfirmText(
+                title = stringResource(R.string.intake_share_receipt),
+                body = contact.joinToString("\n") + "\n\n" + stringResource(R.string.documents_code_by_whatsapp_or_email),
+                confirm = stringResource(R.string.documents_share_short),
+                dismiss = stringResource(R.string.intake_cancel),
+            ),
+        onConfirm = {
+            close()
+            model.shareReceipt()
+        },
+        onDismiss = close,
+        destructive = false,
+    )
+}
+
+@Composable
 private fun LanguagePicker(
     selected: String,
     onSelect: (String) -> Unit,
@@ -213,36 +267,14 @@ private fun LanguagePicker(
     val title = stringResource(R.string.documents_language_label)
     val current = languageName(selected)
     val spoken = stringResource(R.string.ui_count, title, current)
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-        Text(title, style = MaterialTheme.typography.labelMedium, color = scheme.onSurface)
-        Surface(
-            onClick = { open = true },
-            enabled = !LocalBusy.current,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Scale.control)
-                    .semantics { contentDescription = spoken }
-                    .testTag("receipt-language"),
-            shape = Scale.tile,
-            color = scheme.surfaceContainerLowest,
-            border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.field),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(current, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurface)
-                Icon(
-                    painterResource(R.drawable.ic_expand_more),
-                    contentDescription = null,
-                    modifier = Modifier.size(Scale.icon),
-                    tint = scheme.onSurfaceVariant,
-                )
-            }
-        }
+    TextButton(
+        onClick = { open = true },
+        enabled = !LocalBusy.current,
+        modifier = Modifier.semantics { contentDescription = spoken }.testTag("receipt-language"),
+        contentPadding = PaddingValues(horizontal = Scale.xs),
+    ) {
+        Text(current, style = MaterialTheme.typography.labelLarge)
+        Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(Scale.iconSm))
     }
     if (open) {
         OptionSheet(
@@ -277,10 +309,6 @@ private fun PhotoChooser(
     val photos = state.photos
     val selected = state.receipt?.selected.orEmpty()
     val scheme = MaterialTheme.colorScheme
-    if (photos.isEmpty()) {
-        Text(stringResource(R.string.documents_no_photos_yet), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        return
-    }
     Text(
         stringResource(R.string.documents_choose_photos, selected.size.toString(), photos.size.toString()),
         style = MaterialTheme.typography.bodySmall,
@@ -370,122 +398,6 @@ private fun PhotoChoice(
         if (position != null) {
             Surface(Modifier.align(Alignment.TopStart).padding(Scale.xs), shape = Scale.pill, color = scheme.primary) {
                 Text(position.toString(), Modifier.padding(horizontal = Scale.sm), style = NumberType.small, color = scheme.onPrimary)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun kindTitle(kind: DocumentKind): String =
-    stringResource(
-        when (kind) {
-            DocumentKind.Estimate -> R.string.documents_kind_estimate
-            DocumentKind.Completion -> R.string.documents_kind_completion
-            DocumentKind.Intake, DocumentKind.Unknown -> R.string.documents_kind_intake
-        },
-    )
-
-/** One frozen version: what it is, who froze it and when, PDF readiness, then its links. */
-@Composable
-internal fun VersionRow(
-    model: DocumentsModel,
-    state: DocumentsState,
-    version: DocumentVersionDto,
-) {
-    val zone = model.detail?.timeZone ?: "Asia/Kolkata"
-    val locale = LocalConfiguration.current.locales[0]
-    val stamp = WorkshopDates.formatStamp(version.createdAt.toString(), zone, locale)
-    val scheme = MaterialTheme.colorScheme
-    val title =
-        stringResource(
-            R.string.ui_count,
-            kindTitle(version.kind),
-            stringResource(R.string.documents_version_badge, version.version.toString()),
-        )
-    Surface(
-        Modifier.fillMaxWidth().testTag("version-" + version.version),
-        shape = Scale.card,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(Scale.gap), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-            Column(verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
-                Text(
-                    stringResource(
-                        R.string.ui_count,
-                        languageName(version.language),
-                        stringResource(R.string.jobs_detail_by_at, version.createdByName, stamp),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
-            }
-            version.links.forEach { link -> LinkRow(model, link, zone, version.kind) }
-            PdfActionsRow(model, state, version)
-        }
-    }
-}
-
-@Composable
-private fun PdfActionsRow(
-    model: DocumentsModel,
-    state: DocumentsState,
-    version: DocumentVersionDto,
-) {
-    val preparing = !version.pdfReady || version.id in state.preparing
-    if (preparing) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            CircularProgressIndicator(Modifier.size(Scale.iconSm), strokeWidth = Scale.strokeStrong)
-            Text(stringResource(R.string.documents_pdf_preparing), style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    if (!model.desk) return
-    val idle = !LocalBusy.current && state.retryAt == null
-    val downloading = state.downloading == version.id
-    val scheme = MaterialTheme.colorScheme
-    val stacked = LocalDensity.current.fontScale > 1.3f
-    val openPdf: @Composable (Modifier) -> Unit = { mod ->
-        OutlinedButton(
-            onClick = { model.openPdf(version, print = false) },
-            enabled = idle,
-            modifier = mod.heightIn(min = Scale.target).testTag("pdf-open"),
-            shape = Scale.corner,
-            border = BorderStroke(Scale.stroke, scheme.outlineVariant),
-            contentPadding = PaddingValues(horizontal = Scale.sm, vertical = Scale.sm),
-        ) {
-            Text(
-                stringResource(if (downloading) R.string.app_loading else R.string.documents_open_pdf),
-                color = scheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-    val shareLink: @Composable (Modifier) -> Unit = { mod ->
-        FilledTonalButton(
-            onClick = { model.links.open(version) },
-            enabled = idle,
-            modifier = mod.heightIn(min = Scale.target).testTag("link-share"),
-            shape = Scale.corner,
-            contentPadding = PaddingValues(horizontal = Scale.sm, vertical = Scale.sm),
-        ) {
-            Text(stringResource(R.string.documents_share_link_button), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-        if (stacked) {
-            openPdf(Modifier.fillMaxWidth())
-            shareLink(Modifier.fillMaxWidth())
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-                openPdf(Modifier.weight(1f))
-                shareLink(Modifier.weight(1f))
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            TextButton(onClick = { model.openPdf(version, print = true) }, enabled = idle && version.pdfReady) {
-                Text(stringResource(R.string.documents_print_pdf))
             }
         }
     }

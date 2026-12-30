@@ -6,13 +6,17 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import com.sankrav.garage.R
 import com.sankrav.garage.core.text.TextValue
+import com.sankrav.garage.core.ui.localizedCount
+import com.sankrav.garage.theme.Tone
 import java.util.Locale
+import kotlin.math.abs
 
 /** The text a person reads for [TextValue]: a compiled string with its arguments, or recorded data as is. */
 @Composable
@@ -51,3 +55,26 @@ internal fun labelled(
 ): String = label + LABEL_SEPARATOR + value
 
 private const val LABEL_SEPARATOR = ": "
+
+internal fun handoverTone(days: Long): Tone =
+    when {
+        days < 0 -> Tone.Danger
+        days == 0L -> Tone.Warning
+        else -> Tone.Success
+    }
+
+@Composable
+internal fun handoverLabel(days: Long): String {
+    if (days == 0L) return stringResource(R.string.ui_due_today)
+    val count = abs(days)
+    val resource = if (days < 0) R.plurals.ui_days_overdue else R.plurals.ui_due_in_days
+    return pluralStringResource(resource, count.toInt(), localizedCount(count))
+}
+
+internal fun shortName(name: String): String {
+    val words = name.trim().split(Regex("""\s+"""), limit = 3)
+    val first = words.first()
+    val prefix = first.removeSuffix(".")
+    val title = prefix.lowercase() in setOf("dr", "mr", "mrs", "ms", "prof", "sri", "shri")
+    return if (words.size > 1 && (title || prefix.length == 1)) words[1] else first
+}
