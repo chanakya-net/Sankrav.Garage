@@ -1,0 +1,48 @@
+package com.sankrav.garage.features.photos
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sankrav.garage.R
+import com.sankrav.garage.core.damage.DamageDetector
+import com.sankrav.garage.theme.Scale
+
+/** Ovals are part of the picture itself. Only a photo that was not checked needs a word about it. */
+@Composable
+internal fun DamageStatus(
+    damage: DamageDetector,
+    kind: Kind,
+) {
+    if (!damage.included) return
+    val text =
+        when {
+            kind == Kind.FuelGauge -> return
+            !damage.covers(kind.name) -> R.string.damage_skipped
+            !damage.supported -> R.string.damage_unsupported
+            else -> return
+        }
+    Text(
+        stringResource(text),
+        Modifier.fillMaxWidth().padding(horizontal = Scale.gap, vertical = Scale.xs).testTag("damage-status"),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+}
+
+/** Shows that a photo is still being looked at, while the camera and the gallery stay usable. */
+@Composable
+internal fun DamageProgress(task: PhotoTask) {
+    val checking by task.review.checking.collectAsStateWithLifecycle()
+    if (checking.isEmpty()) return
+    Text(stringResource(R.string.damage_checking), style = MaterialTheme.typography.bodyMedium)
+    LinearProgressIndicator(Modifier.fillMaxWidth())
+}

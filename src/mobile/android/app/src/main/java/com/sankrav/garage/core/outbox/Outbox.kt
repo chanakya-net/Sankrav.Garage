@@ -40,12 +40,13 @@ internal class Outbox(
     dao: OutboxDao = database.outbox(),
 ) : SessionParticipant {
     lateinit var preparer: Preparer
+    var review: PhotoReview? = null
     private val current: Workspace?
         get() = (session.state.value as? SessionState.Active)?.workspace
 
     private val store = OutboxStore(dao, RoomTransactor(database)) { current }
     private val files by lazy { OutboxFiles(File(app.filesDir, "outbox")) }
-    private val photos by lazy { PhotoQueue(store, files, preparer) }
+    private val photos by lazy { PhotoQueue(store, files, { review?.wants(it) == true }, preparer) }
     private val sender by lazy { OutboxSender(api, session, files) }
     private val scheduler = OutboxScheduler(app, store)
     private val notifications = MutableSharedFlow<OutboxEvent>(extraBufferCapacity = 16)
@@ -172,9 +173,46 @@ internal class Outbox(
     ): Boolean =
         withContext(Dispatchers.IO) {
             val ready = photos.prepare(workspace, item)
-            if (ready) schedule(workspace)
+            if (ready) {
+                schedule(workspace)
+                look(workspace, item.id)
+            }
             ready
         }
+
+    /** Runs beside the camera, so the next picture never waits for it. The queue sends the photo even if this fails. */
+    private fun look(
+        workspace: Workspace,
+        id: String,
+    ) {
+        val second = review ?: return
+        scope.launch(Dispatchers.IO) {
+            try {
+                val item = photos.held(id) ?: return@launch
+                if (second.look(item, files.raw(item)) && photos.ask(workspace, id)) return@launch
+                second.forget(id)
+                photos.release(workspace, id, redraw = false)
+            } catch (_: StaleScope) {
+                second.forget(id)
+            } catch (_: StorageFailure) {
+                second.forget(id)
+            }
+            schedule(workspace)
+        }
+    }
+
+    /** Sends a photo that was kept back, drawn again first when a person confirmed something in it. */
+    suspend fun answer(
+        workspace: Workspace,
+        id: String,
+        redraw: Boolean,
+    ) = withContext(Dispatchers.IO) {
+        // Room can commit PREPARING just as the caller is cancelled. The encoder must start all the same.
+        withContext(NonCancellable) {
+            val staged = photos.release(workspace, id, redraw)
+            if (staged != null) recover(workspace, staged) else schedule(workspace)
+        }
+    }
 
     suspend fun abandon(item: OutboxItem) = withContext(Dispatchers.IO) { photos.abandon(item) }
 

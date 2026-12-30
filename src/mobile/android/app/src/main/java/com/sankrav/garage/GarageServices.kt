@@ -10,6 +10,8 @@ import com.sankrav.garage.core.auth.AuthRepository
 import com.sankrav.garage.core.auth.SessionCoordinator
 import com.sankrav.garage.core.auth.SignInCleanup
 import com.sankrav.garage.core.auth.SignOutWorker
+import com.sankrav.garage.core.damage.DamageDetector
+import com.sankrav.garage.core.damage.DamageReview
 import com.sankrav.garage.core.db.GarageDatabase
 import com.sankrav.garage.core.db.IntakeDraftStore
 import com.sankrav.garage.core.db.IntakeSubmitter
@@ -65,7 +67,9 @@ internal class GarageServices(
             register(SignInCleanup(secrets))
         }
     }
-    val photos by lazy { PhotoProcessor(app) }
+    val damage by lazy { DamageDetector(app) }
+    val damageReview by lazy { DamageReview(damage) }
+    val photos by lazy { PhotoProcessor(app, damage, damageReview::confirmed) }
     val pdfs by lazy { PdfStore.create(app) }
     val notifier by lazy { AlertNotifier(app) }
     val push by lazy {
@@ -82,6 +86,7 @@ internal class GarageServices(
     val outbox by lazy {
         Outbox(app, database, session, api, scope).also {
             it.preparer = photos::prepare
+            it.review = damageReview
             session.register(it)
         }
     }

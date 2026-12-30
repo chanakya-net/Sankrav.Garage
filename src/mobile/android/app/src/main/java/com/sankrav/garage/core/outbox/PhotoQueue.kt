@@ -17,12 +17,29 @@ import java.util.UUID
 
 internal typealias Preparer = suspend (OutboxItem, File, File, File) -> OutboxItem
 
+/** An optional second look at a photo that is ready to send. It may find something a person has to answer first. */
+internal interface PhotoReview {
+    fun wants(item: OutboxItem): Boolean
+
+    /** Whether there is something to ask about the photo in [raw]. */
+    suspend fun look(
+        item: OutboxItem,
+        raw: File,
+    ): Boolean
+
+    fun forget(id: String)
+}
+
 internal class PhotoQueue(
     private val store: OutboxStore,
     private val files: OutboxFiles,
+    private val holds: (OutboxItem) -> Boolean = { false },
     private val process: Preparer,
 ) {
     private val lock = Mutex()
+
+    /** Photos kept back for a second look, as they were before encoding. After a restart they go out as they are. */
+    private val held = mutableMapOf<String, OutboxItem>()
     private val writers = mutableMapOf<String, Long>()
 
     /** One sweep, before session restoration. Incomplete raw copies never become recovery inputs. */
@@ -117,12 +134,15 @@ internal class PhotoQueue(
             var abandon = !recovering
             try {
                 if (!store.replace(workspace, row, staged)) return false
-                val ready = encode(staged)
+                val encoded = encode(staged)
+                val holding = !recovering && holds(encoded)
+                val ready = if (holding) encoded.copy(nextRetryAtEpochMs = System.currentTimeMillis() + LOOK_MS) else encoded
                 currentCoroutineContext().ensureActive()
                 // Observe the commit result even if cancellation races Room's return to the caller.
                 withContext(NonCancellable) {
                     committed = store.replace(workspace, staged, ready)
-                    if (committed) files.raw(row).delete()
+                    if (committed && holding) held[row.id] = staged
+                    if (committed && !holding) files.raw(row).delete()
                 }
                 committed
             } catch (invalid: ApiFailure) {
@@ -136,6 +156,41 @@ internal class PhotoQueue(
                     }
                 }
             }
+        }
+
+    suspend fun held(id: String): OutboxItem? = lock.withLock { held[id] }
+
+    /** Keeps the photo back a little longer for an answer. One that has joined a saved job meanwhile goes out at once. */
+    suspend fun ask(
+        workspace: Workspace,
+        id: String,
+    ): Boolean =
+        lock.withLock {
+            val staged = held[id] ?: return false
+            val row = store.owned(workspace, id) ?: return false
+            if (!row.awaitsAnswer() || row.jobId != staged.jobId) return false
+            store.replace(workspace, row, row.copy(nextRetryAtEpochMs = System.currentTimeMillis() + ANSWER_MS))
+        }
+
+    /**
+     * Ends the wait. With [redraw] the photo returns to its staged input, which the caller must prepare again. That is
+     * refused once a send may have started, because the server could already hold the first version under this ID.
+     */
+    suspend fun release(
+        workspace: Workspace,
+        id: String,
+        redraw: Boolean,
+    ): OutboxItem? =
+        lock.withLock {
+            val staged = held.remove(id) ?: return null
+            val row = store.owned(workspace, id) ?: return null
+            if (!row.awaitsAnswer()) return null
+            if (redraw && files.raw(row).isFile) {
+                val next = staged.copy(jobId = row.jobId)
+                return next.takeIf { store.replace(workspace, row, it) }
+            }
+            if (store.replace(workspace, row, row.copy(nextRetryAtEpochMs = null))) files.raw(row).delete()
+            null
         }
 
     private suspend fun flag(
@@ -210,4 +265,13 @@ internal class PhotoQueue(
             // The files are gone. Without a digest the gallery never offers a deleted preview to the image loader.
             sha256Hex = null,
         )
+
+    private companion object {
+        const val LOOK_MS = 60_000L
+        const val ANSWER_MS = 600_000L
+    }
 }
+
+/** Kept back and never claimed for sending. A send always waits until the retry time has passed. */
+internal fun OutboxItem.awaitsAnswer(now: Long = System.currentTimeMillis()) =
+    state == OutboxState.WAITING && attemptCount == 0 && (nextRetryAtEpochMs ?: 0) > now

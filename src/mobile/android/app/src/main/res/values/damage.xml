@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trial wording, English only until the damage check leaves development builds. -->
+<resources>
+    <string name="damage_unsupported" translatable="false">Damage detection isn’t available on this phone.</string>
+    <string name="damage_skipped" translatable="false">Not checked for damage. Only Damage and Outside photos are checked.</string>
+    <string name="damage_checking" translatable="false">Checking for more damage…</string>
+    <string name="damage_question" translatable="false">Is this damage?</string>
+    <string name="damage_question_count" translatable="false">%1$d of %2$d</string>
+    <string name="damage_yes" translatable="false">Yes, mark it</string>
+    <string name="damage_no" translatable="false">No</string>
+</resources>

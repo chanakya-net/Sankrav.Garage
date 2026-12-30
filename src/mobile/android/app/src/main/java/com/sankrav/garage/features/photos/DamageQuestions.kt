@@ -1,0 +1,168 @@
+package com.sankrav.garage.features.photos
+
+import android.graphics.Bitmap
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sankrav.garage.R
+import com.sankrav.garage.core.damage.DamageOval
+import com.sankrav.garage.core.outbox.OutboxItem
+import com.sankrav.garage.core.outbox.awaitsAnswer
+import com.sankrav.garage.core.ui.Action
+import com.sankrav.garage.core.ui.GarageSheet
+import com.sankrav.garage.core.ui.Style
+import com.sankrav.garage.theme.Scale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Asks about possible damage, one photo at a time, once the camera is closed. Closing the sheet counts as No for what
+ * is left.
+ */
+@Composable
+internal fun DamageQuestions(
+    task: PhotoTask,
+    local: List<OutboxItem>,
+) {
+    val questions by task.review.questions.collectAsStateWithLifecycle()
+    if (task.locked || task.capture.camera || task.capture.choosing) return
+    val item = local.firstOrNull { it.id in questions && it.awaitsAnswer() } ?: return
+    key(item.id) {
+        DamageQuestion(task.full(item), questions.getValue(item.id)) { task.answer(item, it) }
+    }
+}
+
+@Composable
+internal fun DamageQuestion(
+    photo: File,
+    marks: List<DamageOval>,
+    done: (List<DamageOval>) -> Unit,
+) {
+    var at by remember { mutableIntStateOf(0) }
+    val confirmed = remember { mutableStateListOf<DamageOval>() }
+    val answer: (Boolean) -> Unit = { real ->
+        if (real) confirmed += marks[at]
+        if (at < marks.lastIndex) at++ else done(confirmed.toList())
+    }
+    GarageSheet({ done(confirmed.toList()) }, title = stringResource(R.string.damage_question)) {
+        if (marks.size > 1) {
+            Text(
+                stringResource(R.string.damage_question_count, at + 1, marks.size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        CloseUp(photo, marks[at])
+        Action(R.string.damage_yes, tag = "damage-yes") { answer(true) }
+        Action(R.string.damage_no, Style.Secondary, tag = "damage-no") { answer(false) }
+    }
+}
+
+private class Cut(
+    val picture: Bitmap,
+    val area: Rect,
+    val width: Int,
+    val height: Int,
+)
+
+/** A square around the mark with enough of the car to recognise the place. */
+internal fun closeUpArea(
+    mark: DamageOval,
+    width: Int,
+    height: Int,
+): Rect {
+    val shortest = min(width, height)
+    val reach = max(mark.radiusX, mark.radiusY) * width
+    val side = (reach * SURROUNDINGS).roundToInt().coerceIn((shortest * LEAST).roundToInt(), shortest)
+    val left = (mark.x * width - side / 2f).roundToInt().coerceIn(0, width - side)
+    val top = (mark.y * height - side / 2f).roundToInt().coerceIn(0, height - side)
+    return Rect(left, top, left + side, top + side)
+}
+
+private fun cut(
+    photo: File,
+    mark: DamageOval,
+): Cut? =
+    try {
+        val decoder = BitmapRegionDecoder.newInstance(photo.path)
+        try {
+            val area = closeUpArea(mark, decoder.width, decoder.height)
+            decoder.decodeRegion(area, null)?.let { Cut(it, area, decoder.width, decoder.height) }
+        } finally {
+            decoder.recycle()
+        }
+    } catch (_: IOException) {
+        null
+    }
+
+@Composable
+private fun CloseUp(
+    photo: File,
+    mark: DamageOval,
+) {
+    val shown by produceState<Cut?>(null, photo, mark) { value = withContext(Dispatchers.IO) { cut(photo, mark) } }
+    val label = stringResource(R.string.damage_question)
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(Scale.corner)
+            .semantics { contentDescription = label }
+            .testTag("damage-close-up"),
+    ) {
+        val cut = shown ?: return@Canvas
+        drawImage(cut.picture.asImageBitmap(), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
+        val scale = size.width / cut.area.width()
+        val middle = Offset((mark.x * cut.width - cut.area.left) * scale, (mark.y * cut.height - cut.area.top) * scale)
+        val across = mark.radiusX * cut.width * scale
+        val down = mark.radiusY * cut.width * scale
+        val line = Scale.strokeStrong.toPx() * 2
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(line * 4, line * 3))
+        rotate(mark.degrees, middle) {
+            for ((colour, width) in listOf(Color.White to line * 2, Color.Red to line)) {
+                drawOval(
+                    color = colour,
+                    topLeft = Offset(middle.x - across, middle.y - down),
+                    size = Size(across * 2, down * 2),
+                    style = Stroke(width, pathEffect = dashes),
+                )
+            }
+        }
+    }
+}
+
+/** How much wider than the mark the close-up is, and its smallest share of the photo. */
+private const val SURROUNDINGS = 5f
+private const val LEAST = .4f

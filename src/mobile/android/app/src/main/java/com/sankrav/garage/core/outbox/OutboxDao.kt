@@ -14,8 +14,9 @@ internal data class StateCount(
 
 @Dao
 internal interface OutboxDao {
+    /** A draft was never sent, so its only retry time is a wait for an answer. That ends when the job is saved. */
     @Query(
-        "UPDATE outbox_items SET job_id = :job WHERE owner_key = :owner AND member_id = :member " +
+        "UPDATE outbox_items SET job_id = :job, next_retry_at_epoch_ms = NULL WHERE owner_key = :owner AND member_id = :member " +
             "AND job_id = :target AND item_type = 'PHOTO' AND job_id LIKE 'intake:%'",
     )
     suspend fun attach(

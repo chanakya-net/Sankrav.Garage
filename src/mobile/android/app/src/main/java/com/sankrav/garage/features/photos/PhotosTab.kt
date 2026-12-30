@@ -58,6 +58,7 @@ internal fun PhotosTab(
     val task = model.task?.takeIf { it.matches(workspace, job.id) && !it.lost && it.locked == locked } ?: return
     key(task) {
         val capture = task.capture
+        if (!locked) LaunchedEffect(task) { task.damage.warm() }
         val pick = { model.picker.open(task) }
         val location: @Composable () -> Unit = if (locked) ({}) else locationControls(task, model)
         LifecycleStartEffect(task) {
@@ -68,6 +69,7 @@ internal fun PhotosTab(
         Gallery(task, local, pick, location, job.timeZone)
         if (!locked && capture.camera) PhotoCamera(capture, pick, location)
         if (!locked && capture.choosing) KindSheet(capture)
+        DamageQuestions(task, local)
         if (task.removalId != null && task.canRemove) RemovalConfirmation(task, refreshJob)
     }
 }
@@ -84,12 +86,14 @@ internal fun IntakePhotos(
     val task = model.task?.takeIf { it.matches(workspace, target) } ?: return
     key(task) {
         val capture = task.capture
+        LaunchedEffect(task) { task.damage.warm() }
         val pick = { model.picker.open(task) }
         val location = locationControls(task, model)
         val local by task.local.collectAsStateWithLifecycle(initialValue = null)
         local?.let { IntakeGallery(task, it, pick, location, next) }
         if (capture.camera) PhotoCamera(capture, pick, location)
         if (capture.choosing) KindSheet(capture)
+        DamageQuestions(task, local.orEmpty())
     }
 }
 
@@ -108,6 +112,7 @@ internal fun Gallery(
 internal fun GalleryStatus(task: PhotoTask) {
     val capture = task.capture
     if (task.loading || capture.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    DamageProgress(task)
     task.removalMessage?.let {
         val scheme = MaterialTheme.colorScheme
         Text(stringResource(it), color = if (it == R.string.jobs_history_photo_removed) scheme.primary else scheme.error)
