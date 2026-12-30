@@ -1,5 +1,10 @@
 package com.sankrav.garage.features.jobs
 
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,8 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -33,9 +40,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -46,7 +56,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobBookDto
 import com.sankrav.garage.core.api.JobSummaryDto
@@ -104,10 +113,10 @@ internal fun JobBookPane(
                     PaddingValues(
                         start = Scale.gap,
                         end = Scale.gap,
-                        top = Scale.field,
+                        top = Scale.xs,
                         bottom = if (state.desk) Scale.fabPadding else Scale.section,
                     ),
-                verticalArrangement = Arrangement.spacedBy(Scale.field),
+                verticalArrangement = Arrangement.spacedBy(Scale.sm),
             ) {
                 item(key = "overview") {
                     val book = state.book.book
@@ -122,21 +131,37 @@ internal fun JobBookPane(
             }
         }
         if (state.desk) {
-            ExtendedFloatingActionButton(
-                onClick = actions::newJob,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(Scale.gap).testTag("new-job"),
-                shape = Scale.pill,
-                containerColor = scheme.primary,
-                contentColor = scheme.onPrimary,
-            ) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = null)
-                Text(
-                    stringResource(R.string.jobs_new_job),
-                    modifier = Modifier.padding(start = Scale.sm),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            NewJobButton(listState, actions::newJob, Modifier.align(Alignment.BottomEnd).padding(Scale.field))
         }
+    }
+}
+
+@Composable
+private fun NewJobButton(
+    listState: LazyListState,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val accessibility = LocalContext.current.getSystemService(AccessibilityManager::class.java)
+    val expanded by remember(listState) { derivedStateOf { !listState.canScrollBackward } }
+    val label = stringResource(R.string.jobs_new_job)
+    val scheme = MaterialTheme.colorScheme
+    AnimatedVisibility(
+        visible = !listState.isScrollInProgress || accessibility?.isTouchExplorationEnabled == true,
+        modifier = modifier,
+        enter = fadeIn(),
+        exit = fadeOut(),
+    ) {
+        ExtendedFloatingActionButton(
+            text = { Text(label, style = MaterialTheme.typography.labelLarge) },
+            icon = { Icon(painterResource(R.drawable.ic_add), if (expanded) null else label) },
+            expanded = expanded,
+            onClick = onClick,
+            modifier = Modifier.testTag("new-job"),
+            shape = Scale.pill,
+            containerColor = scheme.primary,
+            contentColor = scheme.onPrimary,
+        )
     }
 }
 
@@ -148,7 +173,39 @@ private fun SearchControls(
     val scheme = MaterialTheme.colorScheme
     val line = MaterialTheme.typography.bodySmall.lineHeight
     val height = with(LocalDensity.current) { (line.toDp() + Scale.gap * 2).coerceAtLeast(Scale.target) }
-    SearchField(state.book.search, actions::search, Modifier.fillMaxWidth().height(height).background(scheme.background))
+    Row(
+        Modifier.fillMaxWidth().background(scheme.background),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Scale.sm),
+    ) {
+        SearchField(state.book.search, actions::search, Modifier.weight(1f).height(height))
+        if (!state.mechanic) {
+            val mine = state.book.mine
+            Surface(
+                checked = mine,
+                onCheckedChange = { actions.toggleMine() },
+                modifier = Modifier.testTag("mine-filter"),
+                shape = Scale.corner,
+                color = if (mine) scheme.primary else scheme.surfaceContainerLowest,
+                contentColor = if (mine) scheme.onPrimary else scheme.primary,
+                border = if (mine) null else BorderStroke(Scale.stroke, scheme.outlineVariant),
+            ) {
+                Column(
+                    Modifier.widthIn(min = Scale.target + Scale.gap).heightIn(min = height).padding(horizontal = Scale.sm),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        painterResource(if (mine) R.drawable.ic_person else R.drawable.ic_group),
+                        null,
+                        Modifier.size(Scale.icon),
+                    )
+                    val label = stringResource(if (mine) R.string.jobs_mine else R.string.jobs_filter_all)
+                    Text(label, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -158,29 +215,6 @@ private fun BookControls(
 ) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.jobs_title),
-                Modifier.weight(1f).semantics { heading() },
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (!state.mechanic) {
-                FilterChip(
-                    selected = state.book.mine,
-                    onClick = actions::toggleMine,
-                    label = { Text(stringResource(R.string.jobs_assigned_to_me), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = {
-                        Icon(
-                            painterResource(if (state.book.mine) R.drawable.ic_check else R.drawable.ic_person),
-                            contentDescription = null,
-                            modifier = Modifier.size(Scale.iconSm),
-                        )
-                    },
-                    modifier = Modifier.weight(1f, fill = false).testTag("mine-filter"),
-                    shape = Scale.pill,
-                )
-            }
-        }
         FilterStrip(state, actions)
         if (state.mechanic) {
             Surface(Modifier.fillMaxWidth(), shape = Scale.corner, color = scheme.primaryContainer) {
@@ -241,6 +275,7 @@ private fun FilterStrip(
     val scheme = MaterialTheme.colorScheme
     val activeChipColors =
         FilterChipDefaults.filterChipColors(
+            containerColor = scheme.surfaceContainerLowest,
             selectedContainerColor = scheme.primary,
             selectedLabelColor = scheme.onPrimary,
             selectedLeadingIconColor = scheme.onPrimary,
@@ -260,7 +295,6 @@ private fun FilterStrip(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(scheme.surfaceContainerLow, Scale.corner)
                 .testTag("status-filter")
                 .semantics { contentDescription = label },
         state = scroll,
@@ -271,7 +305,7 @@ private fun FilterStrip(
             FilterChip(
                 selected = state.book.filter == filter,
                 onClick = { if (filter != state.book.filter) actions.setFilter(filter) },
-                label = { Text(filterLabel(filter), maxLines = 1) },
+                label = { Text(filterLabel(filter), style = MaterialTheme.typography.labelMedium, maxLines = 1) },
                 shape = Scale.pill,
                 colors = activeChipColors,
                 border = null,

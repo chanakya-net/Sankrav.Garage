@@ -126,7 +126,13 @@ internal class PhotoCategoriesTest {
     fun emptyGalleryHasNoCategoryClutter() {
         render(items = emptyList())
         compose.onNodeWithTag("photo-filter").assertDoesNotExist()
-        compose.onNodeWithText("No photos yet.").assertIsDisplayed()
+        compose.onNodeWithText("No photos yet.").assertDoesNotExist()
+        compose.onNodeWithText("0/7 completed").assertIsDisplayed()
+        val other = compose.onNodeWithTag("photo-add-Other").assertIsDisplayed().fetchSemanticsNode()
+        val camera = compose.onNodeWithTag("photo-camera").fetchSemanticsNode()
+        assertTrue(other.boundsInRoot.bottom <= camera.boundsInRoot.top)
+        compose.onNodeWithText("Add photo").assertDoesNotExist()
+        compose.onNodeWithText("0/4").assertIsDisplayed()
         compose.onNodeWithTag("photo-camera").assertIsDisplayed()
         compose.onNodeWithTag("photo-picker").assertIsDisplayed()
         compose.runOnIdle { photos.reset() }
@@ -278,7 +284,7 @@ internal class PhotoCategoriesTest {
         }
         compose.onNodeWithTag("photo-map").assertDoesNotExist()
         compose.onNodeWithTag("photo-add-Inside").performScrollTo().performClick()
-        compose.onAllNodesWithText("Inside").assertCountEquals(3)
+        compose.onAllNodesWithText("Inside").assertCountEquals(2)
         compose.runOnIdle { photos.reset() }
     }
 
@@ -297,7 +303,7 @@ internal class PhotoCategoriesTest {
         compose.onNodeWithText("6/7 completed").assertIsDisplayed()
         val inside = compose.onNodeWithTag("photo-add-Inside").fetchSemanticsNode()
         val damage = compose.onNodeWithTag("photo-add-Damage").fetchSemanticsNode()
-        assertEquals(damage.size.height, inside.size.height)
+        assertTrue(inside.size.height < damage.size.height)
         compose.onNodeWithTag("guided-card").performClick()
         compose.runOnIdle {
             assertEquals(Prompt.Inside, task.capture.prompt)

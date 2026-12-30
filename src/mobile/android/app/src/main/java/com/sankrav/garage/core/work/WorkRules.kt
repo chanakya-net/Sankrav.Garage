@@ -8,10 +8,13 @@ import com.sankrav.garage.core.db.CommandType
 internal val WorkshopRole.desk: Boolean
     get() = this == WorkshopRole.Owner || this == WorkshopRole.Manager || this == WorkshopRole.Adviser
 
-internal fun JobLineDto.hasReasons() = reasonNeeded.orEmpty().trim().length in 10..500 && impactIfNotDone.orEmpty().trim().length in 10..500
+private fun JobLineDto.validNotes() = ItemDraft.validReason(reasonNeeded.orEmpty()) && ItemDraft.validReason(impactIfNotDone.orEmpty())
 
-internal val JobLineDto.declined: Boolean
-    get() = status == "Declined" || decision?.decision == "Declined"
+internal val JobLineDto.canRecordUsage: Boolean
+    get() = status == "Covered" && decision?.decision != "Declined"
+
+internal val JobLineDto.canCorrectUsage: Boolean
+    get() = status in setOf("Covered", "NeedsApproval", "NotPriced", "Declined") && usedQuantity.toBigDecimalOrNull()?.signum() == 1
 
 /** Decisions must target exactly the frozen lines, not a fresh list that merely has the same size. */
 internal class WorkRules(
@@ -21,7 +24,7 @@ internal class WorkRules(
     private val permissions = work.permissions
     val desk = workspace.role.desk
 
-    // WorkComplete still belongs in the active job book, but its only remaining work action is delivery.
+    // Finished jobs are listed separately and can still be delivered.
     val completed = work.workStatus == JobWorkStatus.WorkComplete
     val open = !completed && work.workStatus in JobWorkStatus.ACTIVE && workspace.role != WorkshopRole.Unknown
     val canEditCustomer = !completed && desk && permissions.canEditCustomer
@@ -43,13 +46,19 @@ internal class WorkRules(
     private val unanswered = latest?.takeIf { it.decision == null && it.approvalLineIds.isNotEmpty() }
     val asked = unanswered?.let(::frozenLines).orEmpty()
     val stale = open && (waiting.isNotEmpty() || unanswered != null) && asked.isEmpty()
-    val missing = if (open) waiting.filterNot { it.hasReasons() }.map { it.id }.toSet() else emptySet()
+    val missing = if (open) waiting.filterNot { it.validNotes() }.map { it.id }.toSet() else emptySet()
     val canMake = canSend && stale
     val canRecord = open && desk && permissions.canRecordApproval && asked.isNotEmpty()
     val requests = (work.requests + listOfNotNull(work.openRequest)).distinctBy { it.id }
+    val pendingLink =
+        requests.firstOrNull {
+            open && asked.isNotEmpty() && it.documentId == latest?.documentId && it.status in setOf("Sent", "Opened")
+        }
     val canReach = work.customerHasEmail || work.customerGetsWhatsApp
     private val eligible = canSend && asked.isNotEmpty() && canReach && work.customerPhoneUsable
     val canEmail = eligible && work.openRequest?.documentId != latest?.documentId && requests.firstOrNull()?.let(::canResend) != true
+
+    fun editableLine(id: String): JobLineDto? = if (canEdit) work.lines.singleOrNull { it.id == id && it.status != "Declined" } else null
 
     // Frozen operations still require the current role and job permissions, even under the same member ID.
     fun mayRetry(type: CommandType): Boolean =

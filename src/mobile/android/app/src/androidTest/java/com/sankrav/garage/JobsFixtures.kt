@@ -229,7 +229,9 @@ internal fun shownHistory(): String =
     {"id":"h3","kind":"StatusChanged","changes":[{"field":"workStatus","from":"Open","to":"InProgress"}],
     "memberName":"Suresh","at":"2026-12-15T03:45:00Z"},
     {"id":"h4","kind":"DelayReasonChanged","changes":[{"field":"delayReason","from":"None","to":"WaitingForParts"}],
-    "memberName":"Suresh","at":"2026-12-16T09:10:00Z"}]
+    "memberName":"Suresh","at":"2026-12-16T09:10:00Z"},
+    {"id":"h5","kind":"IntakeChanged","changes":[{"field":"complaint","from":"Noise","to":"Brake squeak"},
+    {"field":"requestedWork","from":null,"to":"Inspect brakes"}],"memberName":"Asha","at":"2026-12-16T09:10:00Z"}]
     """.trimIndent()
 
 internal fun assigneesJson(): String =

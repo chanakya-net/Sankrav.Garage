@@ -10,7 +10,8 @@ internal object MoneyMath {
 
     private val rupees = Regex("""(?:\d{1,8}|100000000)(?:\.\d{1,2})?""")
     private val grouped = Regex("""(?:\d{1,2}(?:,\d{2})*|\d{1,3}(?:,\d{3})*),\d{3}(?:\.\d{1,2})?""")
-    private const val MAX_PAISE = 10_000_000_000L
+    private val lineTotal = Regex("""\d{1,13}(?:\.\d{1,2})?""")
+    const val MAX_PAISE = 10_000_000_000L
 
     /** Accept Indian and western grouping. Nine whole digits are reserved for the exact API ceiling. */
     fun parseRupees(text: String): Long? {
@@ -23,6 +24,14 @@ internal object MoneyMath {
             .movePointRight(2)
             .longValueExact()
             .takeIf { it <= MAX_PAISE }
+    }
+
+    fun parseLineTotal(text: String): Long? {
+        val trimmed = text.trim()
+        if (',' in trimmed && !grouped.matches(trimmed)) return null
+        val raw = trimmed.replace(",", "")
+        if (!lineTotal.matches(raw)) return null
+        return raw.toBigDecimal().movePointRight(2).longValueExact()
     }
 
     fun rupeesInput(paise: Long?): String =

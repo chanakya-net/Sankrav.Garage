@@ -24,23 +24,21 @@ internal data class HistoryEvent(
  * is worth showing.
  */
 internal data class HistoryChangeView(
-    val label: TextValue,
+    val label: TextValue.Resource,
     val from: TextValue,
     val to: TextValue,
     val redacted: Boolean,
     val hadValue: Boolean = true,
 )
 
-/**
- * An audit event ready to show: what happened, who did it, when and what changed. [whenText] is in the workshop time
- * zone without the zone name; the History tab names the zone once.
- */
+/** The grouping date and clock time both follow the workshop calendar. */
 internal data class HistoryEventView(
     val id: String,
     val kind: JobEventKind?,
     val title: TextValue.Resource,
     val who: String?,
-    val whenText: String,
+    val day: String,
+    val time: String,
     val changes: List<HistoryChangeView>,
 )
 
@@ -62,7 +60,8 @@ internal object JobHistoryFormat {
             kind = kind,
             title = TextValue.Resource(titleOf(event, kind)),
             who = event.memberName,
-            whenText = WorkshopDates.formatStamp(event.at, context.timeZone, context.locale),
+            day = WorkshopDates.historyDay(event.at, context.timeZone, context.locale),
+            time = WorkshopDates.historyTime(event.at, context.timeZone, context.locale),
             changes = event.changes.map { change(it, context) },
         )
     }

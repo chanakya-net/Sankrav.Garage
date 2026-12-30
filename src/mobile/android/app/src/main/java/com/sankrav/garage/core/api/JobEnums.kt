@@ -19,7 +19,7 @@ internal enum class JobWorkStatus {
         get() = this == Delivered || this == Cancelled
 
     companion object {
-        /** The Job Book's default "Active jobs" filter. */
+        /** Workshop overview query, including finished vehicles pending handover. */
         val ACTIVE: Set<JobWorkStatus> = setOf(Open, InProgress, WorkComplete)
     }
 }

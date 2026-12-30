@@ -56,6 +56,7 @@ internal object Scale {
     /** Fuel gauge: segment height inside a 48 dp target and the gap between segments. */
     val fuelSegment = 16.dp
     val fuelSegmentReadOnly = 10.dp
+    val compactFuelWidth = 80.dp
     val fuelGap = 4.dp
 
     /** Indian registration plate (HSRP). */

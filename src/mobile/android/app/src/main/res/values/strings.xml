@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">Status filter</string>
     <string name="jobs_filter_active">Active jobs</string>
     <string name="jobs_filter_all">All jobs</string>
-    <string name="jobs_assigned_to_me">My jobs only</string>
     <string name="jobs_opened_at">Opened %1$s</string>
     <string name="jobs_unassigned">Unassigned</string>
     <string name="jobs_ageing">Open %1$s days</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">Customer note</string>
     <string name="work_record_used">Record used</string>
     <string name="work_correction">Correction</string>
-    <string name="work_correction_reason">Why the correction is needed</string>
     <string name="work_used_note">Note (optional)</string>
     <string name="work_save_used">Save</string>
     <string name="work_entry_kind_used">Used %1$s %2$s</string>
     <string name="work_entry_kind_correction">Corrected by %1$s %2$s</string>
-    <string name="work_used_on_declined_confirm">The customer declined this work. Record it as used anyway? Managers will be alerted.</string>
-    <string name="work_record_anyway">Record anyway</string>
     <string name="work_cancel">Cancel</string>
     <string name="work_line_added">Line added.</string>
     <string name="work_line_saved">Line saved.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">How</string>
     <string name="work_approve">Approve</string>
     <string name="work_decline">Decline</string>
-    <string name="work_evidence_note">Note, for example call time (optional)</string>
     <string name="work_save_approval">Save approval</string>
     <string name="work_request_status_sent">Link sent</string>
     <string name="work_request_status_opened">Customer opened the link</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">Remove</string>
     <string name="work_remove_favourite_confirm">Remove this favourite? Lines already on jobs stay as they are.</string>
     <string name="work_no_favourites">No favourites yet.</string>
-    <string name="work_declined_warning">The customer declined this. Do not do this work.</string>
     <string name="work_customer_comment">Customer comment</string>
     <string name="work_entry_on_declined">on declined work</string>
     <string name="work_no_phone_for_approval">The approval page checks the customer\'s phone number, and the saved one cannot be used. Fix the customer\'s phone number to send an approval link, or record an answer given by phone or in person.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">Enter a description.</string>
     <string name="error_line_invalid_price">Check the price.</string>
     <string name="error_line_invalid_quantity">Check the quantity.</string>
-    <string name="error_line_invalid_reason">Why it is needed and what happens if it is not done must each be 10 to 500 characters.</string>
     <string name="error_line_invalid_unit">Check the unit.</string>
     <string name="error_line_not_found">Line not found.</string>
     <string name="error_line_prices_hidden">Prices are hidden for your role.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">This is not an invoice</string>
     <string name="documents_language_label">Document language</string>
     <string name="documents_choose_photos">Choose photos for the receipt (%1$s of %2$s selected)</string>
-    <string name="documents_no_photos_yet">No uploaded photos yet. You can still save an intake receipt without photos.</string>
     <string name="documents_preview_button">Preview receipt</string>
     <string name="documents_save_version_button">Save receipt version</string>
     <string name="documents_version_saved">Saved receipt version %1$s.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">Cancelled</string>
     <string name="sso_owner_retry">We couldn’t finish verification. Your workshop details are still here. Try again.</string>
     <string name="sso_switch_cancelled">Workshop switch cancelled. You’re still in your previous workshop.</string>
-    <string name="work_favourites_short">Favourites</string>
     <string name="back">Previous</string>
     <string name="font_licenses">Font licenses</string>
     <string name="palette_default">Default</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">Could not refresh. This list may be out of date.</string>
     <string name="jobs_pick_job_title">Pick a job</string>
     <string name="jobs_pick_job_body">Its details open here.</string>
-    <string name="jobs_history_times_in">Times in %1$s</string>
     <string name="alerts_kind_approval_answered">Customer answered estimate v%1$s: %2$s approved, %3$s declined</string>
     <string name="auth_session_not_saved">This phone could not keep you signed in securely. Sign in again.</string>
     <string name="workshop_checking">Checking whether your workshop was created…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s completed</string>
     <string name="photos_saved_short">Saved to device</string>
     <string name="photos_single">1 photo</string>
+    <string name="jobs_mine">Mine</string>
+    <string name="jobs_was_due">Was due %1$s</string>
+    <string name="work_line_name">Name</string>
+    <string name="work_total_price">Total price (₹)</string>
+    <string name="work_optional_notes">Customer notes (optional)</string>
+    <string name="work_total_split">Choose a total that splits into whole paise per unit.</string>
+    <string name="work_corrected_quantity">Corrected quantity</string>
+    <string name="work_approval_history">Approval history</string>
+    <string name="work_approval_count">%1$s of %2$s approved</string>
+    <string name="work_decisions">Decisions</string>
+    <string name="work_link_pending">Approval link pending</string>
+    <string name="error_line_invalid_reason">Each optional note can have up to 500 characters.</string>
+    <string name="documents_share_short">Share receipt</string>
+    <string name="jobs_history_assigned_to">Assigned to %1$s</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">Without approval you can only reduce usage.</string>
 </resources>

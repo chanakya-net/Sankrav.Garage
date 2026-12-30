@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">સ્થિતિ ફિલ્ટર</string>
     <string name="jobs_filter_active">ચાલુ જૉબ</string>
     <string name="jobs_filter_all">બધા જૉબ</string>
-    <string name="jobs_assigned_to_me">ફક્ત મારા જૉબ</string>
     <string name="jobs_opened_at">%1$s એ ખોલ્યો</string>
     <string name="jobs_unassigned">કોઈને સોંપ્યો નથી</string>
     <string name="jobs_ageing">%1$s દિવસથી ખુલ્લો</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">ગ્રાહક માટે નોંધ</string>
     <string name="work_record_used">વપરાયેલું નોંધો</string>
     <string name="work_correction">સુધારો</string>
-    <string name="work_correction_reason">સુધારો કેમ જરૂરી છે</string>
     <string name="work_used_note">નોંધ (વૈકલ્પિક)</string>
     <string name="work_save_used">સાચવો</string>
     <string name="work_entry_kind_used">વપરાયું %1$s %2$s</string>
     <string name="work_entry_kind_correction">%1$s %2$s થી સુધાર્યું</string>
-    <string name="work_used_on_declined_confirm">ગ્રાહકે આ કામ નામંજૂર કર્યું છે. તો પણ વપરાયેલું નોંધવું? મેનેજરને એલર્ટ મળશે.</string>
-    <string name="work_record_anyway">તો પણ નોંધો</string>
     <string name="work_cancel">રદ કરો</string>
     <string name="work_line_added">લાઇન ઉમેરાઈ.</string>
     <string name="work_line_saved">લાઇન સચવાઈ.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">કેવી રીતે</string>
     <string name="work_approve">મંજૂર કરો</string>
     <string name="work_decline">નામંજૂર કરો</string>
-    <string name="work_evidence_note">નોંધ, જેમ કે કૉલનો સમય (વૈકલ્પિક)</string>
     <string name="work_save_approval">મંજૂરી સાચવો</string>
     <string name="work_request_status_sent">લિંક મોકલી</string>
     <string name="work_request_status_opened">ગ્રાહકે લિંક ખોલી</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">કાઢી નાખો</string>
     <string name="work_remove_favourite_confirm">આ ફેવરિટ કાઢી નાખવું? જોબ પર પહેલેથી રહેલી લાઇન જેમ છે તેમ રહેશે.</string>
     <string name="work_no_favourites">હજી કોઈ ફેવરિટ નથી.</string>
-    <string name="work_declined_warning">ગ્રાહકે આ નામંજૂર કર્યું છે. આ કામ ન કરો.</string>
     <string name="work_customer_comment">ગ્રાહકની ટિપ્પણી</string>
     <string name="work_entry_on_declined">નામંજૂર કામ પર</string>
     <string name="work_no_phone_for_approval">મંજૂરી પેજ ગ્રાહકનો ફોન નંબર તપાસે છે, અને સેવ કરેલો નંબર વાપરી શકાતો નથી. મંજૂરી લિંક મોકલવા ફોન નંબર સુધારો, અથવા ફોન પર કે રૂબરૂ મળેલો જવાબ નોંધો.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">વર્ણન લખો.</string>
     <string name="error_line_invalid_price">ભાવ તપાસો.</string>
     <string name="error_line_invalid_quantity">જથ્થો તપાસો.</string>
-    <string name="error_line_invalid_reason">શા માટે જરૂરી છે અને ન કરવાથી શું થશે, બંને 10 થી 500 અક્ષરના હોવા જોઈએ.</string>
     <string name="error_line_invalid_unit">એકમ તપાસો.</string>
     <string name="error_line_not_found">લાઇન મળી નથી.</string>
     <string name="error_line_prices_hidden">તમારી ભૂમિકા માટે ભાવ છુપાવેલા છે.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">આ બિલ (ઇન્વૉઇસ) નથી</string>
     <string name="documents_language_label">દસ્તાવેજ ભાષા</string>
     <string name="documents_choose_photos">રસીદ માટે ફોટા પસંદ કરો (%1$s / %2$s પસંદ)</string>
-    <string name="documents_no_photos_yet">હજી કોઈ અપલોડ ફોટો નથી. તમે ફોટા વિના પણ રસીદ સાચવી શકો છો.</string>
     <string name="documents_preview_button">રસીદ પૂર્વાવલોકન</string>
     <string name="documents_save_version_button">રસીદ આવૃત્તિ સાચવો</string>
     <string name="documents_version_saved">રસીદ આવૃત્તિ %1$s સાચવવામાં આવી.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">રદ કર્યું</string>
     <string name="sso_owner_retry">ચકાસણી પૂરી થઈ શકી નથી. તમારી વર્કશોપની વિગતો અહીં જ છે. ફરી પ્રયાસ કરો.</string>
     <string name="sso_switch_cancelled">વર્કશોપ બદલવાનું રદ થયું. તમે હજી અગાઉની વર્કશોપમાં છો.</string>
-    <string name="work_favourites_short">ફેવરિટ</string>
     <string name="back">પાછળ</string>
     <string name="font_licenses">ફૉન્ટ લાઇસન્સ</string>
     <string name="palette_default">ડિફૉલ્ટ</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">રિફ્રેશ થઈ શક્યું નહીં. આ યાદી જૂની હોઈ શકે છે.</string>
     <string name="jobs_pick_job_title">એક જૉબ પસંદ કરો</string>
     <string name="jobs_pick_job_body">તેની વિગતો અહીં ખુલશે.</string>
-    <string name="jobs_history_times_in">સમય %1$s મુજબ</string>
     <string name="alerts_kind_approval_answered">ગ્રાહકે %2$s મંજૂર અને %3$s નામંજૂર કરીને એસ્ટિમેટ v%1$s નો જવાબ આપ્યો</string>
     <string name="auth_session_not_saved">આ ફોન તમને સુરક્ષિત રીતે સાઇન ઇન રાખી શક્યો નથી. ફરી સાઇન ઇન કરો.</string>
     <string name="workshop_checking">તમારું વર્કશોપ બન્યું કે નહીં તે તપાસી રહ્યા છીએ…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s પૂર્ણ</string>
     <string name="photos_saved_short">ફોનમાં સાચવ્યો</string>
     <string name="photos_single">૧ ફોટો</string>
+    <string name="jobs_mine">મારા</string>
+    <string name="jobs_was_due">%1$sએ આપવાની હતી</string>
+    <string name="work_line_name">નામ</string>
+    <string name="work_total_price">કુલ કિંમત (₹)</string>
+    <string name="work_optional_notes">ગ્રાહક માટે નોંધ (વૈકલ્પિક)</string>
+    <string name="work_total_split">કુલ કિંમત એવી રાખો કે દરેક એકમની કિંમત પૂર્ણ પૈસામાં આવે.</string>
+    <string name="work_corrected_quantity">સુધારેલ જથ્થો</string>
+    <string name="work_approval_history">મંજૂરીનો ઇતિહાસ</string>
+    <string name="work_approval_count">%2$s માંથી %1$s મંજૂર</string>
+    <string name="work_decisions">નિર્ણયો</string>
+    <string name="work_link_pending">મંજૂરી લિંક પર જવાબ બાકી છે</string>
+    <string name="error_line_invalid_reason">દરેક નોંધમાં વધુમાં વધુ 500 અક્ષરો લખો.</string>
+    <string name="documents_share_short">રસીદ શેર કરો</string>
+    <string name="jobs_history_assigned_to">%1$s ને સોંપ્યું</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">મંજૂરી વિના ફક્ત વપરાશ ઘટાડી શકાય છે.</string>
 </resources>

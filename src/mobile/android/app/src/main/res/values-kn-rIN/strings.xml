@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">ಸ್ಥಿತಿ ಫಿಲ್ಟರ್</string>
     <string name="jobs_filter_active">ಚಾಲ್ತಿ ಕೆಲಸಗಳು</string>
     <string name="jobs_filter_all">ಎಲ್ಲಾ ಕೆಲಸಗಳು</string>
-    <string name="jobs_assigned_to_me">ನನ್ನ ಕೆಲಸಗಳು ಮಾತ್ರ</string>
     <string name="jobs_opened_at">%1$s ರಂದು ತೆರೆಯಲಾಗಿದೆ</string>
     <string name="jobs_unassigned">ಯಾರಿಗೂ ನಿಯೋಜಿಸಿಲ್ಲ</string>
     <string name="jobs_ageing">%1$s ದಿನಗಳಿಂದ ತೆರೆದಿದೆ</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">ಗ್ರಾಹಕರಿಗೆ ಟಿಪ್ಪಣಿ</string>
     <string name="work_record_used">ಬಳಸಿದ್ದನ್ನು ದಾಖಲಿಸಿ</string>
     <string name="work_correction">ತಿದ್ದುಪಡಿ</string>
-    <string name="work_correction_reason">ತಿದ್ದುಪಡಿ ಯಾಕೆ ಬೇಕು</string>
     <string name="work_used_note">ಟಿಪ್ಪಣಿ (ಬೇಕಿದ್ದರೆ)</string>
     <string name="work_save_used">ಉಳಿಸಿ</string>
     <string name="work_entry_kind_used">%1$s %2$s ಬಳಸಲಾಗಿದೆ</string>
     <string name="work_entry_kind_correction">%1$s %2$s ತಿದ್ದಲಾಗಿದೆ</string>
-    <string name="work_used_on_declined_confirm">ಗ್ರಾಹಕರು ಈ ಕೆಲಸ ನಿರಾಕರಿಸಿದ್ದಾರೆ. ಆದರೂ ಬಳಸಿದ್ದೆಂದು ದಾಖಲಿಸಬೇಕೆ? ಮ್ಯಾನೇಜರ್‌ಗಳಿಗೆ ಅಲರ್ಟ್ ಹೋಗುತ್ತದೆ.</string>
-    <string name="work_record_anyway">ಆದರೂ ದಾಖಲಿಸಿ</string>
     <string name="work_cancel">ರದ್ದುಮಾಡಿ</string>
     <string name="work_line_added">ಲೈನ್ ಸೇರಿಸಲಾಗಿದೆ.</string>
     <string name="work_line_saved">ಲೈನ್ ಉಳಿಸಲಾಗಿದೆ.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">ಹೇಗೆ</string>
     <string name="work_approve">ಒಪ್ಪಿ</string>
     <string name="work_decline">ನಿರಾಕರಿಸಿ</string>
-    <string name="work_evidence_note">ಟಿಪ್ಪಣಿ, ಉದಾಹರಣೆಗೆ ಕರೆ ಸಮಯ (ಬೇಕಿದ್ದರೆ)</string>
     <string name="work_save_approval">ಒಪ್ಪಿಗೆ ಉಳಿಸಿ</string>
     <string name="work_request_status_sent">ಲಿಂಕ್ ಕಳುಹಿಸಲಾಗಿದೆ</string>
     <string name="work_request_status_opened">ಗ್ರಾಹಕರು ಲಿಂಕ್ ತೆರೆದಿದ್ದಾರೆ</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">ತೆಗೆಯಿರಿ</string>
     <string name="work_remove_favourite_confirm">ಈ ಇಷ್ಟದ್ದನ್ನು ತೆಗೆಯಬೇಕೆ? ಜಾಬ್‌ಗಳಲ್ಲಿ ಈಗಾಗಲೇ ಇರುವ ಲೈನ್‌ಗಳು ಹಾಗೆಯೇ ಇರುತ್ತವೆ.</string>
     <string name="work_no_favourites">ಇನ್ನೂ ಇಷ್ಟದ್ದು ಯಾವುದೂ ಇಲ್ಲ.</string>
-    <string name="work_declined_warning">ಗ್ರಾಹಕರು ಇದನ್ನು ನಿರಾಕರಿಸಿದ್ದಾರೆ. ಈ ಕೆಲಸ ಮಾಡಬೇಡಿ.</string>
     <string name="work_customer_comment">ಗ್ರಾಹಕರ ಅಭಿಪ್ರಾಯ</string>
     <string name="work_entry_on_declined">ನಿರಾಕರಿಸಿದ ಕೆಲಸದ ಮೇಲೆ</string>
     <string name="work_no_phone_for_approval">ಒಪ್ಪಿಗೆ ಪುಟ ಗ್ರಾಹಕರ ಫೋನ್ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ, ಉಳಿಸಿದ ಸಂಖ್ಯೆಯನ್ನು ಬಳಸಲಾಗುವುದಿಲ್ಲ. ಒಪ್ಪಿಗೆ ಲಿಂಕ್ ಕಳುಹಿಸಲು ಫೋನ್ ಸಂಖ್ಯೆ ಸರಿಪಡಿಸಿ, ಅಥವಾ ಫೋನ್‌ನಲ್ಲಿ ಅಥವಾ ನೇರವಾಗಿ ಸಿಕ್ಕ ಉತ್ತರವನ್ನು ದಾಖಲಿಸಿ.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">ವಿವರಣೆ ನಮೂದಿಸಿ.</string>
     <string name="error_line_invalid_price">ಬೆಲೆ ಪರಿಶೀಲಿಸಿ.</string>
     <string name="error_line_invalid_quantity">ಪ್ರಮಾಣ ಪರಿಶೀಲಿಸಿ.</string>
-    <string name="error_line_invalid_reason">ಏಕೆ ಬೇಕು ಮತ್ತು ಮಾಡದಿದ್ದರೆ ಏನಾಗುತ್ತದೆ, ಎರಡೂ 10 ರಿಂದ 500 ಅಕ್ಷರಗಳಿರಬೇಕು.</string>
     <string name="error_line_invalid_unit">ಯೂನಿಟ್ ಪರಿಶೀಲಿಸಿ.</string>
     <string name="error_line_not_found">ಲೈನ್ ಸಿಗಲಿಲ್ಲ.</string>
     <string name="error_line_prices_hidden">ನಿಮ್ಮ ಪಾತ್ರಕ್ಕೆ ಬೆಲೆ ಮರೆಮಾಡಲಾಗಿದೆ.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">ಇದು ಬಿಲ್ (ಇನ್‌ವಾಯ್ಸ್) ಅಲ್ಲ</string>
     <string name="documents_language_label">ದಾಖಲೆ ಭಾಷೆ</string>
     <string name="documents_choose_photos">ರಸೀದಿಗಾಗಿ ಫೋಟೋಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ (%1$s / %2$s)</string>
-    <string name="documents_no_photos_yet">ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಫೋಟೋಗಳಿಲ್ಲ. ಫೋಟೋಗಳಿಲ್ಲದೆಯೂ ರಸೀದಿ ಉಳಿಸಬಹುದು.</string>
     <string name="documents_preview_button">ರಸೀದಿ ಪೂರ್ವವೀಕ್ಷಣೆ</string>
     <string name="documents_save_version_button">ರಸೀದಿ ಆವೃತ್ತಿ ಉಳಿಸಿ</string>
     <string name="documents_version_saved">ರಸೀದಿ ಆವೃತ್ತಿ %1$s ಉಳಿಸಲಾಗಿದೆ.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">ರದ್ದಾಗಿದೆ</string>
     <string name="sso_owner_retry">ಪರಿಶೀಲನೆ ಪೂರ್ಣಗೊಳ್ಳಲಿಲ್ಲ. ನಿಮ್ಮ ಕಾರ್ಯಾಗಾರದ ವಿವರಗಳು ಇಲ್ಲಿಯೇ ಇವೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.</string>
     <string name="sso_switch_cancelled">ಕಾರ್ಯಾಗಾರ ಬದಲಾವಣೆ ರದ್ದಾಗಿದೆ. ನೀವು ಇನ್ನೂ ಹಿಂದಿನ ಕಾರ್ಯಾಗಾರದಲ್ಲಿದ್ದೀರಿ.</string>
-    <string name="work_favourites_short">ಇಷ್ಟದವು</string>
     <string name="back">ಹಿಂದಿನದು</string>
     <string name="font_licenses">ಫಾಂಟ್ ಪರವಾನಗಿಗಳು</string>
     <string name="palette_default">ಡೀಫಾಲ್ಟ್</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">ರಿಫ್ರೆಶ್ ಆಗಲಿಲ್ಲ. ಈ ಪಟ್ಟಿ ಹಳೆಯದಾಗಿರಬಹುದು.</string>
     <string name="jobs_pick_job_title">ಒಂದು ಕೆಲಸ ಆಯ್ಕೆಮಾಡಿ</string>
     <string name="jobs_pick_job_body">ಅದರ ವಿವರಗಳು ಇಲ್ಲಿ ತೆರೆಯುತ್ತವೆ.</string>
-    <string name="jobs_history_times_in">ಸಮಯ %1$s ಪ್ರಕಾರ</string>
     <string name="alerts_kind_approval_answered">ಗ್ರಾಹಕರು %2$s ಒಪ್ಪಿ, %3$s ನಿರಾಕರಿಸಿ ಎಸ್ಟಿಮೇಟ್ v%1$s ಗೆ ಉತ್ತರಿಸಿದ್ದಾರೆ</string>
     <string name="auth_session_not_saved">ಈ ಫೋನ್ ನಿಮ್ಮನ್ನು ಸುರಕ್ಷಿತವಾಗಿ ಸೈನ್ ಇನ್ ಆಗಿ ಇರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.</string>
     <string name="workshop_checking">ನಿಮ್ಮ ವರ್ಕ್‌ಶಾಪ್ ರಚನೆಯಾಗಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s ಪೂರ್ಣ</string>
     <string name="photos_saved_short">ಫೋನ್‌ನಲ್ಲಿ ಉಳಿಸಲಾಗಿದೆ</string>
     <string name="photos_single">1 ಫೋಟೋ</string>
+    <string name="jobs_mine">ನನ್ನವು</string>
+    <string name="jobs_was_due">%1$s ರಂದು ನೀಡಬೇಕಿತ್ತು</string>
+    <string name="work_line_name">ಹೆಸರು</string>
+    <string name="work_total_price">ಒಟ್ಟು ಬೆಲೆ (₹)</string>
+    <string name="work_optional_notes">ಗ್ರಾಹಕರಿಗೆ ಟಿಪ್ಪಣಿ (ಐಚ್ಛಿಕ)</string>
+    <string name="work_total_split">ಪ್ರತಿ ಘಟಕದ ಬೆಲೆ ಪೂರ್ಣ ಪೈಸೆಗಳಲ್ಲಿ ಬರುವಂತೆ ಒಟ್ಟು ಬೆಲೆ ನಮೂದಿಸಿ.</string>
+    <string name="work_corrected_quantity">ಸರಿಪಡಿಸಿದ ಪ್ರಮಾಣ</string>
+    <string name="work_approval_history">ಅನುಮೋದನೆ ಇತಿಹಾಸ</string>
+    <string name="work_approval_count">%2$s ರಲ್ಲಿ %1$s ಅನುಮೋದಿಸಲಾಗಿದೆ</string>
+    <string name="work_decisions">ನಿರ್ಧಾರಗಳು</string>
+    <string name="work_link_pending">ಅನುಮೋದನೆ ಲಿಂಕ್‌ಗೆ ಉತ್ತರ ಬಾಕಿ ಇದೆ</string>
+    <string name="error_line_invalid_reason">ಪ್ರತಿ ಟಿಪ್ಪಣಿಯಲ್ಲಿ ಗರಿಷ್ಠ 500 ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ.</string>
+    <string name="documents_share_short">ರಸೀದಿ ಹಂಚಿ</string>
+    <string name="jobs_history_assigned_to">%1$s ಅವರಿಗೆ ವಹಿಸಲಾಗಿದೆ</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">ಅನುಮೋದನೆ ಇಲ್ಲದೆ ಬಳಕೆಯನ್ನು ಮಾತ್ರ ಕಡಿಮೆ ಮಾಡಬಹುದು.</string>
 </resources>

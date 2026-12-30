@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">स्थिती फिल्टर</string>
     <string name="jobs_filter_active">चालू जॉब</string>
     <string name="jobs_filter_all">सर्व जॉब</string>
-    <string name="jobs_assigned_to_me">फक्त माझे जॉब</string>
     <string name="jobs_opened_at">%1$s ला उघडला</string>
     <string name="jobs_unassigned">कोणालाही दिलेले नाही</string>
     <string name="jobs_ageing">%1$s दिवसांपासून उघडा</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">ग्राहकासाठी नोंद</string>
     <string name="work_record_used">वापर नोंदवा</string>
     <string name="work_correction">दुरुस्ती</string>
-    <string name="work_correction_reason">दुरुस्ती का गरजेची आहे</string>
     <string name="work_used_note">नोंद (ऐच्छिक)</string>
     <string name="work_save_used">सेव्ह करा</string>
     <string name="work_entry_kind_used">वापरले %1$s %2$s</string>
     <string name="work_entry_kind_correction">%1$s %2$s ने दुरुस्त केले</string>
-    <string name="work_used_on_declined_confirm">ग्राहकाने हे काम नाकारले आहे. तरीही वापर नोंदवायचा? मॅनेजरना अलर्ट जाईल.</string>
-    <string name="work_record_anyway">तरीही नोंदवा</string>
     <string name="work_cancel">रद्द करा</string>
     <string name="work_line_added">लाइन जोडली.</string>
     <string name="work_line_saved">लाइन सेव्ह झाली.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">कसे</string>
     <string name="work_approve">मंजूर करा</string>
     <string name="work_decline">नाकारा</string>
-    <string name="work_evidence_note">नोंद, उदा. कॉलची वेळ (ऐच्छिक)</string>
     <string name="work_save_approval">मंजुरी सेव्ह करा</string>
     <string name="work_request_status_sent">लिंक पाठवला</string>
     <string name="work_request_status_opened">ग्राहकाने लिंक उघडला</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">काढा</string>
     <string name="work_remove_favourite_confirm">हे आवडते काढायचे? जॉबवर आधीच असलेल्या लाइन तशाच राहतील.</string>
     <string name="work_no_favourites">अजून आवडते नाहीत.</string>
-    <string name="work_declined_warning">ग्राहकाने हे नाकारले आहे. हे काम करू नका.</string>
     <string name="work_customer_comment">ग्राहकाची टिप्पणी</string>
     <string name="work_entry_on_declined">नाकारलेल्या कामावर</string>
     <string name="work_no_phone_for_approval">मंजुरी पान ग्राहकाचा फोन नंबर तपासते, आणि जतन केलेला नंबर वापरता येत नाही. मंजुरी लिंक पाठवण्यासाठी फोन नंबर दुरुस्त करा, किंवा फोनवर किंवा समोरासमोर मिळालेले उत्तर नोंदवा.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">वर्णन टाका.</string>
     <string name="error_line_invalid_price">किंमत तपासा.</string>
     <string name="error_line_invalid_quantity">प्रमाण तपासा.</string>
-    <string name="error_line_invalid_reason">का आवश्यक आहे आणि न केल्यास काय होईल, हे दोन्ही 10 ते 500 अक्षरांचे असावे.</string>
     <string name="error_line_invalid_unit">एकक तपासा.</string>
     <string name="error_line_not_found">लाइन सापडली नाही.</string>
     <string name="error_line_prices_hidden">तुमच्या भूमिकेसाठी किंमती लपवल्या आहेत.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">हे बिल (इनव्हॉइस) नाही</string>
     <string name="documents_language_label">दस्तऐवज भाषा</string>
     <string name="documents_choose_photos">पावतीसाठी छायाचित्रे निवडा (%1$s / %2$s निवडली)</string>
-    <string name="documents_no_photos_yet">अद्याप अपलोड केलेले छायाचित्र नाही. छायाचित्रांशिवायही पावती जतन करता येते.</string>
     <string name="documents_preview_button">पावती पूर्वावलोकन</string>
     <string name="documents_save_version_button">पावती आवृत्ती जतन करा</string>
     <string name="documents_version_saved">पावती आवृत्ती %1$s जतन केली.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">रद्द केले</string>
     <string name="sso_owner_retry">पडताळणी पूर्ण झाली नाही. वर्कशॉपचे तपशील येथेच आहेत. पुन्हा प्रयत्न करा.</string>
     <string name="sso_switch_cancelled">वर्कशॉप बदलणे रद्द झाले. तुम्ही अजूनही मागील वर्कशॉपमध्ये आहात.</string>
-    <string name="work_favourites_short">आवडते</string>
     <string name="back">मागे</string>
     <string name="font_licenses">फॉन्ट परवाने</string>
     <string name="palette_default">डीफॉल्ट</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">रिफ्रेश झाले नाही. ही यादी जुनी असू शकते.</string>
     <string name="jobs_pick_job_title">एक जॉब निवडा</string>
     <string name="jobs_pick_job_body">त्याचे तपशील इथे उघडतील.</string>
-    <string name="jobs_history_times_in">वेळ %1$s नुसार</string>
     <string name="alerts_kind_approval_answered">ग्राहकाने %2$s मंजूर आणि %3$s नाकारून अंदाजपत्रक v%1$s चे उत्तर दिले</string>
     <string name="auth_session_not_saved">हा फोन तुम्हाला सुरक्षितपणे साइन इन ठेवू शकला नाही. पुन्हा साइन इन करा.</string>
     <string name="workshop_checking">तुमची वर्कशॉप तयार झाली का ते तपासत आहोत…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s पूर्ण</string>
     <string name="photos_saved_short">फोनवर जतन केले</string>
     <string name="photos_single">१ फोटो</string>
+    <string name="jobs_mine">माझे</string>
+    <string name="jobs_was_due">%1$s ला द्यायची होती</string>
+    <string name="work_line_name">नाव</string>
+    <string name="work_total_price">एकूण किंमत (₹)</string>
+    <string name="work_optional_notes">ग्राहकासाठी नोंदी (ऐच्छिक)</string>
+    <string name="work_total_split">प्रति युनिट किंमत पूर्ण पैशांत येईल अशी एकूण किंमत द्या.</string>
+    <string name="work_corrected_quantity">सुधारित प्रमाण</string>
+    <string name="work_approval_history">मंजुरीचा इतिहास</string>
+    <string name="work_approval_count">%2$s पैकी %1$s मंजूर</string>
+    <string name="work_decisions">निर्णय</string>
+    <string name="work_link_pending">मंजुरी लिंकवर उत्तर बाकी आहे</string>
+    <string name="error_line_invalid_reason">प्रत्येक नोंदीत जास्तीत जास्त 500 अक्षरे लिहा.</string>
+    <string name="documents_share_short">पावती शेअर करा</string>
+    <string name="jobs_history_assigned_to">%1$s यांना सोपवले</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">मंजुरीशिवाय फक्त वापर कमी करता येतो.</string>
 </resources>

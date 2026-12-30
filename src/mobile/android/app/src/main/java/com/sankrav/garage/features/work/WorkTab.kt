@@ -2,6 +2,7 @@ package com.sankrav.garage.features.work
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,9 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -54,7 +56,6 @@ import com.sankrav.garage.core.auth.Workspace
 import com.sankrav.garage.core.db.CommandType
 import com.sankrav.garage.core.db.OperationState
 import com.sankrav.garage.core.db.PendingOperation
-import com.sankrav.garage.core.favourites.FavouritesEditor
 import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.text.WorkshopDates
 import com.sankrav.garage.core.ui.Action
@@ -92,7 +93,6 @@ internal fun WorkTab(
         ListSkeleton(stringResource(R.string.app_loading))
         return
     }
-    if (state.rules?.desk == true) FavouritesEditor(model.favourites)
     CompositionLocalProvider(LocalBusy provides (LocalBusy.current || state.busy)) {
         val rules = state.rules
         if (rules == null && state.busy) {
@@ -118,21 +118,18 @@ private fun WorkContent(
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         LazyColumn(
             state = list,
-            contentPadding = PaddingValues(Scale.gap),
+            contentPadding = PaddingValues(start = Scale.gap, end = Scale.gap, bottom = Scale.gap, top = Scale.xs),
             verticalArrangement = Arrangement.spacedBy(Scale.field),
         ) {
             item("top") {
                 WorkNotice(model, state)
-                if (!state.stale && rules == null) WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload)
+                if (!state.stale && rules == null) RefreshWork(state, model)
             }
             if (rules == null) return@LazyColumn
             items(state.pending, key = { it.id }) { PendingCard(it, rules, model) }
             item("summary") { WorkSummary(model, state, rules) }
             items(rules.work.lines, key = { it.id }) { line -> WorkLine(line, rules, model) }
             item("estimates") { Estimates(rules, model) }
-            if (rules.requests.isNotEmpty()) item("requests") { SectionHeader(stringResource(R.string.work_requests_title)) }
-            items(rules.requests, key = { it.id }) { ApprovalRequest(it, rules, model) }
-            items(rules.work.approvals, key = { it.id }) { RecordedAnswer(it, rules) }
             if (rules.desk) item("handover") { Handover(rules, model) }
         }
     }
@@ -145,26 +142,21 @@ private fun WorkSummary(
     rules: WorkRules,
 ) {
     var show by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
-        if (rules.seePrices && rules.work.lines.isEmpty()) {
+    var linksTab by rememberSaveable(rules.work.jobId) { mutableStateOf<Boolean?>(null) }
+    val hasHistory = rules.work.approvals.isNotEmpty() || rules.requests.isNotEmpty()
+    val openHistory: ((Boolean) -> Unit)? = if (hasHistory) ({ linksTab = it }) else null
+    if (hasHistory) linksTab?.let { ApprovalHistory(rules, model, it) { linksTab = null } }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
+        if (rules.seePrices && rules.work.lines.isEmpty() && !hasHistory) {
             TextButton(onClick = { show = !show }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.ui_cost), Modifier.weight(1f))
                 Icon(painterResource(if (show) R.drawable.ic_expand_more else R.drawable.ic_chevron_right), null)
             }
-            if (show) WorkTotals(rules)
+            if (show) WorkTotals(rules, showNotice = false, openHistory = openHistory)
         } else {
-            WorkTotals(rules)
+            WorkTotals(rules, showNotice = false, openHistory = openHistory)
         }
-        if (rules.canEdit || rules.desk) WorkActionRow(model, state, rules)
-        SectionHeader(
-            text = stringResource(R.string.work_lines_title),
-            trailing =
-                if (!state.stale) {
-                    { WorkLink(R.string.work_refresh, enabled = !state.cooling, onClick = model::reload) }
-                } else {
-                    null
-                },
-        )
+        WorkActionRow(model, state, rules)
         if (rules.work.lines.isEmpty()) {
             Text(
                 stringResource(R.string.work_no_lines),
@@ -181,55 +173,38 @@ private fun WorkActionRow(
     state: WorkState,
     rules: WorkRules,
 ) {
-    val stacked = LocalDensity.current.fontScale > 1.3f
-    if (stacked || !(rules.canEdit && rules.desk)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            if (rules.canEdit) AddLineButton(state, model, Modifier.fillMaxWidth())
-            if (rules.desk) FavouritesButton(model, Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Scale.sm)) {
-            AddLineButton(state, model, Modifier.weight(1f).fillMaxHeight())
-            FavouritesButton(model, Modifier.weight(1f).fillMaxHeight())
+    SectionHeader(stringResource(R.string.work_lines_title)) {
+        if (!state.stale) RefreshWork(state, model)
+        if (rules.canEdit) {
+            Button(
+                onClick = { model.edit(ItemEditor()) },
+                enabled = state.writeable && !LocalBusy.current,
+                modifier = Modifier.testTag("work-add-line"),
+                shape = Scale.corner,
+                contentPadding = PaddingValues(horizontal = Scale.field, vertical = Scale.sm),
+            ) {
+                Icon(painterResource(R.drawable.ic_add), null, Modifier.size(Scale.iconSm))
+                Text(stringResource(R.string.work_add_line), Modifier.padding(start = Scale.xs))
+            }
         }
     }
 }
 
 @Composable
-private fun AddLineButton(
+private fun RefreshWork(
     state: WorkState,
     model: WorkModel,
-    modifier: Modifier,
 ) {
-    Button(
-        onClick = { model.edit(ItemEditor()) },
-        enabled = state.writeable && !LocalBusy.current,
-        modifier = modifier.heightIn(min = Scale.control),
-        shape = Scale.tile,
-        contentPadding = PaddingValues(horizontal = Scale.sm, vertical = Scale.sm),
+    IconButton(
+        onClick = model::reload,
+        enabled = !state.cooling && !LocalBusy.current,
+        modifier = Modifier.testTag("work-refresh"),
     ) {
-        Icon(painterResource(R.drawable.ic_add), null, Modifier.size(Scale.icon))
-        Text(
-            stringResource(R.string.work_add_line),
-            Modifier.padding(start = Scale.xs),
+        Icon(
+            painterResource(R.drawable.ic_refresh_work),
+            contentDescription = stringResource(R.string.work_refresh),
+            modifier = Modifier.size(Scale.iconLg),
         )
-    }
-}
-
-@Composable
-private fun FavouritesButton(
-    model: WorkModel,
-    modifier: Modifier,
-) {
-    OutlinedButton(
-        onClick = model.favourites::open,
-        enabled = !LocalBusy.current,
-        modifier = modifier.heightIn(min = Scale.control),
-        shape = Scale.tile,
-        contentPadding = PaddingValues(horizontal = Scale.sm, vertical = Scale.sm),
-    ) {
-        Icon(painterResource(R.drawable.ic_work_star), null, Modifier.size(Scale.icon))
-        Text(stringResource(R.string.work_favourites_short), Modifier.padding(start = Scale.xs))
     }
 }
 
@@ -283,17 +258,23 @@ private fun PendingCard(
     }
 }
 
+internal fun workCardTint(
+    accent: Color,
+    surface: Color,
+): Color = accent.copy(alpha = 0.065f).compositeOver(surface)
+
 @Composable
 internal fun WorkCard(
-    danger: Boolean = false,
+    accent: Color? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
         Modifier.fillMaxWidth(),
         shape = Scale.card,
-        color = scheme.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, if (danger) scheme.error else scheme.outlineVariant),
+        color = accent?.let { workCardTint(it, scheme.surfaceContainerLowest) } ?: scheme.surfaceContainerLowest,
+        contentColor = scheme.onSurface,
+        border = BorderStroke(Scale.stroke, accent?.copy(alpha = 0.24f) ?: scheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.sm), content = content)
     }
@@ -309,18 +290,28 @@ internal fun WorkLink(
 }
 
 @Composable
-internal fun WorkTotals(rules: WorkRules) {
+internal fun WorkTotals(
+    rules: WorkRules,
+    showNotice: Boolean = true,
+    openHistory: ((Boolean) -> Unit)? = null,
+) {
     val work = rules.work
     val scheme = MaterialTheme.colorScheme
     if (!rules.seePrices) {
         NoticeBanner(stringResource(R.string.work_prices_hidden_banner), Tone.Info)
-        ApprovalNotice(work.approvalState)
+        if (openHistory != null) {
+            WorkLink(if (rules.pendingLink != null) R.string.work_link_pending else R.string.work_approval_history) {
+                openHistory(rules.pendingLink != null)
+            }
+        }
+        if (showNotice) ApprovalNotice(work.approvalState)
     } else {
         WorkCard {
-            WorkTotalMetrics(work.plannedTotalPaise, work.approvedTotalPaise, work.actualTotalPaise)
+            val decisions: (() -> Unit)? = openHistory?.let { open -> { open(false) } }
+            WorkTotalMetrics(work.plannedTotalPaise, work.approvedTotalPaise, work.actualTotalPaise, decisions)
             val planned = work.plannedTotalPaise ?: 0L
             val approved = work.approvedTotalPaise
-            if (planned > 0L && approved != null) {
+            if (planned > 0L && approved != null && approved > 0L) {
                 LinearProgressIndicator(
                     progress = { (approved.toFloat() / planned).coerceIn(0f, 1f) },
                     // The adjacent totals already announce the exact planned and approved amounts.
@@ -336,7 +327,10 @@ internal fun WorkTotals(rules: WorkRules) {
                     drawStopIndicator = {},
                 )
             }
-            ApprovalNotice(work.approvalState)
+            if (openHistory != null && rules.pendingLink != null) {
+                PendingLink { openHistory(true) }
+            }
+            if (showNotice) ApprovalNotice(work.approvalState)
         }
     }
 }
@@ -344,8 +338,25 @@ internal fun WorkTotals(rules: WorkRules) {
 @Composable
 private fun ApprovalNotice(state: String?) {
     when (state) {
-        "WaitingForApproval" -> NoticeBanner(stringResource(R.string.work_approval_state_waiting_for_approval), Tone.Warning)
-        "CustomerDeclinedSome" -> NoticeBanner(stringResource(R.string.work_approval_state_customer_declined_some), Tone.Danger)
+        "WaitingForApproval" -> {
+            val color = toneColors(Tone.Warning).content
+            Row(
+                Modifier.padding(horizontal = Scale.sm),
+                horizontalArrangement = Arrangement.spacedBy(Scale.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(Scale.iconSm), tint = color)
+                Text(
+                    stringResource(R.string.work_approval_state_waiting_for_approval),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = color,
+                )
+            }
+        }
+
+        "CustomerDeclinedSome" -> {
+            NoticeBanner(stringResource(R.string.work_approval_state_customer_declined_some), Tone.Danger)
+        }
     }
 }
 
@@ -354,30 +365,34 @@ private fun WorkTotalMetrics(
     planned: Long?,
     approved: Long?,
     actual: Long?,
+    openHistory: (() -> Unit)?,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val amounts = listOfNotNull(planned, approved, actual).map(MoneyMath::formatRupees)
     val labels = listOf(stringResource(R.string.work_planned), stringResource(R.string.work_approved), stringResource(R.string.work_actual))
     val labelStyle = MaterialTheme.typography.bodySmall
+    val iconSpace = with(density) { if (openHistory != null) Scale.iconSm.toPx() else 0f }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val columnWidthPx = with(density) { ((maxWidth - Scale.divider * 2) / 3 - Scale.sm * 2).toPx() }
         val fitsRow =
             density.fontScale <= 1.3f &&
-                labels.all { measurer.measure(it, style = labelStyle).size.width <= columnWidthPx } &&
+                labels.withIndex().all { (index, label) ->
+                    measurer.measure(label, style = labelStyle).size.width + (if (index == 1) iconSpace else 0f) <= columnWidthPx
+                } &&
                 amounts.all { text -> measurer.measure(text, style = NumberType.title).size.width <= columnWidthPx }
         if (fitsRow) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                 Total(R.string.work_planned, planned, Modifier.weight(1f), stacked = false)
                 VerticalDivider()
-                Total(R.string.work_approved, approved, Modifier.weight(1f), stacked = false)
+                Total(R.string.work_approved, approved, Modifier.weight(1f), stacked = false, openHistory = openHistory)
                 VerticalDivider()
                 Total(R.string.work_actual, actual, Modifier.weight(1f), stacked = false)
             }
         } else {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
                 Total(R.string.work_planned, planned, Modifier.fillMaxWidth(), stacked = true)
-                Total(R.string.work_approved, approved, Modifier.fillMaxWidth(), stacked = true)
+                Total(R.string.work_approved, approved, Modifier.fillMaxWidth(), stacked = true, openHistory = openHistory)
                 Total(R.string.work_actual, actual, Modifier.fillMaxWidth(), stacked = true)
             }
         }
@@ -390,33 +405,51 @@ private fun Total(
     paise: Long?,
     modifier: Modifier,
     stacked: Boolean,
+    openHistory: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Box(modifier) {
+    val action =
+        if (openHistory != null) {
+            Modifier
+                .heightIn(min = Scale.target)
+                .testTag("approval-history")
+                .clickable(onClickLabel = stringResource(R.string.work_approval_history), onClick = openHistory)
+        } else {
+            Modifier
+        }
+    Box(modifier.then(action), contentAlignment = Alignment.CenterStart) {
         if (stacked) {
             Row(
                 Modifier.fillMaxWidth().padding(vertical = Scale.sm),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(title),
-                    Modifier.weight(1f).padding(end = Scale.sm),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+                TotalLabel(title, openHistory != null, Modifier.weight(1f))
                 if (paise != null) Text(MoneyMath.formatRupees(paise), style = NumberType.body, color = scheme.onSurface)
             }
         } else {
             Column(Modifier.padding(horizontal = Scale.sm), verticalArrangement = Arrangement.spacedBy(Scale.pillPad)) {
-                Text(
-                    stringResource(title),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                )
+                TotalLabel(title, openHistory != null)
                 if (paise != null) Text(MoneyMath.formatRupees(paise), style = NumberType.title, color = scheme.onSurface)
             }
         }
+    }
+}
+
+@Composable
+private fun TotalLabel(
+    @StringRes title: Int,
+    interactive: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (interactive) scheme.primary else scheme.onSurfaceVariant,
+        )
+        if (interactive) Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.size(Scale.iconSm), tint = scheme.primary)
     }
 }
 

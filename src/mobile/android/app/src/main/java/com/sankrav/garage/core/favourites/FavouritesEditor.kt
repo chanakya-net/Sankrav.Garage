@@ -23,22 +23,6 @@ import com.sankrav.garage.core.work.ItemDraft
 import com.sankrav.garage.theme.NumberType
 import com.sankrav.garage.theme.Tone
 
-@Composable
-internal fun FavouritesEditor(model: FavouriteModel) {
-    val state = model.state
-    if (!state.visible) return
-    key(state.editing != null, state.removing != null) {
-        GarageSheet(onDismiss = model::dismiss, modifier = Modifier.testTag("favourites-editor")) {
-            SectionHeader(stringResource(R.string.work_favourites_title))
-            val ready = favouriteStatus(model)
-            CompositionLocalProvider(LocalBusy provides (state.busy || !ready)) {
-                if (!favouriteChange(model) && ready) FavouriteList(model)
-            }
-            DismissAction(model)
-        }
-    }
-}
-
 /**
  * Screen 16: the list sits on the page and stays there; Add, Edit and Remove open a sheet over it. Dismissing the
  * sheet returns to the list, so the section is never left blank.
@@ -82,7 +66,7 @@ private fun favouriteChange(model: FavouriteModel): Boolean {
     val state = model.state
     when {
         state.editing != null -> {
-            ItemFields(state.editing, ItemOptions(favourite = true, setPrices = true), model::edit)
+            FavouriteFields(state.editing, model::edit)
             Action(R.string.work_save_favourite, enabled = state.editing.valid(true, true), onClick = model::save)
         }
 

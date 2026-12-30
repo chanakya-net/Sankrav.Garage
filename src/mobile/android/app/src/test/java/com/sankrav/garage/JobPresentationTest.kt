@@ -42,10 +42,15 @@ internal class JobPresentationTest {
     @Test
     fun overviewCountsActiveJobsAndOverlappingPartsDelays() {
         val progress = job.copy(workStatus = JobWorkStatus.InProgress, delayReason = JobDelayReason.WaitingForParts)
-        val complete = job.copy(workStatus = JobWorkStatus.WorkComplete)
+        val complete = progress.copy(workStatus = JobWorkStatus.WorkComplete)
         val delivered = progress.copy(workStatus = JobWorkStatus.Delivered)
         val book = JobBookDto(zone, 4, listOf(job, progress, complete, delivered))
-        assertEquals(JobCounts(3, 1, 1, 1), book.counts())
+        assertEquals(JobCounts(2, 1, 1, 1), book.counts())
+        assertEquals(listOf(job, progress), BookState().visibleJobs(book).jobs)
+        assertEquals(listOf(progress), BookState(filter = StatusFilter.WaitingParts).visibleJobs(book).jobs)
+        val handover = BookState(filter = StatusFilter.Only(JobWorkStatus.WorkComplete))
+        assertEquals(listOf(complete), handover.visibleJobs(book).jobs)
+        assertEquals(book, BookState(filter = StatusFilter.All).visibleJobs(book))
         assertEquals(JobCounts(0, 0, 0, 0), JobBookDto(zone, 4).counts())
     }
 

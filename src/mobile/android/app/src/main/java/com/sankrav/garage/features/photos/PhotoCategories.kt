@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,15 +17,18 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import com.sankrav.garage.R
@@ -87,9 +90,6 @@ internal fun GuidedInspectionCard(
     val capture = task.capture
     val enabled = !capture.busy && !capture.pickerOpen && !LocalBusy.current
     val scheme = MaterialTheme.colorScheme
-    val fuelDone = kinds.any { it == Kind.FuelGauge.name }
-    val outsideCount = kinds.count { it == Kind.Outside.name }.coerceAtMost(OUTSIDE_TARGET)
-    val damageDone = kinds.any { it == Kind.Damage.name }
     val remaining = remainingPrompts(kinds)
     val totalDone = Prompt.entries.size - remaining.size
     Surface(
@@ -103,7 +103,7 @@ internal fun GuidedInspectionCard(
         color = scheme.surfaceContainerLowest,
         border = BorderStroke(Scale.stroke, scheme.outlineVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.field)) {
+        Column(Modifier.fillMaxWidth().padding(Scale.cardPad), verticalArrangement = Arrangement.spacedBy(Scale.sm)) {
             FlowRow(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -121,51 +121,19 @@ internal fun GuidedInspectionCard(
                     )
                 }
             }
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Scale.xs),
-                verticalArrangement = Arrangement.spacedBy(Scale.xs),
-            ) {
-                GuidedStatusPill(stringResource(R.string.photos_kind_fuel_gauge), fuelDone)
-                val outsideProgress = localizedCount(outsideCount.toLong()) + "/" + localizedCount(OUTSIDE_TARGET.toLong())
-                GuidedStatusPill(
-                    stringResource(R.string.photos_kind_outside) + " ($outsideProgress)",
-                    outsideCount >= OUTSIDE_TARGET,
-                )
-                GuidedStatusPill(stringResource(R.string.photos_kind_inside), Kind.Inside.name in kinds)
-                GuidedStatusPill(stringResource(R.string.photos_kind_damage), damageDone)
-                GuidedStatusPill(stringResource(R.string.photos_kind_other), Kind.Other.name in kinds)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GuidedStatusPill(
-    label: String,
-    done: Boolean,
-) {
-    val scheme = MaterialTheme.colorScheme
-    val success = toneColors(Tone.Success)
-    Surface(
-        shape = Scale.pill,
-        color = if (done) success.container else scheme.surfaceContainerLow,
-        contentColor = if (done) success.content else scheme.onSurfaceVariant,
-    ) {
-        Row(
-            Modifier.padding(horizontal = Scale.xs, vertical = Scale.xs),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Scale.xs),
-        ) {
-            if (done) {
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    modifier = Modifier.size(Scale.iconSm),
-                    tint = success.accent,
-                )
-            }
-            Text(label, style = MaterialTheme.typography.labelSmall)
+            LinearProgressIndicator(
+                progress = { totalDone.toFloat() / Prompt.entries.size },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(Scale.xs)
+                        .clip(Scale.pill)
+                        .clearAndSetSemantics {},
+                color = toneColors(Tone.Success).accent,
+                trackColor = scheme.surfaceContainerHigh,
+                gapSize = Scale.none,
+                drawStopIndicator = {},
+            )
         }
     }
 }

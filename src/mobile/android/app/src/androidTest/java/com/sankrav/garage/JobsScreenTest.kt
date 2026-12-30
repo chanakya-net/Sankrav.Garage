@@ -1,26 +1,7 @@
 package com.sankrav.garage
 
 import android.graphics.Bitmap
-import android.view.View
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.DeviceConfigurationOverride
-import androidx.compose.ui.test.FontScale
-import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -33,7 +14,6 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,108 +23,37 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.then
 import androidx.compose.ui.unit.DpRect
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
-import androidx.compose.ui.unit.width
-import androidx.test.platform.app.InstrumentationRegistry
-import com.sankrav.garage.features.jobs.JobsRoute
 import com.sankrav.garage.theme.Appearance
 import com.sankrav.garage.theme.Brightness
 import com.sankrav.garage.theme.Fold
-import com.sankrav.garage.theme.GarageTheme
-import com.sankrav.garage.theme.LocalAdaptiveLayout
-import com.sankrav.garage.theme.resolveLayout
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
-internal class JobsScreenTest {
-    @get:Rule
-    val compose = createGarageComposeRule()
-
-    private val phone = DpSize(360.dp, 800.dp)
-    private val unfolded = DpSize(884.dp, 784.dp)
-    private var size by mutableStateOf(phone)
-    private var fold by mutableStateOf<Fold?>(null)
-    private var appearance by mutableStateOf(Appearance(mode = Brightness.Light))
-    private var fontScale by mutableFloatStateOf(1f)
-    private val fixtures = mutableListOf<AutoCloseable>()
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
-    private var view: View? = null
-
-    @After
-    fun close() = fixtures.forEach { it.close() }
-
-    private fun open(
-        role: String = "Adviser",
-        rows: List<String> = sampleBook(),
-        detailJson: String = shownDetail(),
-    ): JobsFixture {
-        val server = dashboardServer(rows, detailJson)
-        val fixture = JobsFixture(server, role).also(fixtures::add)
-        compose.setGarageContent {
-            val config = DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale)
-            DeviceConfigurationOverride(config) {
-                GarageTheme(appearance) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            val layout = resolveLayout(DpSize(maxWidth, maxHeight), fold, LocalDensity.current.fontScale)
-                            val list = layout.list
-                            val detail = layout.detail
-                            val area =
-                                if (list != null &&
-                                    detail != null
-                                ) {
-                                    DpRect(list.left, list.top, detail.right, detail.bottom)
-                                } else {
-                                    layout.primary
-                                }
-                            CompositionLocalProvider(LocalAdaptiveLayout provides layout) {
-                                view = LocalView.current
-                                Box(Modifier.offset(area.left, area.top).size(area.width, area.height)) {
-                                    JobsRoute(fixture.model, fixture.workspace, onNewJob = {})
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        compose.waitUntil(TIMEOUT_MS) { fixture.model.state.value.book.book != null }
-        return fixture
+internal class JobsScreenTest : JobsScreenFixture() {
+    @Test
+    fun estimateExplainsReceiptOnTap() {
+        open(detailJson = shownDetail().replace("\"odometerKm\":48210", "\"roughEstimatePaise\":1485000,\"odometerKm\":48210"))
+        openShownJob()
+        val hint = compose.onNodeWithText(context.getString(R.string.intake_estimate_hint))
+        hint.assertDoesNotExist()
+        compose.onNodeWithTag("estimate-info").assertIsDisplayed().performClick()
+        hint.assertIsDisplayed()
     }
 
-    private fun waitFor(tag: String) = compose.waitUntil(TIMEOUT_MS) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
-
-    private fun openShownJob() {
-        compose.onNodeWithTag("job-" + SHOWN_JOB).performClick()
-        waitFor("job-detail")
-    }
-
-    private fun showHistory() {
-        compose.onNodeWithTag("tab-History").performScrollTo().performClick()
-    }
-
-    private fun details() {
-        compose.onNodeWithTag("job-options").performClick()
-        waitFor("dial")
-    }
-
-    private fun resize(
-        next: DpSize,
-        hinge: Fold? = null,
-    ) {
-        compose.runOnIdle {
-            size = next
-            fold = hinge
-        }
-        compose.waitForIdle()
+    @Test
+    fun statusRevealsDueDateWithoutMovingTabs() {
+        open()
+        openShownJob()
+        val tab = compose.onNodeWithTag("tab-Intake")
+        val before = tab.fetchSemanticsNode().boundsInRoot
+        compose.onNodeWithTag("job-due").assertDoesNotExist()
+        compose.onNodeWithTag("job-status").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("job-due").assertIsDisplayed().assertTextContains("2026", substring = true)
+        assertEquals(before, tab.fetchSemanticsNode().boundsInRoot)
     }
 
     @Test
@@ -248,22 +157,50 @@ internal class JobsScreenTest {
                 .boundsInRoot
         val list = compose.onNodeWithTag("job-list").fetchSemanticsNode().boundsInRoot
         assertTrue(button.bottom <= list.bottom + 1f && button.top > list.top)
-        compose.onNodeWithTag("new-job").assertTextContains(newJob).assertHasClickAction()
+        compose.onNodeWithTag("new-job").assertHasClickAction()
+        compose.onNodeWithText(newJob, useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("#" + SHOWN_NUMBER, substring = true).assertIsDisplayed()
         openShownJob()
         compose.onNodeWithText("#" + SHOWN_NUMBER, substring = true).assertIsDisplayed()
     }
 
     @Test
-    fun historyShowsFirstValuesPlainAndNamesTheZoneOnce() {
+    fun historyGroupsDatesAndShowsLocalTimesAndTransitions() {
         open()
         openShownJob()
         showHistory()
         waitFor("history")
-        // The assignment was made from nobody: no struck-through Unassigned, just the new name.
+        // An initial assignment has no previous assignee.
         compose.onAllNodesWithText(context.getString(R.string.jobs_unassigned)).assertCountEquals(0)
         compose.onAllNodesWithText("GMT", substring = true).assertCountEquals(0)
-        compose.onNodeWithText(context.getString(R.string.jobs_history_times_in, "").trim(), substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("India Standard Time", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("14:40").assertCountEquals(2)
+        compose.onNodeWithText("Open → In progress").assertDoesNotExist()
+        compose.onNodeWithTag("history-expand-h3").performClick()
+        compose.onNodeWithText("Open → In progress").assertIsDisplayed()
+        compose.onAllNodesWithText("14 Dec 2026").assertCountEquals(1)
+        compose.onNodeWithText("10:30").assertIsDisplayed()
+        compose.onNodeWithText("10:00").assertIsDisplayed()
+    }
+
+    @Test
+    fun historyExpandsMultipleChangesWithoutMergingSameMinuteEvents() {
+        open()
+        openShownJob()
+        showHistory()
+        waitFor("history-expand-h5")
+        compose.onAllNodesWithText("16 Dec 2026").assertCountEquals(1)
+        val change = compose.onNodeWithText("Noise → Brake squeak", substring = true)
+        change.assertDoesNotExist()
+        compose.onNodeWithTag("history-expand-h5").performClick()
+        change.assertIsDisplayed()
+        compose.onNodeWithText("Inspect brakes", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("history-expand-h3").performClick()
+        compose.onNodeWithText("Open → In progress").assertIsDisplayed()
+        change.assertIsDisplayed()
+        compose.onNodeWithTag("history-expand-h5").performClick()
+        change.assertDoesNotExist()
+        compose.onNodeWithText("Open → In progress").assertIsDisplayed()
     }
 
     @Test
@@ -283,13 +220,31 @@ internal class JobsScreenTest {
     }
 
     @Test
+    fun overviewCollapsesAndDeadlineRevealsExactDate() {
+        open()
+        waitFor("overview-toggle")
+        val metric = hasAnyAncestor(hasTestTag("workshop-overview")) and hasText(context.getString(R.string.jobs_filter_active))
+        compose.onNodeWithTag("overview-toggle").performClick()
+        compose.onNode(metric).assertDoesNotExist()
+        compose.onNodeWithTag("job-search").assertIsDisplayed()
+        compose.onNodeWithTag("overview-toggle").performClick()
+        compose.onNode(metric).assertIsDisplayed()
+        compose.onNodeWithTag("call-" + SHOWN_JOB).assertHasClickAction()
+        compose.onNodeWithTag("deadline-" + SHOWN_JOB).performClick()
+        compose.onNodeWithText("12 Dec 2026", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("job-detail").assertDoesNotExist()
+    }
+
+    @Test
     fun overviewStaysVisibleAcrossFiltersAndSearch() {
         open()
         waitFor("workshop-overview")
         compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.jobs_filter_all)).performClick()
+        val allJobs = context.getString(R.string.jobs_filter_all)
+        compose.onNodeWithTag("mine-filter").assertTextContains(allJobs)
+        compose.onNode(hasAnyAncestor(hasTestTag("status-filter")) and hasText(allJobs)).performClick()
         compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
-        compose.onNodeWithTag("mine-filter").performClick()
+        compose.onNodeWithTag("mine-filter").performClick().assertTextContains(context.getString(R.string.jobs_mine))
         compose.onNodeWithTag("workshop-overview").assertIsDisplayed()
         compose.onNodeWithTag("job-search").performTextReplacement("MH12")
         compose.onNodeWithTag("job-search").assertTextContains("MH12")
@@ -326,6 +281,7 @@ internal class JobsScreenTest {
             val expected = if (label == R.string.jobs_status_work_complete) id(3) else SHOWN_JOB
             waitFor("job-" + expected)
             compose.onNodeWithTag("job-" + expected).assertIsDisplayed()
+            if (label == R.string.jobs_filter_active) compose.onNodeWithTag("job-" + id(3)).assertDoesNotExist()
             if (label == R.string.jobs_status_work_complete) compose.onNodeWithTag("job-" + SHOWN_JOB).assertDoesNotExist()
             compose.onNodeWithTag("job-search").assertIsDisplayed()
             compose.onNodeWithTag("mine-filter").assertIsDisplayed()
@@ -470,7 +426,6 @@ internal class JobsScreenTest {
     }
 
     private companion object {
-        const val TIMEOUT_MS = 10_000L
         const val CAP = 200
         const val SHOTS = "jobs-shots"
         const val SHOT_COUNT = 14

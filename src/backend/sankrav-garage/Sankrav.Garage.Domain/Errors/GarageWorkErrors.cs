@@ -15,7 +15,7 @@ public static partial class GarageErrors
 
         public static Error InvalidReason => Error.Validation(
             "Line.InvalidReason",
-            "Why it is needed and what happens if it is not done must each be 10 to 500 characters.");
+            "Each optional note can have up to 500 characters.");
 
         public static Error InvalidUnit => Error.Validation("Line.InvalidUnit", "The unit must be 1 to 16 characters.");
 
@@ -108,7 +108,7 @@ public static partial class GarageErrors
     {
         public static Error InvalidEntry => Error.Validation(
             "Work.InvalidEntry",
-            "Record a quantity above zero, or a correction with a reason of 3 to 300 characters.");
+            "Use a positive quantity or a nonzero correction. Optional notes can have up to 300 characters.");
 
         public static Error EntryIdTaken => Error.Conflict(
             "Work.EntryIdTaken",

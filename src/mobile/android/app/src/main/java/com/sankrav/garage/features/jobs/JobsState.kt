@@ -81,12 +81,13 @@ internal data class BookState(
     fun coversOverview(reply: JobBookDto): Boolean =
         !mine && search.isBlank() && filter !is StatusFilter.Only && (filter != StatusFilter.All || !reply.atCap)
 
-    /** The server filters statuses. A delay is a subset of the active result, including during refresh. */
+    /** The shared overview response includes completed jobs for the separate handover tile. */
     fun visibleJobs(source: JobBookDto): JobBookDto =
         when (filter) {
+            StatusFilter.Active -> source.copy(jobs = source.jobs.filter { it.activeWork })
             StatusFilter.WaitingParts -> source.copy(jobs = source.jobs.filter { it.waitingForParts })
             is StatusFilter.Only -> source.copy(jobs = source.jobs.filter { it.workStatus == filter.status })
-            else -> source
+            StatusFilter.All -> source
         }
 
     val filtered: Boolean

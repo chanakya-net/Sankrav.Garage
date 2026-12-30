@@ -1,31 +1,21 @@
 package com.sankrav.garage.features.work
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import com.sankrav.garage.R
 import com.sankrav.garage.core.favourites.WorkField
 import com.sankrav.garage.core.favourites.kindLabel
 import com.sankrav.garage.core.money.MoneyMath
 import com.sankrav.garage.core.ui.Action
-import com.sankrav.garage.core.ui.ConfirmDialog
-import com.sankrav.garage.core.ui.ConfirmText
 import com.sankrav.garage.core.ui.FieldSpec
 import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.GarageTextField
-import com.sankrav.garage.core.ui.OptionRow
 import com.sankrav.garage.core.ui.SectionHeader
 import com.sankrav.garage.core.ui.Style
 import com.sankrav.garage.core.work.AnswerDraft
@@ -36,7 +26,6 @@ import com.sankrav.garage.core.work.ItemDraft
 import com.sankrav.garage.core.work.ItemEditor
 import com.sankrav.garage.core.work.RemoveItem
 import com.sankrav.garage.core.work.WorkRules
-import com.sankrav.garage.core.work.declined
 import com.sankrav.garage.theme.NumberType
 
 @Composable
@@ -56,6 +45,7 @@ internal fun WorkSheets(
 
                 draft is EntryDraft -> {
                     EntryForm(draft, rules, model)
+                    return@GarageSheet
                 }
 
                 draft is FinishDraft -> {
@@ -63,7 +53,8 @@ internal fun WorkSheets(
                 }
 
                 draft is AnswerDraft -> {
-                    AnswerForm(draft, rules, model::edit, state.writeable) { model.save("") }
+                    AnswerForm(draft, rules, model::edit, state.writeable, model::dismiss) { model.save("") }
+                    return@GarageSheet
                 }
 
                 draft is ItemEditor && draft.picking -> {
@@ -72,6 +63,7 @@ internal fun WorkSheets(
 
                 draft is ItemEditor -> {
                     ItemForm(draft, rules, model)
+                    return@GarageSheet
                 }
 
                 draft is RemoveItem -> {
@@ -83,7 +75,9 @@ internal fun WorkSheets(
                     Action(R.string.work_forget) { model.save("") }
                 }
             }
-            if (!state.review || state.stale) Action(R.string.work_cancel, Style.Link, onClick = model::dismiss)
+            if (!state.review || state.stale) {
+                Action(R.string.work_cancel, Style.Link, onClick = model::dismiss)
+            }
         }
     }
 }
@@ -140,107 +134,6 @@ private fun ReviewItem(
     if (rules.setPrices) item.paise?.let { Text(MoneyMath.formatRupees(it), style = NumberType.body) }
     Text(item.reason)
     Text(item.impact)
-}
-
-@Composable
-private fun EntryForm(
-    d: EntryDraft,
-    rules: WorkRules,
-    model: WorkModel,
-) {
-    val line = rules.work.lines.find { it.id == d.lineId } ?: return
-    SectionHeader(line.description)
-    Text(stringResource(R.string.work_used_so_far, line.usedQuantity, line.unit), style = NumberType.body)
-    val invalid =
-        when {
-            d.quantity.isBlank() -> null
-            !d.correction && d.amount?.signum() != 1 -> R.string.work_quantity_invalid
-            d.negative(line) -> R.string.error_work_negative_total
-            d.amount == null || d.amount?.signum() == 0 -> R.string.error_work_invalid_entry
-            else -> null
-        }
-    GarageTextField(
-        d.quantity,
-        { model.edit(d.copy(quantity = it, confirmed = false)) },
-        FieldSpec(
-            stringResource(R.string.work_quantity),
-            error = invalid?.let { stringResource(it) },
-            keyboard = KeyboardOptions(keyboardType = if (d.correction) KeyboardType.Text else KeyboardType.Decimal),
-        ),
-    )
-    val label = if (d.correction) R.string.work_correction_reason else R.string.work_used_note
-    val invalidReason = d.correction && d.reason.isNotBlank() && d.reason.trim().length < 3
-    WorkField(label, d.reason, 300, error = if (invalidReason) R.string.error_work_invalid_entry else null) {
-        model.edit(d.copy(reason = it))
-    }
-    if (!d.correction && line.declined) {
-        DeclinedConfirmation(d, model, d.copy(confirmed = true).valid(line))
-    } else {
-        SaveAction(model, R.string.work_save_used, d.valid(line))
-    }
-}
-
-@Composable
-private fun DeclinedConfirmation(
-    draft: EntryDraft,
-    model: WorkModel,
-    valid: Boolean,
-) {
-    var confirming by remember(draft) { mutableStateOf(false) }
-    Action(R.string.work_save_used, enabled = model.state.writeable && valid, tag = "work-submit") { confirming = true }
-    if (confirming && model.state.writeable) {
-        ConfirmDialog(
-            ConfirmText(
-                title = stringResource(R.string.work_record_used),
-                body = stringResource(R.string.work_used_on_declined_confirm),
-                confirm = stringResource(R.string.work_record_anyway),
-                dismiss = stringResource(R.string.work_cancel),
-            ),
-            onConfirm = {
-                confirming = false
-                model.edit(draft.copy(confirmed = true))
-                model.save("")
-            },
-            onDismiss = { confirming = false },
-        )
-    }
-}
-
-@Composable
-internal fun AnswerForm(
-    d: AnswerDraft,
-    rules: WorkRules,
-    change: (AnswerDraft) -> Unit,
-    enabled: Boolean,
-    save: () -> Unit,
-) {
-    SectionHeader(stringResource(R.string.work_record_approval))
-    GarageTextField(
-        d.name,
-        { change(d.copy(name = it)) },
-        FieldSpec(stringResource(R.string.work_approved_by), maxLength = 160),
-        Modifier.testTag("approval-name"),
-    )
-    Text(stringResource(R.string.work_method_label))
-    listOf("Phone", "InPerson", "Message").forEach {
-        OptionRow(stringResource(methodLabel(it)), d.method == it, { change(d.copy(method = it)) })
-    }
-    WorkField(R.string.work_evidence_note, d.note, 200) { change(d.copy(note = it)) }
-    rules.asked.forEach { line ->
-        HorizontalDivider()
-        SectionHeader(line.description)
-        Text(line.plannedQuantity + " " + line.unit, style = NumberType.body)
-        if (rules.seePrices) line.plannedTotalPaise?.let { Text(MoneyMath.formatRupees(it), style = NumberType.body) }
-        val selected = d.choices[line.id]
-        OptionRow(stringResource(R.string.work_approve), selected == "Approved", {
-            change(d.copy(choices = d.choices + (line.id to "Approved")))
-        })
-        OptionRow(stringResource(R.string.work_decline), selected == "Declined", {
-            change(d.copy(choices = d.choices + (line.id to "Declined")))
-        })
-        WorkField(R.string.work_item_note, d.notes[line.id].orEmpty(), 200) { change(d.copy(notes = d.notes + (line.id to it))) }
-    }
-    Action(R.string.work_save_approval, enabled = enabled && d.valid(rules.asked), tag = "work-submit", onClick = save)
 }
 
 @Composable

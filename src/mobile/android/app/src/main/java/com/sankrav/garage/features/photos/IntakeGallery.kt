@@ -3,7 +3,6 @@ package com.sankrav.garage.features.photos
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -38,10 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -54,6 +49,8 @@ import com.sankrav.garage.core.ui.GarageSheet
 import com.sankrav.garage.core.ui.LocalBusy
 import com.sankrav.garage.core.ui.localizedCount
 import com.sankrav.garage.theme.Scale
+import com.sankrav.garage.theme.Tone
+import com.sankrav.garage.theme.toneColors
 
 /** Keep failed and preparing items out of completed counts, but always expose their recovery controls. */
 @Composable
@@ -201,6 +198,8 @@ private fun CategoryCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val label = stringResource(kind.label)
+    val complete = photos.size >= if (kind == Kind.Outside) OUTSIDE_TARGET else 1
+    val success = toneColors(Tone.Success)
     val count = localizedCount(photos.size.toLong())
     val pager = rememberPagerState { photos.size }
     Surface(
@@ -208,9 +207,8 @@ private fun CategoryCard(
         enabled = enabled,
         modifier = Modifier.fillMaxWidth().testTag("photo-add-" + kind.name),
         shape = Scale.tile,
-        color = colors.surfaceContainerLowest,
-        border = BorderStroke(Scale.stroke, colors.outlineVariant),
-        shadowElevation = Scale.strokeStrong,
+        color = if (complete) success.container else colors.surfaceContainerLowest,
+        border = BorderStroke(Scale.stroke, if (complete) success.accent.copy(alpha = 0.3f) else colors.outlineVariant),
     ) {
         if (photos.isEmpty()) {
             EmptyCategory(label, kind == Kind.Outside)
@@ -221,7 +219,12 @@ private fun CategoryCard(
                 }
                 Row(Modifier.padding(Scale.field), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(label, style = MaterialTheme.typography.titleSmall)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+                            if (complete) {
+                                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(Scale.iconSm), tint = success.content)
+                            }
+                            Text(label, style = MaterialTheme.typography.titleSmall)
+                        }
                         val position = localizedCount((pager.currentPage + 1).coerceAtMost(photos.size).toLong())
                         val total = if (kind == Kind.Outside) localizedCount(OUTSIDE_TARGET.toLong()) else count
                         val progress =
@@ -251,28 +254,23 @@ private fun EmptyCategory(
     outside: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Column {
-        Box(Modifier.fillMaxWidth().aspectRatio(PREVIEW_RATIO).padding(Scale.sm)) {
-            Surface(
-                Modifier.fillMaxSize().drawBehind {
-                    val dash = floatArrayOf(Scale.xs.toPx(), Scale.xs.toPx())
-                    val stroke = Stroke(Scale.strokeStrong.toPx(), pathEffect = PathEffect.dashPathEffect(dash))
-                    drawRoundRect(colors.outline, cornerRadius = CornerRadius(Scale.sm.toPx()), style = stroke)
-                },
-                shape = Scale.corner,
-                color = colors.surfaceContainerLow,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    val icon = if (outside) R.drawable.ic_photo_camera else R.drawable.ic_add
-                    Icon(painterResource(icon), null, Modifier.size(Scale.iconLg), tint = colors.onSurfaceVariant)
-                }
+    Column(
+        modifier = Modifier.fillMaxWidth().heightIn(min = Scale.target * 2).padding(Scale.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Scale.sm, Alignment.CenterVertically),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_photo_camera),
+            stringResource(R.string.photos_add),
+            Modifier.size(Scale.iconLg),
+            tint = colors.primary,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Scale.xs)) {
+            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall)
+            if (outside) {
+                val progress = localizedCount(0) + "/" + localizedCount(OUTSIDE_TARGET.toLong())
+                Text(progress, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-        }
-        Column(Modifier.padding(Scale.field).heightIn(min = Scale.target), verticalArrangement = Arrangement.Center) {
-            Text(label, style = MaterialTheme.typography.titleSmall)
-            val add = stringResource(R.string.photos_add)
-            val progress = if (outside) localizedCount(0) + "/" + localizedCount(OUTSIDE_TARGET.toLong()) else add
-            Text(progress, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -390,7 +388,7 @@ private fun GalleryHeader(
     Column(verticalArrangement = Arrangement.spacedBy(Scale.field)) {
         GalleryStatus(task)
         if (!task.locked) GuidedInspectionCard(task, content.guideKinds)
-        if (content.ready.isEmpty() && content.pending.isEmpty() && !task.loading && task.problem == null) {
+        if (task.locked && content.ready.isEmpty() && content.pending.isEmpty() && !task.loading && task.problem == null) {
             Text(stringResource(R.string.photos_empty), style = MaterialTheme.typography.bodyMedium)
         }
     }

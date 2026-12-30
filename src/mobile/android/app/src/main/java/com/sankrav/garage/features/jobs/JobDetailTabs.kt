@@ -59,7 +59,6 @@ internal fun JobTabs(
             val available = visibleTabs(host.slots)
             listOf(JobTab.Intake, JobTab.Photos, JobTab.Work, JobTab.Documents, JobTab.Notes, JobTab.History).filter { it in available }
         }
-    val hasDocuments = JobTab.Documents in visible
     val index = visible.indexOf(detail.tab).coerceAtLeast(0)
     val pager = key(job.id) { rememberPagerState(initialPage = index) { visible.size } }
     val select by rememberUpdatedState<(JobTab) -> Unit>(actions::selectTab)
@@ -79,7 +78,6 @@ internal fun JobTabs(
                         detail = detail,
                         job = job,
                         actions = actions.intake,
-                        onDocuments = { actions.selectTab(JobTab.Documents) }.takeIf { hasDocuments },
                     ) { JobMessagesSection(host.messages, host.workspace, job) }
                 }
 

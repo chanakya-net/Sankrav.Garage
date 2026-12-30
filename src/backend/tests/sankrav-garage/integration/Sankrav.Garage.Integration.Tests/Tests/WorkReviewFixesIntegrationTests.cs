@@ -17,8 +17,8 @@ using static Sankrav.Garage.Integration.Tests.Tests.EstimatesWorkAndHandoverInte
 namespace Sankrav.Garage.Integration.Tests.Tests;
 
 /// <summary>
-/// Stage 5 review fixes, end to end: used declined work blocks completion, client-made entry IDs, reasons on every
-/// asked line, hidden prices for mechanics, removed approved work, request clean-up and handover consistency.
+/// Stage 5 review fixes, end to end: used declined work blocks completion, client-made entry IDs, optional
+/// line explanations, hidden prices for mechanics, removed approved work, request clean-up and handover consistency.
 /// </summary>
 [Collection("Garage Integration")]
 public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgres, SharedAzuriteFixture azurite)
@@ -30,6 +30,7 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
         var (owner, job) = await SetupJobAsync(factory, "fix-owner1@g.in", "KL07FX0001", "fix1@gmail.com");
         var client = owner.Client;
+        await MarkWaitingForApprovalAsync(client, job);
         var work = await GetWorkAsync(client, job.Id);
         work = await AddLineAsync(client, job.Id, work.Revision, Line(JobLineKind.Part, "Engine oil", "L", "4", 60_000));
         work = await AddLineAsync(client, job.Id, work.Revision, Line(JobLineKind.Part, "Wiper blades", "set", "1", 35_000));
@@ -47,6 +48,9 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
         var approval = Assert.Single(work.Approvals);
         Assert.Equal((ApprovalDecision.PartlyApproved, ApprovalMethod.Phone), (approval.Decision, approval.Method));
         Assert.Equal(JobApprovalState.CustomerDeclinedSome, work.ApprovalState);
+
+        Assert.Contains(await HistoryChangesAsync(client, job.Id), c =>
+            c is { Field: "delayReason", From: "WaitingForApproval", To: "None" });
 
         await RecordEntryAsync(client, job.Id, oil, new WorkEntryRequest(Guid.NewGuid(), "4"), HttpStatusCode.OK);
         await RecordEntryAsync(client, job.Id, wipers, new WorkEntryRequest(Guid.NewGuid(), "1"), HttpStatusCode.Conflict);
@@ -93,7 +97,25 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
     }
 
     [Fact]
-    public async Task Estimate_WithAnAskedLineMissingItsReasons_IsRefused()
+    public async Task CorrectionWithoutNote_PersistsOnceOnRetry()
+    {
+        await using var db = await postgres.CloneDatabaseAsync();
+        await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
+        var (owner, job) = await SetupJobAsync(factory, "correction@g.in", "KL07FX0044", "correction@gmail.com");
+        var line = await AddOneLineAsync(owner.Client, job.Id);
+        await RecordEntryAsync(owner.Client, job.Id, line, new WorkEntryRequest(Guid.NewGuid(), "1"), HttpStatusCode.OK);
+        var correction = new WorkEntryRequest(Guid.NewGuid(), "-1", WorkEntryKind.Correction);
+        await RecordEntryAsync(owner.Client, job.Id, line, correction, HttpStatusCode.OK);
+        await RecordEntryAsync(owner.Client, job.Id, line, correction, HttpStatusCode.OK);
+
+        var saved = Assert.Single((await GetWorkAsync(owner.Client, job.Id)).Lines);
+        var entry = Assert.Single(saved.Entries, e => e.Kind == WorkEntryKind.Correction);
+        Assert.Null(entry.Reason);
+        Assert.Equal("0", saved.UsedQuantity);
+    }
+
+    [Fact]
+    public async Task Estimate_WithoutExplanations_CanBeCreatedAndSent()
     {
         await using var db = await postgres.CloneDatabaseAsync();
         await using var factory = new GarageApiFactory(db, photoStorageConnectionString: azurite.ConnectionString);
@@ -101,14 +123,11 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
         var work = await GetWorkAsync(owner.Client, job.Id);
         var bare = Line(JobLineKind.Part, "Oil filter", "pc", "1", 35_000) with { ReasonNeeded = null, ImpactIfNotDone = null };
         work = await AddLineAsync(owner.Client, job.Id, work.Revision, bare);
+        work = await AddLineAsync(owner.Client, job.Id, work.Revision, bare with { Description = "Seal", ReasonNeeded = "Worn" });
 
-        var refused = await owner.Client.PostAsJsonAsync(
-            $"/api/jobs/{job.Id}/estimates",
-            new CreateEstimateRequest(work.Revision, Guid.NewGuid(), "en-IN"),
-            GarageApiFactory.JsonOptions);
-        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-        Assert.Equal("Estimate.ReasonsMissing", await ErrorCodeAsync(refused));
-        Assert.Empty((await GetWorkAsync(owner.Client, job.Id)).Estimates);
+        var estimate = await CreateEstimateAsync(owner.Client, job.Id, work.Revision);
+        await SendForApprovalAsync(factory, owner.Client, estimate.Document.Id);
+        Assert.Single((await GetWorkAsync(owner.Client, job.Id)).Requests);
     }
 
     [Fact]
@@ -310,6 +329,10 @@ public sealed class WorkReviewFixesIntegrationTests(SharedPostgresFixture postgr
         var work = await GetWorkAsync(mechanic.Client, jobId);
         work = await AddLineAsync(mechanic.Client, jobId, work.Revision, fromFavourite);
         var lineId = work.Lines.Single(l => l.Description == "Air filter").Id;
+        var cleared = fromFavourite with { ReasonNeeded = "", ImpactIfNotDone = "" };
+        work = await UpdateLineAsync(mechanic.Client, jobId, lineId, work.Revision, cleared);
+        Assert.Null(work.Lines.Single(l => l.Id == lineId).ReasonNeeded);
+        Assert.Null(work.Lines.Single(l => l.Id == lineId).ImpactIfNotDone);
         Assert.Null(work.Lines.Single(l => l.Id == lineId).UnitPricePaise);
         Assert.Equal(50_000, PriceOf(await GetWorkAsync(owner.Client, jobId), lineId));
 

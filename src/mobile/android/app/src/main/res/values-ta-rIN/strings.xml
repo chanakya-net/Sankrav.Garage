@@ -39,7 +39,6 @@
     <string name="jobs_status_filter_label">நிலை வடிகட்டி</string>
     <string name="jobs_filter_active">நடப்பு வேலைகள்</string>
     <string name="jobs_filter_all">அனைத்து வேலைகளும்</string>
-    <string name="jobs_assigned_to_me">என் வேலைகள் மட்டும்</string>
     <string name="jobs_opened_at">%1$s அன்று திறக்கப்பட்டது</string>
     <string name="jobs_unassigned">ஒதுக்கப்படவில்லை</string>
     <string name="jobs_ageing">%1$s நாட்களாகத் திறந்துள்ளது</string>
@@ -363,13 +362,10 @@
     <string name="work_customer_note">வாடிக்கையாளர் குறிப்பு</string>
     <string name="work_record_used">பயன்படுத்தியதைப் பதிவு செய்</string>
     <string name="work_correction">திருத்தம்</string>
-    <string name="work_correction_reason">திருத்தம் ஏன் தேவை</string>
     <string name="work_used_note">குறிப்பு (விருப்பம்)</string>
     <string name="work_save_used">சேமி</string>
     <string name="work_entry_kind_used">பயன்படுத்தியது %1$s %2$s</string>
     <string name="work_entry_kind_correction">%1$s %2$s திருத்தப்பட்டது</string>
-    <string name="work_used_on_declined_confirm">வாடிக்கையாளர் இந்த வேலையை மறுத்தார். இருந்தாலும் பயன்படுத்தியதாகப் பதிவு செய்யவா? மேனேஜர்களுக்கு அறிவிக்கப்படும்.</string>
-    <string name="work_record_anyway">இருந்தாலும் பதிவு செய்</string>
     <string name="work_cancel">ரத்து செய்</string>
     <string name="work_line_added">வரி சேர்க்கப்பட்டது.</string>
     <string name="work_line_saved">வரி சேமிக்கப்பட்டது.</string>
@@ -392,7 +388,6 @@
     <string name="work_method_label">எப்படி</string>
     <string name="work_approve">ஒப்புக்கொள்</string>
     <string name="work_decline">மறு</string>
-    <string name="work_evidence_note">குறிப்பு, எ.கா. அழைப்பு நேரம் (விருப்பம்)</string>
     <string name="work_save_approval">ஒப்புதலைச் சேமி</string>
     <string name="work_request_status_sent">லிங்க் அனுப்பப்பட்டது</string>
     <string name="work_request_status_opened">வாடிக்கையாளர் லிங்கைத் திறந்தார்</string>
@@ -424,7 +419,6 @@
     <string name="work_remove_favourite">நீக்கு</string>
     <string name="work_remove_favourite_confirm">இந்தப் பிடித்ததை நீக்கவா? வேலைகளில் ஏற்கனவே உள்ள வரிகள் அப்படியே இருக்கும்.</string>
     <string name="work_no_favourites">இன்னும் பிடித்தவை இல்லை.</string>
-    <string name="work_declined_warning">வாடிக்கையாளர் இதை மறுத்துவிட்டார். இந்த வேலையைச் செய்ய வேண்டாம்.</string>
     <string name="work_customer_comment">வாடிக்கையாளர் கருத்து</string>
     <string name="work_entry_on_declined">மறுக்கப்பட்ட வேலையில்</string>
     <string name="work_no_phone_for_approval">ஒப்புதல் பக்கம் வாடிக்கையாளரின் தொலைபேசி எண்ணைச் சரிபார்க்கும், சேமித்த எண்ணைப் பயன்படுத்த முடியாது. ஒப்புதல் லிங்கை அனுப்ப தொலைபேசி எண்ணைச் சரிசெய்யுங்கள், அல்லது தொலைபேசியில் அல்லது நேரில் கிடைத்த பதிலைப் பதிவு செய்யுங்கள்.</string>
@@ -533,7 +527,6 @@
     <string name="error_line_invalid_description">விளக்கத்தை உள்ளிடுங்கள்.</string>
     <string name="error_line_invalid_price">விலையைச் சரிபாருங்கள்.</string>
     <string name="error_line_invalid_quantity">அளவைச் சரிபாருங்கள்.</string>
-    <string name="error_line_invalid_reason">ஏன் தேவை, செய்யாவிட்டால் என்ன ஆகும் என்ற இரண்டும் 10 முதல் 500 எழுத்துகள் இருக்க வேண்டும்.</string>
     <string name="error_line_invalid_unit">அலகைச் சரிபாருங்கள்.</string>
     <string name="error_line_not_found">வரி கிடைக்கவில்லை.</string>
     <string name="error_line_prices_hidden">உங்கள் பொறுப்புக்கு விலைகள் மறைக்கப்பட்டுள்ளன.</string>
@@ -547,7 +540,6 @@
     <string name="documents_not_an_invoice">இது பில் (இன்வாய்ஸ்) அல்ல</string>
     <string name="documents_language_label">ஆவண மொழி</string>
     <string name="documents_choose_photos">ரசீதுக்கான புகைப்படங்களைத் தேர்ந்தெடுக்கவும் (%1$s / %2$s)</string>
-    <string name="documents_no_photos_yet">பதிவேற்றிய புகைப்படங்கள் இல்லை. புகைப்படமின்றி ரசீதைச் சேமிக்கலாம்.</string>
     <string name="documents_preview_button">ரசீது முன்னோட்டம்</string>
     <string name="documents_save_version_button">ரசீது பதிப்பைச் சேமி</string>
     <string name="documents_version_saved">ரசீது பதிப்பு %1$s சேமிக்கப்பட்டது.</string>
@@ -662,7 +654,6 @@
     <string name="staff_delivery_cancelled">ரத்து செய்யப்பட்டது</string>
     <string name="sso_owner_retry">சரிபார்ப்பை முடிக்க முடியவில்லை. பணிமனை விவரங்கள் இங்கேயே உள்ளன. மீண்டும் முயலவும்.</string>
     <string name="sso_switch_cancelled">பணிமனை மாற்றம் ரத்தானது. நீங்கள் இன்னும் முந்தைய பணிமனையில் இருக்கிறீர்கள்.</string>
-    <string name="work_favourites_short">பிடித்தவை</string>
     <string name="back">முந்தையது</string>
     <string name="font_licenses">எழுத்துரு உரிமங்கள்</string>
     <string name="palette_default">இயல்புநிலை</string>
@@ -710,7 +701,6 @@
     <string name="jobs_refresh_failed">புதுப்பிக்க முடியவில்லை. இந்தப் பட்டியல் பழையதாக இருக்கலாம்.</string>
     <string name="jobs_pick_job_title">ஒரு வேலையைத் தேர்ந்தெடுக்கவும்</string>
     <string name="jobs_pick_job_body">அதன் விவரங்கள் இங்கே திறக்கும்.</string>
-    <string name="jobs_history_times_in">நேரம் %1$s படி</string>
     <string name="alerts_kind_approval_answered">வாடிக்கையாளர் %2$s ஒப்புதல், %3$s மறுப்புடன் எஸ்டிமேட் v%1$s-க்கு பதில் அளித்தார்</string>
     <string name="auth_session_not_saved">இந்த ஃபோனால் உங்களைப் பாதுகாப்பாக உள்நுழைந்த நிலையில் வைத்திருக்க முடியவில்லை. மீண்டும் உள்நுழையவும்.</string>
     <string name="workshop_checking">உங்கள் பணிமனை உருவாக்கப்பட்டதா என்று சரிபார்க்கிறோம்…</string>
@@ -808,4 +798,20 @@
     <string name="photos_progress">%1$s முடிந்தது</string>
     <string name="photos_saved_short">சாதனத்தில் சேமித்தது</string>
     <string name="photos_single">1 படம்</string>
+    <string name="jobs_mine">எனது</string>
+    <string name="jobs_was_due">%1$s அன்று கொடுக்க வேண்டியது</string>
+    <string name="work_line_name">பெயர்</string>
+    <string name="work_total_price">மொத்த விலை (₹)</string>
+    <string name="work_optional_notes">வாடிக்கையாளர் குறிப்புகள் (விருப்பம்)</string>
+    <string name="work_total_split">அலகு விலை முழு பைசாவில் வருமாறு மொத்த விலையை உள்ளிடவும்.</string>
+    <string name="work_corrected_quantity">திருத்திய அளவு</string>
+    <string name="work_approval_history">ஒப்புதல் வரலாறு</string>
+    <string name="work_approval_count">%2$s இல் %1$s ஒப்புதல்</string>
+    <string name="work_decisions">முடிவுகள்</string>
+    <string name="work_link_pending">ஒப்புதல் இணைப்புக்குப் பதில் நிலுவையில் உள்ளது</string>
+    <string name="error_line_invalid_reason">ஒவ்வொரு குறிப்பிலும் அதிகபட்சம் 500 எழுத்துகள் எழுதவும்.</string>
+    <string name="documents_share_short">ரசீதைப் பகிர்</string>
+    <string name="jobs_history_assigned_to">%1$s வசம் ஒப்படைக்கப்பட்டது</string>
+    <string name="work_answer_progress">%1$s / %2$s</string>
+    <string name="work_reduce_only">ஒப்புதல் இல்லாமல் பயன்பாட்டைக் குறைக்க மட்டுமே முடியும்.</string>
 </resources>

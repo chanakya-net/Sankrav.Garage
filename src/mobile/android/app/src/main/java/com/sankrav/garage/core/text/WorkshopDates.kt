@@ -8,7 +8,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.format.DecimalStyle
 import java.util.Locale
-import java.util.TimeZone
 
 /**
  * Dates and instants in the workshop's own time zone (never the phone's), in the active language. Digits are ASCII,
@@ -63,11 +62,17 @@ internal object WorkshopDates {
         locale: Locale,
     ): String = formatZoned(raw, timeZone, locale, PLAIN_STAMP_PATTERN)
 
-    /** The workshop zone in words in [locale], such as India Standard Time. */
-    fun zoneName(
+    fun historyDay(
+        raw: String,
         timeZone: String?,
         locale: Locale,
-    ): String = TimeZone.getTimeZone(zone(timeZone)).getDisplayName(false, TimeZone.LONG, locale)
+    ): String = formatZoned(raw, timeZone, locale, DATE_PATTERN)
+
+    fun historyTime(
+        raw: String,
+        timeZone: String?,
+        locale: Locale,
+    ): String = formatZoned(raw, timeZone, locale, "HH:mm")
 
     /** A short stamp for lists: day, month and time without the year or zone name. */
     fun formatShort(
@@ -82,10 +87,17 @@ internal object WorkshopDates {
         status: JobStatus,
         timeZone: String?,
         now: Instant,
-    ): Boolean {
-        val due = parseDate(expectedHandover)
-        val open = !status.isClosed && status != JobStatus.WorkComplete
-        return open && due != null && due.isBefore(today(timeZone, now))
+    ): Boolean = (handoverDays(parseDate(expectedHandover), status, timeZone, now) ?: 0L) < 0L
+
+    /** Signed calendar days remaining in the workshop zone. Finished work has no countdown. */
+    fun handoverDays(
+        due: LocalDate?,
+        status: JobStatus?,
+        timeZone: String?,
+        now: Instant,
+    ): Long? {
+        if (due == null || status == null || status.isClosed || status == JobStatus.WorkComplete) return null
+        return due.toEpochDay() - today(timeZone, now).toEpochDay()
     }
 
     fun parseDate(raw: String?): LocalDate? =

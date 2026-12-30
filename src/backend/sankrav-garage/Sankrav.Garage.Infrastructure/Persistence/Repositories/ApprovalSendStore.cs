@@ -164,10 +164,7 @@ internal sealed class ApprovalSendStore(
             return target.Errors;
         }
 
-        var (document, asked) = target.Value;
-        return asked.Any(l => string.IsNullOrWhiteSpace(l.ReasonNeeded) || string.IsNullOrWhiteSpace(l.ImpactIfNotDone))
-            ? GarageErrors.Estimate.ReasonsMissing
-            : (job, document);
+        return (job, target.Value.Document);
     }
 
     public async Task<ErrorOr<JobWorkDto>> CancelAsync(

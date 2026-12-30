@@ -32,6 +32,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import com.sankrav.garage.R
 import com.sankrav.garage.core.api.JobDetailDto
 import com.sankrav.garage.core.api.JobWorkStatus
@@ -127,11 +131,18 @@ private fun NoteContent(
     at: Instant,
     zone: String,
 ) {
-    val date = WorkshopDates.formatInstant(at.toString(), zone, LocalConfiguration.current.locales[0])
+    val date = WorkshopDates.formatStamp(at.toString(), zone, LocalConfiguration.current.locales[0])
+    val emphasis = MaterialTheme.typography.labelLarge.fontWeight
     Column(verticalArrangement = Arrangement.spacedBy(Scale.xs)) {
         Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         Text(
-            stringResource(R.string.jobs_detail_by_at, author, date),
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = emphasis)) { append(author) }
+                append(" · ")
+                append(date)
+            },
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.End,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
