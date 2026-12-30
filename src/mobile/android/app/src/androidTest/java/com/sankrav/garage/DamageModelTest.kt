@@ -17,7 +17,12 @@ import com.sankrav.garage.core.damage.LiteRtDamageModels
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +32,9 @@ import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /** Whatever fails while the model loads or runs, the photo stays usable and no native memory stays open. */
@@ -118,6 +126,36 @@ class DamageModelTest {
             opened.warm()
             assertEquals(1, opened.detect(photo).ovals.size)
             assertFalse(opened.onGpu)
+        }
+
+    @Test
+    fun aNewPhotoGoesBeforeTheRestOfASecondLook() =
+        runBlocking {
+            detector.warm()
+            val looking = CountDownLatch(1)
+            val taken = CountDownLatch(1)
+            models.failing = { _, _ ->
+                looking.countDown()
+                assertTrue(taken.await(10, TimeUnit.SECONDS))
+                false
+            }
+            val done = CopyOnWriteArrayList<String>()
+            val look =
+                launch(Dispatchers.IO) {
+                    detector.possible(photo, emptyList())
+                    done += "second look"
+                }
+            withContext(Dispatchers.IO) { assertTrue(looking.await(10, TimeUnit.SECONDS)) }
+            val next =
+                launch(Dispatchers.IO) {
+                    detector.detect(photo)
+                    done += "new photo"
+                }
+            // Long enough to get in line behind the pass that runs now.
+            delay(300)
+            taken.countDown()
+            joinAll(look, next)
+            assertEquals(listOf("new photo", "second look"), done)
         }
 
     @Test

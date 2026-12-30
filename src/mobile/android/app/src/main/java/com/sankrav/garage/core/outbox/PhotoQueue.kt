@@ -266,8 +266,11 @@ internal class PhotoQueue(
         }
     }
 
-    /** A cancelled capture owns its reservation even after logout, never a committed upload. */
-    suspend fun abandon(item: OutboxItem) = lock.withLock { abandonLocked(item) }
+    /**
+     * A cancelled capture owns its reservation even after logout, but only until it is prepared. After that the photo
+     * may be back at PREPARING to be drawn again, and is no longer the capture's to delete.
+     */
+    suspend fun abandon(item: OutboxItem) = lock.withLock { if (item.id in writers) abandonLocked(item) }
 
     private suspend fun abandonLocked(item: OutboxItem) {
         writers.remove(item.id)
@@ -298,7 +301,6 @@ internal class PhotoQueue(
         if (row.state == OutboxState.PREPARING && !files.raw(row).isFile) {
             abandonLocked(row)
         }
-        writers.remove(row.id)
         val targets = listOf(files.raw(row), files.full(row), files.preview(row))
         for (target in targets) {
             val temp = File(target.path + ".tmp")

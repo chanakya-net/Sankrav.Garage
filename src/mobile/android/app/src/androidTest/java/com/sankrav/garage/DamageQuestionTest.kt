@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -65,6 +66,20 @@ class DamageQuestionTest {
         compose.waitUntil(5_000) { enabled("damage-yes") }
         compose.onNodeWithTag("damage-yes").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(right), answered) }
+    }
+
+    @Test
+    fun turningThePhoneBetweenTwoMarksKeepsTheFirstAnswer() {
+        val phone = StateRestorationTester(compose)
+        phone.setContent { GarageTheme { DamageQuestion(photo, listOf(left, right)) { answered = it } } }
+        compose.waitUntil(5_000) { enabled("damage-yes") }
+        compose.onNodeWithTag("damage-yes").performScrollTo().performClick()
+        compose.onNodeWithText("2 of 2").assertExists()
+        phone.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("2 of 2").assertExists()
+        compose.waitUntil(5_000) { enabled("damage-no") }
+        compose.onNodeWithTag("damage-no").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(left), answered) }
     }
 
     @Test

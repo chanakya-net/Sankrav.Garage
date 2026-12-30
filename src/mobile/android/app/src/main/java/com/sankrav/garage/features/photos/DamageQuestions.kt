@@ -14,9 +14,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,17 +97,18 @@ internal fun DamageQuestion(
     load: suspend (File, DamageOval) -> Cut? = ::cut,
     done: (List<DamageOval>) -> Unit,
 ) {
-    var at by remember { mutableIntStateOf(0) }
-    val confirmed = remember { mutableStateListOf<DamageOval>() }
+    // Saved, so that turning the phone halfway loses no answer.
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    var confirmed by rememberSaveable { mutableStateOf(intArrayOf()) }
     // Starts afresh, because the same question comes back if the answer can't be stored.
     val finish = {
-        val kept = confirmed.toList()
-        confirmed.clear()
+        val kept = confirmed.map { marks[it] }
+        confirmed = intArrayOf()
         at = 0
         done(kept)
     }
     val answer: (Boolean) -> Unit = { real ->
-        if (real) confirmed += marks[at]
+        if (real) confirmed += at
         if (at < marks.lastIndex) at++ else finish()
     }
     GarageSheet(finish, title = stringResource(R.string.damage_question)) {

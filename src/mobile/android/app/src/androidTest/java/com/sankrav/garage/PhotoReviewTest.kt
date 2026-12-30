@@ -258,6 +258,32 @@ internal class PhotoReviewTest {
         }
     }
 
+    /** During an import the question can be answered before the capture itself has ended. */
+    @Test
+    fun aCaptureThatEndsLateCannotDeleteAPhotoThatIsDrawnAgain() =
+        runTest {
+            val row = queue.reserve(ws, "job", "Damage", true, Instant.now())
+            files.raw(row).writeText("original")
+            assertTrue(queue.prepare(ws, row))
+            val staged = checkNotNull(queue.redraw(ws, row.id))
+            queue.abandon(row)
+            assertEquals(OutboxState.PREPARING, dao.find(row.id)?.state)
+            drawn = "with a confirmed mark"
+            assertTrue(queue.prepare(ws, staged, recovering = true))
+            assertEquals(drawn, files.full(row).readText())
+        }
+
+    @Test
+    fun aCaptureThatEndsBeforeItsPhotoIsPreparedLeavesNothing() =
+        runTest {
+            val row = queue.reserve(ws, "job", "Damage", true, Instant.now())
+            files.raw(row).writeText("original")
+            queue.clearTemporary("*")
+            queue.abandon(row)
+            assertNull(dao.find(row.id))
+            assertFalse(files.raw(row).exists())
+        }
+
     @Test
     fun anAnswerThatCannotBeStoredIsAskedForAgain() {
         var full = true

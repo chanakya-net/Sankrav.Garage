@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.edit
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
@@ -86,15 +87,18 @@ internal class DamageDetector(
         photo: Bitmap,
         drawn: List<DamageOval>,
     ): List<DamageOval> =
-        working {
-            val whole = run(DamageInput.from(photo))
+        withContext(Dispatchers.Default) {
             val far = 1 - SHARE
             val parts =
                 listOf(0f to 0f, far to 0f, 0f to far, far to far).map { (left, top) ->
-                    DamagePart(run(DamageInput.from(photo, left, top, SHARE)), PART_THRESHOLD, left, top, SHARE)
+                    DamagePart(pass(DamageInput.from(photo, left, top, SHARE)), PART_THRESHOLD, left, top, SHARE)
                 }
-            DamageGeometry.possible(parts + DamagePart(whole, WEAK_THRESHOLD), drawn, photo.width, photo.height, MOST_QUESTIONS)
+            val whole = DamagePart(pass(DamageInput.from(photo)), WEAK_THRESHOLD)
+            DamageGeometry.possible(parts + whole, drawn, photo.width, photo.height, MOST_QUESTIONS)
         }
+
+    /** One at a time, so that a photo that is taken meanwhile doesn't wait for the whole second look. */
+    private suspend fun pass(input: FloatArray) = working { run(input) }
 
     private suspend fun <T> working(block: () -> T): T =
         withContext(worker) {
