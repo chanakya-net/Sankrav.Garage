@@ -140,7 +140,7 @@ internal class PhotoQueue(
         lock.withLock {
             val row = store.owned(workspace, item.id) ?: return false
             if (row.state != OutboxState.PREPARING) return false
-            writers.remove(item.id)
+            if (recovering) writers.remove(item.id)
             // Freeze the fix before decoding. Recovery must never sample today's location for an earlier photo.
             val staged = row.copy(latitude = item.latitude, longitude = item.longitude, accuracyM = item.accuracyM)
             var committed = false
@@ -149,20 +149,9 @@ internal class PhotoQueue(
                 if (!store.replace(workspace, row, staged)) return false
                 val encoded = encode(staged)
                 val holding = !recovering && review?.wants(encoded) == true
-                val ready = if (holding) encoded.copy(nextRetryAtEpochMs = System.currentTimeMillis() + LOOK_MS) else encoded
                 currentCoroutineContext().ensureActive()
                 // Observe the commit result even if cancellation races Room's return to the caller.
-                withContext(NonCancellable) {
-                    committed = store.replace(workspace, staged, ready)
-                    if (committed && holding) {
-                        held[row.id] = staged
-                        onHold()
-                    }
-                    if (committed && !holding) {
-                        files.raw(row).delete()
-                        review?.forget(row.id)
-                    }
-                }
+                withContext(NonCancellable) { committed = publish(workspace, staged, encoded, onHold.takeIf { holding }) }
                 committed
             } catch (invalid: ApiFailure) {
                 if (recovering) withContext(NonCancellable) { flag(workspace, staged, invalid) } else abandon = true
@@ -176,6 +165,26 @@ internal class PhotoQueue(
                 }
             }
         }
+
+    /** From here on the photo is no longer its capture's to delete. It is kept back first if there is an [onHold]. */
+    private suspend fun publish(
+        workspace: Workspace,
+        staged: OutboxItem,
+        encoded: OutboxItem,
+        onHold: (() -> Unit)?,
+    ): Boolean {
+        val until = if (onHold == null) null else System.currentTimeMillis() + LOOK_MS
+        if (!store.replace(workspace, staged, encoded.copy(nextRetryAtEpochMs = until))) return false
+        writers.remove(staged.id)
+        if (onHold == null) {
+            files.raw(staged).delete()
+            review?.forget(staged.id)
+        } else {
+            held[staged.id] = staged
+            onHold()
+        }
+        return true
+    }
 
     suspend fun held(id: String): OutboxItem? = lock.withLock { held[id] }
 
@@ -267,15 +276,24 @@ internal class PhotoQueue(
     }
 
     /**
-     * A cancelled capture owns its reservation even after logout, but only until it is prepared. After that the photo
-     * may be back at PREPARING to be drawn again, and is no longer the capture's to delete.
+     * A cancelled capture owns its reservation even after logout, but only until its photo is ready. After that the
+     * photo may be back at PREPARING to be drawn again, and is no longer the capture's to delete.
      */
-    suspend fun abandon(item: OutboxItem) = lock.withLock { if (item.id in writers) abandonLocked(item) }
+    suspend fun abandon(item: OutboxItem) =
+        lock.withLock {
+            if (item.id !in writers) return@withLock
+            try {
+                abandonLocked(item)
+            } finally {
+                writers.remove(item.id)
+            }
+        }
 
+    /** The capture stays the owner if this fails, so that it can try once more. */
     private suspend fun abandonLocked(item: OutboxItem) {
-        writers.remove(item.id)
         val removed = stored { store.dao.abandon(item.id, item.ownerKey, item.memberId) }
         if (removed == 1 || stored { store.dao.find(item.id) } == null) drop(item)
+        writers.remove(item.id)
     }
 
     suspend fun clearDrafts() =

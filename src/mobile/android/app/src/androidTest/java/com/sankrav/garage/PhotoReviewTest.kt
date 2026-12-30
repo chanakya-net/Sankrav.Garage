@@ -284,6 +284,48 @@ internal class PhotoReviewTest {
             assertFalse(files.raw(row).exists())
         }
 
+    /** Its user saw it fail and takes it again, so the first one must not be sent as well. */
+    @Test
+    fun aCancelledCaptureIsRemovedEvenIfTheFirstTryFails() =
+        runTest {
+            var broken = true
+            val failing =
+                object : OutboxDao by dao {
+                    override suspend fun abandon(
+                        id: String,
+                        owner: String,
+                        member: String,
+                    ): Int {
+                        if (broken) throw StorageFailure().also { broken = false }
+                        return dao.abandon(id, owner, member)
+                    }
+                }
+            val encoding = CompletableDeferred<Unit>()
+            val queue =
+                PhotoQueue(OutboxStore(failing, RoomTransactor(database)) { ws }, files, review) { _, _, _, _ ->
+                    encoding.complete(Unit)
+                    awaitCancellation()
+                }
+            val row = queue.reserve(ws, "job", "Damage", true, Instant.now())
+            files.raw(row).writeText("original")
+            val capture =
+                launch {
+                    try {
+                        queue.prepare(ws, row)
+                    } catch (_: StorageFailure) {
+                        // The capture shows it as failed.
+                    }
+                }
+            encoding.await()
+            capture.cancelAndJoin()
+            assertFalse(broken)
+            assertEquals(OutboxState.PREPARING, dao.find(row.id)?.state)
+            queue.abandon(row)
+            queue.resume(ws)
+            assertNull(dao.find(row.id))
+            assertFalse(files.raw(row).exists())
+        }
+
     @Test
     fun anAnswerThatCannotBeStoredIsAskedForAgain() {
         var full = true
