@@ -26,10 +26,7 @@ The app marks damage in photos of the Damage and Outside categories on the phone
 [models/damage/damage-fp16.tflite](../../models/damage/damage-fp16.tflite) (59 MB). Every build packages the whole
 `models` folder, so keep nothing else in it. This repository is public: never add customer or training photos.
 
-After replacing the model, check the limits in `DamageDetector.kt`. `DamageDetectorTest` times it on a connected phone with
-photos that you copy there, never into a build: `adb push damage-photos /sdcard/Android/data/<application ID>/files/`. The ID is
-`com.sankrav.garage.dev` with a local server, `com.sankrav.garage.dev.cloud` with the cloud server and
-`com.sankrav.garage.dev.cloud.trial` for Garage Trial. Without photos the test is skipped and names the folder it read.
+After replacing the model, check the limits in `DamageDetector.kt`. `DamageModelTest` runs the packaged file on every device.
 
 `-Pdevelopment.trial=true` builds a second app, Garage Trial, that installs beside the cloud app and its unsynced data.
 
