@@ -27,12 +27,13 @@ import kotlin.system.measureTimeMillis
 @RunWith(AndroidJUnit4::class)
 class DamageDetectorTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val photos =
-        instrumentation.targetContext
-            .getExternalFilesDir("damage-photos")
-            ?.listFiles()
-            .orEmpty()
-            .sorted()
+    private val folder = instrumentation.targetContext.getExternalFilesDir("damage-photos")
+    private val photos = folder?.listFiles().orEmpty().sorted()
+
+    private fun assumePhotos(detector: DamageDetector) {
+        assumeTrue("This device has too little memory for the model", detector.supported)
+        assumeTrue("No photos in $folder", photos.isNotEmpty())
+    }
 
     private fun open(photo: File) = checkNotNull(BitmapFactory.decodeFile(photo.path))
 
@@ -40,7 +41,7 @@ class DamageDetectorTest {
     fun marksEveryPhoto() =
         runBlocking {
             val detector = DamageDetector(instrumentation.targetContext)
-            assumeTrue(detector.supported && photos.isNotEmpty())
+            assumePhotos(detector)
             report("phone " + Build.MODEL + " API " + Build.VERSION.SDK_INT)
             for (source in photos) {
                 val name = source.name
@@ -60,7 +61,7 @@ class DamageDetectorTest {
     fun loadingAheadSavesTimeOnTheFirstPhoto() =
         runBlocking {
             val app = instrumentation.targetContext
-            assumeTrue(DamageDetector(app).supported && photos.isNotEmpty())
+            assumePhotos(DamageDetector(app))
             val photo = open(photos.first())
             val cold = DamageDetector(app)
             val loaded = DamageDetector(app)
@@ -77,7 +78,7 @@ class DamageDetectorTest {
         runBlocking {
             val app = instrumentation.targetContext
             val detector = DamageDetector(app)
-            assumeTrue(detector.supported && photos.isNotEmpty())
+            assumePhotos(detector)
             val processor = PhotoProcessor(app, DamageReview(detector))
             val folder = File(app.cacheDir, "damage-check").apply { mkdirs() }
             try {

@@ -28,7 +28,9 @@ The app marks damage in photos of the Damage and Outside categories on the phone
 
 After replacing the model, keep the limits in `DamageDetector.kt` in step with the accuracy tests and update
 `damage-licenses.txt` if its sources change. `DamageDetectorTest` times it on a connected phone with photos that you copy
-there, never into a build: `adb push damage-photos /sdcard/Android/data/com.sankrav.garage.dev/files/`.
+there, never into a build: `adb push damage-photos /sdcard/Android/data/<application ID>/files/`. The ID is
+`com.sankrav.garage.dev` with a local server, `com.sankrav.garage.dev.cloud` with the cloud server and
+`com.sankrav.garage.dev.cloud.trial` for Garage Trial. Without photos the test is skipped and names the folder it read.
 
 `-Pdevelopment.trial=true` builds a second app, Garage Trial, that installs beside the cloud app and its unsynced data.
 
