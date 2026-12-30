@@ -717,6 +717,9 @@
     <string name="work_refresh">வேலையைப் புதுப்பிக்கவும்</string>
     <string name="work_proposed_by">பரிந்துரைத்தவர்</string>
     <string name="photos_flash">ஃபிளாஷ்</string>
+    <string name="photos_zoom_in">பெரிதாக்கு</string>
+    <string name="photos_zoom_out">சிறிதாக்கு</string>
+    <string name="photos_reset_zoom">பெரிதாக்கலை மீட்டமை</string>
     <string name="photos_camera_unavailable">கேமரா கிடைக்கவில்லை. அனுமதி அளிக்கவும் அல்லது படத்தைத் தேர்ந்தெடுக்கவும்.</string>
     <string name="photos_import_time">இறக்குமதி நேரம்</string>
     <string name="photos_state_blocked">அணுகல் தடுக்கப்பட்டது</string>

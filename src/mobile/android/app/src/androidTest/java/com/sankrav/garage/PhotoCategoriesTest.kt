@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
@@ -42,7 +44,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.sankrav.garage.core.outbox.OutboxItem
 import com.sankrav.garage.core.outbox.OutboxState
 import com.sankrav.garage.core.outbox.OutboxType
-import com.sankrav.garage.core.photos.JobPhotoDto
 import com.sankrav.garage.features.photos.Gallery
 import com.sankrav.garage.features.photos.GalleryContent
 import com.sankrav.garage.features.photos.IntakeGallery
@@ -58,7 +59,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.File
-import java.time.Instant
 
 internal class PhotoCategoriesTest {
     @get:Rule
@@ -181,25 +181,51 @@ internal class PhotoCategoriesTest {
         compose.runOnIdle { photos.reset() }
     }
 
-    private fun savedOutside() =
-        JobPhotoDto(
-            "front",
-            SHOWN_JOB,
-            "Outside",
-            100,
-            100,
-            128,
-            Instant.EPOCH,
-            "Device",
-            locationSource = "None",
-            uploadedAt = Instant.EPOCH,
-            phoneClockLooksWrong = false,
-            memberId = "staff",
-            takenByName = "Staff",
-            viewUrl = "",
-            previewUrl = "",
-            linksExpireAt = Instant.EPOCH.plusSeconds(60),
-        )
+    @Test
+    fun mixedJobRowMatchesHeightsAndShrinksWhenEmptied() {
+        photos.bind(ws, SHOWN_JOB)
+        val task = requireNotNull(photos.task)
+        var saved by mutableStateOf(listOf(savedOutside().copy(kind = "Damage")))
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                GarageTheme {
+                    PhotoGallery(task, GalleryContent.job(saved, emptyList(), "Asia/Kolkata"), {}, {}, null)
+                }
+            }
+        }
+        val inside = compose.onNodeWithTag("photo-add-Inside")
+        val damage = compose.onNodeWithTag("photo-add-Damage")
+        damage.performScrollTo()
+        val fullHeight = damage.fetchSemanticsNode().size.height
+        assertEquals(fullHeight, inside.fetchSemanticsNode().size.height)
+        compose.runOnIdle { saved = emptyList() }
+        val compactHeight = damage.fetchSemanticsNode().size.height
+        assertTrue(compactHeight < fullHeight)
+        assertEquals(compactHeight, inside.fetchSemanticsNode().size.height)
+        compose.runOnIdle { photos.reset() }
+    }
+
+    @Test
+    fun insideKeepsItsSelectedPhotoWhenColumnsChange() {
+        photos.bind(ws, SHOWN_JOB)
+        val task = requireNotNull(photos.task)
+        val first = savedOutside().copy(kind = "Inside")
+        val content = GalleryContent.job(listOf(first, first.copy(id = "second")), emptyList(), "Asia/Kolkata")
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                GarageTheme { PhotoGallery(task, content, {}, {}, null) }
+            }
+        }
+        compose.onNodeWithTag("photo-add-Inside").performScrollTo()
+        compose.onNodeWithTag("photo-add-Inside").performTouchInput {
+            swipe(Offset(width * 0.85f, height * 0.25f), Offset(width * 0.15f, height * 0.25f))
+        }
+        compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.runOnIdle { size = DpSize(900.dp, 800.dp) }
+        compose.onNodeWithTag("photo-add-Inside").performScrollTo()
+        compose.onNodeWithText("2/2").assertIsDisplayed()
+        compose.runOnIdle { photos.reset() }
+    }
 
     @Test
     fun savedJobOpensSelectedPhotoWithDetailsAndSeparateRemoval() {
@@ -299,11 +325,15 @@ internal class PhotoCategoriesTest {
                 photo.copy(id = index.toString(), photoKind = kind)
             }
         var items by mutableStateOf(existing)
-        compose.setGarageContent { GarageTheme { IntakeGallery(task, items, {}, {}, {}) } }
+        compose.setGarageContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.ForcedSize(size)) {
+                GarageTheme { IntakeGallery(task, items, {}, {}, {}) }
+            }
+        }
         compose.onNodeWithText("6/7 completed").assertIsDisplayed()
         val inside = compose.onNodeWithTag("photo-add-Inside").fetchSemanticsNode()
         val damage = compose.onNodeWithTag("photo-add-Damage").fetchSemanticsNode()
-        assertTrue(inside.size.height < damage.size.height)
+        assertEquals(inside.size.height, damage.size.height)
         compose.onNodeWithTag("guided-card").performClick()
         compose.runOnIdle {
             assertEquals(Prompt.Inside, task.capture.prompt)

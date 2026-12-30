@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -226,7 +227,8 @@ internal fun PhotoViewer(
     zone: String,
 ) {
     val close = task::closeViewer
-    val pager = rememberPagerState(initialPage = initial) { photos.size }
+    val currentPhotos by rememberUpdatedState(photos)
+    val pager = rememberPagerState(initialPage = initial) { currentPhotos.size }
     val scope = rememberCoroutineScope()
     val index = pager.currentPage.coerceAtMost(photos.lastIndex)
     LaunchedEffect(pager.settledPage) {
@@ -239,10 +241,10 @@ internal fun PhotoViewer(
             Column(Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pager,
-                    key = { photos[it].id },
+                    key = { currentPhotos[it].id },
                     modifier = Modifier.fillMaxWidth().weight(1f).testTag("intake-viewer"),
                 ) { page ->
-                    when (val item = photos[page]) {
+                    when (val item = currentPhotos[page]) {
                         is GalleryPhoto.Draft -> IntakeImage(task, item.item)
                         is GalleryPhoto.Saved -> Zoomable(task, item.photo)
                     }

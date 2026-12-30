@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.compose.CameraXViewfinder
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -132,7 +132,7 @@ internal fun PhotoCamera(
             val surface = session.surface
             when {
                 !allowed || session.failed -> Text(stringResource(R.string.photos_camera_unavailable), Modifier.padding(Scale.gap))
-                surface != null -> CameraXViewfinder(surfaceRequest = surface, modifier = Modifier.fillMaxSize())
+                surface != null -> ZoomViewfinder(surface, session.camera, !capture.busy && !capture.pickerOpen)
                 else -> androidx.compose.material3.CircularProgressIndicator()
             }
         },
@@ -144,6 +144,7 @@ internal fun PhotoCamera(
 }
 
 private class CameraSession {
+    var camera by mutableStateOf<Camera?>(null)
     var surface by mutableStateOf<SurfaceRequest?>(null)
     var shutter by mutableStateOf<ImageCapture?>(null)
     var failed by mutableStateOf(false)
@@ -200,10 +201,11 @@ private fun BindCamera(session: CameraSession) {
             session.attach(preview to shutter)
             preview.setSurfaceProvider { session.surface = it }
             try {
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, shutter)
+                session.camera = provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, shutter)
                 session.shutter = shutter
                 awaitCancellation()
             } finally {
+                session.camera = null
                 session.attach(null)
                 session.shutter = null
                 session.surface = null

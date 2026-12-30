@@ -717,6 +717,9 @@
     <string name="work_refresh">काम रीफ़्रेश करें</string>
     <string name="work_proposed_by">सुझाने वाले</string>
     <string name="photos_flash">फ़्लैश</string>
+    <string name="photos_zoom_in">ज़ूम इन करें</string>
+    <string name="photos_zoom_out">ज़ूम आउट करें</string>
+    <string name="photos_reset_zoom">ज़ूम रीसेट करें</string>
     <string name="photos_camera_unavailable">कैमरा उपलब्ध नहीं है। अनुमति दें या फ़ोटो चुनें।</string>
     <string name="photos_import_time">इंपोर्ट का समय</string>
     <string name="photos_state_blocked">पहुँच बंद है</string>

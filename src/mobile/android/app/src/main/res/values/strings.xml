@@ -717,6 +717,9 @@
     <string name="work_refresh">Refresh work</string>
     <string name="work_proposed_by">Proposed by</string>
     <string name="photos_flash">Flash</string>
+    <string name="photos_zoom_in">Zoom in</string>
+    <string name="photos_zoom_out">Zoom out</string>
+    <string name="photos_reset_zoom">Reset zoom</string>
     <string name="photos_camera_unavailable">Camera unavailable. Allow camera access or choose a photo.</string>
     <string name="photos_import_time">Import time</string>
     <string name="photos_state_blocked">Access blocked</string>

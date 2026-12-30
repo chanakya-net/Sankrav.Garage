@@ -17,7 +17,7 @@ printf 'no\n' | avdmanager create avd --name garage --package "$image" --device 
 wait "$build" || { cat "$build_log"; exit 1; }
 
 if [[ ! -w /dev/kvm ]]; then sudo chown "$(id -u)" /dev/kvm; fi
-emulator -avd garage -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -camera-back none &
+emulator -avd garage -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -camera-back emulated &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 timeout 180 adb wait-for-device

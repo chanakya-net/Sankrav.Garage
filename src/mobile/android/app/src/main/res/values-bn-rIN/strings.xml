@@ -717,6 +717,9 @@
     <string name="work_refresh">কাজ রিফ্রেশ করুন</string>
     <string name="work_proposed_by">প্রস্তাবক</string>
     <string name="photos_flash">ফ্ল্যাশ</string>
+    <string name="photos_zoom_in">জুম ইন করুন</string>
+    <string name="photos_zoom_out">জুম আউট করুন</string>
+    <string name="photos_reset_zoom">জুম রিসেট করুন</string>
     <string name="photos_camera_unavailable">ক্যামেরা পাওয়া যাচ্ছে না। অনুমতি দিন বা ছবি বাছুন।</string>
     <string name="photos_import_time">আমদানির সময়</string>
     <string name="photos_state_blocked">অ্যাক্সেস বন্ধ</string>
